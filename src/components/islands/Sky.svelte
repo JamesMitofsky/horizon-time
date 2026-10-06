@@ -40,6 +40,7 @@
     CLOUDS,
     DRIFT_FROM,
     DRIFT_TO,
+    STARS,
     glowGradient,
     glowPercents,
     skyAt,
@@ -166,6 +167,7 @@
   class="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
   aria-hidden="true"
   style:--clouds={sky?.clouds ?? 0}
+  style:--stars={sky?.stars ?? 0}
   style:--drift-from="{DRIFT_FROM}vw"
   style:--drift-to="{DRIFT_TO}vw"
 >
@@ -176,6 +178,25 @@
   {#key sky === null}
     <div class="ground" style={groundStyle}></div>
   {/key}
+  <!-- Behind the clouds, as stars are. The outer element fades with the
+       sky; the inner one twinkles, so neither's opacity overrides the
+       other's. Each twinkle starts partway through, so they're out of step
+       from the first frame. -->
+  {#each STARS as star, i (i)}
+    <div
+      class="star"
+      style:left="{star.left}%"
+      style:top="{star.top}%"
+      style:--size="{star.size}px"
+      style:--brightness={star.brightness}
+    >
+      <div
+        class="twinkle"
+        style:--duration="{star.twinkle}s"
+        style:--delay="{-star.twinkle * ((i * 0.37) % 1)}s"
+      ></div>
+    </div>
+  {/each}
   {#each CLOUDS as cloud, i (i)}
     <img
       {@attach checkLoad(i)}
@@ -206,6 +227,39 @@
     transition-property: background-color;
     transition-duration: 700ms;
     transition-timing-function: ease-out;
+  }
+
+  .star {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    opacity: calc(var(--brightness) * var(--stars));
+    transition: opacity 700ms ease-out;
+  }
+
+  .twinkle {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #fffaf0;
+    box-shadow: 0 0 calc(var(--size) * 2) #fffaf099;
+    animation: twinkle var(--duration) ease-in-out var(--delay) infinite;
+  }
+
+  /* Dimming rather than winking out, and only now and then: most of each
+     cycle the star holds steady. */
+  @keyframes twinkle {
+    0%,
+    60%,
+    100% {
+      opacity: 1;
+    }
+    75% {
+      opacity: 0.35;
+    }
+    85% {
+      opacity: 0.8;
+    }
   }
 
   .cloud {
@@ -242,11 +296,17 @@
      at the start of its drift. */
   @media (prefers-reduced-motion: reduce) {
     .ground,
+    .star,
     .cloud {
       transition: none;
     }
     .cloud {
       animation-play-state: paused;
+    }
+    /* Removed rather than paused, so every star holds at full brightness
+       instead of whatever point of its twinkle it was frozen at. */
+    .twinkle {
+      animation: none;
     }
   }
 </style>

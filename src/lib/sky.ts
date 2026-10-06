@@ -1,6 +1,7 @@
 /**
  * The sky behind a moment: the colours it is painted, worked out from where
- * the sun stands at that moment's place, and the clouds drifting across it.
+ * the sun stands at that moment's place, the clouds drifting across it, and
+ * by night the stars behind them.
  * One source for the page's backdrop (`Sky.svelte`) and the shared moment's
  * link-preview image, so the two always show the same sky for the same moment.
  *
@@ -54,6 +55,9 @@ export interface Sky {
   /** How much of each cloud's own opacity shows, 0–1. Clouds fade into the
       night rather than glowing against it. */
   clouds: number;
+  /** How much of each star's own brightness shows, 0–1: none until the sky
+      is deep enough for one to be seen, all of it by full night. */
+  stars: number;
 }
 
 /** Where a glow sits on the screen, as fractions of its width and height:
@@ -75,6 +79,7 @@ interface Keyframe {
   elevation: number;
   color: Oklch;
   clouds: number;
+  stars: number;
 }
 
 /* Ordered by elevation. Between two keyframes the colour is blended in OKLab
@@ -99,15 +104,19 @@ interface Keyframe {
    text holds 4.5:1 or better, and captions 3:1 or better but for the few
    minutes either side of the scheme turning, where they bottom out at 2.7:1.
    Toward the screen's edges the glow (below) paints the sky as it stands a
-   few degrees of sun either way, so text there dips lower around the turn. */
+   few degrees of sun either way, so text there dips lower around the turn.
+
+   Stars come out as a real sky's do: the first few late in civil twilight,
+   once it has dimmed past lavender, most of them by the end of nautical
+   twilight, and all by full night. */
 const KEYFRAMES: readonly Keyframe[] = [
-  { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12 },
-  { elevation: -12, color: [0.16, 0.04, 282], clouds: 0.18 },
-  { elevation: -7, color: [0.32, 0.055, 305], clouds: 0.3 },
-  { elevation: -4, color: [0.57, 0.07, 10], clouds: 0.55 },
-  { elevation: -1, color: [0.86, 0.055, 40], clouds: 0.85 },
-  { elevation: 4, color: [0.93, 0.045, 75], clouds: 0.95 },
-  { elevation: 12, color: [0.915, 0.045, 228], clouds: 1 },
+  { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12, stars: 1 },
+  { elevation: -12, color: [0.16, 0.04, 282], clouds: 0.18, stars: 0.7 },
+  { elevation: -7, color: [0.32, 0.055, 305], clouds: 0.3, stars: 0.15 },
+  { elevation: -4, color: [0.57, 0.07, 10], clouds: 0.55, stars: 0 },
+  { elevation: -1, color: [0.86, 0.055, 40], clouds: 0.85, stars: 0 },
+  { elevation: 4, color: [0.93, 0.045, 75], clouds: 0.95, stars: 0 },
+  { elevation: 12, color: [0.915, 0.045, 228], clouds: 1, stars: 0 },
 ];
 
 /* The sky's relative luminance at which black text and white text read at
@@ -168,7 +177,7 @@ export function skyAt(
     Math.tanh(GLOW_SHARPNESS);
   const seen = (distance: number) => altitude + GLOW_SPREAD * turn(distance);
 
-  const { color, clouds } = tintAt(
+  const { color, clouds, stars } = tintAt(
     seen(Math.hypot(focus.x - x, focus.y - y) / reach),
   );
   const rgb = linearSrgb(color);
@@ -180,6 +189,7 @@ export function skyAt(
     ),
     glowCentre: { x, y, reach },
     clouds,
+    stars,
   };
 }
 
@@ -207,7 +217,8 @@ export const glowPercents = ({ x, y, reach }: GlowCentre) => ({
 
 const percent = (fraction: number) => `${+(fraction * 100).toFixed(2)}%`;
 
-/** The colour, in OKLab, and cloud cover the sky has at a solar elevation. */
+/** The colour, in OKLab, cloud cover and starlight the sky has at a solar
+    elevation. */
 function tintAt(elevation: number) {
   const upper = KEYFRAMES.findIndex((k) => k.elevation > elevation);
   const [from, to] =
@@ -225,6 +236,7 @@ function tintAt(elevation: number) {
   return {
     color: a.map((v, i) => lerp(v, b[i], t)) as Lab,
     clouds: lerp(from.clouds, to.clouds, t),
+    stars: lerp(from.stars, to.stars, t),
   };
 }
 
@@ -266,6 +278,40 @@ const hex = (rgb: Rgb) =>
         .padStart(2, "0");
     })
     .join("")}`;
+
+/* ── Stars ───────────────────────────────────────────────────────────────── */
+
+/** One star, fixed in the sky and twinkling. */
+export interface Star {
+  /** Distance from the left, as a percentage of the sky's width. */
+  left: number;
+  /** Distance from the top, as a percentage of the sky's height. */
+  top: number;
+  /** Diameter, in CSS pixels. */
+  size: number;
+  /** Its opacity at full night, at the top of its twinkle; `Sky.stars`
+      scales it. */
+  brightness: number;
+  /** Seconds one twinkle takes. Each star's differs, so they never pulse in
+      step. */
+  twinkle: number;
+}
+
+/* A few, kept to the upper sky and the screen's edges, away from where the
+   page's content sits, and faint: a backdrop to the reading, not a field to
+   look at. Hand-placed rather than random, so the page and its preview image
+   show the same stars, and a reload doesn't rearrange the sky. */
+export const STARS: readonly Star[] = [
+  { left: 7, top: 9, size: 2, brightness: 0.7, twinkle: 5.3 },
+  { left: 19, top: 26, size: 1.5, brightness: 0.5, twinkle: 7.1 },
+  { left: 31, top: 6, size: 1.5, brightness: 0.55, twinkle: 6.2 },
+  { left: 46, top: 15, size: 2, brightness: 0.6, twinkle: 8.4 },
+  { left: 63, top: 4, size: 1.5, brightness: 0.45, twinkle: 5.8 },
+  { left: 74, top: 21, size: 2.5, brightness: 0.75, twinkle: 6.7 },
+  { left: 88, top: 11, size: 1.5, brightness: 0.5, twinkle: 7.6 },
+  { left: 94, top: 38, size: 2, brightness: 0.55, twinkle: 5.5 },
+  { left: 4, top: 47, size: 1.5, brightness: 0.4, twinkle: 6.9 },
+];
 
 /* ── Clouds ──────────────────────────────────────────────────────────────── */
 

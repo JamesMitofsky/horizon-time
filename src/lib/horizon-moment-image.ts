@@ -6,8 +6,8 @@
  * no moment of its own, has no day to name, since it is always today.
  *
  * Behind them is the moment's own sky (lib/sky.ts) — its glow from the sun
- * at that moment and place, its clouds where the page's sky has them when it
- * first appears — so the preview and the page it opens show the same sky.
+ * at that moment and place, its stars and its clouds where the page's sky has
+ * them when it first appears — so the preview and the page it opens show the same sky.
  *
  * Server-only. Satori lays the card out and turns its text into paths, and
  * sharp rasterises that SVG — so no font has to exist where the function runs.
@@ -24,6 +24,7 @@ import {
 } from "@/lib/horizon-moment";
 import {
   CLOUDS,
+  STARS,
   cloudStart,
   glowGradient,
   glowPercents,
@@ -163,8 +164,33 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
   const text = TEXT[sky.scheme];
   const images = await loadSkyImages();
 
-  /* Drawn first, so the readings paint over them; absolutely placed, so the
-     column's layout never sees them. */
+  /* Drawn first, so the clouds and readings paint over them; absolutely
+     placed, so the column's layout never sees them. Each at the top of its
+     twinkle, and scaled up from CSS pixels as the card is larger than a
+     phone's screen; none at all by day. */
+  const stars: CardNode[] =
+    sky.stars === 0
+      ? []
+      : STARS.map((star) => {
+          const size = star.size * 2;
+          return div(
+            {
+              position: "absolute",
+              left: Math.round((star.left / 100) * MOMENT_IMAGE_SIZE.width),
+              top: Math.round((star.top / 100) * MOMENT_IMAGE_SIZE.height),
+              width: size,
+              height: size,
+              borderRadius: size,
+              backgroundColor: "#fffaf0",
+              boxShadow: `0 0 ${size * 2}px #fffaf099`,
+              opacity: star.brightness * sky.stars,
+            },
+            "",
+          );
+        });
+
+  /* Drawn after the stars, so the readings paint over them; absolutely
+     placed, so the column's layout never sees them. */
   const clouds: CardNode[] = CLOUDS.map((cloud, i) => ({
     type: "img",
     props: {
@@ -220,6 +246,7 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
       backgroundRepeat: "repeat, no-repeat",
     },
     [
+      ...stars,
       ...clouds,
       div(
         {
