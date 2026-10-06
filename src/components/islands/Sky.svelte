@@ -1,7 +1,8 @@
 <script lang="ts" module>
-  import { GLOW_STOPS } from "@/lib/sky";
+  import { GLOW_STOPS, type GlowCentre } from "@/lib/sky";
 
-  /* The glow's colours, as custom properties the gradient reads.
+  /* The glow's colours, and where it sits — its centre and reach, as
+     percentages of the screen — as custom properties the gradient reads.
      Registered with their types, which is what lets a transition ease them
      from one sky to the next: a gradient can't be transitioned itself, and an
      unregistered property can only flip. A browser without registration
@@ -11,19 +12,24 @@
     { length: GLOW_STOPS },
     (_, i) => `--glow-${i}`,
   );
+  const GLOW_CENTRE_PROPERTIES: Record<keyof GlowCentre, string> = {
+    x: "--glow-x",
+    y: "--glow-y",
+    reach: "--glow-reach",
+  };
+  const GLOW_CENTRE_KEYS = ["x", "y", "reach"] as const;
 
   if (typeof CSS !== "undefined" && "registerProperty" in CSS) {
-    for (const name of GLOW_STOP_PROPERTIES) {
+    const register = (name: string, syntax: string, initialValue: string) => {
       try {
-        CSS.registerProperty({
-          name,
-          syntax: "<color>",
-          inherits: false,
-          initialValue: "#0000",
-        });
+        CSS.registerProperty({ name, syntax, inherits: false, initialValue });
       } catch {
         /* Already registered. */
       }
+    };
+    for (const name of GLOW_STOP_PROPERTIES) register(name, "<color>", "#0000");
+    for (const key of GLOW_CENTRE_KEYS) {
+      register(GLOW_CENTRE_PROPERTIES[key], "<length-percentage>", "0%");
     }
   }
 </script>
@@ -35,9 +41,9 @@
     DRIFT_FROM,
     DRIFT_TO,
     glowGradient,
+    glowPercents,
     skyAt,
     type CloudImage,
-    type GlowCorner,
   } from "@/lib/sky";
   import cloud1 from "@/assets/sky/cloud-1.webp";
   import cloud3 from "@/assets/sky/cloud-3.webp";
@@ -109,30 +115,35 @@
   const GROUND = "hsl(var(--background))";
 
   /* The paper's grain over the glow, which is painted from the properties
-     above rather than from the sky's colours themselves, so it eases: one
-     image for each corner the glow can be round. The image itself can't
-     ease, but the corner changes only at the turn of noon or midnight, where
-     the glow has eased to even, so the change of shape shows nothing. */
-  const groundImage = (corner: GlowCorner) =>
-    `url(${paperNoise.src}), ${glowGradient(
-      GLOW_STOP_PROPERTIES.map((name) => `var(${name})`),
-      corner,
-    )}`;
-  const GROUND_IMAGES: Record<GlowCorner, string> = {
-    "bottom-right": groundImage("bottom-right"),
-    "top-left": groundImage("top-left"),
-  };
+     above rather than from the sky's own values, so it eases: its colours
+     from one sky's to the next, and its centre along the sun's way. */
+  const GROUND_IMAGE = `url(${paperNoise.src}), ${glowGradient(
+    GLOW_STOP_PROPERTIES.map((name) => `var(${name})`),
+    {
+      x: `var(${GLOW_CENTRE_PROPERTIES.x})`,
+      y: `var(${GLOW_CENTRE_PROPERTIES.y})`,
+      reach: `var(${GLOW_CENTRE_PROPERTIES.reach})`,
+    },
+  )}`;
+  const GLOW_PROPERTIES = [
+    ...GLOW_STOP_PROPERTIES,
+    ...GLOW_CENTRE_KEYS.map((key) => GLOW_CENTRE_PROPERTIES[key]),
+  ];
 
-  const groundStyle = $derived(
-    sky
-      ? [
-          `background-color: ${sky.color}`,
-          `background-image: ${GROUND_IMAGES[sky.glowCorner]}`,
-          ...sky.glow.map((stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`),
-          `transition-property: background-color, ${GLOW_STOP_PROPERTIES.join(", ")}`,
-        ].join("; ")
-      : `background-color: ${GROUND}; background-image: url(${paperNoise.src})`,
-  );
+  const groundStyle = $derived.by(() => {
+    if (!sky)
+      return `background-color: ${GROUND}; background-image: url(${paperNoise.src})`;
+    const centre = glowPercents(sky.glowCentre);
+    return [
+      `background-color: ${sky.color}`,
+      `background-image: ${GROUND_IMAGE}`,
+      ...sky.glow.map((stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`),
+      ...GLOW_CENTRE_KEYS.map(
+        (key) => `${GLOW_CENTRE_PROPERTIES[key]}: ${centre[key]}`,
+      ),
+      `transition-property: background-color, ${GLOW_PROPERTIES.join(", ")}`,
+    ].join("; ");
+  });
 
   /* Clouds already decoded when the sky mounts (cached) appear at once; the
      rest fade in as they decode, rather than popping in mid-drift. `instant`
