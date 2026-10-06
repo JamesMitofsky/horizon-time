@@ -1,5 +1,5 @@
 ---
-import { CalendarPlus, Download } from "@lucide/svelte";
+import BrandIcon from "@/components/BrandIcon.astro";
 import SitePage from "@/components/SitePage.astro";
 import Sky from "@/components/islands/Sky.svelte";
 import ViewerLocalTime from "@/components/islands/ViewerLocalTime.svelte";
@@ -125,21 +125,32 @@ const shown = moment && {
           />
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <a href={shown.calendarFile} class="button-outline">
-            <Download size={14} aria-hidden="true" />
-            Download .ics
-          </a>
-          <a
-            href={shown.googleCalendar}
-            target="_blank"
-            rel="noreferrer noopener"
-            class="button-outline"
+        {/* Labelled as the dateline is, in the page's face rather than the
+            h2's Bitter, since it captions the links rather than heading a
+            section. */}
+        <section aria-labelledby="add-to-calendar" class="flex flex-col gap-2">
+          <h2
+            id="add-to-calendar"
+            class="font-mulish text-xs font-semibold text-muted"
           >
-            <CalendarPlus size={14} aria-hidden="true" />
-            Add to Google Calendar
-          </a>
-        </div>
+            Add to Calendar
+          </h2>
+          <div class="flex flex-wrap gap-2">
+            <a href={shown.calendarFile} class="button-outline">
+              <BrandIcon brand="apple" size={13} />
+              iCal
+            </a>
+            <a
+              href={shown.googleCalendar}
+              target="_blank"
+              rel="noreferrer noopener"
+              class="button-outline"
+            >
+              <BrandIcon brand="google" size={12} />
+              Google Calendar
+            </a>
+          </div>
+        </section>
       </div>
     </SitePage>
   ) : (
