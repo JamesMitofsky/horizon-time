@@ -1,4 +1,9 @@
-# Personal Site
+# Horizon Time
+
+A one-page converter between clock time and
+[Horizon Time](https://paragonday.systems/) — how long since or until the sun
+crosses the horizon where you are. Any moment can be shared as a link, and the
+link previews as that moment's reading.
 
 ## Development
 
@@ -7,59 +12,23 @@ pnpm install
 pnpm dev
 ```
 
-## CMS (Decap)
+`/dev/og-preview` (dev server only) shows how a shared moment's link renders in
+chat apps.
 
-The site uses [Decap CMS](https://decapcms.org) for content editing, accessible at `/admin/index.html`.
+## Routes
 
-### Local
+| Route                       | What it is                                                   |
+| --------------------------- | ------------------------------------------------------------ |
+| `/`                         | The converter. Static.                                       |
+| `/moment?at=&lat=&lon=&tz=` | The converter opened on a shared moment. Rendered on demand. |
+| `/moment.png?…`             | That moment's link-preview image. Rendered on demand.        |
+| `/api/approximate-location` | The visitor's rough location from Vercel's IP geolocation.   |
 
-Run the Next.js dev server and the Decap local proxy in two terminals:
+## Domain
 
-```bash
-# Terminal 1
-pnpm dev
-
-# Terminal 2
-pnpm cms
-```
-
-Then open [http://localhost:3000/admin/index.html](http://localhost:3000/admin/index.html). No GitHub OAuth is needed locally — the proxy reads and writes files directly.
-
-### Production
-
-The CMS is at [https://jamesm.world/admin/index.html](https://jamesm.world/admin/index.html). Log in with the GitHub account that has write access to the repo.
-
-OAuth is handled by the `/api/auth` and `/api/callback` Next.js routes, backed by a GitHub OAuth App. The required env vars (`GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `NEXT_PUBLIC_SITE_URL`) are set in Vercel.
-
-### Collections
-
-| Collection | Folder           | Notes                         |
-| ---------- | ---------------- | ----------------------------- |
-| Blog Posts | `posts/blog/`    | Main published posts          |
-| Brewing    | `posts/brewing/` | Half-baked ideas, not indexed |
-| Unlisted   | `unlisted/`      | Shareable but not indexed     |
-
-> **Note:** `unlisted/project-4.mdx` predates the CMS and uses non-standard frontmatter fields (`objective`, `goals`). New unlisted posts should use the standard schema (title, description, publishedAt, tags, image, body).
-
-## Dev Notes
-
-```tsx
-// Image component with blur used in .mdx files
-<PostImage
-  src="/post-images/marathon.webp"
-  alt="Graph of AI response to marathon question"
-/>
-```
-
-## Fountain data
-
-https://wiki.openstreetmap.org/wiki/Tag:amenity%3Dfountain
-
-https://wiki.openstreetmap.org/wiki/Key:drinking_water
-
-# Image sizing in markdown
-
-Aspect ratio of 4:3 or 14:9
+The site's origin comes from Vercel's `VERCEL_PROJECT_PRODUCTION_URL` at build
+time (see `astro.config.mjs`), so attaching a domain in the Vercel project is
+the only step needed — nothing in the code names it.
 
 # License
 

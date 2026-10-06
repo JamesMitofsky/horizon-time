@@ -19,9 +19,9 @@ import { z } from "zod";
 import { horizonTime } from "./horizon-time";
 
 /** The converter's own page, which a shared moment names as canonical. */
-export const CONVERTER_PATH = "/stuff/horizon-time-converter";
+export const CONVERTER_PATH = "/";
 /** The page a shared moment opens. */
-export const MOMENT_PATH = `${CONVERTER_PATH}/moment`;
+export const MOMENT_PATH = "/moment";
 /** That page's link-preview image. */
 export const MOMENT_IMAGE_PATH = `${MOMENT_PATH}.png`;
 /** That image's size: what Open Graph consumers crop to without cutting

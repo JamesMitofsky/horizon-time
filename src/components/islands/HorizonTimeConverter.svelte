@@ -8,7 +8,6 @@
     type HorizonLabel,
   } from "@/lib/horizon-time";
   import {
-    CONVERTER_PATH,
     MOMENT_PATH,
     horizonMomentSearch,
     momentTitle,
@@ -322,17 +321,12 @@
      does, so the two never disagree. Replaced rather than pushed, so dragging
      the slider isn't a hundred steps of Back. Debounced by the effect's own
      cleanup, because Safari throws once a page replaces its URL ~100 times in
-     ten seconds, which one drag can reach. The path check is for a navigation
-     already underway, whose new page this must not rename. */
+     ten seconds, which one drag can reach. */
   $effect(() => {
     if (!shownMoment) return;
     const url = `${MOMENT_PATH}?${horizonMomentSearch(shownMoment)}`;
     const title = momentTitle(shownMoment);
     const timer = setTimeout(() => {
-      const path = location.pathname.replace(/\/$/, "");
-      if (path !== CONVERTER_PATH && path !== MOMENT_PATH) return;
-      // ClientRouter keeps its own entry in `history.state`; passing it back
-      // keeps Back and Forward working.
       history.replaceState(history.state, "", url);
       document.title = title;
     }, 300);

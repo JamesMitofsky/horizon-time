@@ -1,19 +1,19 @@
+/** The site's name, and the whole `<title>` of a page that has none of its own. */
+export const siteName = "Horizon Time";
+
 /** Site-wide fallback for `<meta name="description">` and `og:description`.
  *
- * Written long (~150 characters) and self-contained on purpose. A short tagline
- * leaves Google room it will fill from the page itself — usually nav labels and
- * link text — so the description has to name who the site belongs to and what
- * is on it without leaning on the title or the surrounding page. Pages with a
- * subject of their own pass their own `description` to `Base` instead. */
-export const oneLinerDescription =
-  "I'm James Mitofsky, a software engineer interested in user experience, language, and tech for good. This site houses my many thoughts, tools, and maps.";
+ * Self-contained on purpose: a short tagline leaves a search engine room it
+ * will fill from the page itself, so the description has to say what Horizon
+ * Time is and what the site does with it without leaning on the title. */
+export const siteDescription =
+  "Convert clock time to Horizon Time — how long since or until the sun crosses the horizon where you are — and share any moment as a link.";
 
-/** Where I live, as the `/` page's Horizon Time line names it — "DC" rather
- * than the bio's "Washington, DC": the line is a quiet aside, and the bio above
- * it has already named the place in full. */
+/** The place the converter opens on before it knows the reader's own, named
+ * as its place line shows it. */
 export const homePlace = "DC";
 
-/** Where Horizon Time on `/` is computed from. */
+/** Where `homePlace` is. */
 export const homeCoordinates = {
   latitude: 38.9072,
   longitude: -77.0369,

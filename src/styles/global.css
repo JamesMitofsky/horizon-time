@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 
 /* Design tokens. Static values live here; the light/dark surface colours are
    channel triplets declared in `:root` further down and mapped in via
@@ -33,29 +32,17 @@
   --text-6xl: 4.5rem;
   --text-6xl--line-height: 1;
 
-  /* Reading column width, applied as `max-w-reading`. Owned by layout rather
-     than by the `prose` class itself, because three of the six prose call sites
-     want the page wrapper to set the column instead. Not named `prose`: v4
-     hardcodes `max-w-prose` to 65ch and never reads `--container-prose`. */
-  --container-reading: 40rem;
-
-  /* A page title's size, as a token rather than a literal in the `h1` rule,
-     because the standfirst utilities below have to do arithmetic on it: how far
-     the h1's line box overshoots its ink is 0.24 of this, and that is the
-     distance the gap under a title has to be corrected by.
-
-     Fluid rather than a breakpoint pair — see the `h1` rule for why, and for the
-     1.1 floor under which a wrapped title collides with itself. */
+  /* A page title's size. Fluid rather than a breakpoint pair — see the `h1`
+     rule for why, and for the 1.1 floor under which a wrapped title collides
+     with itself. */
   --h1-size: clamp(1.8rem, 2rem + 1.75vw, 3rem);
 }
 
-/* `inline` so the utilities emit `hsl(var(--foreground))` at the element rather
-   than resolving once on `:root` — that is what keeps the dark-scheme swap and
-   the `calc()` radii live. */
+/* `inline` so the utilities emit `hsl(var(--background))` at the element
+   rather than resolving once on `:root` — that is what keeps the dark-scheme
+   swap live. */
 @theme inline {
   --color-border: hsl(var(--border));
-  --color-input: hsl(var(--input));
-  --color-ring: hsl(var(--ring));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
 
@@ -65,94 +52,22 @@
      instead of being a second flat layer over it.
 
      Two consequences of that choice, both real:
-     — It composites. On a tinted surface (`ArticleTile`'s `bg-gray-50`, a
-       coloured callout) the text picks up a trace of that surface. That is the
-       effect; if a case ever needs a colour that ignores its ground, that case
-       wants `--foreground`.
+     — It composites. On a tinted surface (the converter's inactive card, say)
+       the text picks up a trace of that surface. That is the effect; if a case
+       ever needs a colour that ignores its ground, that case wants
+       `--foreground`.
      — The alpha is spent. `text-ink/50` does not stack with the 96 — Tailwind's
        opacity modifier replaces the channel rather than multiplying it, so the
        result is 50, not 48. Fine to use, just not additive. */
   --color-ink: hsl(var(--ink) / 0.96);
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
 }
 
-/* Optical spacing around a standfirst — the muted line under a page or post
-   title. All four numbers below are read off the two variable fonts' own
-   vertical metrics (`node_modules/@fontsource-variable/*`, units per em 1000),
-   not guessed, because the visible gaps and the CSS margins are not the same
-   distance: a line box paints leading the glyphs never fill, so equal margins
-   render as an obviously bigger gap above the standfirst than below it.
-
-     Bitter (the h1)  ascent 0.935  descent 0.265  cap 0.692
-     Mulish (the copy) ascent 1.005 descent 0.250  cap 0.705, `g` reaches 0.223
-
-   Below an h1 at `line-height: 1.15`, half-leading is (1.15 - 1.2) / 2, so the
-   line box ends 0.265 - 0.025 = 0.24em under the baseline — dead space, since
-   a title's ink stops at the baseline. Above the standfirst, its own box opens
-   (ascent - cap) higher than the ink; under it, the box closes (descent minus
-   the `g`'s 0.223) lower. Both carry the same half-leading, so it cancels when
-   the two are subtracted and the correction is line-height-independent:
-
-     0.24 * h1 font-size  +  (0.300 - 0.027) = 0.273em of the standfirst
-
-   That is the whole confound. `--h1-size` is fluid, so the correction has to be
-   computed rather than written down: it is 0.58rem of dead space on a phone and
-   0.72rem once the title reaches its 3rem ceiling. */
-@utility standfirst-over-rule {
-  /* The standfirst's gap below is a padding on the header — no line box, no
-     leading — so it renders at face value and the top margin absorbs the whole
-     correction. `max()` keeps a narrow viewport, where the dead space alone can
-     exceed the gap, from producing a negative margin. */
-  margin-top: max(
-    0px,
-    calc(var(--standfirst-gap) - 0.24 * var(--h1-size) - 0.273em)
-  );
-}
-
-@utility standfirst-over-text {
-  /* When what follows is text rather than a rule, the correction runs the other
-     way: the h1 above is already flush (`mb-0`) and cannot give any distance
-     back, so the space under the standfirst grows to meet the space above it.
-     `--standfirst-next-slack` is the following line's own dead space — the
-     distance from its box top to its cap height, (ascent - cap + half-leading)
-     of its font-size — which the call site states because only it knows what
-     comes next. */
-  margin-bottom: calc(
-    0.24 * var(--h1-size) + 0.273em - var(--standfirst-next-slack)
-  );
-}
-
-/* The site's one column. Every page's outermost box is this utility — a nav
-   page's title, standfirst and body, a post, the artwork index, the tag lists,
-   the 404, and the footer that sits inside each of them — so nothing shifts
-   sideways as you move between them, and the width is one decision rather than
-   the four it had drifted into (1400px, 6xl, 4xl, 50rem).
-
-   The nav is the one exception, and keeps a width of its own; see Header.astro
-   for the measurement that puts it there.
-
-   The gutter is part of the utility rather than a `px-5` beside it, because a
-   call site that takes the width without the padding puts text against the edge
-   of a phone — the two are one thing, so they are one class. Anything that
-   wants a narrower measure inside this — prose at `max-w-reading`, say — nests
-   within it instead of competing with it. */
+/* The site's one column, with its gutter. The gutter is part of the utility
+   rather than a `px-5` beside it, because a call site that takes the width
+   without the padding puts text against the edge of a phone — the two are one
+   thing, so they are one class. */
 @utility page-column {
   width: 100%;
   margin-inline: auto;
@@ -160,280 +75,35 @@
   padding-inline: --spacing(5);
 }
 
-/* Typography plugin owns prose structure — sizes, margins, the size modifiers.
-   We own only its colours and the inline-code pill.
-
-   These rules sit outside any layer, so they beat everything the plugin emits
-   into `@layer utilities` — including `dark:prose-invert`, which is what remaps
-   every colour var in dark mode. Hence the light-scheme media query: it makes
-   the two mutually exclusive instead of letting these overrides win in dark and
-   leave dark pages with light text. The `--tw-prose-invert-*` values need no
-   such guard, since only `prose-invert` ever reads them. */
-.prose {
-  /* Body copy defers to `--color-ink` rather than restating a hex, so a post's
-     paragraphs and the chrome around them are one colour by construction. The
-     plugin's remaining colours stay hexes: they are deliberately *not* the body
-     colour — bold steps darker, links go blue — so pinning them to the token
-     would only be a coincidence waiting to break. */
-  --tw-prose-invert-body: var(--color-ink);
-  --tw-prose-invert-bold: #ffffff;
-  /* The plugin's dark default for links is #ffffff, the same value as the
-     invert body colour — so a link inside a dark paragraph reads as plain text.
-     `--link` already carries the per-scheme value, so prose links and the bare
-     `a` at the bottom of this file are one decision rather than three. */
-  --tw-prose-invert-links: var(--link);
-}
-@media (prefers-color-scheme: light) {
-  .prose {
-    --tw-prose-body: var(--color-ink);
-    --tw-prose-bold: #111827;
-    --tw-prose-bullets: #111827;
-    --tw-prose-counters: #111827;
-    --tw-prose-links: var(--link);
-  }
-}
-
-/* Inline `code`: GitHub-style grey pill instead of the plugin's backtick
-   delimiters + bold weight. `:not(pre) >` is what keeps this off code blocks,
-   whose reset the plugin emits in the layer this rule outranks. */
-.prose
-  :not(pre)
-  > code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-  font-weight: 400;
-  background-color: rgba(175, 184, 193, 0.2);
-  padding: 0.2em 0.4em;
-  border-radius: 6px;
-}
-@media (prefers-color-scheme: dark) {
-  .prose
-    :not(pre)
-    > code:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    background-color: rgba(110, 118, 129, 0.4);
-  }
-}
-.prose code::before,
-.prose code::after {
-  content: "";
-}
-.prose blockquote p:first-of-type::before,
-.prose blockquote p:last-of-type::after {
-  content: none;
-}
-/* Matches the base `a` rule at the bottom of this file. The plugin ships
-   `underline` + weight 500 on prose links and its selector outranks the bare
-   `a`, so the pair has to be restated for prose. */
-.prose a:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-  text-decoration: none;
-  font-weight: 600;
-}
-
-/* Blur-up image loading: a blurred LQIP placeholder paints instantly and the
-   sharp image hard-swaps over it once decoded (see BlurImage.astro). */
-.blurup {
-  position: relative;
-  display: block;
-  overflow: hidden;
-}
-.blurup--fill {
-  position: absolute;
-  inset: 0;
-}
-.blurup__lqip {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: var(--blurup-position, center);
-  filter: blur(14px);
-  transform: scale(1.1);
-}
-.blurup__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  /* Prose (Tailwind Typography) sets `img { margin: 2em 0 }`. On this
-     absolutely-positioned image that margin shifts it down, exposing the
-     blurred LQIP as a band at the top — so pin it to the box. */
-  margin: 0;
-  object-fit: cover;
-  object-position: var(--blurup-position, center);
-  /* While the bitmap is still decoding (or if it fails), the browser paints the
-     alt text inside the image box, on top of the LQIP. Transparent text keeps
-     alt in the accessibility tree for screen readers while never rendering it. */
-  color: transparent;
-}
-
-/* The search dialog has no rules here on purpose: it is styled and
-   animated entirely inside islands/SearchDialog.svelte. What used to force it
-   out to this sheet was `::backdrop`, which sits outside the component's element
-   tree and cannot be driven by a Svelte transition; the dialog now paints its
-   own backdrop as an ordinary child, so nothing about it is global any more. */
-
-/* Image gallery lightbox (see islands/GalleryLightbox.svelte). Kept global
-   rather than Svelte-scoped because `::backdrop` and `@starting-style` sit
-   outside the component's own element tree. */
-.gallery-lightbox {
-  padding: 0;
-  border: 0;
-  /* The UA centres a modal dialog with `inset: 0` + `margin: auto`, but
-     Tailwind's preflight resets `margin: 0` on every element — restore both. */
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: fit-content;
-  height: fit-content;
-  max-width: min(96rem, 94vw);
-  max-height: 92vh;
-  background: transparent;
-  overflow: visible;
-  /* Discrete transitions on `display`/`overlay` keep the dialog painted while
-     it animates out, instead of vanishing the instant `open` is removed. */
-  transition:
-    opacity 180ms ease,
-    transform 180ms ease,
-    overlay 180ms allow-discrete,
-    display 180ms allow-discrete;
-  opacity: 0;
-  transform: scale(0.97) translateY(6px);
-}
-.gallery-lightbox[open] {
-  opacity: 1;
-  transform: none;
-}
-@starting-style {
-  .gallery-lightbox[open] {
-    opacity: 0;
-    transform: scale(0.97) translateY(6px);
-  }
-}
-.gallery-lightbox::backdrop {
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  opacity: 0;
-  transition:
-    opacity 180ms ease,
-    overlay 180ms allow-discrete,
-    display 180ms allow-discrete;
-}
-.gallery-lightbox[open]::backdrop {
-  opacity: 1;
-}
-@starting-style {
-  .gallery-lightbox[open]::backdrop {
-    opacity: 0;
-  }
-}
-.gallery-lightbox__nav {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  height: 2.25rem;
-  width: 2.25rem;
-  border-radius: 9999px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  backdrop-filter: blur(4px);
-  transition: background-color 150ms ease;
-}
-.gallery-lightbox__nav:hover {
-  background: rgba(0, 0, 0, 0.75);
-}
-@media (prefers-reduced-motion: reduce) {
-  .gallery-lightbox,
-  .gallery-lightbox::backdrop {
-    transition: none;
-  }
-}
-
-/* Contain MapLibre's internal z-index within the map's own stacking context, so
-   it can never paint over modals/sheets/dialogs. */
-.maplibregl-map,
-:has(> .maplibregl-map) {
-  isolation: isolate;
-}
-
-/* Popup band. MapLibre ships no z-index on `.maplibregl-popup`, so a popup and
-   the markers are ordered by DOM position alone — and the café map raises lit
-   pins to z-index 1000 (see CafePin's pinZIndex), which paints every pin over
-   an open popup. Sits above the marker bands and below the map controls'
-   z-[3000], which is what keeps a corner popup off the fullscreen button. */
-.maplibregl-popup {
-  z-index: 2000;
-}
-
-/* Map popups render on an always-white surface, so their text must stay dark
-   regardless of the user's system color scheme (never inherit --foreground). */
-.maplibregl-popup-content {
-  color: #111827;
-}
-
-/* Compact popup overrides (favorite-places map) */
-.compact-popup .maplibregl-popup-content {
-  padding: 6px 8px;
-  border-radius: 6px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  border: 1px solid #e5e7eb;
-  line-height: 1;
-}
-
-.compact-popup .maplibregl-popup-tip {
-  border-top-color: #fff;
-}
-
 @layer base {
-  /* Surface colours as channel triplets rather than whole colours, because
-     MapFrame.astro reads one directly as `hsl(var(--accent, …))`. `@theme
-     inline` at the top of this file wraps them back into `hsl()` for the
-     utilities. */
+  /* Surface colours as channel triplets rather than whole colours, so `@theme
+     inline` above can wrap them in `hsl()` and the light and dark schemes
+     differ only in the numbers. */
   :root {
     --background: 0 0% 100%;
+    /* The UI-chrome colour. Also the colour the link-preview card's text is
+       drawn in (lib/horizon-moment-image.ts), which states it as a literal
+       because satori can't read CSS. */
     --foreground: 0 0% 7%;
 
     /* Body text. Pure black channels, softened by the alpha in `@theme inline`
        rather than by lightness — see the note there for why the two are split.
-       `--foreground` stays a separate token: it is the UI-chrome colour, and it
-       is the one carrying opacity modifiers (`bg-foreground/35` and friends),
-       which is exactly what a baked-in alpha cannot survive. */
+       `--foreground` stays a separate token: it is the one carrying opacity
+       modifiers (`bg-foreground/35` and friends), which is exactly what a
+       baked-in alpha cannot survive. */
     --ink: 0 0% 0%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
 
     --primary: 240 5.9% 10%;
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-
-    --accent: 213 100% 42%;
-    --accent-foreground: 0 0% 100%;
-
     /* Link colour. A whole colour rather than a channel triplet like its
        neighbours: nothing applies an opacity modifier to it, and it is an
        exact contrast-tuned value, so round-tripping it through HSL would only
-       be a chance to drift off the measured number.
-
-       Darker than the blue-500 it replaces because links are body-sized text —
-       at that size the AA/AAA thresholds are the strict ones, and blue-500 on
-       white lands at 3.7:1, under even AA. This is 4.9:1. */
+       be a chance to drift off the measured number. 4.9:1 on white, which
+       clears AA for body-sized text. */
     --link: #296cdb;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-
     --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 10% 3.9%;
-
-    --radius: 0.5rem;
   }
 
   @media (prefers-color-scheme: dark) {
@@ -445,35 +115,14 @@
          takes the edge off, so the channels underneath are the pure extreme. */
       --ink: 0 0% 100%;
 
-      --card: 240 10% 3.9%;
-      --card-foreground: 0 0% 98%;
-
-      --popover: 240 10% 3.9%;
-      --popover-foreground: 0 0% 98%;
-
       --primary: 0 0% 98%;
       --primary-foreground: 240 5.9% 10%;
 
-      --secondary: 240 3.7% 15.9%;
-      --secondary-foreground: 0 0% 98%;
-
-      --muted: 240 3.7% 15.9%;
-      --muted-foreground: 240 5% 64.9%;
-
-      --accent: 213 100% 42%;
-      --accent-foreground: 0 0% 100%;
-
       /* The light link colour does not survive inversion — on the near-black
-         background it drops to 4.0:1, below AA. This is blue-400, 7.8:1 there,
-         which is the AAA the light side is reaching for. */
+         background it drops to 4.0:1, below AA. This is blue-400, 7.8:1 there. */
       --link: #60a5fa;
 
-      --destructive: 0 62.8% 30.6%;
-      --destructive-foreground: 0 0% 98%;
-
       --border: 240 3.7% 15.9%;
-      --input: 240 3.7% 15.9%;
-      --ring: 240 4.9% 83.9%;
     }
   }
 }
@@ -483,83 +132,11 @@
     @apply border-border;
   }
 
-  /* No root snapshot during view transitions. iOS Safari ignores author CSS on
-     the ::view-transition-* pseudo tree for same-document navigations and
-     freezes the default root cross-fade mid-flight over the overlay's
-     transparent black — the whole page renders as a uniform gray veil for the
-     length of every ClientRouter navigation, light and dark mode alike. No
-     styling of the pseudos can fix that (holding the old snapshot opaque,
-     custom keyframes and blend modes are all equally ignored there), so the
-     root opts out of being snapshotted instead: the live DOM stays painted and
-     the swap is a clean cut. Elements with their own `view-transition-name` —
-     the nav underline in Header.astro — keep their groups and still morph. */
-  :root {
-    view-transition-name: none;
-  }
-
-  /* The route animation the root opt-out above leaves room for. iOS Safari
-     ignores author CSS on the ::view-transition-* pseudo tree, so the enter
-     animation lives on a real element instead: Base.astro wraps each page's
-     content in `.page-enter`, and ClientRouter mounts a fresh wrapper on every
-     navigation, so the animation re-runs per route with no JS hooks. The first
-     load needs one, below. The header sits outside the wrapper and stays put.
-     The transform
-     briefly makes the wrapper a containing block for fixed descendants — safe
-     because every fixed element (search dialog, mobile nav) lives in the
-     header, not the page content.
-
-     One arrival for every route: a short rise from below. Rising claims no
-     direction along the nav, so it cannot contradict one — a sideways slide
-     was tried for the nav's own destinations and read as arbitrary, since it
-     came from the right whichever way along the row the visitor had moved.
-     The matching departure — the old wrapper fading out before the swap — is
-     the script in Base.astro; it has to be script because the element it
-     animates is the one about to be replaced.
-
-     Expo-out rather than `ease-out`: it covers most of the rise in the first
-     third and spends the rest settling, so the arrival reads as crisp rather
-     than floaty. Same curve as the mobile nav panel and the search dialog's
-     entry. The duration is a little longer than it would be for `ease-out`
-     because the visible motion is over early and the tail is what softens the
-     landing. */
-  @media (prefers-reduced-motion: no-preference) {
-    .page-enter {
-      animation: page-enter 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
-    }
-
-    /* First load only: hold the arrival until the page is on screen. WebKit
-       and Gecko start a CSS animation's clock when the element's style first
-       resolves, which on a fresh document is mid-parse, before the first
-       frame. By the time WebKit first painted a post the wrapper was already
-       at 0.8 opacity with the rise over, and Firefox's first frame landed near
-       0.5, so a visitor arriving from outside never saw the entrance a
-       navigation shows. Chromium starts the clock at the first frame and never
-       had the gap. A navigation has none in any engine: the wrapper is
-       inserted into a page that is already painting.
-
-       Base.astro sets the attribute just before the wrapper is parsed and
-       clears it two frames after the wrapper is complete, so the clock starts
-       once the page has painted, in every engine. While paused, the `both`
-       fill holds the first keyframe, so nothing shows early. A navigation
-       never sees the attribute: the router replaces <html>'s attributes on
-       every swap and skips inline scripts it has already run. */
-    :root[data-entrance-held] .page-enter {
-      animation-play-state: paused;
-    }
-  }
-
-  @keyframes page-enter {
-    from {
-      opacity: 0;
-      transform: translateY(0.5rem);
-    }
-  }
-
   /* The canvas colour belongs to <html>, not just body: anything that exposes
-     the canvas itself — a view-transition frame, overscroll, a paint hole —
-     shows the UA's default there, which in dark mode is not this site's
-     near-black. `color-scheme` tells the UA which defaults (canvas, form
-     controls, scrollbars) to use per scheme instead of assuming light. */
+     the canvas itself — overscroll, a paint hole — shows the UA's default
+     there, which in dark mode is not this site's near-black. `color-scheme`
+     tells the UA which defaults (canvas, form controls, scrollbars) to use per
+     scheme instead of assuming light. */
   html {
     background-color: hsl(var(--background));
     color-scheme: light dark;
@@ -569,59 +146,30 @@
     @apply bg-background font-medium text-ink;
   }
 
-  /* A page's title is sized by being an h1, not by remembering a class. Two
-     components render one — `PageHeader` for the nav pages, `ArticleDetail` for
-     a post — and they had drifted to different sizes precisely because the size
-     was theirs to state.
-
+  /* A page's title is sized by being an h1, not by remembering a class.
      Preflight strips the UA's heading sizes, so this is the only rule standing
-     between an h1 and body copy; there is nothing to override. Headings inside
-     `.prose` are unaffected: the typography plugin emits into `@layer
-     utilities`, which outranks base wholesale, so a post's `##` keeps the
-     plugin's scale. A one-off h1 can still opt out the same way — any `text-*`
+     between an h1 and body copy. A one-off h1 can still opt out — any `text-*`
      utility on the element wins over this.
 
      Fluid rather than a breakpoint pair: the title is the one line on the page
      whose size is set against the column, and the column itself is fluid until
-     it hits `page-column`'s 52rem. Reaches the 2.25rem ceiling at ~786px, a
-     little before the column stops growing. Under about 1.1, a wrapped title
-     starts colliding with itself — that is the floor if this is tightened. */
-  /* Weight rides along with size for the same reason: it is a property of being
-     a title, not of the component that happens to render one. Both call sites
-     used to state it and had drifted apart — `PageHeader` at 500, `ArticleDetail`
-     at 700 — so a nav-page title and a post title were different typefaces of the
-     same idea. 500 settles it: at this size the h1 is already the loudest thing
-     on the page by measure alone, and weight on top of it only shouts. */
+     it hits `page-column`'s 52rem. Under about 1.1 line-height, a wrapped title
+     starts colliding with itself — that is the floor if this is tightened.
+
+     Weight rides along with size: it is a property of being a title. At this
+     size the h1 is already the loudest thing on the page by measure alone, and
+     weight on top of it only shouts. */
   h1 {
     font-size: var(--h1-size);
     line-height: 1.15;
     font-weight: 500;
   }
 
-  /* The section header, on the same terms as the h1 above: an h2 is a section
-     header by being an h2, and every property that makes it one lives here.
-     Four call sites stated their own and had drifted across three weights and
-     two sizes for what is visually one thing.
-
-     Family is stated here where the h1 leaves it to its two call sites. An h2
-     appears in pages that never touch `font-bitter`, so leaving it out is how
-     404's "Recent Posts" ended up the only section header on the site set in
-     the body face.
-
-     Not fluid, unlike the h1: the h1 is sized against the column because it is
-     the one line whose measure is the page's; an h2 is sized against the body
-     copy under it, which does not move. Stated as the `2xl` token rather than
-     the rem it resolves to, because that is what the call sites said and this
-     rule is meant to be the same size, not a copy of it that can drift — the
-     scale above is custom (`--text-*: initial`), so 2xl is 1.8rem, not
-     Tailwind's 1.5.
-
-     Post bodies are unaffected, for the reason the h1 comment gives: `.prose`
-     emits into `@layer utilities` and outranks base wholesale, so an MDX `#`
-     (remapped to h2 — see mdx-components.ts) keeps the typography plugin's
-     scale. Anything that needs to opt out does it the same way — a `text-*` or
-     `font-*` utility on the element wins, which is how `ArticleListItem` keeps
-     a card title smaller than a section header. */
+  /* The section header, on the same terms as the h1 above. Stated as the `2xl`
+     token rather than the rem it resolves to — the scale above is custom
+     (`--text-*: initial`), so 2xl is 1.8rem, not Tailwind's 1.5. Anything that
+     needs to opt out does it with a `text-*` or `font-*` utility on the
+     element, which is how the converter's card captions stay small. */
   h2 {
     font-family: var(--font-bitter);
     font-size: var(--text-2xl);
@@ -629,46 +177,7 @@
     font-weight: 600;
   }
 
-  .blog-content img {
-    @apply w-full;
-  }
-
-  .content-box {
-    @apply space-y-4 rounded-sm bg-blue-50 p-6 font-mono text-sm;
-  }
-
-  .content-box ol {
-    @apply list-decimal space-y-1 pl-5;
-  }
-
-  .content-box strong {
-    @apply font-bold;
-  }
-
-  /* Prevent tables from blowing out the page width on mobile. Scoped away
-     from `not-prose` blocks, whose tables (a calendar grid, say) lay out on
-     their own terms and would collapse to their content width as blocks. */
-  .prose table:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-  .prose td:not(:where([class~="not-prose"], [class~="not-prose"] *)),
-  .prose th:not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-    padding: 6px;
-    vertical-align: top;
-  }
-
-  /* Fix ::marker spacing issue */
-  .prose ul > li::marker,
-  .prose ol > li::marker {
-    margin-inline-end: 0.5em;
-  }
-
-  /* Links carry weight rather than a rule: no underline, 600. Prose links are
-     styled separately in the typography config — the plugin's own `a` selector
-     is more specific than this base rule, so a change here alone would not
-     reach text inside `.prose`. */
+  /* Links carry weight rather than a rule: no underline, 600. */
   a {
     @apply font-semibold no-underline;
     color: var(--link);

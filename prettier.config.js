@@ -28,8 +28,8 @@ export default {
   // is a separate attribute the plugin doesn't know about by default.
   tailwindAttributes: ["class:list"],
 
-  // Never reflow prose. Markdown/MDX post bodies keep their author line breaks,
-  // which keeps content diffs readable.
+  // Never reflow prose. Markdown keeps its author line breaks, which keeps
+  // content diffs readable.
   proseWrap: "preserve",
 
   overrides: [

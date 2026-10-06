@@ -4,14 +4,3 @@
 
 # Lockfile — owned by pnpm.
 pnpm-lock.yaml
-
-# MapLibre style specs. One is minified to a single line; reformatting would
-# turn it into thousands of lines of noise for zero readability gain.
-src/lib/basemap/map-style.json
-src/components/isolated/rosm/map-style.json
-
-# Scraped/generated data acting as a pseudo-database, not hand-edited source.
-data/
-
-# Decap CMS admin shell — vendored HTML, not ours to style.
-public/admin/

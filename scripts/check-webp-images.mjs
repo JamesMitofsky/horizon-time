@@ -1,6 +1,6 @@
 // Fail the build (and the pre-commit hook) when a raster image that isn't .webp
-// is added to the repo. Vector (.svg) and the platform-mandated icons below are
-// exempt — everything else a page renders should be webp.
+// is added to the repo. Vector (.svg) and anything listed in EXEMPT below are
+// allowed — everything else a page renders should be webp.
 //
 //   node scripts/check-webp-images.mjs            # all git-tracked images
 //   node scripts/check-webp-images.mjs --staged   # only staged images (pre-commit)
@@ -21,13 +21,9 @@ const BANNED = new Set([
   ".tif",
 ]);
 
-// Exempt paths — formats mandated by a platform, not by us.
-// Matched against the repo-relative posix path.
-const EXEMPT = [
-  /^public\/icons\//, // PWA manifest icons must be png
-  /^public\/favicon\.ico$/, // legacy favicon
-  /^public\/og-image\.(jpe?g|png)$/, // some social scrapers still mishandle webp
-];
+// Exempt paths — formats mandated by a platform, not by us. Matched against the
+// repo-relative posix path. Each entry says which platform needs it.
+const EXEMPT = [];
 
 const staged = process.argv.includes("--staged");
 
@@ -59,7 +55,6 @@ if (offenders.length > 0) {
       `  npx sharp-cli -i ${offenders[0]} -o ${offenders[0].replace(/\.[^.]+$/, ".webp")} -f webp`,
       "",
       "then delete the original and update any references to it.",
-      "Post images under src/assets/post-images can be batch-converted with: pnpm images:webp",
       "",
       "If a file genuinely must keep its format, add it to EXEMPT in",
       "scripts/check-webp-images.mjs with a comment explaining why.",

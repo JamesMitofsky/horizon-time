@@ -5,17 +5,6 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "jsx": "preserve",
-    // JSX in this repo is React's and only React's — the UX Playground mounts
-    // one exhibit that shipped as React (src/components/isolated/coffee-tracker)
-    // and nothing else authors a .tsx. This said "svelte", which is what the
-    // Astro Svelte template sets and what a Svelte-only project wants; with a
-    // .tsx file in the tree it points the automatic runtime at
-    // `svelte/jsx-runtime`, an export the package does not have. The failure is
-    // not a build error but a blank island: the transform emits a `_jsxDEV`
-    // call against a module that has none, and the component throws on its
-    // first render.
-    "jsxImportSource": "react",
     "verbatimModuleSyntax": false
   },
   "include": [".astro/types.d.ts", "**/*"],

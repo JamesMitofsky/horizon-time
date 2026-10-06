@@ -1,18 +1,9 @@
 // @ts-check
 import { defineConfig } from "astro/config";
-import { unified } from "@astrojs/markdown-remark";
 import svelte from "@astrojs/svelte";
-import react from "@astrojs/react";
-import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import vercel from "@astrojs/vercel";
-import pagefind from "astro-pagefind";
-import icon from "astro-icon";
-import rehypeHighlight from "rehype-highlight";
 import tailwindcss from "@tailwindcss/vite";
-import checkLinks from "./src/integrations/check-links.mjs";
-import normalizeIcons from "./src/integrations/normalize-icons.mjs";
-import lqip from "./src/integrations/lqip.mjs";
 import devTools from "./src/integrations/dev-tools.mjs";
 import { createRequire } from "node:module";
 import { MOMENT_PATH } from "./src/lib/horizon-moment.ts";
@@ -28,9 +19,20 @@ const harfbuzzWasm = createRequire(require.resolve("satori")).resolve(
   "harfbuzzjs/hb.wasm",
 );
 
+// The site's own origin, which canonical URLs, the sitemap and the default
+// link-preview image are built on. Read from the Vercel project rather than
+// written down: Vercel hands every build the project's production domain — its
+// shortest custom domain, or the `.vercel.app` one until there is a custom
+// domain — so attaching a domain is the only step, with nothing here to keep in
+// step with it. Local builds have no project, and fall back to the dev server.
+const productionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const site = productionDomain
+  ? `https://${productionDomain}`
+  : "http://localhost:4321";
+
 // https://astro.build/config
 export default defineConfig({
-  site: "https://jamesm.world",
+  site,
   output: "static",
   server: {
     // The dev server rejects any request whose Host header it doesn't
@@ -51,90 +53,26 @@ export default defineConfig({
     allowedHosts: ["mit-mac-paddy-whack.local"],
   },
   adapter: vercel({ includeFiles: [harfbuzzWasm] }),
-  // React is here for the UX Playground only: its exhibits are snippets lifted
-  // out of other projects (src/components/isolated/README.md), and one of those
-  // projects is React. Rendering it as React means the exhibit is the code that
-  // shipped rather than a translation of it. Nothing in the site proper is
-  // React, and nothing should become React — the renderer costs nothing on the
-  // pages that don't use it, since Astro only ships an island's runtime to the
-  // pages that mount one.
-  // `icon()` reads from the installed `@iconify-json/*` packages, so icons are
-  // resolved off disk at build time rather than fetched from Iconify's API —
-  // no network in the build, and the set is version-pinned in the lockfile.
-  // `normalizeIcons()` runs first: it cleans src/assets/icons in place so the
-  // hand-drawn SVGs survive a round-trip through a vector editor, and nothing
-  // downstream reads them until it has.
   integrations: [
-    normalizeIcons(),
-    icon(),
     svelte(),
-    react(),
-    mdx(),
-    // The Horizon Time moment page only means something with a moment in its
-    // query, and with one it names the converter as canonical — so on its own
-    // it is a duplicate of that page, not a page to list.
+    // The moment page only means something with a moment in its query, and
+    // with one it names the converter as canonical — so on its own it is a
+    // duplicate of that page, not a page to list.
     sitemap({
       filter: (page) =>
         new URL(page).pathname.replace(/\/$/, "") !== MOMENT_PATH,
     }),
-    pagefind(),
-    checkLinks(),
     devTools(),
   ],
   build: {
     // Shipping the site's CSS as a <link> costs a render-blocking round trip on
-    // first paint. Inline it instead: repeat visitors are covered by the HTML
-    // cache, and in-site navigation goes through <ClientRouter /> rather than
-    // a fresh document load. Paired with `cssCodeSplit: false` below, which
-    // is what makes the inlined <style> survive those navigations.
+    // first paint. The site is one page, so there is no second page for a
+    // cached stylesheet to pay off on: inline it.
     inlineStylesheets: "always",
   },
-  prefetch: {
-    // <ClientRouter /> turns prefetching on by default but only on hover, which
-    // buys ~200ms. Prefetch on viewport entry instead: the article lists are the
-    // main navigation surface, so a link scrolled into view is a genuine signal.
-    // Astro schedules these in requestIdleCallback and skips them entirely under
-    // Save-Data or a 2g effectiveType, so it degrades on the connections that
-    // would be hurt by it.
-    prefetchAll: true,
-    defaultStrategy: "viewport",
-  },
   vite: {
-    plugins: [tailwindcss(), lqip()],
+    plugins: [tailwindcss()],
     build: {
-      // One stylesheet for the whole site rather than one per page. Vite's
-      // default splits CSS by page, so a page that uses a component nobody
-      // else does — Playground with its exhibits, Me with the Polaroid — gets
-      // a stylesheet of its own, while the three route lists happen to share
-      // one. Each page's sheet is inlined as a <style>, and ClientRouter
-      // keeps a head <style> across a navigation only when its text is
-      // identical in the next page: between two pages with different sheets
-      // it drops the old one and appends the new.
-      //
-      // That swap is what made the nav flicker into and out of Playground and
-      // Me. The dropped sheet carries Tailwind's `@layer` statement, and when
-      // a sheet with layer rules is removed rather than appended, Chromium
-      // treats the whole cascade as changed — every at-rule registry is
-      // rebuilt, the font-face cache included (StyleEngine::ApplyRuleSetChanges
-      // in blink/renderer/core/css/style_engine.cc). Bitter and Mulish are
-      // declared afresh and re-resolved, and with fontsource's
-      // `font-display: swap` the nav labels, the Explore pill and the page
-      // title can paint a frame in the fallback serif before the real faces
-      // come back. Moving the @font-face rules to their own persisted <style>
-      // was tried and does not help: the rebuild is triggered by the layer
-      // change, not by where the faces are declared.
-      //
-      // With one sheet the inlined <style> is byte-identical on every route,
-      // so the router persists it and the active stylesheet set never changes
-      // during a navigation — no cascade rebuild, no font re-resolution, and
-      // no full style recalc either. The cost is that every page carries the
-      // CSS only some pages use: the sheet is ~137 KB where a route list's
-      // was ~89 KB and Playground's ~98 KB, about 4 KB more per page once
-      // compressed. That figure holds only while the big optional stylesheets
-      // stay out of the graph — MapLibre's ~70 KB is linked at runtime from
-      // the map island (lib/maplibre-css.ts) for exactly this reason, and a
-      // plain CSS import of a library that size would put it on every page.
-      cssCodeSplit: false,
       // Without a stated floor, esbuild reads a vendor-prefixed property and its
       // standard twin as one property and keeps only whichever it sees last —
       // deleting the other from the build. Nothing catches it: the source has
@@ -149,39 +87,6 @@ export default defineConfig({
       // `backdrop-filter` in 18, so it is what keeps `-webkit-backdrop-filter`
       // in the bundle.
       cssTarget: ["chrome110", "firefox115", "safari15", "edge110"],
-    },
-  },
-  markdown: {
-    // Astro has GFM + heading-slug IDs built in. Keep syntax highlighting on
-    // rehype-highlight (matches the existing highlight.css) instead of Shiki.
-    processor: unified({ rehypePlugins: [rehypeHighlight] }),
-    syntaxHighlight: false,
-  },
-  redirects: {
-    // The two halves of one swap: the blog index moved off the root to /posts
-    // and the "Me" page took its place, so /about is where the root's content
-    // used to answer from. Both old URLs keep resolving.
-    "/about": "/",
-    "/resources": "/stuff",
-    "/resources/[slug]": "/stuff/[slug]",
-    "/lists": "/stuff",
-    "/lists/[slug]": "/stuff/[slug]",
-    "/brewing": { status: 301, destination: "/drafts" },
-    "/brewing/[slug]": { status: 301, destination: "/drafts/[slug]" },
-    "/steeping": { status: 301, destination: "/drafts" },
-    "/steeping/[slug]": { status: 301, destination: "/drafts/[slug]" },
-    "/strava": {
-      status: 302,
-      destination: "https://www.strava.com/athletes/18429685",
-    },
-    "/linkedin": {
-      status: 302,
-      destination: "https://www.linkedin.com/in/jamesmit",
-    },
-    "/betsy-strava": {
-      status: 302,
-      destination:
-        "https://drive.google.com/file/d/1rrLI0akY-j4eDS600KVL9xnWTKZbacqS",
     },
   },
 });

@@ -2,11 +2,9 @@
 import "@fontsource-variable/bitter";
 import "@fontsource-variable/mulish";
 import "@/styles/global.css";
-import "@/styles/highlight.css";
 import Analytics from "@vercel/analytics/astro";
-import { ClientRouter } from "astro:transitions";
-import Header from "@/components/Header.astro";
-import { config } from "@/config";
+import { siteDescription, siteName } from "@/constants";
+import defaultOgImage from "@/assets/images/horizon-time-converter.webp";
 
 interface Props {
   title?: string;
@@ -15,7 +13,7 @@ interface Props {
       reading. */
   exactTitle?: string;
   description?: string;
-  /** Absolute or root-relative URL of the social/OG image. */
+  /** Absolute URL of the social/OG image. */
   ogImage?: string;
   /** Pixel size of `ogImage`, where known. Lets a preview be laid out at full
       size before the image has been fetched — the first share of an image
@@ -27,29 +25,23 @@ interface Props {
   /** Absolute `og:url`, where a link preview should name this exact URL
       rather than the canonical one. Defaults to the canonical URL. */
   ogUrl?: string;
-  /** Set true on pages that should not be indexed (e.g. unlisted posts). */
+  /** Set true on pages that should not be indexed (e.g. the 404). */
   noindex?: boolean;
-  /** Set true to enable Pagefind body indexing on this page. */
-  pagefindBody?: boolean;
 }
 
 const {
   title,
-  description = config.site.metadata.description,
-  ogImage = `${config.baseUrl}/og-image.jpeg`,
+  description = siteDescription,
+  ogImage = new URL(defaultOgImage.src, Astro.site).href,
   ogImageSize,
   noindex = false,
-  pagefindBody = false,
 } = Astro.props;
 
 const fullTitle =
-  Astro.props.exactTitle ??
-  (title
-    ? `${title} - ${config.site.metadata.title.default}`
-    : config.site.metadata.title.default);
+  Astro.props.exactTitle ?? (title ? `${title} - ${siteName}` : siteName);
 
 const canonical =
-  Astro.props.canonical ?? new URL(Astro.url.pathname, config.baseUrl).href;
+  Astro.props.canonical ?? new URL(Astro.url.pathname, Astro.site).href;
 const ogUrl = Astro.props.ogUrl ?? canonical;
 ---
 
@@ -58,8 +50,7 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonical} />
 
     <title>{fullTitle}</title>
@@ -85,114 +76,11 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="sitemap" href="/sitemap-index.xml" />
-
-    <ClientRouter />
   </head>
   <body class="bg-background font-mulish antialiased">
-    {
-      /* The viewport floor lives here and nowhere else. `main` is a flex column
-        holding the header and the page, so the page fills the height the header
-        leaves rather than starting a second screenful below it — a page that
-        also asked for `min-h-screen` would make every route `header + 100vh`
-        tall and scroll by the header's height with nothing under the fold. Page
-        wrappers take `flex-1 flex flex-col` instead.
-
-        Height only — no width. Every page takes `page-column` itself and the
-        header carries its own wider bound, so there is nothing left for a cap
-        here to do but stop a page that wants to paint edge to edge. */
-    }
     <main class="flex min-h-screen w-full flex-col">
-      <Header />
-      {
-        /* Every page gets the wrapper: it carries `.page-enter`, the arrival
-          animation defined in global.css, and it is what the script below
-          fades out on the way to the next page. Only indexed pages get the
-          Pagefind attribute — empty string renders the bare attribute,
-          undefined omits it. */
-      }
-      {
-        /* Holds the arrival on a fresh document until the page has painted;
-          see `data-entrance-held` in global.css for why Safari and Firefox need it. Both
-          scripts are inline so they run in parse order around the wrapper —
-          a bundled module script is deferred past both points — and outside
-          the wrapper so Pagefind never indexes them. */
-      }
-      <script is:inline>
-        document.documentElement.dataset.entranceHeld = "";
-      </script>
-      <div
-        data-pagefind-body={pagefindBody ? "" : undefined}
-        class="page-enter flex flex-1 flex-col"
-      >
-        <slot />
-      </div>
-      <script is:inline>
-        // Two frames: the first callback runs before that frame paints, the
-        // second after it, so the released clock starts on a painted page. In
-        // a background tab rAF waits for the tab to be shown, so the entrance
-        // plays when the visitor actually looks.
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            delete document.documentElement.dataset.entranceHeld;
-          }),
-        );
-      </script>
+      <slot />
     </main>
     <Analytics />
-
-    <script>
-      // The departure half of the page transition; the arrival half is the
-      // `.page-enter` animation in global.css. They are split like this because
-      // the root opts out of view-transition snapshots (see global.css for the
-      // iOS reason), which makes ClientRouter's swap a hard cut: the old page
-      // vanished on one frame and the next page mounted, invisible, on the
-      // following one, and the blank column between read as a broken exit.
-      // Fading the old wrapper out before the swap, on a real element rather
-      // than the ::view-transition pseudos, closes that gap on every engine —
-      // the exit ends at opacity 0 and the arrival starts there, so the cut
-      // (and the scroll-to-top the router does at the same moment) lands while
-      // nothing is painted in the column.
-      //
-      // `event.loader` is ClientRouter's fetch of the next document. Wrapping
-      // it makes the fade part of preparation, which the router awaits before
-      // it swaps; fetch and fade run concurrently, so on a prefetched route the
-      // fade is the whole wait, and on a slow one the fetch is. The hook only
-      // fires for real page changes — same-page hash links never enter
-      // preparation — and popstate goes through it too, so back/forward fades
-      // the same way a click does.
-      //
-      // Registered on `document`, which ClientRouter keeps across navigations,
-      // so one registration serves the whole session; the swapped wrapper is
-      // found fresh each time.
-      document.addEventListener("astro:before-preparation", (event) => {
-        const wrapper = document.querySelector<HTMLElement>(".page-enter");
-        if (!wrapper) return;
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-        const fetchNext = event.loader;
-        event.loader = async () => {
-          // Shorter than the 350ms arrival so the pair reads as one motion
-          // with a quick departure rather than two equal halves. Cubic-out,
-          // not ease-in: the fade drops immediately and tails off, so the
-          // click is acknowledged on the first frame. An ease-in over 120ms
-          // barely dims the page for its first half and then snaps to gone,
-          // which reads as lag. Same curve as the search dialog's exit.
-          // `forwards` holds the final frame through the swap; the element is
-          // discarded with the old body, so nothing has to reset it.
-          const exit = wrapper.animate([{ opacity: 1 }, { opacity: 0 }], {
-            duration: 120,
-            easing: "cubic-bezier(0.33, 1, 0.68, 1)",
-            fill: "forwards",
-          });
-          // `finished` rejects if the animation is cancelled — say, by a
-          // second click aborting this navigation. The router handles the
-          // abort itself, so a rejection here is only noise.
-          await Promise.all([
-            exit.finished.catch(() => undefined),
-            fetchNext(),
-          ]);
-        };
-      });
-    </script>
   </body>
 </html>
