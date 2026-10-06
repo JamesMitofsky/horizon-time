@@ -107,10 +107,16 @@ const shown = moment && {
               "—"
             )}
           </p>
-          <p class="text-sm text-muted">
-            {shown.time
-              ? `Read at ${shown.place}`
-              : `The sun doesn't cross the horizon at ${shown.place} then.`}
+          {/* The place as small and faint as a time zone beside its time
+              (see PlaceLine.svelte), so where there is no reading, why not
+              is said on a line of its own at caption size. */}
+          {!shown.time && (
+            <p class="text-sm text-muted">
+              The sun doesn't cross the horizon there then.
+            </p>
+          )}
+          <p class="text-xs text-faint">
+            {shown.time ? `Read at ${shown.place}` : shown.place}
           </p>
         </div>
 
