@@ -18,8 +18,9 @@ import { z } from "zod";
 import { horizonTime } from "./horizon-time";
 import { zonedDaysBetween, zonedFields, zonedNextMidnight } from "./zoned-time";
 
-/** A shared moment's link-preview image size: what Open Graph consumers crop to without cutting
-    anything off. */
+/** A link-preview card's size — a shared moment's, and the current reading's
+    that previews every other page: what Open Graph consumers crop to without
+    cutting anything off. */
 export const MOMENT_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 
 /** A located position is held at two decimal places, about a kilometre, since

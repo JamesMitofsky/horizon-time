@@ -10,12 +10,8 @@
  * clock beside a reading is the one on the wall where the sky is — not
  * wherever the reader's device happens to be set to.
  */
-import tzLookup from "@photostructure/tz-lookup";
-import {
-  formatCoordinates,
-  isTimeZone,
-  roundForSharing,
-} from "@/lib/horizon-moment";
+import { formatCoordinates, roundForSharing } from "@/lib/horizon-moment";
+import { timeZoneAt } from "@/lib/time-zone-at";
 
 export type LocationSource = "unknown" | "approximate" | "device" | "shared";
 
@@ -26,18 +22,6 @@ export interface Place {
 
 /** The zone the browser itself is set to. */
 const BROWSER_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** The zone in force at a place, looked up from its coordinates on the device
-    itself, so the place never leaves it. Falls back to the browser's zone for
-    a name this runtime's `Intl` doesn't know, which an older one may not. */
-function timeZoneAt(latitude: number, longitude: number) {
-  try {
-    const zone = tzLookup(latitude, longitude);
-    return isTimeZone(zone) ? zone : BROWSER_TIME_ZONE;
-  } catch {
-    return BROWSER_TIME_ZONE;
-  }
-}
 
 interface Options {
   /** The place a shared moment was read at, and the zone it was sent in, to
@@ -97,7 +81,7 @@ export class ViewerLocation {
       longitude: roundForSharing(longitude),
     };
     this.source = source;
-    this.timeZone = timeZoneAt(latitude, longitude);
+    this.timeZone = timeZoneAt(latitude, longitude) ?? BROWSER_TIME_ZONE;
     this.#onchange();
   }
 
