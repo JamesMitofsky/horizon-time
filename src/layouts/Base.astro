@@ -4,8 +4,9 @@ import "@fontsource-variable/mulish";
 import "@/styles/global.css";
 import Analytics from "@vercel/analytics/astro";
 import { siteDescription, siteName } from "@/constants";
+import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
+import { NOW_IMAGE_PATH } from "@/lib/routes";
 import type { SkyScheme } from "@/lib/sky";
-import defaultOgImage from "@/assets/images/horizon-time-converter.webp";
 
 interface Props {
   title?: string;
@@ -14,7 +15,8 @@ interface Props {
       reading. */
   exactTitle?: string;
   description?: string;
-  /** Absolute URL of the social/OG image. */
+  /** Absolute URL of the social/OG image. Defaults to Horizon Time now
+      (`NOW_IMAGE_PATH`). */
   ogImage?: string;
   /** Pixel size of `ogImage`, where known. Lets a preview be laid out at full
       size before the image has been fetched — the first share of an image
@@ -37,11 +39,16 @@ interface Props {
 const {
   title,
   description = siteDescription,
-  ogImage = new URL(defaultOgImage.src, Astro.site).href,
-  ogImageSize,
   noindex = false,
   scheme,
 } = Astro.props;
+
+/* A page with no image of its own previews as Horizon Time now. A page's own
+   image never inherits the default's size, which would misstate its own. */
+const ogImage = Astro.props.ogImage ?? new URL(NOW_IMAGE_PATH, Astro.site).href;
+const ogImageSize = Astro.props.ogImage
+  ? Astro.props.ogImageSize
+  : MOMENT_IMAGE_SIZE;
 
 const fullTitle =
   Astro.props.exactTitle ?? (title ? `${title} - ${siteName}` : siteName);

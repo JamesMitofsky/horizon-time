@@ -20,6 +20,7 @@ chat apps.
 | Route                       | What it is                                                             |
 | --------------------------- | ---------------------------------------------------------------------- |
 | `/`                         | Horizon Time now, where you are. Static.                               |
+| `/now.png`                  | Every other page's link-preview image: Horizon Time now, by IP.        |
 | `/plan`                     | The converter, for planning a moment to share. Static.                 |
 | `/shared?at=&lat=&lon=&tz=` | One shared moment. Rendered on demand.                                 |
 | `/shared.png?…`             | That moment's link-preview image. Rendered on demand.                  |

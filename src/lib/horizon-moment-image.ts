@@ -1,8 +1,9 @@
 /**
- * The link-preview image for a shared Horizon Time moment: the Horizon reading
- * large, the sender's wall-clock time under it, and the day it falls on in
- * the bottom-right corner — nothing else, so a chat preview reads as the time
- * at a glance.
+ * The link-preview images, each a card with the Horizon reading large and its
+ * wall-clock time under it — nothing else, so a chat preview reads as the time
+ * at a glance. A shared moment's card adds the day it falls on in the
+ * bottom-right corner; the current reading's, which previews every page with
+ * no moment of its own, has no day to name, since it is always today.
  *
  * Behind them is the moment's own sky (lib/sky.ts) — its glow from the sun
  * at that moment and place, its clouds where the page's sky has them when it
@@ -14,6 +15,7 @@
  */
 import satori from "satori";
 import sharp from "sharp";
+import { siteName } from "@/constants";
 import {
   MOMENT_IMAGE_SIZE,
   momentDay,
@@ -32,8 +34,9 @@ import {
 /* Static WOFF cuts of the site's faces, because satori reads neither WOFF2 nor
    variable fonts. Inlined into the server bundle by Vite's `?inline` rather
    than read off disk at request time, which would depend on the function's
-   file tracing having picked them up. Latin only: every glyph the card can
-   show is a digit, a Horizon label, AM/PM, or a day or month name. */
+   file tracing having picked them up. Latin only: every glyph a card can
+   show is a digit, a Horizon label, AM/PM, a day or month name, or the
+   site's name. */
 import bitterSemibold from "@fontsource/bitter/files/bitter-latin-600-normal.woff?inline";
 import mulishBold from "@fontsource/mulish/files/mulish-latin-700-normal.woff?inline";
 
@@ -124,15 +127,38 @@ const loadSkyImages = () =>
 const cloudWidth = (percent: number) =>
   Math.round((percent / 100) * MOMENT_IMAGE_SIZE.width);
 
-/** The card for `moment`, its day named as it stands on `now`'s date. */
-export async function renderMomentImage(moment: HorizonMoment, now: Date) {
+/** A card as a PNG. Satori lays it out as an SVG, and sharp rasterises it. */
+async function toPng(card: CardNode) {
+  const svg = await satori(card as unknown as Parameters<typeof satori>[0], {
+    ...MOMENT_IMAGE_SIZE,
+    fonts,
+  });
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+/** The card for a shared `moment`, its day named as it stands on `now`'s
+    date. */
+export const renderMomentImage = (moment: HorizonMoment, now: Date) =>
+  renderReadingCard(moment, momentDay(moment, now));
+
+/** The card for Horizon Time at `now` where `place` is, read in its zone, or
+    with no place, the site's name alone over a plain ground: as on the now
+    page, no stand-in place is read, since a reading under someone else's sky
+    would pass for the viewer's own. */
+export const renderNowImage = (
+  now: Date,
+  place: Omit<HorizonMoment, "at"> | null,
+) =>
+  place ? renderReadingCard({ ...place, at: now }, null) : renderNameCard();
+
+/** A moment's readings over its sky, and its day in the corner if `day` is
+    given. */
+async function renderReadingCard(moment: HorizonMoment, day: string | null) {
   const { horizon, localTime } = momentReadings(moment);
-  const day = momentDay(moment, now);
   /* Its text's scheme read from the sky behind the reading, which sits left
      of the card's middle, rather than from the page's middle. */
   const sky = skyAt(moment.at, moment, CARD_TEXT_FOCUS);
   const text = TEXT[sky.scheme];
-  const dayText = TEXT[skyAt(moment.at, moment, CARD_DAY_FOCUS).scheme];
   const images = await loadSkyImages();
 
   /* Drawn first, so the readings paint over them; absolutely placed, so the
@@ -151,6 +177,30 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
       },
     },
   }));
+
+  /* Pinned to the corner rather than set in the column, so the readings
+     stay centred as a pair, and the longest day (`Sep. 29, 2027`) can't
+     crowd the wall-clock time. */
+  const corner: CardNode[] =
+    day === null
+      ? []
+      : [
+          div(
+            {
+              position: "absolute",
+              right: CARD_INSET,
+              bottom: 64,
+              fontFamily: "Mulish",
+              fontWeight: 700,
+              fontSize: 60,
+              lineHeight: 1,
+              whiteSpace: "nowrap",
+              color:
+                TEXT[skyAt(moment.at, moment, CARD_DAY_FOCUS).scheme].secondary,
+            },
+            day,
+          ),
+        ];
 
   const card = div(
     {
@@ -190,29 +240,39 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
         },
         localTime,
       ),
-      /* Pinned to the corner rather than set in the column, so the readings
-         stay centred as a pair, and the longest day (`Sep. 29, 2027`) can't
-         crowd the wall-clock time. */
-      div(
-        {
-          position: "absolute",
-          right: CARD_INSET,
-          bottom: 64,
-          fontFamily: "Mulish",
-          fontWeight: 700,
-          fontSize: 60,
-          lineHeight: 1,
-          whiteSpace: "nowrap",
-          color: dayText.secondary,
-        },
-        day,
-      ),
+      ...corner,
     ],
   );
 
-  const svg = await satori(card as unknown as Parameters<typeof satori>[0], {
-    ...MOMENT_IMAGE_SIZE,
-    fonts,
-  });
-  return sharp(Buffer.from(svg)).png().toBuffer();
+  return toPng(card);
+}
+
+/** The site's name over the page's own plain ground, with no sky: what the
+    page itself shows until it has a place. */
+async function renderNameCard() {
+  const { paper } = await loadSkyImages();
+  return toPng(
+    div(
+      {
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        paddingLeft: CARD_INSET,
+        paddingRight: CARD_INSET,
+        backgroundColor: "#ffffff",
+        backgroundImage: `url(${paper})`,
+        backgroundRepeat: "repeat",
+        fontFamily: "Bitter",
+        fontWeight: 600,
+        /* Smaller than a reading, so the name holds one line. */
+        fontSize: 144,
+        lineHeight: 1,
+        letterSpacing: "-0.02em",
+        whiteSpace: "nowrap",
+        color: TEXT.light.foreground,
+      },
+      siteName,
+    ),
+  );
 }
