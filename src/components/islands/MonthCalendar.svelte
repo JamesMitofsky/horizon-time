@@ -1,6 +1,11 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import {
+    addLocalDays,
+    parseLocalDate,
+    toLocalDateValue,
+  } from "@/lib/local-date";
 
   /* An always-open month grid for picking one date, in place of a native
      `<input type="date">`, whose calendar only exists while its popup is open.
@@ -19,18 +24,6 @@
 
   const id = $props.id();
 
-  const pad = (n: number, width = 2) => String(n).padStart(width, "0");
-  const toValue = (d: Date) =>
-    `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const parse = (v: string): Date | null => {
-    const match = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(v);
-    return match ? new Date(+match[1], +match[2] - 1, +match[3]) : null;
-  };
-  // Day arithmetic goes through the Date constructor's field overflow rather
-  // than adding milliseconds, so a 23- or 25-hour day can't skip or repeat a
-  // date.
-  const addDays = (d: Date, n: number) =>
-    new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   /** The same day of the month `n` months away, clamped to that month's end. */
   const addMonths = (d: Date, n: number) => {
     const length = new Date(d.getFullYear(), d.getMonth() + n + 1, 0).getDate();
@@ -76,7 +69,7 @@
     };
   });
 
-  const selected = $derived(parse(value));
+  const selected = $derived(parseLocalDate(value));
 
   /* The month on screen. It snaps back to the selection's month whenever the
      selection changes, but the month buttons can page away from it without
@@ -86,9 +79,9 @@
   /* Always six weeks, so paging between months never changes the grid's
      height and shoves the rest of the page up and down. */
   const weeks = $derived.by(() => {
-    const first = addDays(view, -column(view));
+    const first = addLocalDays(view, -column(view));
     return Array.from({ length: 6 }, (_, w) =>
-      Array.from({ length: 7 }, (_, i) => addDays(first, w * 7 + i)),
+      Array.from({ length: 7 }, (_, i) => addLocalDays(first, w * 7 + i)),
     );
   });
 
@@ -96,39 +89,37 @@
       the first of the month being shown. */
   const tabStop = $derived(
     selected && monthOf(selected).getTime() === view.getTime()
-      ? toValue(selected)
-      : toValue(view),
+      ? toLocalDateValue(selected)
+      : toLocalDateValue(view),
   );
 
   /* Re-read whenever the grid is rebuilt rather than once at load, so a page
      left open past midnight picks up the new "today" on its next change. */
   const today = $derived.by(() => {
     void weeks;
-    return toValue(new Date());
+    return toLocalDateValue(new Date());
   });
-
-  let grid: HTMLTableElement;
 
   async function onkeydown(e: KeyboardEvent, day: Date) {
     let target: Date;
     switch (e.key) {
       case "ArrowLeft":
-        target = addDays(day, -1);
+        target = addLocalDays(day, -1);
         break;
       case "ArrowRight":
-        target = addDays(day, 1);
+        target = addLocalDays(day, 1);
         break;
       case "ArrowUp":
-        target = addDays(day, -7);
+        target = addLocalDays(day, -7);
         break;
       case "ArrowDown":
-        target = addDays(day, 7);
+        target = addLocalDays(day, 7);
         break;
       case "Home":
-        target = addDays(day, -column(day));
+        target = addLocalDays(day, -column(day));
         break;
       case "End":
-        target = addDays(day, 6 - column(day));
+        target = addLocalDays(day, 6 - column(day));
         break;
       case "PageUp":
         target = addMonths(day, e.shiftKey ? -12 : -1);
@@ -140,13 +131,15 @@
         return;
     }
     e.preventDefault();
-    const next = toValue(target);
+    // The grid may be about to re-render onto another month, so focus is
+    // moved by date rather than by keeping hold of the day's button. The
+    // table itself stays put.
+    const grid = (e.currentTarget as HTMLElement).closest("table");
+    const next = toLocalDateValue(target);
     onselect(next);
-    // The grid may have just re-rendered onto another month, so focus is
-    // moved by date rather than by keeping hold of an element.
     await tick();
     grid
-      .querySelector<HTMLButtonElement>(`button[data-date="${next}"]`)
+      ?.querySelector<HTMLButtonElement>(`button[data-date="${next}"]`)
       ?.focus();
   }
 
@@ -182,14 +175,13 @@
   </div>
 
   <table
-    bind:this={grid}
     role="grid"
     aria-labelledby="{id}-month"
     class="w-full table-fixed border-collapse"
   >
     <thead>
       <tr>
-        {#each weekdays as weekday}
+        {#each weekdays as weekday (weekday.long)}
           <th
             scope="col"
             abbr={weekday.long}
@@ -200,10 +192,10 @@
       </tr>
     </thead>
     <tbody>
-      {#each weeks as week}
+      {#each weeks as week (week[0].getTime())}
         <tr>
           {#each week as day (day.getTime())}
-            {@const dayValue = toValue(day)}
+            {@const dayValue = toLocalDateValue(day)}
             {@const isSelected = dayValue === value}
             {@const inMonth = day.getMonth() === view.getMonth()}
             <td class="p-0.5" aria-selected={isSelected}>

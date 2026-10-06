@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { Check, Share } from "@lucide/svelte";
 
   let {
@@ -49,7 +50,7 @@
     }
   }
 
-  $effect(() => () => clearTimeout(reset));
+  onDestroy(() => clearTimeout(reset));
 </script>
 
 <button type="button" class="button-outline" onclick={share} disabled={!url}>

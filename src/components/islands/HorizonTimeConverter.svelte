@@ -10,6 +10,11 @@
     horizonMomentSearch,
     parseHorizonMoment,
   } from "@/lib/horizon-moment";
+  import {
+    addLocalDays,
+    parseLocalDate,
+    toLocalDateValue,
+  } from "@/lib/local-date";
   import { PLAN_PATH, SHARED_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
@@ -20,8 +25,6 @@
   const MINUTE_MS = 60 * 1000;
 
   const pad = (n: number) => String(n).padStart(2, "0");
-  const toDateValue = (d: Date) =>
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const toTimeValue = (d: Date) =>
     `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const floorToMinute = (d: Date) =>
@@ -69,13 +72,8 @@
   /** Local midnight at the start of the shared date, and at the start of the
       next one — 23 or 25 hours apart across a DST change, not always 24. */
   const bounds = $derived.by((): { start: Date; end: Date } | null => {
-    const match = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(date);
-    if (!match) return null;
-    const [year, month, day] = [+match[1], +match[2] - 1, +match[3]];
-    return {
-      start: new Date(year, month, day),
-      end: new Date(year, month, day + 1),
-    };
+    const start = parseLocalDate(date);
+    return start ? { start, end: addLocalDays(start, 1) } : null;
   });
 
   /** A wall-clock time on the shared date, as the browser resolves it. */
@@ -168,7 +166,7 @@
 
   function setNow(minute = floorToMinute(new Date())) {
     clock = minute;
-    date = toDateValue(minute);
+    date = toLocalDateValue(minute);
     instant = minute;
     syncFromLocal();
   }
@@ -185,7 +183,7 @@
   );
 
   if (opened) {
-    date = toDateValue(opened.at);
+    date = toLocalDateValue(opened.at);
     instant = opened.at;
     syncFromLocal();
   } else {
@@ -291,6 +289,7 @@
       ? [0, 6, 12, 18].map((h) => {
           const at = atWallClock(h, 0)!;
           return {
+            hour: h,
             at: along(at),
             text: at.toLocaleTimeString(undefined, { hour: "numeric" }),
           };
@@ -347,7 +346,7 @@
           : 'bg-gray-200 dark:bg-gray-800'}"
         aria-hidden="true"
       >
-        {#each daylight ?? [] as span}
+        {#each daylight ?? [] as span (span.from.getTime())}
           <div
             class="absolute inset-y-0 bg-amber-200 dark:bg-amber-400/60"
             style:left="{along(span.from)}%"
@@ -378,7 +377,7 @@
       class="relative h-4 text-xs text-gray-400 dark:text-gray-500"
       aria-hidden="true"
     >
-      {#each ticks as tick, i}
+      {#each ticks as tick, i (tick.hour)}
         <span
           class="absolute {i === 0 ? '' : '-translate-x-1/2'}"
           style:left="{tick.at}%">{tick.text}</span
@@ -470,7 +469,7 @@
               syncFromHorizon();
             }}
           >
-            {#each LABELS as option}
+            {#each LABELS as option (option)}
               <option value={option}>{option}</option>
             {/each}
           </select>
