@@ -27,10 +27,21 @@
   };
 
   const sky = $derived(at && place ? skyAt(at, place) : null);
+  const scheme = $derived(sky?.scheme ?? null);
 
-  /* Both schemes' tints go to CSS, which picks one by the reader's colour
-     scheme, so the sky follows a scheme change without script and renders
-     right on the server. With no sky yet, the ground stays the page's own. */
+  /* The sky sets the page's scheme, so the text is always the kind its sky
+     was made to carry (see global.css). Read by itself, so a sky that only
+     changes colour leaves the attribute alone. A page that knows its sky on
+     the server (Base.astro's `scheme`) already has the same value here. With
+     no sky, the attribute goes, and the page falls back to the device's. */
+  $effect(() => {
+    if (!scheme) return;
+    const root = document.documentElement;
+    root.dataset.scheme = scheme;
+    return () => delete root.dataset.scheme;
+  });
+
+  /* With no sky yet, the ground stays the page's own. */
   const GROUND = "hsl(var(--background))";
 
   /* Clouds already decoded when the sky mounts (cached) appear at once; the
@@ -51,16 +62,23 @@
 </script>
 
 <div
-  class="sky pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+  class="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
   aria-hidden="true"
-  style:--sky-light={sky?.light.color ?? GROUND}
-  style:--sky-dark={sky?.dark.color ?? GROUND}
-  style:--clouds-light={sky?.light.clouds ?? 0}
-  style:--clouds-dark={sky?.dark.clouds ?? 0}
-  style:--paper-noise="url({paperNoise.src})"
+  style:--clouds={sky?.clouds ?? 0}
   style:--drift-from="{DRIFT_FROM}vw"
   style:--drift-to="{DRIFT_TO}vw"
 >
+  <!-- Redrawn rather than faded when the scheme turns: the text flips with
+       it at once, and a pale sky still fading out under the dark scheme's
+       light text would not read. A fresh element has nothing to transition
+       from, so it lands on the new sky outright. -->
+  {#key scheme}
+    <div
+      class="ground"
+      style:background-color={sky?.color ?? GROUND}
+      style:background-image="url({paperNoise.src})"
+    ></div>
+  {/key}
   {#each CLOUDS as cloud, i (i)}
     <img
       {@attach checkLoad(i)}
@@ -81,22 +99,13 @@
 </div>
 
 <style>
-  .sky {
-    --sky: var(--sky-light);
-    --clouds: var(--clouds-light);
-    background-color: var(--sky);
-    background-image: var(--paper-noise);
+  .ground {
+    position: absolute;
+    inset: 0;
     background-repeat: repeat;
-    /* Long enough that dragging the planner's slider across a sunset reads as
-       the light changing, short enough to keep up with it. */
+    /* Long enough that dragging the planner's slider through a twilight
+       reads as the light changing, short enough to keep up with it. */
     transition: background-color 700ms ease-out;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    .sky {
-      --sky: var(--sky-dark);
-      --clouds: var(--clouds-dark);
-    }
   }
 
   .cloud {
@@ -132,7 +141,7 @@
      it at — removing the animation would leave every one parked off-screen
      at the start of its drift. */
   @media (prefers-reduced-motion: reduce) {
-    .sky,
+    .ground,
     .cloud {
       transition: none;
     }

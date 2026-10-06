@@ -4,6 +4,7 @@ import "@fontsource-variable/mulish";
 import "@/styles/global.css";
 import Analytics from "@vercel/analytics/astro";
 import { siteDescription, siteName } from "@/constants";
+import type { SkyScheme } from "@/lib/sky";
 import defaultOgImage from "@/assets/images/horizon-time-converter.webp";
 
 interface Props {
@@ -27,6 +28,10 @@ interface Props {
   ogUrl?: string;
   /** Set true on pages that should not be indexed (e.g. the 404). */
   noindex?: boolean;
+  /** The scheme of the sky the page is drawn under, where that is known on
+      the server, so the page is in it before any script runs. Otherwise the
+      page's sky sets it once there is one (Sky.svelte). */
+  scheme?: SkyScheme;
 }
 
 const {
@@ -35,6 +40,7 @@ const {
   ogImage = new URL(defaultOgImage.src, Astro.site).href,
   ogImageSize,
   noindex = false,
+  scheme,
 } = Astro.props;
 
 const fullTitle =
@@ -46,7 +52,7 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-scheme={scheme}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
