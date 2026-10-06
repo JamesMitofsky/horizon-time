@@ -22,6 +22,7 @@ import {
   SHARED_IMAGE_PATH,
   SHARED_PATH,
 } from "@/lib/routes";
+import { skyAt } from "@/lib/sky";
 
 // On-demand (serverless) — one shared moment, as the planner's share button
 // links to it. Rendered per request for its head: a chat app builds its
@@ -68,6 +69,7 @@ const shown = moment && {
   calendarFile: `${SHARED_CALENDAR_PATH}${search}`,
   googleCalendar: momentGoogleCalendarUrl(moment, pageUrl),
   planner: `${PLAN_PATH}${search}`,
+  scheme: skyAt(moment.at, moment).scheme,
 };
 ---
 
@@ -80,6 +82,7 @@ const shown = moment && {
       ogImageSize={MOMENT_IMAGE_SIZE}
       canonical={pageUrl}
       noindex
+      scheme={shown.scheme}
     >
       {/* The moment's own sky, the one its preview image is painted with.
           Rendered here, so it is there before any script; hydrated only so a

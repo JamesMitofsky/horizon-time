@@ -6,17 +6,21 @@
  *
  * The colour follows the sun's elevation rather than the clock: blue by day,
  * warm either side of a crossing, lavender through twilight, deep at night.
- * Each scheme has its own palette, held to what that scheme's text can stand
- * on: the light one stays pale enough for its grey captions, the dark one dark
- * enough for its light ones. Within those bounds, night is as deep as it gets.
+ * Nothing about the reader enters into it — not their clock, and not their
+ * device's colour scheme. The sky sets the page's scheme instead: light while
+ * the sun is up, dark once it has set, so a pale day sky always carries the
+ * light scheme's grey captions and a deep night sky the dark scheme's light
+ * ones. Within those bounds, night is as deep as it gets.
  */
 import { getPosition } from "suncalc";
-import type { HorizonCoordinates } from "@/lib/horizon-time";
+import { isDaytime, type HorizonCoordinates } from "@/lib/horizon-time";
 
 export type SkyScheme = "light" | "dark";
 
-/** How one scheme paints the sky at one moment. */
-export interface SkyTint {
+/** The sky at one moment, and the scheme the page reads in under it. */
+export interface Sky {
+  /** Light while the sun is up, dark once it has set. */
+  scheme: SkyScheme;
   /** The sky's colour, as `#rrggbb`: satori reads no newer colour syntax. */
   color: string;
   /** How much of each cloud's own opacity shows, 0–1. Clouds fade into the
@@ -24,56 +28,44 @@ export interface SkyTint {
   clouds: number;
 }
 
-export type Sky = Record<SkyScheme, SkyTint>;
-
 /** A colour as OKLCH: lightness 0–1, chroma, hue in degrees. */
 type Oklch = readonly [l: number, c: number, h: number];
 
 interface Keyframe {
   /** The sun's elevation, in degrees above the horizon. */
   elevation: number;
-  light: { color: Oklch; clouds: number };
-  dark: { color: Oklch; clouds: number };
+  color: Oklch;
+  clouds: number;
 }
 
-/* Ordered by elevation. Between two keyframes the colour is blended in OKLab
-   rather than swung round the hue wheel, so the warm morning sky fades to a
-   pale haze on its way to blue instead of turning green; below the first
+/* Each ordered by elevation. Between two keyframes the colour is blended in
+   OKLab rather than swung round the hue wheel, so the warm morning sky fades
+   to a pale haze on its way to blue instead of turning green; below the first
    keyframe and above the last it holds. The breakpoints sit where the sky's
    look changes: -18° is astronomical night, -9° the middle of nautical
    twilight, -2° just under the horizon, 4° the end of the golden hour, and by
    12° it is plain day.
 
+   The crossing itself falls between -2° and 4°, so each palette keeps the
+   keyframe just past it on the far side: the day sky is never shown at -2°,
+   nor the night sky at 4°, but the blend up to the crossing runs towards
+   them, and both sides of a sunset meet in the same warm hue.
+
    Lightness is the bound, not the taste. Captions on the page are gray-500,
-   4.8:1 on white: the light palette keeps them at 3.6:1 or better, and the
-   dark palette keeps them at 3.3:1 or better, against 4.1:1 on its old
-   near-black. Any deeper and the captions stop reading. */
-const KEYFRAMES: readonly Keyframe[] = [
-  {
-    elevation: -18,
-    light: { color: [0.9, 0.03, 265], clouds: 0.55 },
-    dark: { color: [0.17, 0.03, 265], clouds: 0.12 },
-  },
-  {
-    elevation: -9,
-    light: { color: [0.905, 0.035, 305], clouds: 0.7 },
-    dark: { color: [0.21, 0.04, 295], clouds: 0.18 },
-  },
-  {
-    elevation: -2,
-    light: { color: [0.92, 0.04, 35], clouds: 0.85 },
-    dark: { color: [0.24, 0.045, 30], clouds: 0.24 },
-  },
-  {
-    elevation: 4,
-    light: { color: [0.93, 0.045, 75], clouds: 0.95 },
-    dark: { color: [0.25, 0.04, 60], clouds: 0.28 },
-  },
-  {
-    elevation: 12,
-    light: { color: [0.915, 0.045, 228], clouds: 1 },
-    dark: { color: [0.25, 0.045, 238], clouds: 0.3 },
-  },
+   4.8:1 on white: the day palette keeps the light scheme's at 3.6:1 or better,
+   and the night palette keeps the dark scheme's at 3.3:1 or better, against
+   4.1:1 on its old near-black. Any deeper and the captions stop reading. */
+const DAY: readonly Keyframe[] = [
+  { elevation: -2, color: [0.92, 0.04, 35], clouds: 0.85 },
+  { elevation: 4, color: [0.93, 0.045, 75], clouds: 0.95 },
+  { elevation: 12, color: [0.915, 0.045, 228], clouds: 1 },
+];
+
+const NIGHT: readonly Keyframe[] = [
+  { elevation: -18, color: [0.17, 0.03, 265], clouds: 0.12 },
+  { elevation: -9, color: [0.21, 0.04, 295], clouds: 0.18 },
+  { elevation: -2, color: [0.24, 0.045, 30], clouds: 0.24 },
+  { elevation: 4, color: [0.25, 0.04, 60], clouds: 0.28 },
 ];
 
 const RAD = Math.PI / 180;
@@ -86,30 +78,37 @@ export const sunElevation = (
   { latitude, longitude }: HorizonCoordinates,
 ) => getPosition(at, latitude, longitude).altitude;
 
-/** The sky over `place` at `at`, in both schemes. */
+/** The sky over `place` at `at`. Day is told from night by the same sunrise
+    and sunset the reading counts from, so the page turns dark at the minute
+    it says the sun has set; where the sun has crossed no horizon to count
+    from, by which side of it the sun is on. */
 export function skyAt(at: Date, place: HorizonCoordinates): Sky {
   const elevation = sunElevation(at, place);
-  return { light: tintAt(elevation, "light"), dark: tintAt(elevation, "dark") };
+  const day = isDaytime(at, place) ?? elevation > 0;
+  return {
+    scheme: day ? "light" : "dark",
+    ...tintAt(elevation, day ? DAY : NIGHT),
+  };
 }
 
-/** The tint one scheme paints at a given solar elevation. */
-export function tintAt(elevation: number, scheme: SkyScheme): SkyTint {
-  const upper = KEYFRAMES.findIndex((k) => k.elevation > elevation);
+/** The colour and cloud cover one palette paints at a given solar elevation. */
+function tintAt(elevation: number, palette: readonly Keyframe[]) {
+  const upper = palette.findIndex((k) => k.elevation > elevation);
   const [from, to] =
     upper === -1
-      ? [KEYFRAMES.at(-1)!, KEYFRAMES.at(-1)!]
+      ? [palette.at(-1)!, palette.at(-1)!]
       : upper === 0
-        ? [KEYFRAMES[0], KEYFRAMES[0]]
-        : [KEYFRAMES[upper - 1], KEYFRAMES[upper]];
+        ? [palette[0], palette[0]]
+        : [palette[upper - 1], palette[upper]];
   const t =
     from === to
       ? 0
       : (elevation - from.elevation) / (to.elevation - from.elevation);
-  const a = oklab(from[scheme].color);
-  const b = oklab(to[scheme].color);
+  const a = oklab(from.color);
+  const b = oklab(to.color);
   return {
     color: hex(a.map((v, i) => lerp(v, b[i], t)) as [number, number, number]),
-    clouds: lerp(from[scheme].clouds, to[scheme].clouds, t),
+    clouds: lerp(from.clouds, to.clouds, t),
   };
 }
 
@@ -122,7 +121,7 @@ const oklab = ([l, c, h]: Oklch): [number, number, number] => [
 ];
 
 /** OKLab to `#rrggbb`, by Björn Ottosson's published matrices. A channel
-    outside sRGB is clipped — the warm light keyframes brush the edge of the
+    outside sRGB is clipped — the warm day keyframes brush the edge of the
     gamut, and a clipped red there is no different to the eye. */
 function hex([l, a, b]: [number, number, number]): string {
   const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
@@ -158,7 +157,7 @@ export interface Cloud {
   /** Seconds into its drift the cloud already is when the sky appears, so the
       sky is full from the first frame rather than empty until one wanders in. */
   head: number;
-  /** Its opacity in full daylight; `SkyTint.clouds` scales it. */
+  /** Its opacity in full daylight; `Sky.clouds` scales it. */
   opacity: number;
   /** Seconds one crossing takes. */
   duration: number;

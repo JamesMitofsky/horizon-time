@@ -189,6 +189,22 @@ export function horizonTime(
   };
 }
 
+/**
+ * Whether the sun is up at `at` — the last crossing before it was a sunrise —
+ * by the same crossings the readings count from, so the two never disagree
+ * about which side of the horizon a moment is on. Null where the sun has not
+ * crossed the horizon in the window around it.
+ */
+export function isDaytime(
+  at: Date,
+  { latitude, longitude }: HorizonCoordinates,
+): boolean | null {
+  const previous = crossingsAround(at, latitude, longitude)
+    .filter((c) => c.at.getTime() <= at.getTime())
+    .at(-1);
+  return previous ? previous.kind === "sunrise" : null;
+}
+
 /** Seconds until the displayed value changes, for scheduling the next repaint. */
 export function secondsUntilNextTick(
   time: HorizonTime,

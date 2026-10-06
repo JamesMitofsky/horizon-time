@@ -20,7 +20,13 @@ import {
   momentReadings,
   type HorizonMoment,
 } from "@/lib/horizon-moment";
-import { CLOUDS, cloudStart, skyAt, type CloudImage } from "@/lib/sky";
+import {
+  CLOUDS,
+  cloudStart,
+  skyAt,
+  type CloudImage,
+  type SkyScheme,
+} from "@/lib/sky";
 
 /* Static WOFF cuts of the site's faces, because satori reads neither WOFF2 nor
    variable fonts. Inlined into the server bundle by Vite's `?inline` rather
@@ -43,14 +49,16 @@ const fonts = [
   { name: "Mulish", data: fromDataUrl(mulishBold), weight: 700 as const },
 ];
 
-/* The site's light-scheme `--foreground`, and a dark grey for the wall-clock
-   and day line: secondary to the Horizon reading, but read at a glance too, so well
-   above the site's muted grey. A preview sits on whatever the chat app draws
-   around it, so it carries its own background rather than following a
-   colour scheme: the light scheme's sky, which these two are dark enough to
-   read on at any hour. */
-const FOREGROUND = "hsl(0 0% 7%)";
-const SECONDARY = "hsl(240 5% 26%)";
+/* Each scheme's `--foreground` for the Horizon reading, and a grey for the
+   wall-clock and day line: secondary to the reading, but read at a glance
+   too, so well clear of the site's muted grey. A preview sits on whatever the
+   chat app draws around it, so it never follows the viewer's colour scheme:
+   it carries the moment's own sky, as the page does, and the text that sky's
+   scheme carries. */
+const TEXT: Record<SkyScheme, { foreground: string; secondary: string }> = {
+  light: { foreground: "hsl(0 0% 7%)", secondary: "hsl(240 5% 26%)" },
+  dark: { foreground: "hsl(0 0% 98%)", secondary: "hsl(240 5% 80%)" },
+};
 
 /** The card's margin at its left and right edges. */
 const CARD_INSET = 96;
@@ -111,7 +119,8 @@ const cloudWidth = (percent: number) =>
 export async function renderMomentImage(moment: HorizonMoment, now: Date) {
   const { horizon, localTime } = momentReadings(moment);
   const day = momentDay(moment, now);
-  const sky = skyAt(moment.at, moment).light;
+  const sky = skyAt(moment.at, moment);
+  const text = TEXT[sky.scheme];
   const images = await loadSkyImages();
 
   /* Drawn first, so the readings paint over them; absolutely placed, so the
@@ -155,7 +164,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
           fontSize: 168,
           lineHeight: 1,
           letterSpacing: "-0.02em",
-          color: FOREGROUND,
+          color: text.foreground,
         },
         horizon,
       ),
@@ -165,7 +174,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
           fontWeight: 700,
           fontSize: 112,
           lineHeight: 1,
-          color: SECONDARY,
+          color: text.secondary,
         },
         localTime,
       ),
@@ -182,7 +191,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
           fontSize: 60,
           lineHeight: 1,
           whiteSpace: "nowrap",
-          color: SECONDARY,
+          color: text.secondary,
         },
         day,
       ),

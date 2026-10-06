@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+/* The dark scheme, behind every `dark:` utility and `@variant dark` below. A
+   page with a sky has it set by the sky (Sky.svelte), as `data-scheme` on
+   <html>: light while the sun is up, dark once it has set, whatever the
+   reader's device prefers — the sky's colours follow the sun alone, so the
+   text drawn on them has to as well. A page with no sky, or one still waiting
+   on a place to read the sky at, carries no `data-scheme`, and there the
+   device's preference is the only signal left. */
+@custom-variant dark {
+  &:where(:root[data-scheme="dark"], :root[data-scheme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-scheme]), :root:not([data-scheme]) *) {
+      @slot;
+    }
+  }
+}
+
 /* Design tokens. Static values live here; the light/dark surface colours are
    channel triplets declared in `:root` further down and mapped in via
    `@theme inline` below, so the scheme swap resolves per-element. */
@@ -134,10 +152,8 @@
     --link: #296cdb;
 
     --border: 240 5.9% 90%;
-  }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
+    @variant dark {
       --background: 240 10% 3.9%;
       --foreground: 0 0% 98%;
 
@@ -165,11 +181,15 @@
   /* The canvas colour belongs to <html>, not just body: anything that exposes
      the canvas itself — overscroll, a paint hole — shows the UA's default
      there, which in dark mode is not this site's near-black. `color-scheme`
-     tells the UA which defaults (canvas, form controls, scrollbars) to use per
-     scheme instead of assuming light. */
+     tells the UA which defaults (canvas, form controls, scrollbars) to use —
+     the page's scheme, which under a sky need not be the device's. */
   html {
     background-color: hsl(var(--background));
-    color-scheme: light dark;
+    color-scheme: light;
+
+    @variant dark {
+      color-scheme: dark;
+    }
   }
 
   /* No background of its own: the page's ground is the canvas above, and a
