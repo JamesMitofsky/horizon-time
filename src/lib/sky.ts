@@ -11,15 +11,15 @@
  * day sky and night sky to swap between, so no moment of the day, and no
  * drag of the planner's slider, can make it jump.
  *
- * Nor is it one colour across the screen. The sky round a low sun glows
- * warm and bright, and the sky across from it is the bluer or dimmer one, so
- * the screen is painted as a glow out of its bottom-right corner: at each
- * point, the colour the whole sky would have if the sun stood nearer the
- * warmth of the golden hour (toward the corner) or further from it (toward
- * the top left). By day and by night that changes nothing, since the colour
- * holds either side of the keyframes; through the golden hour and twilight
- * the glow slides down the same run of colours as the sun sinks, so the dark
- * rises out of the top left and the light drains into the bottom right.
+ * Nor is it one colour across the screen. A change in the light spreads
+ * across the screen from its bottom-right corner: at each point, the sky is
+ * painted the colour the whole sky would have with the sun a little further
+ * along the way it is going (toward the corner) or a little way back (toward
+ * the top left). The corner runs a few minutes ahead of the middle and the
+ * top left a few minutes behind, so through a dusk the warmth, then the rose,
+ * then the dark each rise out of the corner and reach the top left last, and
+ * through a dawn the light does the same. By day and by night that changes
+ * nothing, since the colour holds either side of the keyframes.
  *
  * The sky sets the page's scheme instead, from its colour behind the middle
  * of the screen, where the page's content sits: light while it is pale enough
@@ -104,25 +104,28 @@ const RAD = Math.PI / 180;
     glow's own turn from light to dark, survive it. */
 export const GLOW_STOPS = 17;
 
-/** How far, in degrees, the glow moves the sun: the sky in the bottom-right
-    corner is painted as the whole sky would be with the sun up to this much
-    nearer `GLOW_WARMTH`, and the sky in the top-left as with the sun this
-    much further from it. Enough to read as a glow across a phone's screen,
+/** How far, in degrees of elevation, the glow runs ahead of the sun and
+    behind it: the sky in the bottom-right corner is painted as the whole sky
+    will be once the sun has gone this much further the way it is going, and
+    the sky in the top-left as it was with the sun this much back. Always the
+    way the sun is going, never toward any one colour, so a dusk's dark
+    rises out of the same corner its warmth did rather than the warmth
+    draining back into it. Enough to read as a glow across a phone's screen,
     not so much that the text's one scheme stops suiting the edges of it. */
 const GLOW_SPREAD = 4;
 
-/** The elevation the sky in the glow's corner is drawn toward: the keyframe
-    that ends the golden hour, the warmest pale sky. Toward it is up through
-    twilight, where the sky round the sun is the brighter, and down through
-    the golden hour, where it is the warmer, so either side the glow is the
-    right way round. The pull eases off as the sun nears it rather than
-    turning over, so for the few minutes the sun stands right at it the sky
-    is all but even, and never jumps. */
-const GLOW_WARMTH = 4;
+/** The pace of sun, in degrees of elevation a minute, at which the glow has
+    three quarters of its spread. The sun crosses the horizon at a few tenths
+    of a degree a minute in the tropics and still a few hundredths in a polar
+    winter, well past this; only at the turn of noon and of midnight does it
+    slow below it, and there the glow eases to even and back the other way
+    round rather than turning over — a turn the eye could see only where the
+    sky is mid-change at noon or midnight, as at a polar noon in winter. */
+const GLOW_PACE = 0.01;
 
-/** How sharply the glow turns from its light corner to its dark one, across
-    the diagonal through the middle of the screen. At 0 the turn would be a
-    cosine, spread over the whole screen; higher packs it into a narrower
+/** How sharply the glow turns from the corner's colour to the top-left's,
+    across the diagonal through the middle of the screen. At 0 the turn would
+    be a cosine, spread over the whole screen; higher packs it into a narrower
     band, with each corner's colour held further toward the middle. */
 const GLOW_SHARPNESS = 1.5;
 
@@ -142,16 +145,15 @@ export function skyAt(
   const { altitude } = getPosition(at, latitude, longitude);
 
   /** The elevation the sky is painted as a given distance across the glow,
-      0 in the bottom-right corner and 1 in the top-left: moved toward
-      `GLOW_WARMTH` on the corner's side of the middle and away from it on
-      the far side, by `GLOW_SPREAD` at most. `tanh` never moves it past
-      `GLOW_WARMTH` and eases the pull off as the sun nears it. */
-  const toward = Math.tanh((GLOW_WARMTH - altitude) / GLOW_SPREAD);
+      0 in the bottom-right corner and 1 in the top-left: moved on the way
+      the sun is going on the corner's side of the middle, and back the way
+      it came on the far side, by `GLOW_SPREAD` at most. */
+  const lead =
+    GLOW_SPREAD * Math.tanh(sunPace(at, latitude, longitude) / GLOW_PACE);
   const turn = (distance: number) =>
     Math.tanh(GLOW_SHARPNESS * Math.cos(Math.PI * distance)) /
     Math.tanh(GLOW_SHARPNESS);
-  const seen = (distance: number) =>
-    altitude + GLOW_SPREAD * toward * turn(distance);
+  const seen = (distance: number) => altitude + lead * turn(distance);
 
   const { color, clouds } = tintAt(
     seen(Math.hypot(1 - focus.x, 1 - focus.y) / Math.SQRT2),
@@ -175,6 +177,16 @@ export const glowGradient = (stops: readonly string[]) =>
   `radial-gradient(ellipse ${Math.SQRT2 * 100}% ${Math.SQRT2 * 100}% at 100% 100%, ${stops
     .map((stop, i) => `${stop} ${(i / (stops.length - 1)) * 100}%`)
     .join(", ")})`;
+
+/** The sun's pace at `at`: how fast its elevation is climbing, in degrees a
+    minute, negative while it sinks. Read off the elevation itself, half a
+    minute either side, so it carries refraction like the elevation does and
+    passes smoothly through zero at the turn of noon and of midnight. */
+function sunPace(at: Date, latitude: number, longitude: number) {
+  const elevation = (offset: number) =>
+    getPosition(new Date(at.getTime() + offset), latitude, longitude).altitude;
+  return elevation(30_000) - elevation(-30_000);
+}
 
 /** The colour, in OKLab, and cloud cover the sky has at a solar elevation. */
 function tintAt(elevation: number) {
