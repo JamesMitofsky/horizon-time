@@ -62,7 +62,7 @@ const div = (
 
 /** The card for `moment`, its day named as it stands on `now`'s date. */
 export async function renderMomentImage(moment: HorizonMoment, now: Date) {
-  const { horizon, sexagesimal } = momentReadings(moment);
+  const { horizon, localTime } = momentReadings(moment);
   const day = momentDay(moment, now);
 
   const card = div(
@@ -98,7 +98,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
           lineHeight: 1,
           color: SECONDARY,
         },
-        sexagesimal,
+        localTime,
       ),
       /* Pinned to the corner rather than set in the column, so the readings
          stay centred as a pair, and the longest day (`Sep. 29, 2027`) can't

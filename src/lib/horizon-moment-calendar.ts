@@ -28,14 +28,14 @@ interface MomentEvent {
 }
 
 function momentEvent(moment: HorizonMoment, url: string): MomentEvent {
-  const { horizon, sexagesimal } = momentReadings(moment);
+  const { horizon, localTime } = momentReadings(moment);
   return {
     start: moment.at,
     end: new Date(moment.at.getTime() + EVENT_MINUTES * 60_000),
     title: `${horizon} · Horizon Time`,
     description:
       `${horizon} at ${formatCoordinates(moment.latitude, moment.longitude)}` +
-      ` — ${sexagesimal} in ${moment.timeZone}.\n\n${url}`,
+      ` — ${localTime} in ${moment.timeZone}.\n\n${url}`,
     url,
   };
 }

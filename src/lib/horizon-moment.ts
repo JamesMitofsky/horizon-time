@@ -111,7 +111,7 @@ export function momentReadings({
     /* Null only above the polar circles, where the sun has no pair of
        crossings to measure from; the converter shows the same dash. */
     horizon: time ? `${time.display} ${time.label}` : "—",
-    sexagesimal: at.toLocaleTimeString("en-US", {
+    localTime: at.toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit",
       timeZone,

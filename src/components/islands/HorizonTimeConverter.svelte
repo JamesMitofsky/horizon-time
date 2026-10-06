@@ -389,7 +389,7 @@
   <div class="grid gap-4 sm:grid-cols-2">
     <section class={card(source === "local")} aria-labelledby="ht-local">
       <div class="flex items-baseline justify-between gap-2">
-        <h2 id="ht-local" class={caption}>Sexagesimal Time</h2>
+        <h2 id="ht-local" class={caption}>Local Time</h2>
         <span class="truncate text-xs text-gray-400 dark:text-gray-500"
           >{timeZone}</span
         >
@@ -401,7 +401,7 @@
         {localReadout}
       </p>
       <label class="flex flex-col gap-1">
-        <span class="sr-only">Sexagesimal time</span>
+        <span class="sr-only">Local time</span>
         <input
           type="time"
           class={field}

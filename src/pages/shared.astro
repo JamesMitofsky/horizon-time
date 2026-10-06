@@ -55,7 +55,7 @@ const pageUrl = new URL(`${SHARED_PATH}${search}`, Astro.url).href;
 const shown = moment && {
   day: momentDay(moment, now),
   time: horizonTime(moment.at, moment),
-  sexagesimal: momentReadings(moment).sexagesimal,
+  localTime: momentReadings(moment).localTime,
   date: moment.at.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -110,7 +110,7 @@ const shown = moment && {
               datetime={moment.at.toISOString()}
               class="text-lg font-bold text-gray-900 tabular-nums dark:text-gray-100"
             >
-              {shown.sexagesimal}
+              {shown.localTime}
             </time>
             <span class="truncate text-xs text-gray-400 dark:text-gray-500">
               {moment.timeZone}
