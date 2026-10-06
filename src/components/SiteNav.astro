@@ -1,26 +1,45 @@
 ---
-/** The site's two pages a reader moves between. A shared moment is reached by
-    its link, never from here, so it has no entry — and on it neither entry is
-    the current one. */
+/** The way to the site's other page. Each of the two pages links only to the
+    other, since the reader is already on the one it would otherwise mark. A
+    shared moment is reached by its link, never from here, so it has no entry —
+    and on it neither page is the current one, so both are offered. */
+import { ChevronRight } from "@lucide/svelte";
 import { NOW_PATH, PLAN_PATH } from "@/lib/routes";
 
 const LINKS = [
-  { href: NOW_PATH, text: "Now" },
-  { href: PLAN_PATH, text: "Plan" },
+  { href: NOW_PATH, text: "See Current Horizon Time" },
+  { href: PLAN_PATH, text: "Plan with Horizon Time" },
 ];
 
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
 const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
+const elsewhere = LINKS.filter(({ href }) => href !== here);
 ---
 
-<nav aria-label="Site" class="flex gap-5 text-sm">
+<nav
+  aria-label="Site"
+  class:list={[
+    "flex flex-wrap gap-x-8 gap-y-2 justify-end text-sm",
+    className,
+  ]}
+>
   {
-    LINKS.map(({ href, text }) => (
+    elsewhere.map(({ href, text }) => (
       <a
         href={href}
-        aria-current={href === here ? "page" : undefined}
-        class="font-medium text-gray-500 transition-colors hover:text-gray-900 aria-[current=page]:text-ink dark:text-gray-400 dark:hover:text-gray-100"
+        class="font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
       >
-        {text}
+        {/* `align-middle` sets the chevron's middle at half the x-height, where
+            the eye reads the middle of a mostly lowercase label. */}
+        {text}<ChevronRight
+          size={14}
+          class="ml-0.5 inline align-middle"
+          aria-hidden="true"
+        />
       </a>
     ))
   }

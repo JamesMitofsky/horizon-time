@@ -9,18 +9,26 @@ import SiteNav from "@/components/SiteNav.astro";
 import ParagondayCredit from "@/components/ParagondayCredit.svelte";
 
 type Props = ComponentProps<typeof Base> & {
-  /** The page's visible title, its h1. */
+  /** The page's title, its h1. */
   heading: string;
+  /** Keep the h1 for screen readers but draw none, where the content says
+      what the page is on its own. */
+  hideHeading?: boolean;
 };
 
-const { heading, ...meta } = Astro.props;
+const { heading, hideHeading = false, ...meta } = Astro.props;
 ---
 
 <Base {...meta}>
   <div class="page-column flex flex-1 flex-col pt-8 pb-22 md:pt-12 md:pb-34">
     <div class="mx-auto flex w-full max-w-2xl flex-col">
-      <SiteNav />
-      <h1 class="mt-10 mb-8 font-bitter tracking-tight text-pretty md:mt-14">
+      <SiteNav class="mb-10 md:mb-14" />
+      <h1
+        class:list={[
+          "font-bitter tracking-tight text-pretty",
+          hideHeading ? "sr-only" : "mb-8",
+        ]}
+      >
         {heading}
       </h1>
       <slot />

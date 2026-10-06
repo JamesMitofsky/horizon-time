@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import {
     addLocalDays,
     parseLocalDate,
@@ -77,12 +76,14 @@
 
   const selected = $derived(parseLocalDate(value));
 
-  /* The month on screen. It snaps back to the selection's month whenever the
-     selection changes, but the month buttons can page away from it without
-     changing the selected date. */
-  let view = $derived(monthOf(selected ?? parseLocalDate(today) ?? new Date()));
+  /* The month on screen: the selection's. There is no paging away from it —
+     another month comes up only by selecting a date in it, from the days
+     either side of this one or by keyboard. */
+  const view = $derived(
+    monthOf(selected ?? parseLocalDate(today) ?? new Date()),
+  );
 
-  /* Always six weeks, so paging between months never changes the grid's
+  /* Always six weeks, so moving between months never changes the grid's
      height and shoves the rest of the page up and down. */
   const weeks = $derived.by(() => {
     const first = addLocalDays(view, -column(view));
@@ -91,13 +92,9 @@
     );
   });
 
-  /** The one day Tab lands on: the selection when it's on screen, otherwise
-      the first of the month being shown. */
-  const tabStop = $derived(
-    selected && monthOf(selected).getTime() === view.getTime()
-      ? toLocalDateValue(selected)
-      : toLocalDateValue(view),
-  );
+  /** The one day Tab lands on: the selection, or with none, the first of the
+      month being shown. */
+  const tabStop = $derived(toLocalDateValue(selected ?? view));
 
   async function onkeydown(e: KeyboardEvent, day: Date) {
     let target: Date;
@@ -141,37 +138,16 @@
       ?.querySelector<HTMLButtonElement>(`button[data-date="${next}"]`)
       ?.focus();
   }
-
-  const navButton =
-    "inline-flex size-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200 dark:focus-visible:ring-gray-500";
 </script>
 
 <div class="flex flex-col gap-2">
-  <div class="flex items-center justify-between gap-2">
-    <button
-      type="button"
-      class={navButton}
-      aria-label="Previous month"
-      onclick={() => (view = addMonths(view, -1))}
-    >
-      <ChevronLeft size={16} aria-hidden="true" />
-    </button>
-    <p
-      id="{id}-month"
-      class="text-sm font-semibold text-gray-900 dark:text-gray-100"
-      aria-live="polite"
-    >
-      {monthFormat.format(view)}
-    </p>
-    <button
-      type="button"
-      class={navButton}
-      aria-label="Next month"
-      onclick={() => (view = addMonths(view, 1))}
-    >
-      <ChevronRight size={16} aria-hidden="true" />
-    </button>
-  </div>
+  <p
+    id="{id}-month"
+    class="text-center text-sm font-semibold text-gray-900 dark:text-gray-100"
+    aria-live="polite"
+  >
+    {monthFormat.format(view)}
+  </p>
 
   <table
     role="grid"
@@ -196,7 +172,10 @@
           {#each week as day (day.getTime())}
             {@const dayValue = toLocalDateValue(day)}
             {@const isSelected = dayValue === value}
-            {@const inMonth = day.getMonth() === view.getMonth()}
+            <!-- Days outside the month shown, and days already gone, are
+                 drawn back alike; both can still be picked. -->
+            {@const muted =
+              day.getMonth() !== view.getMonth() || dayValue < today}
             <td class="p-0.5" aria-selected={isSelected}>
               <button
                 type="button"
@@ -209,9 +188,9 @@
                 class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-gray-500 dark:focus-visible:ring-offset-gray-900 {isSelected
                   ? 'bg-gray-900 font-semibold text-white dark:bg-gray-100 dark:text-gray-900'
                   : `hover:bg-gray-100 dark:hover:bg-gray-800 ${
-                      inMonth
-                        ? 'text-gray-900 dark:text-gray-100'
-                        : 'text-gray-400 dark:text-gray-600'
+                      muted
+                        ? 'text-gray-400 dark:text-gray-600'
+                        : 'text-gray-900 dark:text-gray-100'
                     }`} {dayValue === today && !isSelected
                   ? 'font-semibold underline decoration-2 underline-offset-4'
                   : ''}"
