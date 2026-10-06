@@ -1,0 +1,57 @@
+---
+import type { GetStaticPaths, Page } from "astro";
+import Base from "@/layouts/Base.astro";
+import ArticleList from "@/components/ArticleList.astro";
+import Pagination from "@/components/Pagination.astro";
+import { getPosts, getAllTags, PAGE_SIZE, type Post } from "@/lib/content";
+
+export const getStaticPaths = (async ({ paginate }) => {
+  const tags = await getAllTags();
+  const allBlog = await getPosts("blog");
+  return (
+    await Promise.all(
+      tags.map((slug) => {
+        const posts = allBlog.filter((p) => p.type.includes(slug));
+        return paginate(posts, { params: { slug }, pageSize: PAGE_SIZE });
+      }),
+    )
+  ).flat();
+}) satisfies GetStaticPaths;
+
+const { slug } = Astro.params;
+const { page } = Astro.props as { page: Page<Post> };
+---
+
+<Base
+  title={page.currentPage > 1
+    ? `#${slug} — Page ${page.currentPage}`
+    : `#${slug}`}
+  description={page.currentPage === 1
+    ? `Posts tagged with #${slug}`
+    : undefined}
+>
+  <div class="page-column mb-10 flex flex-1 flex-col pb-22 md:pb-34">
+    <a
+      href="/posts"
+      class="inline-flex items-center rounded-md bg-primary px-2 py-1 text-sm text-primary-foreground no-underline"
+    >
+      <span class="mr-2">✕</span>Back
+    </a>
+    <div class="mx-auto prose max-w-reading dark:prose-invert">
+      <h1>#{slug}</h1>
+    </div>
+    <ArticleList posts={page.data} basePath="/posts" />
+    {
+      page.lastPage > 1 && (
+        <div class="mt-10">
+          <Pagination
+            currentPage={page.currentPage}
+            lastPage={page.lastPage}
+            prevUrl={page.url.prev}
+            nextUrl={page.url.next}
+          />
+        </div>
+      )
+    }
+  </div>
+</Base>

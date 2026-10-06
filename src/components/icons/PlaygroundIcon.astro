@@ -1,0 +1,35 @@
+---
+// Shapes icon (Noun Project noun-shape-5906196), for the Playground section — a
+// solid triangle, square, and circle. The viewBox is the measured ink bounds.
+//
+// Sized by height, with the width left to follow the artwork's own aspect. The
+// alternative — a fixed square box — pads a narrow glyph out with empty space
+// on both sides, and that space sits between the icon and its label where it
+// reads as slack the CSS `gap` cannot take back. For the same reason the
+// viewBox is trimmed to the ink: any margin baked into it is invisible padding
+// that every consumer then inherits.
+//
+// The artwork lives in the .svg — edit it there, in a vector editor, not here.
+// Save whatever the editor writes; src/integrations/normalize-icons.mjs runs
+// SVGO over the directory before Astro reads it, so editor metadata and a
+// missing width/height are handled. It does not re-trim the viewBox.
+//
+// The notes live here rather than as XML comments in that file for two reasons:
+// a design tool discards them on the next round-trip, and Astro inlines the
+// SVG verbatim, so anything left in it ships to the browser on every page.
+import Playground from "@/assets/icons/playground.svg";
+
+interface Props {
+  /** Height classes from the call site, e.g. "h-4 lg:h-5". */
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<Playground
+  class={["block w-auto", className].filter(Boolean).join(" ")}
+  fill="currentColor"
+  role="img"
+  aria-hidden="true"
+/>

@@ -1,0 +1,28 @@
+---
+import MapAssets from "@/components/MapAssets.astro";
+import MapFrame from "@/components/MapFrame.astro";
+import BikeParkingControls from "@/components/islands/BikeParkingControls.svelte";
+import BikeParkingMap from "@/components/islands/BikeParkingMap.svelte";
+---
+
+{
+  /* Starts the engine download and warms the tile connection during HTML parse. */
+}
+<MapAssets />
+
+<div>
+  {
+    /* Chrome lives outside the frame: the frame's pre-rendered picture is sized to
+      the map's opening view, so anything else inside that rectangle would throw
+      it off. The two islands reach each other through
+      `lib/island-state/bike-parking.svelte.ts`. */
+  }
+  <BikeParkingControls client:only="svelte" />
+
+  {
+    /* client:only — maplibre-gl and the live Overpass fetch are browser-only. */
+  }
+  <MapFrame frame="bike-parking">
+    <BikeParkingMap client:only="svelte" />
+  </MapFrame>
+</div>

@@ -1,0 +1,26 @@
+---
+import BarChart from "@/components/islands/charts/BarChart.svelte";
+
+// Median vs mean error per model ("Geoguess Evals" post).
+const data = [
+  { model: "gpt-5.1", median: 0, mean: 6.5 },
+  { model: "gemini-3-flash", median: 0, mean: 5.1 },
+  { model: "claude-sonnet-4-5", median: 5, mean: 35.7 },
+];
+const series = [
+  { key: "median", label: "median km", color: "#5F5E5A" },
+  { key: "mean", label: "mean km", color: "#D85A30" },
+];
+---
+
+<BarChart
+  client:load
+  {data}
+  x="model"
+  {series}
+  layout="group"
+  yLabel="error (km)"
+  labels
+  height={360}
+  ariaLabel="Median vs mean error per model"
+/>

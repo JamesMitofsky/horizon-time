@@ -1,0 +1,6 @@
+# Pagefind configuration file
+# This file is read by the Pagefind indexer during `astro build` post-processing.
+
+# Restrict the files Pagefind scans to save build time and I/O.
+# Only content pages in posts, stuff, and brewing directories are scanned.
+glob: "{posts,stuff,brewing}/**/*.html"

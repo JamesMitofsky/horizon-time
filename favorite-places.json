@@ -1,0 +1,366 @@
+{
+  "places": [
+    {
+      "name": "Tartines et Gourmandises",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Bakery"],
+      "notes": "There's a permenent line in front of this place. Overall best pastries in Caen. Located on my favorite street in Caen, La Rue Froide",
+      "address": "20 Rue Froide, Caen, 14000 France",
+      "visits": "Regular",
+      "latitude": 49.183652,
+      "longitude": -0.365752
+    },
+    {
+      "name": "Jardin Des Plantes",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Green space", "Café"],
+      "notes": "There's a cafe which is open in the summertime, L'orangerie.",
+      "visits": "Regular",
+      "latitude": 49.186883,
+      "longitude": -0.373136
+    },
+    {
+      "name": "L.S. Vivien",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Bakery"],
+      "notes": "Must try the eclairs — they do something about the way the pastry is made with vanilla, I suspect.",
+      "visits": "Regular",
+      "latitude": 49.17654,
+      "longitude": -0.351898
+    },
+    {
+      "name": "Audio guided tour of the Bayeux Tapestry",
+      "city": "Bayeux",
+      "country": "FR",
+      "categories": ["Museum"],
+      "notes": "About 45 minutes no matter which language you choose. All paced equally.",
+      "visits": "3",
+      "latitude": 49.274369,
+      "longitude": -0.701578
+    },
+    {
+      "name": "Keys & Co",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Café", "Restaurant"],
+      "notes": "There are two locations, but the one closer to Moho is my favorite. The second one is more spacious and near the library.",
+      "visits": "Regular",
+      "latitude": 49.178568,
+      "longitude": -0.353196
+    },
+    {
+      "name": "Gaston (renamed Gustav)",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Restaurant"],
+      "notes": "Great food & good ambiance, mais il faut dire que ça coûte la peau du cul",
+      "visits": "2",
+      "latitude": 49.182536,
+      "longitude": -0.369253
+    },
+    {
+      "name": "Le Boudoir",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Bar"],
+      "notes": "Classy ambiance",
+      "visits": "Regular",
+      "latitude": 49.183714,
+      "longitude": -0.369379
+    },
+    {
+      "name": "Moho",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Study space", "Restaurant"],
+      "notes": "After work get togethers are every Thursday night starting at 6pm. I stopped going regularly after summer of 2023.",
+      "visits": "Regular",
+      "latitude": 49.176964,
+      "longitude": -0.353032
+    },
+    {
+      "name": "Canaglia",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Restaurant"],
+      "notes": "The pizzas have been to die for, but recently I feel like the quality has gone down (maybe since February 2024).",
+      "visits": "Regular",
+      "latitude": 49.18198,
+      "longitude": -0.36757
+    },
+    {
+      "name": "Arromanches-les-Bains",
+      "city": "Arromanches",
+      "country": "FR",
+      "categories": ["Site seeing"],
+      "notes": "There are the sunken pontoons that served as bridges to unload tanks from ships when the US stormed the beaches of Normandy.",
+      "visits": "Regular",
+      "latitude": 49.337256,
+      "longitude": -0.622795
+    },
+    {
+      "name": "Bibliothèque de Caen",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Study space"],
+      "notes": "A temple to knowledge, community, and the future writ large. Thoughtful design. Lovely seating. Has a connected café.",
+      "visits": "Regular",
+      "latitude": 49.18219,
+      "longitude": -0.350632
+    },
+    {
+      "name": "Vertigo",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Bar"],
+      "notes": "Must try the embuscade — it's a renowned local drink, and though several bars in town claim to be its inventor, this one makes the best one.",
+      "address": "14 Rue Écuyère, Caen 14000 France",
+      "visits": "4",
+      "latitude": 49.182055,
+      "longitude": -0.367258
+    },
+    {
+      "name": "Château de Caen - Picnic Spot",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Green space", "Site seeing"],
+      "notes": "Live on the edge, sit on a ledge",
+      "visits": "Regular",
+      "latitude": 49.185451,
+      "longitude": -0.361323
+    },
+    {
+      "name": "Arbuste",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Café", "Coffee Roaster"],
+      "notes": "Best coffee in Caen. Local roaster.",
+      "visits": "Regular",
+      "latitude": 49.1845,
+      "longitude": -0.360435
+    },
+    {
+      "name": "Pain Vivant",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Bakery"],
+      "notes": "The best bakery in Caen.",
+      "visits": "Regular",
+      "latitude": 49.174726,
+      "longitude": -0.336623
+    },
+    {
+      "name": "Les petites douceurs",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Café"],
+      "notes": "The tea was good, the pots pretty, and there was something simply pleasant about sitting under their little trees.",
+      "visits": "3",
+      "latitude": 49.182528,
+      "longitude": -0.368268
+    },
+    {
+      "name": "Les Dunes",
+      "city": "Caen",
+      "country": "FR",
+      "categories": ["Restaurant"],
+      "notes": "I haven't eaten here yet, but I asked them if I could come inside to look and it seems like a really nice space. The back opened up into a small garden courtyard. Felt like a little hidden treasure.",
+      "visits": "0",
+      "latitude": 49.18141,
+      "longitude": -0.368261
+    },
+    {
+      "name": "RH Pavilion",
+      "city": "Bonn",
+      "country": "DE",
+      "categories": ["Bar", "Café", "Restaurant"],
+      "notes": "The view is ",
+      "url": "https://rheinpavillon.com/",
+      "visits": "1",
+      "latitude": 50.73222,
+      "longitude": 7.109573
+    },
+    {
+      "name": "5 Senses",
+      "city": "Bonn",
+      "country": "DE",
+      "categories": ["Café"],
+      "notes": "Really liked the espresso. I asked for a Lungo, and I'm not totally sure it's what they brought me, but it was good all the same. Did some work there for about an hour and they had a nice little terrace. (but emphasis on little)",
+      "url": "https://5senses-espressobar.de/",
+      "visits": "2",
+      "latitude": 50.733032,
+      "longitude": 7.101037
+    },
+    {
+      "name": "Stadtbibliothek Bonn",
+      "city": "Bonn",
+      "country": "DE",
+      "categories": ["Library"],
+      "notes": "Thoughtful design. Good studying space. No drinking fountain but can use bathroom sink.",
+      "url": "https://www.bonn.de/themen-entdecken/bildung-lernen/stadtbibliothek.php",
+      "visits": "Regular",
+      "latitude": 50.750379,
+      "longitude": 7.045702
+    },
+    {
+      "name": "An Entrance to the Paris Metropolitaine",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Green space"],
+      "visits": "0",
+      "latitude": 38.891065,
+      "longitude": -77.023461
+    },
+    {
+      "name": "NGA Ice Rink & Sculpture Garden",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Green space"],
+      "url": "https://www.nga.gov/ice-rink-sculpture-garden",
+      "visits": "0",
+      "latitude": 38.891314,
+      "longitude": -77.022964
+    },
+    {
+      "name": "Great Falls Maryland",
+      "city": "",
+      "country": "US",
+      "categories": ["Green space"],
+      "visits": "1",
+      "latitude": 38.990455,
+      "longitude": -77.251843,
+      "priority": -1
+    },
+    {
+      "name": "Düne Tannenbusch",
+      "city": "Bonn",
+      "country": "DE",
+      "categories": ["Green space"],
+      "notes": "Pretty sure I've never been but looks beautiful",
+      "visits": "0",
+      "latitude": 50.744482,
+      "longitude": 7.061069
+    },
+    {
+      "name": "La Pâtisserie de Guillaume",
+      "city": "Bayeux",
+      "country": "FR",
+      "categories": ["Café"],
+      "notes": "Cute terrace in the back. Went with Marine et Lucas.",
+      "visits": "1",
+      "latitude": 49.27714,
+      "longitude": -0.70208
+    },
+    {
+      "name": "Georgetown Waterfront",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Green space"],
+      "url": "https://www.atlasobscura.com/places/georgetown-waterfront",
+      "visits": "Regular",
+      "latitude": 38.902655,
+      "longitude": -77.064433
+    },
+    {
+      "name": "Dumbarton Oaks Park",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Green space"],
+      "notes": "There are real flame lamps at night",
+      "visits": "3",
+      "latitude": 38.9164,
+      "longitude": -77.0625
+    },
+    {
+      "name": "Kogod Courtyard",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Green space", "Study space"],
+      "notes": "Not sure whether to mark Green space or library or just like… place to sit, really. That’s all I care about in most libraries. It’s a great place to sit and do work. Feels weird marking this three stars. You don’t really do anything… but it’s a great place to be if you want to do something else.",
+      "visits": "Regular",
+      "latitude": 38.8981,
+      "longitude": -77.0226
+    },
+    {
+      "name": "Smuggs Back Bowls",
+      "city": "Vermont",
+      "country": "US",
+      "categories": ["Activity"],
+      "visits": "1",
+      "latitude": 44.5553,
+      "longitude": -72.7957
+    },
+    {
+      "name": "Jewish Museum Berlin",
+      "city": "Berlin",
+      "country": "DE",
+      "categories": ["Museum"],
+      "notes": "The building was specifically architected to make you uneasy. I’ve never seen or been inside of anything like it",
+      "visits": "1",
+      "latitude": 52.502182,
+      "longitude": 13.395596
+    },
+    {
+      "name": "Boulangerie Christophe",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Bakery", "Café"],
+      "notes": "The croissants are great, classic French croissants.I did, however, once make the mistake of getting some new-fangled pistachio croissant. Do. Not. Do. This. I tried a similar thing a few months ago at some chain, Maman (je pense), a cookie croissant. Gross.It's expensive, but the vibes are pretty nice. Be warned, though, if you're a flan fan, this might not be the right stop. (no vanilla, maybe?).",
+      "visits": "3",
+      "latitude": 38.908294,
+      "longitude": -77.063947
+    },
+    {
+      "name": "Blue Bird Bakery",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Bakery"],
+      "notes": "Had their croissants at some small coffee shop in union market. The barista told me they came from these people. Impressive; definitely on par with Boulangerie Christophe.",
+      "visits": "3",
+      "latitude": 38.9073,
+      "longitude": -76.9928
+    },
+    {
+      "name": "Bread Alley",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Bakery"],
+      "notes": "A waiter from Morocco at Le Diplomate recommended this—I paused an evening run on Feb 3rd to ask how much of the staff and patrons are francophone when I saw him standing outside the door. He says Le Diplomate gets all their pastries from Bread Alley, me disant que Boulangerie Christiophe est bien trop chère, malgré tous mes objections. Oh, did this guy from the other day also recommend it to me?",
+      "visits": "0",
+      "latitude": 38.9069,
+      "longitude": -76.992
+    },
+    {
+      "name": "Rosedale Conservancy",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Green space"],
+      "notes": "Looks like it’d be good for picnics or reading or just sitting down. Bumped into it on a run. Gets sun in the afternoon.",
+      "visits": "2",
+      "latitude": 38.9323,
+      "longitude": -77.0787
+    },
+    {
+      "name": "Hains Point",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Green space", "Run"],
+      "notes": "Gets sun all day. Date not exact, but saw this on a interval sprints run in Feb.",
+      "visits": "2",
+      "latitude": 38.87171,
+      "longitude": -77.027744
+    },
+    {
+      "name": "Swing",
+      "city": "DC",
+      "country": "US",
+      "categories": ["Café"],
+      "notes": "Good energy. Good location. The first time I went, I could smell the crisp sweetness of the coffee from well outside the shop.",
+      "address": "1702 G St NW, Washington DC",
+      "visits": "1"
+    }
+  ]
+}

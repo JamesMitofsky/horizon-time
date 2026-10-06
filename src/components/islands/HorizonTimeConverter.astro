@@ -1,0 +1,16 @@
+---
+import { homeCoordinates, homePlace } from "@/constants";
+import HorizonTimeConverter from "@/components/islands/HorizonTimeConverter.svelte";
+---
+
+{
+  /* client:only — the converter opens on the viewer's current moment in the
+    viewer's own time zone, neither of which exists at build time. Rendered on
+    the server, it would show the build's clock and then jump on hydration. */
+}
+<HorizonTimeConverter
+  client:only="svelte"
+  latitude={homeCoordinates.latitude}
+  longitude={homeCoordinates.longitude}
+  place={homePlace}
+/>

@@ -1,0 +1,253 @@
+---
+import type { ImageMetadata } from "astro";
+import BlurImage from "@/components/BlurImage.astro";
+import { getLqip } from "@/lib/images";
+
+// A photograph printed as a square-format instant film card: warm off-white
+// mat, thin on three sides and deep along the chin, tilted a few degrees off
+// the page.
+//
+// A component rather than markup at each call site because the thing being
+// matched is a physical object — mats, chin, gradient, shadow and tilt all
+// have to agree for it to read as one, and a second copy of that would drift
+// from the first the moment either is touched.
+//
+// The caller owns the card's width and its place in the layout, via `class`.
+// Everything inside is a fraction of that width, so one number decides the
+// size of a print.
+interface Props {
+  src: ImageMetadata;
+  /** Required: the print is content, not decoration. */
+  alt: string;
+  /**
+   * Which part of the photo survives the square crop. Any CSS `<position>`.
+   * The film is square and photographs mostly are not, so something is always
+   * being cut — this says what must stay.
+   */
+  position?: string;
+  /**
+   * Describes the bitmap, not the card. `cover` scales a 3:2 photo up until
+   * its height fills the square, so a 14.5rem box spans ~22rem of image and a
+   * `sizes` of 14.5rem would fetch a source the browser then upscales. Override
+   * alongside any `class` that changes the card's width.
+   */
+  sizes?: string;
+  /** Width and placement of the card — `w-64`, margins, `shrink-0`. */
+  class?: string;
+  /** Passed to the image: `loading`, `fetchpriority`, `quality`. */
+  [key: string]: unknown;
+}
+
+const {
+  src,
+  alt,
+  position = "center",
+  sizes = "22rem",
+  class: className,
+  ...rest
+} = Astro.props;
+
+// Computed here rather than taken as a prop so no call site can forget it and
+// print a card that pops in blank. `getLqip` caches per file, so several
+// polaroids of the same photo cost one encode.
+const lqip = await getLqip(src);
+---
+
+<div class:list={["polaroid", className]}>
+  <div class="polaroid__mat rounded-xs">
+    <div class="polaroid__photo relative aspect-square w-full">
+      <BlurImage
+        src={src}
+        alt={alt}
+        lqip={lqip}
+        fill
+        position={position}
+        widths={[400, 800, 1200]}
+        sizes={sizes}
+        {...rest}
+      />
+    </div>
+  </div>
+</div>
+
+<style>
+  /* The proportions of square-format instant film: a 3.5 x 4.2in card around a
+     square print, thin mat on three sides and the rest of the height given to
+     the chin.
+
+     Percentage padding resolves against the containing block's *width*, which
+     is what makes the whole frame two numbers: the mat, the chin and the print
+     are all fractions of the card, so a `w-64` and a `w-96` polaroid are the
+     same object at two sizes rather than two objects.
+
+     A card is 5:6 exactly when the chin is the mat plus 20%, whatever the mat
+     is set to — its height comes to mat + (100% - 2 * mat) for the square print
+     + chin, and the mats cancel. That is 25.5% here, and the chin is run under
+     it: the film's own chin is sized to be written on, and this one is only
+     being read as a chin, so it is cut to the depth that still reads as the
+     bottom of a print rather than as a border. The card lands at ~1:1.13
+     rather than 1:1.2. Below about 12% it stops reading as a chin at all — the
+     mat looks merely uneven — so that is the floor if it is taken further. */
+  .polaroid__mat {
+    --mat: 5.5%;
+    --chin: 20%;
+    padding: var(--mat) var(--mat) var(--chin);
+
+    /* Off-white rather than white because the page behind it is white, where a
+       white mat would have no edge at all. It keeps the colour in dark mode —
+       a photograph lying on the page rather than a surface of it.
+
+       The gradient falls off toward the receding edge; see the tilt below for
+       why the light is directional. */
+    background-image: linear-gradient(
+      58deg,
+      #fdfbf5 0%,
+      #f7f4ec 45%,
+      #ece5d8 100%
+    );
+    /* An even seat under the whole card and nothing more. The direction is
+       carried by the masked cast on `.polaroid::after`, which can gradate along
+       an edge where a second box-shadow could only redraw the whole silhouette
+       again at one opacity — two directional layers on the same axis read as
+       one heavy smear rather than as a deeper corner. */
+    box-shadow: 0px 0px 6px 1px #3c301e2e;
+  }
+
+  /* The same falloff continued across the photo. Without it the print is lit
+     one way and the image inside it another, which reads as a picture pasted
+     onto a tilted card rather than as one object. Kept under 10% so it shades
+     the photo without greying it. */
+  .polaroid__photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(
+      58deg,
+      rgb(255 255 255 / 0.06) 0%,
+      transparent 40%,
+      rgb(40 30 15 / 0.07) 100%
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Three cues have to agree for a tilt to read at this size. The transform is
+     only the first of them, and on its own it is the weakest: a lone rectangle
+     turned a few degrees mostly just looks like a slightly narrower rectangle.
+
+     1. Foreshortening. Perspective is relative to the element it acts on, so
+        the number that matters is the ratio, not the pixels: at ~1.4x the
+        card's width, a turn of only 4.5deg still separates the near and far
+        edges by about 6%, enough for the eye to read one of them as closer.
+        Pushed out to 3.5x, that turn separates them by 2% and the projection
+        is effectively flat — which is what a comfortable-sounding 900px did to
+        a 16rem card. Buying the depth with proximity rather than with degrees
+        is the whole trick here: the angle is small enough that the photograph
+        is very nearly square-on, and the depth arrives anyway.
+
+     2. Broken parallelism. The in-plane `rotate` is small but it is the cue
+        that fires first, because it puts the mat's edges out of true with the
+        viewport and with the text baselines beside it — the only straight
+        reference lines on the page. Without it, nothing on screen disagrees
+        with the photo about which way is level.
+
+     3. Light that agrees with the geometry. A flat fill and a symmetric shadow
+        describe a surface square to the screen, and that reading is loud enough
+        to cancel the other two. Both are therefore directional above: a mat
+        gradient that falls off toward the receding edge, and a cast thrown out
+        past that same edge over an even ambient seat.
+
+     Every width, because both the perspective and the angles are ratios of the
+     card rather than pixels of the viewport. A card sized well inside its
+     column has room for the near edge to grow into; one stretched to the full
+     column width would push that edge past the page gutter into horizontal
+     overflow, so a full-bleed polaroid would want the turn taken back off. */
+  .polaroid {
+    position: relative;
+    perspective: 360px;
+  }
+
+  /* The cast, graduated. A `box-shadow` is the element's own silhouette redrawn
+     at one opacity, so it can carry a direction but not a falloff: offset it
+     toward the far corner and the near corner darkens by exactly as much. The
+     card is not lit that way. It is pivoted at its bottom edge and turned about
+     its vertical axis, so the top-right corner stands furthest off the page and
+     the bottom-left sits nearly on it, and a shadow should be deepest and
+     widest under the corner that is lifted, thinning to almost nothing under
+     the corner that is not.
+
+     So the shadow stays the card's shape and the *fade* is done separately: a
+     solid rectangle of the card's footprint, blurred into a soft edge exactly
+     as a `box-shadow` would be, then masked by a gradient running along the
+     58deg the light already comes from. Filters apply before masks, so the mask
+     fades the blurred silhouette rather than the hard rectangle, and the shadow
+     lies along every edge — thinning toward the corner that is nearly touching
+     the page instead of vanishing into a cloud around the one that is not.
+
+     The padding is what makes the mask usable. `mask-clip` is `border-box` by
+     default, and blur paints outside the border box, so masking a box-shadow —
+     or a background on a box the size of the card — cuts the blur off at a hard
+     line. Instead the element is grown 3rem past the card on every side,
+     `background-clip: content-box` paints the solid only in the content box,
+     and the blur has room to spread inside a border box the mask covers. Keep
+     that margin well above the blur radius: a Gaussian is spent by about three
+     radii, so 3rem is loose against this 7px and would be tight against 12px.
+
+     The padding is 3.4rem against a 3rem inset rather than matching it, which
+     pulls the silhouette 0.4rem inside the card's own footprint on every side.
+     The blur is tight enough that the cast still reads as a shape rather than a
+     haze, so it has to be smaller than the thing casting it — flush with the
+     card, its own edge would surface from behind the mat and read as a second
+     card.
+
+     On `.polaroid` rather than on the mat because a cast shadow belongs to the
+     page, not to the card: the mat is 3D-transformed, and a child of it would
+     be keystoned into the card's plane and lean along with it. The wrapper is
+     flat, so this lies flat. `z-index: -1` puts it under the mat, and cannot
+     drop it behind the page itself — `perspective` above makes a stacking
+     context this is trapped inside. */
+  .polaroid::after {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+    inset: -3rem;
+    padding: 3.4rem;
+    z-index: -1;
+    pointer-events: none;
+    background-color: #3c301e6b;
+    background-clip: content-box;
+    filter: blur(7px);
+    /* Prefixed first, standard last: the minifier reads the pair as one
+       property and keeps whichever it sees last, so this order is what
+       survives if the `cssTarget` floor in astro.config.mjs is ever dropped. */
+    -webkit-mask-image: linear-gradient(58deg, #0000 -4%, #000 80%);
+    mask-image: linear-gradient(58deg, #0000 -4%, #000 80%);
+
+    /* The card's own tilt, so the silhouette keystones with it instead of
+       staying an upright rectangle behind a leaning card — the parent's
+       `perspective` projects this the same way it projects the mat.
+
+       The origin has to be walked back up by the margin: the mat pivots on its
+       bottom edge, and this element's bottom edge is the 3rem of blur room
+       below that, so a bare `50% 100%` would swing the shadow about a line that
+       is not where the card meets the page. */
+    transform-origin: 50% calc(100% - 3rem);
+    transform: translate(5px, -3px) rotateX(2.5deg) rotateY(4.5deg)
+      rotate(-1deg);
+  }
+
+  .polaroid__mat {
+    /* Small angles, close viewpoint. The two trade against each other — the
+       same depth can come from a big turn seen from far away or a slight one
+       seen from near — and the slight one is what keeps the photograph legible
+       as a photograph rather than a keystoned rectangle. These are about as far
+       down as the angles go before the light and the shadow are carrying the
+       tilt alone.
+
+       Pivoting at the bottom edge rather than the middle so the card leans
+       back from where it meets the page instead of rotating about its own
+       centre and sinking through it. */
+    transform: rotateX(2.5deg) rotateY(4.5deg) rotate(-1deg);
+    transform-origin: 50% 100%;
+  }
+</style>

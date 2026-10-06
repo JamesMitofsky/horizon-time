@@ -1,0 +1,25 @@
+---
+import BarChart from "@/components/islands/charts/BarChart.svelte";
+
+// Median error by prompt variant ("Geoguess Evals" post).
+const data = [
+  { prompt: "P1 image-only", median: 1.0 },
+  { prompt: "P2 +landmarks", median: 0.5 },
+  { prompt: "P3 +landmarks+time", median: 1.0 },
+];
+const series = [{ key: "median", label: "median km", color: "#D85A30" }];
+---
+
+<BarChart
+  client:load
+  {data}
+  x="prompt"
+  {series}
+  layout="single"
+  yMax={1.2}
+  yLabel="median error (km)"
+  labels
+  labelSuffix=" km"
+  height={300}
+  ariaLabel="Median error by prompt variant"
+/>

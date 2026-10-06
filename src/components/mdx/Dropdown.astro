@@ -1,0 +1,37 @@
+---
+// Native <details> — no JS. Replaces the old React useState version.
+const { label = "More", text } = Astro.props;
+---
+
+<details class="group" style="margin-top: 8px;">
+  <summary
+    class="inline-flex cursor-pointer list-none items-center gap-1 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-300 [&::-webkit-details-marker]:hidden"
+  >
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class="-rotate-90 transition-transform group-open:rotate-0"
+    >
+      <path d="m6 9 6 6 6-6"></path>
+    </svg>
+    <span
+      style="text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px;"
+      >{label}</span
+    >
+  </summary>
+  <div class="mt-4 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+    {
+      text ? (
+        <pre class="font-[inherit] whitespace-pre-wrap">{text}</pre>
+      ) : (
+        <slot />
+      )
+    }
+  </div>
+</details>

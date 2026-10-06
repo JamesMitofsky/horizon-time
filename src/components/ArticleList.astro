@@ -1,0 +1,33 @@
+---
+import type { Post } from "@/lib/content";
+import ArticleListItem from "@/components/ArticleListItem.astro";
+
+interface Props {
+  posts: Post[];
+  class?: string;
+  basePath?: string;
+  showMeta?: boolean;
+}
+
+const {
+  posts,
+  class: className,
+  basePath = "/posts",
+  showMeta = true,
+} = Astro.props;
+---
+
+{
+  /* Grows at `md` rather than shrinking. Below it a row is a stacked card and
+    the gap only has to separate two blocks; from `md` the row goes horizontal
+    and the gap has to out-measure the space *inside* a row — the channel
+    between a preview's image and its own text — or the two read as one field
+    of evenly-spaced things. */
+}
+<div class:list={["flex flex-col gap-16 md:gap-20", className]}>
+  {
+    posts.map((post) => (
+      <ArticleListItem post={post} basePath={basePath} showMeta={showMeta} />
+    ))
+  }
+</div>

@@ -1,0 +1,12 @@
+---
+import type { ComponentProps } from "svelte";
+import BarChartIsland from "@/components/islands/charts/BarChart.svelte";
+
+// MDX-facing wrapper: forwards plain-data props to the hydrated island. All
+// props are serializable (no functions), so they cross the island boundary.
+type Props = ComponentProps<typeof BarChartIsland>;
+
+const props = Astro.props;
+---
+
+<BarChartIsland client:load {...props} />

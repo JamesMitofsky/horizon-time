@@ -1,0 +1,426 @@
+{
+  "episodes": [
+    {
+      "name": "Sound and Health: Cities",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "How urban noise affects physical and mental health and how cities attempt to manage sound",
+      "link": "https://99percentinvisible.org/episode/sound-and-health-cities/",
+      "thoughts": "@ TAG again??",
+      "dateAdded": "2019-11-02"
+    },
+    {
+      "name": "The Yin and Yang of Basketball",
+      "show": "99% Invisible",
+      "summary": "How basketball court design shapes the game’s flow, strategy, and culture",
+      "link": "https://99percentinvisible.org/episode/yin-yang-basketball/",
+      "thoughts": "Coming from a place of having simply zero interest in basketbal, this episode has been one which gripped me, and I think it’s a testament to the storytelling that it did as much.",
+      "dateAdded": "2021-02-07"
+    },
+    {
+      "name": "The Help-Yourself City",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "Citizen-driven urban fixes that operate outside official planning systems",
+      "link": "https://99percentinvisible.org/episode/the-help-yourself-city/",
+      "thoughts": "Ohhhh, waiiitttt Temperance Alley Garden where you at",
+      "dateAdded": "2021-02-07"
+    },
+    {
+      "name": "Maeve, Lamppost",
+      "show": "Everything is Alive",
+      "summary": "A lamppost’s perspective on observation, routine, and quiet companionship",
+      "link": "https://www.everythingisalive.com/episodes/maeve-lamppost-of-brooklyn",
+      "thoughts": "This feels like one where the concept being so weird is unto itself an accomplishment. I didn't get through too many of the others in this series, but--of those I did--this one stuck with me the most.",
+      "dateAdded": "2021-02-07"
+    },
+    {
+      "name": "Project Cybersyn",
+      "show": "99% Invisible",
+      "summary": "Chile’s failed cybernetic experiment to manage a national economy in real time",
+      "link": "https://99percentinvisible.org/episode/project-cybersyn/",
+      "dateAdded": "2021-02-25"
+    },
+    {
+      "name": "The Accidental Room",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "A group of artists find a secret room in a massive shopping center in Providence, RI and\ndiscover a new way to experience the mall",
+      "link": "https://99percentinvisible.org/episode/the-accidental-room/",
+      "thoughts": "Finding the cracks in the world. Making something beautiful out of the unseen--the unappreciated. @TAG on the mind",
+      "dateAdded": "2021-04-11"
+    },
+    {
+      "name": "99% Noise",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "The history, science, and politics of unwanted sound",
+      "link": "https://99percentinvisible.org/episode/99-invisible-01-99-noise-by-roman-mars-this/",
+      "thoughts": "We don't really want total silence. Fountains in a park are a widespread manifestation of this fact--the gurgling helps let other tinier noises—the scuffing of feet, the crack of a twig, someone trying to whisper privately—go unnoticed.",
+      "dateAdded": "2023-11-28"
+    },
+    {
+      "name": "99% Free Parking",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "How free parking policies distort cities, housing costs, and transportation behavior",
+      "link": "https://99percentinvisible.org/episode/episode-08-99-free-parking/",
+      "thoughts": "The hidden costs of parking are embedded all around us. One that I really never considered was how cruising around for parking (like circling the block until a spot opens up) or double-parking—these actually slow public transit and endanger cyclists and pedestrians.",
+      "dateAdded": "2023-11-28"
+    },
+    {
+      "name": "Why '90s ads are unforgettable",
+      "show": "Planet Money",
+      "summary": "Why advertising from the 1990s remains culturally sticky and memorable",
+      "link": "https://www.npr.org/2023/12/13/1197956022/got-milk-soap-operas-advertising",
+      "dateAdded": "2023-12-18"
+    },
+    {
+      "name": "Volume 17, Mini-Stories",
+      "show": "99% Invisible",
+      "summary": "A different model for time, unlicensed architect, ghost kitchens, and a subscription service for music.",
+      "link": "https://99percentinvisible.org/episode/564-mini-stories-volume-17/",
+      "thoughts": "Of the mini-episodes, I’m here for different time and a pre-modern subscription service for music.",
+      "dateAdded": "2023-12-20"
+    },
+    {
+      "name": "The Real-Life MacGyver in Nat Geo's Basement",
+      "show": "Overheard at Nat Geo",
+      "summary": "A behind-the-scenes engineer improvising solutions to preserve media archives",
+      "link": "https://www.nationalgeographic.com/podcasts/article/episode-6-real-life-macgyver-in-nat-geos-basement",
+      "thoughts": "Just plainly tinkering and iterating in real life for a viscerally appreciable project.",
+      "dateAdded": "2024-02-08"
+    },
+    {
+      "name": "Lose Lose",
+      "show": "WNYC Studios",
+      "tags": ["How We Relate"],
+      "summary": "High-stakes decision-making where every outcome carries significant costs",
+      "link": "https://radiolab.org/podcast/lose-lose",
+      "thoughts": "What if the rules, understood reasonably, create an incentive for all teams to try to lose. What if this happened at the highest levels of competition? Also I don't know what the tie-in is but I just also have Micheal Scott's win-win-win on the brain.",
+      "dateAdded": "2024-09-13"
+    },
+    {
+      "name": "Memory and Forgetting",
+      "show": "WNYC Studios",
+      "tags": ["How Things Are"],
+      "summary": "How memory works, why we forget, and what forgetting reveals about the brain",
+      "link": "https://radiolab.org/podcast/91569-memory-and-forgetting",
+      "thoughts": "The part of our brain that remembers... is really the part of our brain that constructs ideas. There is no \"remembering\" or retrieving old memories; there is only creating new memories. And in those creations, there are modifications. Remembering again and again actually... creates more opportunity for becoming disconnected from the truth of what happened.",
+      "dateAdded": "2024-09-14"
+    },
+    {
+      "name": "Finding Emilie",
+      "show": "WNYC Studios",
+      "summary": "An investigation into the life and disappearance of a mysterious historical figure",
+      "link": "https://radiolab.org/podcast/finding-emilie",
+      "thoughts": "She's stuck in her mind. The impacts this had on Emily and her family give me chills.",
+      "dateAdded": "2024-09-14"
+    },
+    {
+      "name": "All About Time",
+      "show": "The Moth",
+      "tags": ["Storytelling"],
+      "summary": "Waiting, timing, and pivotal moments in personal stories",
+      "link": "https://themoth.org/radio-hour/all-about-time",
+      "dateAdded": "2024-10-30"
+    },
+    {
+      "name": "Germania: Architecture in a Fascist Utopia",
+      "show": "Nice Try!",
+      "summary": "Hitler’s unbuilt capital city as a case study in authoritarian design. Also see 99 PI's episode: The Nazi Block. Also worth noting that Avery Trufelman was a longtime 99 PI producer and is excellent as a rule.",
+      "link": "https://open.spotify.com/episode/4Uys2DvOSRNxivfT8XLHIF",
+      "dateAdded": "2024-11-02"
+    },
+    {
+      "name": "Clergy",
+      "show": "Articles of Interest",
+      "summary": "The design and evolution of clothing worn by religious leaders",
+      "link": "https://www.articlesofinterest.co/podcast/episode/2cca0e88/clergy",
+      "dateAdded": "2024-11-03"
+    },
+    {
+      "name": "How to Talk to People: 'Everyone Used to be Nicer,' And Other Persistent Myths",
+      "show": "How to Age Up",
+      "tags": ["How We Relate"],
+      "summary": "Persistent myths about social behavior across generations",
+      "link": "https://podcasts.apple.com/us/podcast/how-to-talk-to-people-everyone-used-to-be-nicer-and/id1587046024?i=1000622498561",
+      "dateAdded": "2024-11-06"
+    },
+    {
+      "name": "Menorahs, Presents and Palm Trees - December Holiday Stories",
+      "show": "The Moth",
+      "tags": ["Storytelling"],
+      "summary": "Holiday stories reflecting diverse cultural traditions",
+      "link": "https://themoth.org/radio-hour/presents-menorahs-and-palm-trees-december-holiday-stories",
+      "dateAdded": "2024-12-27"
+    },
+    {
+      "name": "Turning Work into Play (Update)",
+      "show": "People I (Mostly) Admire",
+      "tags": ["How Things Are"],
+      "summary": "How game design principles can improve motivation and productivity at work",
+      "link": "https://freakonomics.com/podcast/turning-work-into-play-update/",
+      "dateAdded": "2025-01-04"
+    },
+    {
+      "name": "S-Town",
+      "show": "Serial",
+      "tags": ["Storytelling"],
+      "summary": "A man, a town, and a web of secrets in rural Alabama",
+      "link": "https://stownpodcast.org/chapter/5",
+      "thoughts": "The best drama/journalism/plot twist podcast I’ve ever heard. Bizzare.",
+      "dateAdded": "2025-03-24"
+    },
+    {
+      "name": "Tree Talk & Trading Card Art",
+      "show": "Let's Learn Everything!",
+      "tags": ["Storytelling"],
+      "summary": "Trees, trading cards, and curiosity-driven learning",
+      "link": "https://maximumfun.org/episodes/lets-learn-everything/84-tree-talk-trading-card-art/",
+      "thoughts": "Just here for the trees, skip the card art.",
+      "dateAdded": "2025-05-12"
+    },
+    {
+      "name": "The Echo in the Machine",
+      "show": "WNYC Studios",
+      "summary": "How technology captures, distorts, and preserves sound",
+      "link": "https://radiolab.org/podcast/the-echo-in-the-machine",
+      "thoughts": "People adapting and adapating and adapting again to hone their workflow for producing TV transcriptions at the start of this era.",
+      "dateAdded": "2025-06-02"
+    },
+    {
+      "name": "The First Known Earthly Voice",
+      "show": "WNYC Studios",
+      "summary": "The earliest recorded human voice and its historical context",
+      "link": "https://radiolab.org/podcast/the-first-known-earthly-voice",
+      "dateAdded": "2025-06-02"
+    },
+    {
+      "name": "The Data Sleuth Taking on Shoddy Science (163)",
+      "show": "People I (Mostly) Admire",
+      "summary": "A data sleuth exposing flawed scientific claims",
+      "link": "https://podcasts.apple.com/us/podcast/163-the-data-sleuth-taking-on-shoddy-science/id1525936566?i=1000720271812",
+      "dateAdded": "2025-08-02"
+    },
+    {
+      "name": "Embraces and Egg Timers",
+      "show": "The Moth",
+      "tags": ["Storytelling"],
+      "summary": "Intimacy, patience, and small moments with large meaning",
+      "link": "https://www.goloudnow.com/podcasts/the-moth-143/embraces-and-egg-timers-the-moth-podcast-551367",
+      "dateAdded": "2025-10-19"
+    },
+    {
+      "name": "The Moment of Truth",
+      "show": "The Moth",
+      "tags": ["Storytelling", "How We Relate"],
+      "summary": "Revelations that permanently change relationships or self-understanding",
+      "link": "https://themoth.org/podcast/the-moment-of-truth",
+      "dateAdded": "2025-10-19"
+    },
+    {
+      "name": "I'm Right, You're Wrong",
+      "show": "Hidden Brain",
+      "tags": ["How We Relate"],
+      "summary": "Why people cling to beliefs despite contradictory evidence",
+      "link": "https://www.hiddenbrain.org/podcast/im-right-youre-wrong/",
+      "dateAdded": "2025-10-24"
+    },
+    {
+      "name": "Freedom House Ambulance Service: American Sirens",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "A pioneering Black-led emergency medical service in Pittsburgh",
+      "link": "https://open.spotify.com/episode/4L1ZbjV2jFtRAecb0AAexY",
+      "thoughts": "It was privately owned. Privately. Next time you think something would make an incredible public service but that just isn't imaginable, REMEMBER: ambulances were private.",
+      "dateAdded": "2025-11-05"
+    },
+    {
+      "name": "Orphan Drugs",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "How drugs for rare diseases are developed and economically supported",
+      "link": "https://99percentinvisible.org/episode/orphan-drugs/",
+      "thoughts": "Woof, classic. This is a problem worth knowing about.",
+      "dateAdded": "2025-11-05"
+    },
+    {
+      "name": "Reversing the Grid",
+      "show": "99% Invisible",
+      "summary": "Efforts to redesign electrical grids for resilience and sustainability",
+      "link": "https://99percentinvisible.org/episode/reversing-the-grid/",
+      "thoughts": "Electricity go in. Electricity go out. Dial go spin. But then: argue about value of dial by time of day. This episode felt very specifically like continuing to zoom in--where I typically conceptualize of information as collaging together adjacently until the picture forms. I felt like I had the picture, and then I was given a higher and higher magnifying glass.",
+      "dateAdded": "2025-11-05"
+    },
+    {
+      "name": "Invisible Women",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "How design often ignores women due to data gaps and bias",
+      "link": "https://99percentinvisible.org/episode/invisible-women/",
+      "thoughts": "The world is not built for women. Maybe mentions the cockpit design problem. These are important problems to understand for their structural implications on how much of the infrastructure in society is conceived.",
+      "dateAdded": "2025-11-05"
+    },
+    {
+      "name": "Robert Caro (The Power Broker #1)",
+      "show": "99% Invisible",
+      "summary": "Robert Moses and the book that reshaped thinking about power and cities",
+      "link": "https://99percentinvisible.org/episode/power-broker-01-robert-caro/",
+      "thoughts": "Robert Caro made New York what it is and this man was crazy. Just bulldozing civil rights.",
+      "dateAdded": "2025-11-05"
+    },
+    {
+      "name": "The Price is Wrong (Not Built For This #3)",
+      "show": "99% Invisible",
+      "summary": "Misaligned incentives that lead to poorly designed systems",
+      "link": "https://99percentinvisible.org/episode/nbft-03-the-price-is-wrong/",
+      "thoughts": "I had no idea FEMA, in the worst case-scenarios, will buy peoples' homes. You can avoid the problem of rescuing people if you just have the people leave the place they'd need to be rescued from. And these people have no viable alternative on the housing market because no one is going to buy their home that has become a flood zone. Wild.",
+      "dateAdded": "2025-11-05"
+    },
+    {
+      "name": "The Bottom of the Bowl (Not Built For This #1)",
+      "show": "99% Invisible",
+      "summary": "Structural and design failures that reveal system-level blind spots",
+      "link": "https://99percentinvisible.org/episode/nbft-01-the-bottom-of-the-bowl/",
+      "thoughts": "Sqeaky floors in Bear Pond Books, Montpelier, Vermont. If you know what they sound like, you will have access to a completely unique set of feelings about this episode.",
+      "dateAdded": "2025-11-05"
+    },
+    {
+      "name": "Altered States, Season 2 Trailer",
+      "show": "Altered States",
+      "summary": "Stories previewing altered states of perception and consciousness",
+      "link": "https://psychedelics.berkeley.edu/listen-to-season-two-of-altered-states/",
+      "thoughts": "I listened to season 1, where people who were leaders in their communities (think your pastor) were subjects in psychadelics research. Records their experience and the questions they wreslted with as they decided what were appropriate and inappropriate altered states, among other things. Also this is a banger of a trailer.",
+      "dateAdded": "2025-11-06"
+    },
+    {
+      "name": "Cars (129)",
+      "show": "This American Life",
+      "summary": "A massive car giveaway promotion and its unintended consequences",
+      "link": "https://www.thisamericanlife.org/513/129-cars",
+      "thoughts": "On the scale of days, most of the time, negotiating in car dealerships is kabuki theatre. On the scale of days at the end of the month, I really could not have imagined how fluid things can become. The national brand has a crazy power dynamic with its dealerships. This is one of Ira Glass’s favorite episodes, and that's high praise.",
+      "dateAdded": "2025-11-28"
+    },
+    {
+      "name": "U is for Urbanism",
+      "show": "99% Invisible",
+      "tags": ["Design & Society"],
+      "summary": "Visual language and symbols shaping urban navigation and identity",
+      "link": "https://99percentinvisible.org/episode/649-u-is-for-urbanism/",
+      "thoughts": "The thinking around inclusion that influence the set design of Sesame Street—the trash, the attitudes, the community. @TAG?",
+      "dateAdded": "2025-12-02"
+    },
+    {
+      "name": "Mini-Stories: Volume 13",
+      "show": "99% Invisible",
+      "summary": "Short pieces highlighting hidden design stories and curiosities",
+      "link": "https://99percentinvisible.org/episode/mini-stories-volume-13/",
+      "thoughts": "... Never listened (?)to but seems to include a story about DC tunnels?",
+      "dateAdded": "2025-12-17"
+    },
+    {
+      "name": "\"Videomate: Men\" (Encore)",
+      "show": "Decoder Ring",
+      "summary": "A VHS-era artifact revealing changing norms around masculinity",
+      "link": "https://wnyc.org/story/decoder-ring--videomate-men-encore/",
+      "thoughts": "Oh man dating could be so so so weird. Or it is. But for real, though.",
+      "dateAdded": "2025-12-24"
+    },
+    {
+      "name": "The Fediverse Experiment",
+      "show": "Search Engine",
+      "tags": ["Design & Society"],
+      "link": "https://www.searchengine.show/the-fediverse-experiment/",
+      "thoughts": "Far from comprehensive, but first time I had any type of intro explainer to the idea of a federated internet.",
+      "dateAdded": "2026-01-10"
+    },
+    {
+      "name": "The Official Unofficial Record",
+      "show": "This American Life",
+      "tags": ["Design & Society"],
+      "summary": "Grassroots data verification project. Personal and informal records that challenge official histories",
+      "link": "https://www.thisamericanlife.org/848/the-official-unofficial-record?utm_source=chatgpt.com",
+      "thoughts": "Maduro election coverage 2024. Followed by this episode which asks Venezuelan activists how they feel about the U.S. incursion: https://www.thisamericanlife.org/extras/the-americans-outside-my-window",
+      "dateAdded": "2026-01-14"
+    },
+    {
+      "name": "Esther Perel on Why A.I. Intimacy Feels Safe but Isn't Real",
+      "show": "NYT - The Opinions",
+      "link": "https://www.nytimes.com/video/opinion/100000010661314/esther-perel-on-why-ai-intimacy-feels-safe-but-isnt-real.html",
+      "thoughts": "Relationships are about having a stake in the game, and that’s something which AI doesn’t have.  Implicit ongoing claim about how  ai doesnt suffer, but feel like this might get complicated if we ask what is all this",
+      "dateAdded": "2026-01-28"
+    },
+    {
+      "name": "Interview with Timothée Chalemet; Ping pong movie",
+      "show": "France Inter",
+      "link": "https://youtu.be/HaVT7LvXuBA?si=NjhuNvBsASVJwutq&t=473",
+      "thoughts": "Not sure this is a best of all time, per se, but I laughed out loud when an interviewer was trying to help Timothée by supplying him with a word and he just said something totally different. Re:\n---\nChalamet: “il veut...\" (looking for word)\nInterviewer: trying to be helpful \"être le mauvais garçon\"\nChalamet: deadpan \"un gars qui s’exprime.”\n---\ntrop beau.\nIn order to find this funny, though, it is essential to watch the interview from the start. You gotta let the vibes build (have we learned nothing from Marty Supreme??). But of course this was a lesson I learned practically because I did try to watch it cold open and was like 'what on earth about this could have possibly made me break out laughing'",
+      "dateAdded": "2026-02-14"
+    },
+    {
+      "name": "What’s that song",
+      "show": "Reply All",
+      "link": "https://open.spotify.com/episode/0CaOGo6xSN51B2aLAQa1kU?si=CkhZQLZYT1as16BTR2WjEw&t=2379&pi=R1DCHEp5SSKu3",
+      "thoughts": "Thought the episode was going to be about OCD but took a turn and still really came through. An improbable rollercoaster about a man's pursuit to find a song he cannot name.",
+      "dateAdded": "2026-02-18",
+      "privateNotes": "Rec from Aru, Lydia’s friend."
+    },
+    {
+      "name": "I Want What I Want (881)",
+      "show": "This American Life",
+      "tags": ["How We Relate"],
+      "link": "https://www.thisamericanlife.org/881/transcript",
+      "thoughts": "The bees! There's a part of me that aspires to be so curious about pain, so open to discomfort.",
+      "dateAdded": "2026-02-23"
+    },
+    {
+      "name": "Why the Pentagon Wants to Destroy Anthropic",
+      "show": "Ezra Klein Show",
+      "link": "https://www.nytimes.com/2026/03/06/opinion/ezra-klein-podcast-dean-ball.html",
+      "thoughts": "The creation of AI models is a philosophical *and* political question. The how the AI will understand its sovereign, whether it will respect that, and what alignment will look like are deeply political questions. If the president wants an AI to do something that the AI deems harmful, can the AI say no? What does it mean to live in a world where the AI would always agree? Should the fact it would be unmoored from a strong moral code make it a potential risk for the very people trying to “pilot” it?\nIs this some of what’s wrong with how we conceptualize AI right now? We imagine we’re driving it, pointing it, pulling a trigger?",
+      "dateAdded": "2026-03-16"
+    },
+    {
+      "name": "Infidelity (393)",
+      "show": "This American Life",
+      "link": "https://www.thisamericanlife.org/393/infidelity",
+      "dateAdded": "2026-04-23",
+      "privateNotes": "Maybe it’s random, maybe it was this podcast. But this was the first time I could almost chuckle at the drama of the story between Julie and I. It practically made me want to call her to laugh about it.",
+      "noPublish": true
+    },
+    {
+      "name": "The Sandman",
+      "show": "Unknown",
+      "summary": "Folklore and narrative centered on sleep, dreams, and imagination",
+      "link": "https://open.spotify.com/show/2YirwhwsQ6WZKjavIQwFBi?si=a05bd55b90924433"
+    },
+    {
+      "name": "- Mother country radicals\n- Suavé\n- the retrievals - Ivf at yale",
+      "show": "Unknown",
+      "privateNotes": "Recs from Aru - Personal recommendations and cultural touchstones"
+    },
+    {
+      "name": "We’re at the Dawn of the Ozempic Era — and It’s Really Weird",
+      "show": "Ezra Klein Show",
+      "tags": ["How We Relate"],
+      "summary": "This episode is about so much more than itself. It’s about how we understand responsibility for our impulses. It’s about how we moralize about decisions as though there isn’t a chemical, neurological hand on the scale.",
+      "link": "https://www.nytimes.com/2026/05/08/opinion/ezra-klein-podcast-julia-belluz.html"
+    },
+    {
+      "noPublish": true,
+      "name": "Citizen of the World",
+      "show": "Far From Home",
+      "tags": [],
+      "link": "https://farfromhomepodcast.org/news/garry-davis-world-citizen",
+      "thoughts": "Our nationality is just a story we tell ourselves. These borders are just stories we tell ourselves. This paper we carry around is just a prop for the story we are all telling each other."
+    },
+    {
+      "noPublish": false,
+      "link": "https://99percentinvisible.org/episode/100-objects-007-the-otis-pamphlet/",
+      "name": "100 Objects #7: The Otis Pamphlet",
+      "show": "99% Invisible",
+      "thoughts": "Great storytelling from the guest right out of the gate. Telling of a story that is ahead of the story Americans are taught without cease. Here, one the seeds of American revolution."
+    }
+  ]
+}

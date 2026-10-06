@@ -1,0 +1,165 @@
+# Local CMS dev: run `npx decap-server` + `pnpm dev` in two terminals, visit
+# http://localhost:3000/admin/. `local_backend: true` is safe in production —
+# Decap 3.x only activates the proxy when location.hostname is localhost or
+# 127.0.0.1; on other hosts it falls through to the GitHub backend.
+local_backend: true
+
+backend:
+  name: github
+  repo: JamesMitofsky/Personal-Site
+  branch: main
+  base_url: https://jamesm.world
+  auth_endpoint: api/auth
+
+# Store uploads in src/assets/post-images so Astro's <Image> can optimize them
+# at build time, but save only the bare filename into frontmatter
+# (public_folder: "" → path.join("", file) = file). The site resolves bare
+# names to processed assets via import.meta.glob. See src/lib/images.ts.
+media_folder: src/assets/post-images
+public_folder: ""
+
+collections:
+  - name: blog
+    label: Blog Posts
+    folder: posts/blog
+    create: true
+    extension: mdx
+    format: frontmatter
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Description, name: description, widget: text }
+      - { label: Published At, name: publishedAt, widget: datetime }
+      - { label: Updated At, name: updatedAt, widget: datetime, required: false, hint: "Only set this when you meaningfully revise the post" }
+      - { label: Tags, name: tags, widget: list }
+      - label: Image
+        name: image
+        widget: object
+        fields:
+          - { label: Image File, name: src, widget: image }
+          - { label: Alt Text, name: alt, widget: string }
+      - { label: YouTube Video ID, name: youtube, widget: string, required: false }
+      - { label: Body, name: body, widget: richtext }
+
+  - name: steeping
+    label: Steeping
+    folder: posts/steeping
+    create: true
+    extension: mdx
+    format: frontmatter
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Description, name: description, widget: text }
+      - { label: Published At, name: publishedAt, widget: datetime }
+      - { label: Updated At, name: updatedAt, widget: datetime, required: false, hint: "Only set this when you meaningfully revise the post" }
+      - { label: Tags, name: tags, widget: list }
+      - label: Image
+        name: image
+        widget: object
+        fields:
+          - { label: Image File, name: src, widget: image }
+          - { label: Alt Text, name: alt, widget: string }
+      - { label: Body, name: body, widget: richtext }
+
+  - name: stuff
+    label: Stuff
+    folder: posts/stuff
+    create: true
+    extension: mdx
+    format: frontmatter
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Description, name: description, widget: text }
+      - { label: Published At, name: publishedAt, widget: datetime }
+      - { label: Updated At, name: updatedAt, widget: datetime, required: false, hint: "Only set this when you meaningfully revise the post" }
+      - { label: Tags, name: tags, widget: list }
+      - label: Image
+        name: image
+        widget: object
+        required: false
+        fields:
+          - { label: Image File, name: src, widget: image }
+          - { label: Alt Text, name: alt, widget: string }
+      - { label: Body, name: body, widget: richtext }
+
+  - name: data
+    label: Data Files
+    files:
+      - name: favorite_places
+        label: Favorite Places
+        file: favorite-places.json
+        format: json
+        fields:
+          - label: Places
+            name: places
+            widget: list
+            fields:
+              - { label: Name, name: name, widget: string }
+              - { label: City, name: city, widget: string }
+              - { label: Country, name: country, widget: string, hint: "Two-letter code, e.g. FR, US, DE" }
+              - { label: Categories, name: categories, widget: list, field: { label: Category, name: category, widget: string } }
+              - { label: Notes, name: notes, widget: text, required: false }
+              - { label: Address, name: address, widget: string, required: false }
+              - { label: URL, name: url, widget: string, required: false }
+              - { label: Visits, name: visits, widget: string, required: false, hint: "Number, or 'Regular'" }
+              - { label: Latitude, name: latitude, widget: number, required: false, value_type: float }
+              - { label: Longitude, name: longitude, widget: number, required: false, value_type: float }
+              - { label: Priority, name: priority, widget: number, required: false, value_type: int }
+              - { label: Date Gone (private), name: dateGone, widget: string, required: false, hint: "Never shown publicly" }
+
+      - name: favorite_podcasts
+        label: Favorite Podcasts
+        file: favorite-podcasts.json
+        format: json
+        fields:
+          - label: Episodes
+            name: episodes
+            widget: list
+            fields:
+              - { label: Name, name: name, widget: string }
+              - label: Show
+                name: show
+                widget: relation
+                collection: podcast_shows
+                file: podcast_shows
+                search_fields: ["shows.*.name"]
+                value_field: "shows.*.name"
+                display_fields: ["shows.*.name"]
+              - { label: Date Added, name: dateAdded, widget: datetime, format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false, picker_utc: true }
+              - { label: Tags, name: tags, widget: list, required: false, field: { label: Tag, name: tag, widget: string } }
+              - { label: Summary, name: summary, widget: text, required: false }
+              - { label: Link, name: link, widget: string, required: false }
+              - { label: Thoughts, name: thoughts, widget: text, required: false }
+              - { label: Private Notes (private), name: privateNotes, widget: text, required: false, hint: "Never shown publicly" }
+              - { label: Skip Publishing (private), name: noPublish, widget: boolean, required: false, default: false, hint: "Hide this episode from the public site" }
+
+      - name: podcast_shows
+        label: Podcast Shows
+        file: podcast-shows.json
+        format: json
+        fields:
+          - label: Shows
+            name: shows
+            widget: list
+            fields:
+              - { label: Show Name, name: name, widget: string }
+
+  - name: unlisted
+    label: Unlisted
+    folder: unlisted
+    create: true
+    extension: mdx
+    format: frontmatter
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Description, name: description, widget: text }
+      - { label: Published At, name: publishedAt, widget: datetime }
+      - { label: Updated At, name: updatedAt, widget: datetime, required: false, hint: "Only set this when you meaningfully revise the post" }
+      - { label: Tags, name: tags, widget: list }
+      - label: Image
+        name: image
+        widget: object
+        required: false
+        fields:
+          - { label: Image File, name: src, widget: image }
+          - { label: Alt Text, name: alt, widget: string }
+      - { label: Body, name: body, widget: richtext }

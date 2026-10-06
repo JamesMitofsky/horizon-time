@@ -1,0 +1,5 @@
+set -e
+
+node scripts/check-webp-images.mjs --staged
+node scripts/validate-posts.mjs
+node scripts/check-isolated-imports.mjs

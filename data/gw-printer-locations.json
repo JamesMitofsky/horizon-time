@@ -1,0 +1,590 @@
+[
+  {
+    "building_name": "Academic Center",
+    "shortcode": "ACAD",
+    "bulk": false,
+    "lat": 38.900145,
+    "lng": -77.048308,
+    "locations": [
+      {
+        "name": "1st Floor Main Entrance",
+        "unit_type": null
+      }
+    ],
+    "category": "Student Center",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Ames Hall",
+    "shortcode": "AMES",
+    "bulk": false,
+    "lat": 38.917327,
+    "lng": -77.089807,
+    "locations": [
+      {
+        "name": "1st Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Amsterdam Hall",
+    "shortcode": "AMSTERDAM",
+    "bulk": false,
+    "lat": 38.899304,
+    "lng": -77.05088,
+    "locations": [
+      {
+        "name": "Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Corcoran Hall",
+    "shortcode": "CORCORAN",
+    "bulk": false,
+    "lat": 38.899,
+    "lng": -77.046505,
+    "locations": [
+      {
+        "name": "1st Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Dakota Hall",
+    "shortcode": "DAKOTA",
+    "bulk": false,
+    "lat": 38.897101,
+    "lng": -77.04695,
+    "locations": [
+      {
+        "name": "Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "District House",
+    "shortcode": "DISTRICT",
+    "bulk": false,
+    "lat": 38.899869,
+    "lng": -77.047812,
+    "locations": [
+      {
+        "name": "Lower Level near West side of North staircase",
+        "sub_locations": [
+          {
+            "name": "Near West side of North staircase",
+            "unit_type": null
+          },
+          {
+            "name": "Near West side of North staircase WA",
+            "unit_type": "WA (role unknown)"
+          }
+        ],
+        "unit_type": null
+      }
+    ],
+    "category": "Student Center",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Duques Hall",
+    "shortcode": "DUQUES",
+    "bulk": false,
+    "lat": 38.89897,
+    "lng": -77.049185,
+    "locations": [
+      {
+        "name": "2nd Floor Hallway Room 350",
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Eckles Library",
+    "shortcode": "ECKLES",
+    "bulk": false,
+    "lat": 38.918134,
+    "lng": -77.089252,
+    "locations": [
+      {
+        "name": "1st Floor Common Area Scanner",
+        "unit_type": "Scanner"
+      },
+      {
+        "name": "Room 113 across from support desk WA Unit",
+        "unit_type": "WA (role unknown)"
+      }
+    ],
+    "category": "Libraries",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Elliott School of International Affairs",
+    "shortcode": "ESIA",
+    "bulk": false,
+    "lat": 38.896344,
+    "lng": -77.043875,
+    "locations": [
+      {
+        "name": "3rd Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Flagg",
+    "shortcode": "FLAG",
+    "bulk": false,
+    "lat": 38.89614,
+    "lng": -77.03967,
+    "locations": [
+      {
+        "name": "2nd Floor Clark Landing",
+        "unit_type": null
+      },
+      {
+        "name": "Hallway Basement by E street entrance",
+        "unit_type": null
+      },
+      {
+        "name": "Open Lab127 aka Lounge",
+        "unit_type": null
+      },
+      {
+        "name": "Open Lab127 aka Lounge Tabloid",
+        "unit_type": "Tabloid"
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Fulbright Hall",
+    "shortcode": "FULBRIGHT",
+    "bulk": false,
+    "lat": 38.899741,
+    "lng": -77.049854,
+    "locations": [
+      {
+        "name": "1st Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Gelman Library",
+    "shortcode": "GELM",
+    "bulk": false,
+    "lat": 38.899235,
+    "lng": -77.048602,
+    "locations": [
+      {
+        "name": "Entrance Lobby",
+        "unit_type": null
+      },
+      {
+        "name": "2nd Floor",
+        "sub_locations": [
+          {
+            "name": "Southwest corner of the library",
+            "unit_type": null
+          },
+          {
+            "name": "Southwest corner of the library",
+            "unit_type": null
+          },
+          {
+            "name": "Far left corner of the library",
+            "unit_type": null
+          },
+          {
+            "name": "Northwest corner of library, scanner",
+            "unit_type": "Scanner"
+          }
+        ],
+        "unit_type": null
+      },
+      {
+        "name": "3rd Floor",
+        "unit_type": null
+      },
+      {
+        "name": "4th Floor Lobby",
+        "unit_type": null
+      },
+      {
+        "name": "7th Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Hall of Government",
+    "shortcode": "GOV",
+    "bulk": false,
+    "lat": 38.898629,
+    "lng": -77.0469,
+    "locations": [
+      {
+        "name": "1st Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Guthridge Hall",
+    "shortcode": "GUTRIDGE",
+    "bulk": false,
+    "lat": 38.89788,
+    "lng": -77.047423,
+    "locations": [
+      {
+        "name": "Basement Floor",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Hillel Building",
+    "shortcode": "HILLEL",
+    "bulk": false,
+    "lat": 38.899344,
+    "lng": -77.05037,
+    "locations": [
+      {
+        "name": "2nd Floor",
+        "unit_type": null
+      }
+    ],
+    "category": "Student Center",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Int. House",
+    "shortcode": "INTL",
+    "bulk": false,
+    "lat": 38.896903,
+    "lng": -77.049115,
+    "locations": [
+      {
+        "name": "Basement Lounge",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Jacqueline Bouvier Kennedy Onassis Hall",
+    "shortcode": "JBKO",
+    "bulk": false,
+    "lat": 38.900512,
+    "lng": -77.049829,
+    "locations": [
+      {
+        "name": "1st Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Jacob Burns Law Library",
+    "shortcode": "JBLL",
+    "bulk": false,
+    "lat": 38.899176,
+    "lng": -77.04515,
+    "locations": [
+      {
+        "name": "1st Floor",
+        "sub_locations": [
+          {
+            "name": "Alcove HC Unit",
+            "unit_type": "High Capacity"
+          },
+          {
+            "name": "Reference area",
+            "unit_type": null
+          }
+        ],
+        "unit_type": null
+      },
+      {
+        "name": "2nd Floor",
+        "sub_locations": [
+          {
+            "name": "Copy Center, HC Unit",
+            "unit_type": "High Capacity"
+          },
+          {
+            "name": "Copy Center, HC Unit",
+            "unit_type": "High Capacity"
+          },
+          {
+            "name": "Room 205, WA Unit",
+            "unit_type": "WA (role unknown)"
+          }
+        ],
+        "unit_type": null
+      }
+    ],
+    "category": "Law, Medicine, & Public Health",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Lafayette Hall",
+    "shortcode": "LAFAYETTE",
+    "bulk": false,
+    "lat": 38.900469,
+    "lng": -77.046844,
+    "locations": [
+      {
+        "name": "Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Law Learning Center",
+    "shortcode": "LAW_LEARN",
+    "bulk": true,
+    "lat": 38.898054,
+    "lng": -77.045867,
+    "locations": [
+      {
+        "name": "Room 018 HC Unit",
+        "unit_type": "High Capacity"
+      }
+    ],
+    "category": "Law, Medicine, & Public Health",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Media Public Affairs",
+    "shortcode": "MPA",
+    "bulk": false,
+    "lat": 38.899829,
+    "lng": -77.046178,
+    "locations": [
+      {
+        "name": "3rd Floor Student Lounge",
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "Munson Hall",
+    "shortcode": "MUNSON",
+    "bulk": false,
+    "lat": 38.89997,
+    "lng": -77.049123,
+    "locations": [
+      {
+        "name": "Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Potomac Hall",
+    "shortcode": "POTOMAC",
+    "bulk": false,
+    "lat": 38.897634,
+    "lng": -77.045468,
+    "locations": [
+      {
+        "name": "Lobby by Newspaper Stand",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Science and Engineering Hall",
+    "shortcode": "SEH",
+    "bulk": false,
+    "lat": 38.899732,
+    "lng": -77.049011,
+    "locations": [
+      {
+        "name": "2nd Floor Hallway by Chemistry lab Prep Stairs",
+        "unit_type": null
+      },
+      {
+        "name": "Ground Floor",
+        "sub_locations": [
+          {
+            "name": "Southeast wing by Comms Support Stairs",
+            "unit_type": null
+          },
+          {
+            "name": "Southeast wing by Comms Support Stairs WA",
+            "unit_type": "WA (role unknown)"
+          }
+        ],
+        "unit_type": null
+      }
+    ],
+    "category": "Academic",
+    "access": "open to all GW students"
+  },
+  {
+    "building_name": "School of Medicine",
+    "shortcode": "SMHS",
+    "bulk": false,
+    "lat": 38.900431,
+    "lng": -77.050486,
+    "locations": [
+      {
+        "name": "1st Floor",
+        "sub_locations": [
+          {
+            "name": "Lobby",
+            "unit_type": null
+          },
+          {
+            "name": "Lobby WA Unit",
+            "unit_type": "WA (role unknown)"
+          }
+        ],
+        "unit_type": null
+      },
+      {
+        "name": "Room 307",
+        "unit_type": null
+      },
+      {
+        "name": "Room 249 student lounge",
+        "unit_type": null
+      }
+    ],
+    "category": "Law, Medicine, & Public Health",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Somers Hall",
+    "shortcode": "SOMERS",
+    "bulk": false,
+    "lat": 38.917891,
+    "lng": -77.089243,
+    "locations": [
+      {
+        "name": "1st Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "South Hall",
+    "shortcode": "SOUTH",
+    "bulk": false,
+    "lat": 38.897542,
+    "lng": -77.047963,
+    "locations": [
+      {
+        "name": "Main Entrance",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "School of Public Health",
+    "shortcode": "SPH",
+    "bulk": false,
+    "lat": 38.901287,
+    "lng": -77.050762,
+    "locations": [
+      {
+        "name": "2nd Floor Lobby",
+        "unit_type": null
+      }
+    ],
+    "category": "Law, Medicine, & Public Health",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "Tompkins Hall",
+    "shortcode": "TOMPKINS",
+    "bulk": false,
+    "lat": 38.898999,
+    "lng": -77.04967,
+    "locations": [
+      {
+        "name": "1st Floor",
+        "unit_type": null
+      }
+    ],
+    "category": "Residence Halls",
+    "access": "potentially restricted access"
+  },
+  {
+    "building_name": "University Student Center",
+    "shortcode": "USC",
+    "bulk": false,
+    "lat": 38.899922,
+    "lng": -77.047184,
+    "locations": [
+      {
+        "name": "1st Floor",
+        "sub_locations": [
+          {
+            "name": "Elevators WA Unit",
+            "unit_type": "WA (role unknown)"
+          },
+          {
+            "name": "Stairway",
+            "unit_type": null
+          }
+        ],
+        "unit_type": null
+      },
+      {
+        "name": "4th Floor near Elevators",
+        "unit_type": null
+      },
+      {
+        "name": "Ground Floor",
+        "unit_type": null
+      }
+    ],
+    "category": "Student Center",
+    "access": "open to all GW students"
+  }
+]

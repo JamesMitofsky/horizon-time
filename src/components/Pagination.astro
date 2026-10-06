@@ -1,0 +1,92 @@
+---
+interface Props {
+  currentPage: number;
+  lastPage: number;
+  prevUrl?: string;
+  nextUrl?: string;
+}
+
+const { currentPage, lastPage, prevUrl, nextUrl } = Astro.props;
+
+const linkBase =
+  "inline-flex h-14 w-14 items-center justify-center rounded-full no-underline hover:bg-secondary transition-colors";
+const iconBase = "h-6 w-6";
+---
+
+{
+  lastPage > 1 && (
+    <nav aria-label="pagination" class="flex items-center justify-center gap-4">
+      {prevUrl ? (
+        <a href={prevUrl} class={linkBase} aria-label="Previous page">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class={iconBase}
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </a>
+      ) : (
+        <span
+          class={`${linkBase} pointer-events-none opacity-40`}
+          aria-hidden="true"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class={iconBase}
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </span>
+      )}
+      <span class="text-sm text-muted-foreground">
+        Page {currentPage} of {lastPage}
+      </span>
+      {nextUrl ? (
+        <a href={nextUrl} class={linkBase} aria-label="Next page">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class={iconBase}
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </a>
+      ) : (
+        <span
+          class={`${linkBase} pointer-events-none opacity-40`}
+          aria-hidden="true"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class={iconBase}
+          >
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </span>
+      )}
+    </nav>
+  )
+}

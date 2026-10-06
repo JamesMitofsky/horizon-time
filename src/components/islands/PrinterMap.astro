@@ -1,0 +1,30 @@
+---
+import { getPrinterLocations } from "@/lib/printers";
+import MapAssets from "@/components/MapAssets.astro";
+import MapFrame from "@/components/MapFrame.astro";
+import PrinterControls from "@/components/islands/PrinterControls.svelte";
+import PrinterMap from "@/components/islands/PrinterMap.svelte";
+
+// Build-time: read the committed JSON (no runtime endpoint needed).
+const locations = await getPrinterLocations();
+---
+
+{
+  /* Starts the engine download and warms the tile connection during HTML parse. */
+}
+<MapAssets />
+
+<div>
+  {
+    /* Chrome lives outside the frame: the frame's pre-rendered picture is sized to
+      the map's opening view, so anything else inside that rectangle would throw
+      it off. The two islands reach each other through
+      `lib/island-state/printers.svelte.ts`. */
+  }
+  <PrinterControls client:only="svelte" />
+
+  {/* client:only — maplibre-gl is browser-only. */}
+  <MapFrame frame="gw-printers">
+    <PrinterMap client:only="svelte" locations={locations} />
+  </MapFrame>
+</div>

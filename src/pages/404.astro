@@ -1,0 +1,34 @@
+---
+import Base from "@/layouts/Base.astro";
+import ArticleTile from "@/components/ArticleTile.astro";
+import { getPosts } from "@/lib/content";
+
+const recent = (await getPosts("blog")).slice(0, 3);
+---
+
+<Base title="Page not found" noindex>
+  <div class="page-column flex flex-1 flex-col">
+    <div class="flex flex-1 flex-col items-center justify-center md:gap-24">
+      <div
+        class="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center"
+      >
+        <h1 class="mb-4 text-center text-3xl font-semibold">
+          Oops! This page couldn&apos;t be found.
+        </h1>
+        <a
+          href="/"
+          class="mb-16 inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground no-underline"
+        >
+          Return home
+        </a>
+      </div>
+
+      <div class="w-full">
+        <h2 class="mb-8">Recent Posts</h2>
+        <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {recent.map((post) => <ArticleTile post={post} />)}
+        </div>
+      </div>
+    </div>
+  </div>
+</Base>

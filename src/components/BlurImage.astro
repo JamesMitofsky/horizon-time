@@ -1,0 +1,73 @@
+---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  src: ImageMetadata;
+  alt?: string;
+  /** Tiny blurred data-URI placeholder painted before the sharp image decodes. */
+  lqip?: string;
+  /**
+   * Fill the nearest positioned ancestor (`absolute inset-0`) instead of laying
+   * out as a block with the image's intrinsic aspect ratio. Use inside callers
+   * that already own an aspect-ratio box (list/grid thumbnails).
+   */
+  fill?: boolean;
+  /**
+   * WebP quality. Sits below Astro's default of 80 because these are
+   * photographic thumbnails behind an LQIP — the artefacts are invisible at
+   * display size and the bytes are not. Override per-image if a screenshot or
+   * chart shows banding.
+   */
+  quality?: number;
+  /**
+   * Which part of the image survives when the box is a different shape than the
+   * image and `object-fit: cover` crops it. Any CSS `<position>`. Applied to the
+   * placeholder as well as the sharp image, so the framing does not jump at the
+   * swap. Only meaningful under `fill`, where the caller picks the box's shape.
+   */
+  position?: string;
+  class?: string;
+  [key: string]: unknown;
+}
+
+const {
+  src,
+  alt = "",
+  lqip,
+  fill = false,
+  quality = 65,
+  position,
+  class: className,
+  ...rest
+} = Astro.props;
+
+// Reserve the box from the image's own dimensions so nothing shifts as it loads.
+const aspect = fill ? undefined : `aspect-ratio: ${src.width} / ${src.height}`;
+const wrapperStyle = [aspect, position && `--blurup-position: ${position}`]
+  .filter(Boolean)
+  .join("; ");
+---
+
+<div
+  class:list={["blurup", fill && "blurup--fill", className]}
+  style={wrapperStyle || undefined}
+>
+  {
+    lqip && (
+      <span
+        class="blurup__lqip"
+        style={`background-image: url("${lqip}")`}
+        aria-hidden="true"
+      />
+    )
+  }
+  <Image
+    src={src}
+    alt={alt}
+    quality={quality}
+    decoding="async"
+    class="blurup__img"
+    {...rest}
+  />
+</div>

@@ -1,0 +1,298 @@
+---
+import { getImage } from "astro:assets";
+import BlurImage from "@/components/BlurImage.astro";
+import GalleryLightbox from "@/components/islands/GalleryLightbox.svelte";
+import { resolveImage, getLqip } from "@/lib/images";
+
+interface GalleryImage {
+  /**
+   * Bare filename of an asset under src/assets, or a remote URL. On a video
+   * entry this is the poster frame, which is what the card shows.
+   */
+  src: string;
+  /**
+   * Root-relative path to a video under public (`/post-videos/foo.mp4`).
+   * Present makes the entry a video: the card gains a play badge and the
+   * lightbox swaps the <img> for a <video>. Videos can't go through Astro's
+   * image pipeline, so they are pre-encoded and served as static files.
+   */
+  video?: string;
+  alt?: string;
+  caption?: string;
+  /**
+   * When the photo was taken: an ISO date (`2022-01-12`) or a timestamp with
+   * an explicit UTC offset (`2022-01-12T17:04:25+01:00`). Always include the
+   * offset on a timestamp — without one it is parsed in the build machine's
+   * zone, which makes the label depend on where the site was built.
+   *
+   * The gallery sorts newest first, so the oldest photo ends up last. EXIF
+   * can't supply this — the WebP conversion strips it — so it is authored
+   * per image. Undated images keep their authored order, after the dated ones.
+   */
+  date?: string;
+}
+
+interface Props {
+  images: GalleryImage[];
+  /** Columns at md and up. One column always on small screens. */
+  columns?: 1 | 2 | 3;
+  /**
+   * `grid` keeps rows aligned (every tile starts level with its neighbours).
+   * `masonry` lets tiles of different heights stack like brickwork, which
+   * suits mixed portrait/landscape shots and captions of uneven length. Note
+   * that masonry is CSS multi-column, so tiles read top-to-bottom down one
+   * column before continuing in the next.
+   */
+  layout?: "grid" | "masonry";
+  class?: string;
+}
+
+const {
+  images = [],
+  columns = 2,
+  layout = "grid",
+  class: className,
+} = Astro.props;
+
+// Widths the lightbox picks from. The original width is always included and
+// anything larger is dropped, so a small source is never upscaled.
+function lightboxWidths(width: number): number[] {
+  return [...new Set([800, 1200, 1600].filter((w) => w < width).concat(width))];
+}
+
+const lightboxSizes = "(min-width: 768px) 70vw, 100vw";
+
+function timestamp(image: GalleryImage): number | undefined {
+  if (!image.date) return undefined;
+  const parsed = Date.parse(image.date);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
+
+/**
+ * Render the label in the photo's own UTC offset rather than the build
+ * machine's zone: a shot taken at 00:09 in Paris is still that day's photo,
+ * but formatting its instant in UTC would date it to the day before. Shifting
+ * by the offset the author wrote and formatting in UTC recovers the wall clock
+ * without hardcoding a timezone into the component. Date-only strings parse as
+ * UTC midnight and carry no offset, so they pass through unchanged.
+ */
+function formatDate(iso: string, time: number): string {
+  const offset = /([+-])(\d{2}):?(\d{2})$/.exec(iso);
+  const minutes = offset
+    ? (offset[1] === "-" ? -1 : 1) *
+      (Number(offset[2]) * 60 + Number(offset[3]))
+    : 0;
+  return dateFormat.format(time + minutes * 60_000);
+}
+
+// Newest first, oldest last. `sort` is stable, so undated images hold their
+// authored order among themselves while sinking below everything dated.
+const ordered = [...images].sort((a, b) => {
+  const aTime = timestamp(a);
+  const bTime = timestamp(b);
+  if (aTime === undefined && bTime === undefined) return 0;
+  if (aTime === undefined) return 1;
+  if (bTime === undefined) return -1;
+  return bTime - aTime;
+});
+
+// Resolve every source once, up front: local assets become optimized
+// ImageMetadata with a blur-up placeholder, remote URLs stay plain <img>.
+// The lightbox can't use <Image>, so its variants are generated here too and
+// handed to the island as plain src/srcset strings.
+const items = await Promise.all(
+  ordered.map(async (image) => {
+    const resolved = resolveImage(image.src);
+    const alt = image.alt ?? image.caption ?? "";
+    const time = timestamp(image);
+
+    const full = resolved
+      ? await getImage({
+          src: resolved,
+          widths: lightboxWidths(resolved.width),
+          sizes: lightboxSizes,
+        })
+      : undefined;
+
+    return {
+      ...image,
+      alt,
+      resolved,
+      lqip: await getLqip(resolved),
+      lightbox: {
+        src: full?.src ?? image.src,
+        srcset: full?.srcSet.attribute || undefined,
+        sizes: full ? lightboxSizes : undefined,
+        width: resolved?.width,
+        height: resolved?.height,
+        alt,
+        video: image.video,
+        caption: image.caption,
+        date:
+          time === undefined || !image.date
+            ? undefined
+            : formatDate(image.date, time),
+        dateTime: image.date,
+      },
+    };
+  }),
+);
+
+// Static class strings so Tailwind's scanner keeps these in the bundle.
+const gridColumnClass = {
+  1: "md:grid-cols-1",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+}[columns];
+
+const masonryColumnClass = {
+  1: "md:columns-1",
+  2: "md:columns-2",
+  3: "md:columns-3",
+}[columns];
+
+const isMasonry = layout === "masonry";
+
+// A gallery is a sibling of the prose, not part of it — opt out of the
+// typography plugin's figure/figcaption styling and set our own.
+const wrapperClass = isMasonry
+  ? ["not-prose my-8 columns-1 gap-6", masonryColumnClass]
+  : ["not-prose my-8 grid grid-cols-1 gap-6", gridColumnClass];
+
+// Multi-column has no row gap, so masonry cards carry their own bottom margin.
+// `break-inside-avoid` keeps a card from being split across two columns.
+const cardClass = isMasonry
+  ? "gallery-card mb-6 break-inside-avoid"
+  : "gallery-card";
+
+const sizes =
+  columns === 1
+    ? "(max-width: 768px) 100vw, 768px"
+    : `(max-width: 768px) 100vw, ${Math.round(768 / columns)}px`;
+
+// Scopes the island's click delegation to this gallery instance.
+const galleryId = `gallery-${crypto.randomUUID().slice(0, 8)}`;
+---
+
+{
+  items.length > 0 && (
+    <>
+      <div
+        id={galleryId}
+        class:list={["gallery-root", ...wrapperClass, className]}
+      >
+        {items.map((item, i) => (
+          <figure
+            class:list={[
+              cardClass,
+              "group relative m-0 flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[0_1px_3px_rgba(0,0,0,0.12)] transition-shadow duration-200 hover:shadow-[0_8px_24px_rgba(0,0,0,0.18)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+            ]}
+          >
+            <div class="relative overflow-hidden">
+              {item.resolved ? (
+                <BlurImage
+                  src={item.resolved}
+                  alt={item.alt}
+                  lqip={item.lqip}
+                  loading="lazy"
+                  widths={[400, 800]}
+                  sizes={sizes}
+                  class="w-full transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              ) : (
+                <img
+                  src={item.src}
+                  alt={item.alt}
+                  loading="lazy"
+                  class="w-full transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+              )}
+              {item.video ? (
+                /* A play badge is a content signal, not an affordance, so it
+                   stays visible rather than waiting for hover: the card has to
+                   read as a video before you touch it. */
+                <span class="gallery-card__zoom pointer-events-none absolute inset-0 grid place-items-center">
+                  <span class="grid h-14 w-14 place-items-center rounded-full bg-black/55 text-white shadow-lg backdrop-blur-sm transition-transform duration-200 group-hover:scale-110">
+                    <svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.8-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z" />
+                    </svg>
+                  </span>
+                </span>
+              ) : (
+                <span class="gallery-card__zoom pointer-events-none absolute top-2 right-2 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M15 3h6v6" />
+                    <path d="M9 21H3v-6" />
+                    <path d="M21 3l-7 7" />
+                    <path d="M3 21l7-7" />
+                  </svg>
+                </span>
+              )}
+            </div>
+
+            {item.caption && (
+              /* The clamp sits on an inner block, not on the figcaption: a
+                 direct flex child gets blockified, which drops the
+                 `-webkit-box` clipping and lets a fourth line spill out of
+                 the card (the ellipsis still renders, so it looks broken). */
+              <figcaption class="px-4 py-3 text-sm leading-snug text-muted-foreground">
+                <span class="line-clamp-3">{item.caption}</span>
+              </figcaption>
+            )}
+
+            {/* Stretched-button pattern: one control covering the whole card,
+                so image and caption share a single tab stop. Kept out of the
+                <figure>'s flow to stay valid HTML (a button can't wrap a
+                figcaption). */}
+            <button
+              type="button"
+              data-gallery-open={i}
+              class="gallery-card__open absolute inset-0 cursor-zoom-in focus:outline-none"
+              aria-label={`${item.video ? "Play video" : "Open image"} ${i + 1} of ${items.length}${item.alt ? `: ${item.alt}` : ""}`}
+            />
+          </figure>
+        ))}
+      </div>
+
+      <GalleryLightbox
+        client:idle
+        galleryId={galleryId}
+        items={items.map((item) => item.lightbox)}
+      />
+    </>
+  )
+}
+
+<style>
+  /* Without JS there is no lightbox to open, so the openers stay out of the
+     way (and the cards read as ordinary figures). The island sets
+     `data-gallery-ready` on the gallery root once it has wired up. */
+  .gallery-root:not([data-gallery-ready]) .gallery-card__open {
+    display: none;
+  }
+  /* Same reason: the hover affordance only makes sense once clicking works. */
+  .gallery-root:not([data-gallery-ready]) .gallery-card__zoom {
+    display: none;
+  }
+</style>

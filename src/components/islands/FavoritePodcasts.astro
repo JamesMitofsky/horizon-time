@@ -1,0 +1,13 @@
+---
+import {
+  getFavoritePodcasts,
+  toPublicPodcastEpisode,
+} from "@/lib/favorite-podcasts";
+import FavoritePodcasts from "@/components/islands/FavoritePodcasts.svelte";
+
+// Runs at build: reads the JSON and strips to public fields before it reaches
+// the browser (privacy allowlist in the lib).
+const episodes = getFavoritePodcasts().map(toPublicPodcastEpisode);
+---
+
+<FavoritePodcasts client:visible episodes={episodes} />

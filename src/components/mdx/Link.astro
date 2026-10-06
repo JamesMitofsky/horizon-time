@@ -1,0 +1,23 @@
+---
+const { href, class: className, ...rest } = Astro.props;
+const isInternal =
+  typeof href === "string" && (href.startsWith("/") || href.startsWith("#"));
+---
+
+{
+  isInternal ? (
+    <a href={href} class={className} {...rest}>
+      <slot />
+    </a>
+  ) : (
+    <a
+      href={href}
+      class={className}
+      target="_blank"
+      rel="noreferrer noopener"
+      {...rest}
+    >
+      <slot />
+    </a>
+  )
+}

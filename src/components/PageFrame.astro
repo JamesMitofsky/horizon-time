@@ -1,0 +1,48 @@
+---
+import PageHeader from "@/components/PageHeader.astro";
+
+// The frame every top-level nav page is built on — Oaks, Acorns, Garden, the
+// playground and Me — so those five stay one decision rather than five copies
+// that drift apart.
+//
+// One width, `page-column`, the same one the nav above stands in and the same
+// one a post reads in. It used to be two — a `max-w-4xl`
+// frame with a narrower track inside it — which meant a page's title sat three
+// rems wider than the body under it, and the nav wider than both.
+interface Props {
+  title: string;
+  /** The muted standfirst under the title. Omit and only the heading renders. */
+  standfirst?: string;
+  /**
+   * Keeps the heading in the accessibility tree but out of the picture, for a
+   * page that opens on something other than its own name. The heading is still
+   * required — a page with no h1 is a page a screen reader cannot announce.
+   */
+  titleHidden?: boolean;
+  /** Extra classes for the slot wrapper, where the page carries its own layout. */
+  class?: string;
+}
+
+const { title, standfirst, titleHidden, class: className } = Astro.props;
+---
+
+{
+  /* The bottom breathing room the footer used to carry with it: a page's last
+    line should not sit against the end of the document. Padding on the wrapper
+    rather than a margin on the last child, so a page's own layout owns nothing
+    below itself. */
+}
+<div class="page-column flex flex-1 flex-col pb-22 md:pb-34">
+  {
+    standfirst ? (
+      <PageHeader title={title} titleHidden={titleHidden}>
+        {standfirst}
+      </PageHeader>
+    ) : (
+      <PageHeader title={title} titleHidden={titleHidden} />
+    )
+  }
+  <div class:list={["w-full", className]}>
+    <slot />
+  </div>
+</div>

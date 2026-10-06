@@ -1,0 +1,33 @@
+{
+  // Tailwind IntelliSense only fires on language IDs it knows. `astro` isn't
+  // one, so map it to html — this needs the Astro extension installed, which
+  // is what registers the `astro` language ID in the first place.
+  "tailwindCSS.includeLanguages": {
+    "astro": "html"
+  },
+  // Tailwind v4 has no auto-discovered JS config; the extension finds the
+  // theme by reading the CSS entry point that does `@import "tailwindcss"`.
+  "tailwindCSS.experimental.configFile": "src/styles/global.css",
+  // Astro's `class:list` and Svelte's `class:` directive aren't plain `class`.
+  "tailwindCSS.classAttributes": ["class", "className", "class:list"],
+  // Prettier is the single formatter for the repo. Set globally, then again
+  // per-language for the file types whose extensions ship a competing
+  // formatter (Astro, Svelte) and would otherwise win.
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "[astro]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[svelte]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[typescriptreact]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[css]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[json]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  "[jsonc]": { "editor.defaultFormatter": "esbenp.prettier-vscode" },
+  // The Prettier extension only offers itself for file types it recognises;
+  // `.astro` isn't one of them until it's declared here.
+  "prettier.documentSelectors": ["**/*.astro"],
+  "mdx.server.enable": false,
+  "mdx.validate.validateReferences": "ignore",
+  "mdx.validate.validateFragmentLinks": "ignore",
+  "mdx.validate.validateFileLinks": "ignore",
+  "mdx.validate.validateMarkdownSyntax": "ignore"
+}

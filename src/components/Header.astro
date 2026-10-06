@@ -1,0 +1,264 @@
+---
+import { Icon } from "astro-icon/components";
+import MobileNav from "@/components/MobileNav.astro";
+import SearchDialog from "@/components/islands/SearchDialog.svelte";
+import { menuItems } from "@/lib/nav";
+
+// The whole nav is static markup — the mobile menu included, so it responds on
+// first paint instead of waiting on hydration. Search triggers are static
+// buttons that dispatch an "open-search" event to the SearchDialog island.
+//
+// Spacing between items is one `gap` on the row rather than a margin per item,
+// so every interval — including the one before the Explore button — is the same
+// value by construction instead of by keeping two numbers in agreement.
+//
+// Each destination shows its icon and its name together. The row is sized by
+// breakpoint rather than fixed, because it does not fit at one size: measured
+// against the shipped Bitter metrics, five labels plus the Explore pill and
+// gap-10 come to ~810px at the lg step, and the md breakpoint starts at 768px.
+// So md takes the smaller step (gap-8, ~685px) and lg the full one. Widening a
+// label, adding a sixth item, or growing the gap further is what would break
+// this — re-measure rather than assume.
+//
+// The nav keeps a width of its own rather than standing in `page-column` with
+// the rest of the site. That started as a fit problem — the lg row needs ~770px
+// and the column offered 760 — which `page-column` at 52rem no longer has, its
+// 792px now clearing the row. So it is a choice rather than a constraint: the
+// nav is allowed to be wider than the page under it.
+//
+// The items themselves are in lib/nav.ts, shared with Base.astro — see there.
+const path = Astro.url.pathname;
+// "/" is a prefix of every path, so the root item has to match exactly or the
+// whole nav lights up at once.
+const isActive = (href: string) =>
+  href === "/" ? path === "/" : path.startsWith(href);
+---
+
+{
+  /* `data-nosnippet` is the search-engine twin of `data-pagefind-ignore`: it
+    stops Google from pulling nav labels into a result snippet. Without it an
+    index page — a title and a list of links, with little prose of its own —
+    hands Google the nav as the nearest thing to a description, and the page's
+    own `<meta name="description">` gets padded with "Oaks Acorns Garden...". */
+}
+<div
+  class="max-w-9xl mx-auto w-full px-6 pt-1 sm:px-8 sm:pt-0"
+  data-pagefind-ignore="all"
+  data-nosnippet
+>
+  <section
+    class="mb-4 flex items-center justify-between py-5 md:mt-10 md:mb-20 md:py-0"
+  >
+    <a href="/" aria-label="Home" class="flex items-center md:-mt-2">
+      {
+        /* `overflow-visible`: the viewBox is cut to the ink, so every path ends
+          on its bottom edge at y 920 and the circle touches its left at x 0.
+          An `<svg>` clips at the viewBox by default, and at 28px wide the box
+          is 19.7px tall, so that edge lands mid-pixel and the anti-aliased row
+          the bases blend into gets cut — the logo reads as shaved along the
+          bottom. Letting the overflow show keeps that row. */
+      }
+      <svg
+        viewBox="0 159.585 1081.01 760.415"
+        class="w-7 overflow-visible fill-current text-gray-700 md:w-7 dark:text-gray-200"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <g>
+          <path
+            d="M760 920L620 920C620 920 620 598.741 620 260C534.603 260 460 260 460 260C460 260 637.721 81.9806 740 200C753.723 215.835 757.72 224.025 760 240C762.28 255.975 760 920 760 920Z"
+          ></path>
+          <path
+            d="M1080 920L940 920C940 920 940 598.741 940 260C854.603 260 780 260 780 260C780 260 957.721 81.9806 1060 200C1073.72 215.835 1077.72 224.025 1080 240C1082.28 255.975 1080 920 1080 920Z"
+          ></path>
+          <path
+            d="M400 160C400 377.871 400.07 783.989 400 800C399.694 870.082 318.718 920 260 920C260 702.129 259.206 312.23 260 280C261.716 211.852 343.675 160 400 160Z"
+          ></path>
+          <path
+            d="M0 827.54C0 776.476 41.3957 735.08 92.4598 735.08C143.524 735.08 184.92 776.476 184.92 827.54C184.92 878.604 143.524 920 92.4598 920C41.3957 920 0 878.604 0 827.54Z"
+          ></path>
+        </g>
+      </svg>
+    </a>
+
+    <nav>
+      {/* Desktop */}
+      <div
+        class="hidden items-center gap-10 font-bitter text-[1rem] font-medium md:flex lg:gap-16 lg:text-[1.2rem]"
+      >
+        {
+          menuItems.map(({ name, href, icon: Icon, iconClass }) => (
+            /* No `title` or `aria-label`: the name is rendered text again, so
+               it is already the link's accessible name and already readable
+               without hovering. Repeating it in an attribute would have a
+               screen reader announce the destination twice. */
+            <a
+              href={href}
+              {/* `load` rather than the site-wide `viewport`: below `md` this
+                  row is `display: none`, so it never intersects, and the
+                  mobile panel's copies are hidden too until opened. See
+                  MobileNav.astro. */}
+              data-astro-prefetch="load"
+              class:list={[
+                "flex items-center gap-[5px] no-underline opacity-70 transition-opacity",
+                /* The current page is drawn exactly as any other item is on
+                   hover: the accent at the row's .7 opacity. Full opacity was
+                   tried and read heavier than the hover it was meant to match,
+                   since hover never lifts the opacity. So the active item is
+                   the one that looks hovered, and hovering it changes nothing.
+
+                   The gray lives in the inactive branch rather than on the
+                   shared list above: `text-gray-700` and `text-accent` both set
+                   `color` at equal specificity, and Tailwind orders same-
+                   property utilities by name, so the gray would land later in
+                   the stylesheet and win. `hover:` only escapes that because
+                   `:hover` adds specificity of its own. */
+                isActive(href)
+                  ? "text-accent"
+                  : "text-gray-700 hover:text-accent dark:text-gray-200 dark:hover:text-accent",
+              ]}
+            >
+              {/* Height only — no width, and no wrapper box. A fixed square
+                  would pad a narrow glyph out with empty space on both sides,
+                  and the space on the right lands between the icon and its
+                  label, where the `gap` can no longer control the distance.
+                  Set here rather than in each icon so the row matches.
+                  The gap above is the whole distance now: the icons used to
+                  contribute 0.5-4.6px of their own padding to it, unevenly,
+                  and trimming that out left it the only spacing there is. The
+                  Explore button carries the same value, and had its own icon
+                  trimmed for the same reason. */}
+              {Icon && <Icon class={iconClass ?? "h-3 lg:h-3.5"} />}
+              {name}
+            </a>
+          ))
+        }
+        <button
+          data-open-search
+          aria-label="Explore (⌘K)"
+          class="group flex cursor-pointer items-center gap-2 rounded-full border border-gray-400 px-4 py-1 text-gray-700 transition-colors hover:border-accent hover:text-accent dark:border-gray-500 dark:text-gray-200 dark:hover:border-accent dark:hover:text-accent"
+        >
+          {
+            /* `is:inline` is load-bearing rather than cosmetic: without it
+              <Icon> emits a <symbol>/<use> pair and strips `viewBox` off the
+              outer <svg>, which leaves `w-auto` below with no aspect ratio to
+              take a width from.
+
+              That viewBox is trimmed to the artwork's own ink — the barrels
+              flare out to x 16 and 496, the tops sit at y 64 and the lens
+              circles bottom out at y 448, of the 512-unit box it is drawn on —
+              rather than the box itself. Untrimmed, the margin sits inside the
+              gap and makes this pair read looser than the nav items beside it,
+              at the same `gap-2`. The height matches those items; the width
+              follows the 480:384 artwork, so a binocular pair reads wider than
+              tall as it should. */
+          }
+          <Icon
+            name="ion:binoculars-sharp"
+            is:inline
+            class="h-3 w-auto lg:h-3.5"
+            viewBox="16 64 480 384"
+          />
+          {
+            /* Lighter and a step smaller than the `font-medium` 1rem/1.2rem the
+              row sets, so the pill reads as a control rather than a sixth
+              destination — but only half a step lighter, since at 400 it read
+              as an afterthought beside the nav. Bitter is variable here, so
+              450 is a real instance rather than a synthesised one, and off-step
+              weights cost nothing. */
+          }
+          <span class="text-[0.9rem] font-[450] lg:text-[1.05rem]">Explore</span
+          >
+        </button>
+      </div>
+
+      {/* Mobile */}
+      <div class="flex items-center gap-10 md:hidden">
+        <button
+          data-open-search
+          aria-label="Explore (⌘K)"
+          class="flex cursor-pointer items-center text-gray-700 transition-colors hover:text-accent dark:text-gray-200 dark:hover:text-accent"
+        >
+          {
+            /* Same trimmed viewBox as the desktop trigger. Height is set and
+              the width follows the 480:384 artwork, so the pair keeps its own
+              proportions instead of being squared off. 18px lands the ink
+              between the hamburger's 15 and the 18.8 the magnifier drew — a
+              solid glyph carries more weight per pixel than the open stroke it
+              replaces, so matching that number exactly would read heavier. */
+          }
+          <Icon
+            name="ion:binoculars-sharp"
+            is:inline
+            class="h-[18px] w-auto"
+            viewBox="16 64 480 384"
+          />
+        </button>
+        <MobileNav items={menuItems} isActive={isActive} />
+      </div>
+    </nav>
+  </section>
+</div>
+
+<SearchDialog client:load />
+
+<style>
+  /* Matched on the attribute rather than a class so every search trigger — both
+     the ones below and any added later — is covered by having wired itself up,
+     not by remembering to add styling. See MobileNav.astro for the full
+     reasoning: a touchscreen `click` waits out the double-tap-to-zoom window
+     before it can fire, and `manipulation` declares that window unnecessary
+     here. The delegated listener above dispatches on click, so it inherits that
+     wait exactly as `popovertarget` does. */
+  [data-open-search] {
+    touch-action: manipulation;
+    /* Redundant once the press has its own feedback below. No standard twin
+       exists for this property, so unlike a prefix pair it survives
+       minification intact. */
+    -webkit-tap-highlight-color: transparent;
+  }
+</style>
+
+<script>
+  // Delegated listener on document. ClientRouter (view transitions) swaps
+  // <body> but keeps document/window, so binding once here survives every
+  // navigation — no per-nav rebind, no transition:persist needed.
+  document.addEventListener("click", (e) => {
+    if (!(e.target as Element).closest("[data-open-search]")) return;
+    // This script is a module and runs early; the SearchDialog island hydrates
+    // on its own schedule. A press landing in between dispatches into a window
+    // with no listener yet, and an event nobody hears is dropped silently — no
+    // error, no retry, the dialog just never opens. Recording the request on
+    // <html> lets the island claim it the moment it mounts. The tap delay used
+    // to hide this by making every touch late enough to be safe.
+    document.documentElement.dataset.searchRequested = "";
+    window.dispatchEvent(new Event("open-search"));
+  });
+
+  // Intent-based preloading: preload search assets when hovering or focusing search button
+  let preloaded = false;
+  const preloadSearch = () => {
+    if (preloaded) return;
+    preloaded = true;
+    window.dispatchEvent(new Event("preload-search"));
+  };
+
+  document.addEventListener(
+    "mouseover",
+    (e) => {
+      if ((e.target as Element).closest("[data-open-search]")) {
+        preloadSearch();
+      }
+    },
+    { passive: true },
+  );
+
+  document.addEventListener(
+    "focusin",
+    (e) => {
+      if ((e.target as Element).closest("[data-open-search]")) {
+        preloadSearch();
+      }
+    },
+    { passive: true },
+  );
+</script>

@@ -1,0 +1,122 @@
+---
+import type { MarkdownHeading } from "astro";
+import {
+  formatPostDate,
+  formatPostUpdatedDate,
+  type Post,
+} from "@/lib/content";
+import BlurImage from "@/components/BlurImage.astro";
+import TableOfContents from "@/components/TableOfContents.astro";
+import ArticleTile from "@/components/ArticleTile.astro";
+
+interface Props {
+  post: Post;
+  headings: MarkdownHeading[];
+  relatedPosts?: Post[];
+  relatedPostsBasePath?: string;
+  showDescription?: boolean;
+  class?: string;
+  noProse?: boolean;
+}
+
+const {
+  post,
+  headings,
+  relatedPosts = [],
+  relatedPostsBasePath = "/posts",
+  showDescription = false,
+  class: className,
+  noProse = false,
+} = Astro.props;
+
+const articleClass = noProse
+  ? `mx-auto break-words${className ? ` ${className}` : ""}`
+  : `prose md:prose-lg md:[font-size:1.1rem] prose-p:leading-[2] max-w-none dark:prose-invert font-mulish font-normal mx-auto break-words${className ? ` ${className}` : ""}`;
+
+const showHero = post.image && !post.preventShowingPreviewOnPost;
+
+const dateLabel = formatPostDate(post.publishedAt);
+const updatedLabel = formatPostUpdatedDate(post);
+---
+
+<div class="page-column flex flex-1 flex-col pb-22 md:pb-34">
+  <div class="mb-10">
+    <article class={articleClass}>
+      <h1 class="not-prose mb-0 font-bitter tracking-tight text-pretty">
+        {post.title}
+      </h1>
+
+      {
+        showDescription && post.description && (
+          /* What follows a post's standfirst is the date line, not a rule, so
+             the gap under it has to clear that line's own dead space before it
+             starts reading as space: 0.359rem, being Mulish's ascent less its
+             cap height plus half the leading `text-xs` adds — (1.005 - 0.705 +
+             0.142) of 0.8125rem. Above the standfirst the h1 is flush, so this
+             margin is where the two gaps are made equal; see global.css. */
+          <p class="not-prose standfirst-over-text [--standfirst-next-slack:0.359rem] text-gray-600 dark:text-gray-400">
+            {post.description}
+          </p>
+        )
+      }
+
+      <div
+        class="mb-6 flex justify-start gap-1 font-mulish text-xs text-gray-500"
+      >
+        <time datetime={post.publishedAt}>{dateLabel}</time>
+        {
+          updatedLabel && (
+            <span class="opacity-75">
+              <span aria-hidden="true" class="mr-1">
+                ·
+              </span>
+              Updated <time datetime={post.updatedAt}>{updatedLabel}</time>
+            </span>
+          )
+        }
+      </div>
+
+      {
+        post.youtube ? (
+          <div class="mb-2 aspect-video w-full">
+            <iframe
+              src={`https://www.youtube.com/embed/${post.youtube}`}
+              title={post.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowfullscreen
+              class="h-full w-full rounded-sm"
+            />
+          </div>
+        ) : showHero && post.image ? (
+          <BlurImage
+            src={post.image}
+            alt={post.imageAlt ?? ""}
+            lqip={post.imageLqip}
+            loading="eager"
+            fetchpriority="high"
+            widths={[400, 800, 1200]}
+            sizes="(max-width: 896px) 100vw, 896px"
+            class="not-prose mb-4 max-h-[35rem] w-full rounded-sm"
+          />
+        ) : null
+      }
+
+      <TableOfContents headings={headings} />
+
+      <slot />
+    </article>
+
+    {
+      relatedPosts.length > 0 && (
+        <div class="mt-16">
+          <h2 class="mb-6">Other Posts</h2>
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {relatedPosts.map((rp) => (
+              <ArticleTile post={rp} basePath={relatedPostsBasePath} />
+            ))}
+          </div>
+        </div>
+      )
+    }
+  </div>
+</div>
