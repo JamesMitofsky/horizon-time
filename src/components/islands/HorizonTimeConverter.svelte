@@ -211,7 +211,7 @@
     };
   });
 
-  onMount(() => here.approximate());
+  onMount(() => here.find());
 
   /** The moment the converter shows, or null while it shows nothing whole: a
       Horizon reading that failed to resolve leaves the last good instant
