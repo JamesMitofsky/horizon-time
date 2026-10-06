@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { parseHorizonMoment } from "@/lib/horizon-moment";
+import { momentDayLifetime, parseHorizonMoment } from "@/lib/horizon-moment";
 import { renderMomentImage } from "@/lib/horizon-moment-image";
 
 // On-demand (serverless) — the link-preview image for a shared Horizon Time
@@ -11,18 +11,23 @@ export const GET: APIRoute = async ({ url }) => {
   if (!moment)
     return new Response("Not a Horizon Time moment", { status: 400 });
 
-  const png = await renderMomentImage(moment);
+  // One instant for both the card's day and how long it may be kept, so the
+  // two can't disagree across a midnight mid-request.
+  const now = new Date();
+  const png = await renderMomentImage(moment, now);
+
+  // The card names the moment's day relative to today in the moment's zone —
+  // `Tomorrow` turns into `Today` at midnight there — so nothing may keep it
+  // past that midnight, the CDN included. Until then it is a pure function of
+  // the query. In dev the design is what's being changed, so nothing may keep
+  // it at all: a reload must show the latest edit.
+  const secondsLeftToday = momentDayLifetime(moment, now);
   return new Response(new Uint8Array(png), {
     headers: {
       "Content-Type": "image/png",
-      // The image is a pure function of the query, so the CDN may keep it for
-      // as long as the deployment lives — Vercel's cache is scoped to one, so
-      // a redesign can't be served stale from it. Browsers and chat apps get a
-      // day, which a redesign can outlast. In dev the design is what's being
-      // changed, so nothing may keep it: a reload must show the latest edit.
       "Cache-Control": import.meta.env.DEV
         ? "no-store"
-        : "public, max-age=86400, s-maxage=31536000",
+        : `public, max-age=${secondsLeftToday}, s-maxage=${secondsLeftToday}`,
     },
   });
 };

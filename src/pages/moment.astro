@@ -6,6 +6,7 @@ import {
   MOMENT_IMAGE_SIZE,
   MOMENT_PATH,
   horizonMomentSearch,
+  momentDayLifetime,
   momentTitle,
   parseHorizonMoment,
 } from "@/lib/horizon-moment";
@@ -22,12 +23,18 @@ export const prerender = false;
 const moment = parseHorizonMoment(Astro.url.searchParams);
 const search = moment ? `?${horizonMomentSearch(moment)}` : "";
 
-// The CDN keeps each moment's page, since it depends on nothing but the URL,
-// and a link dropped into a group chat is fetched by every member's client.
-// Scoped to the deployment, as Vercel's cache is, so it can't outlive one.
+// The CDN keeps each moment's page, since a link dropped into a group chat is
+// fetched by every member's client. Scoped to the deployment, as Vercel's
+// cache is, so it can't outlive one. A moment's title names its day relative
+// to today (`· Tomorrow`), so its page is kept only until midnight in the
+// moment's zone, with one `now` shared by the title and that lifetime; a page
+// with no moment depends on nothing but the URL.
+const now = new Date();
 Astro.response.headers.set(
   "Cache-Control",
-  "public, max-age=0, s-maxage=31536000",
+  `public, max-age=0, s-maxage=${
+    moment ? momentDayLifetime(moment, now) : 31536000
+  }`,
 );
 ---
 
@@ -41,7 +48,7 @@ Astro.response.headers.set(
       ogImageSize: MOMENT_IMAGE_SIZE,
       // The reading is the page's subject, so it is the whole title — which a
       // chat app prints under the image — rather than the converter's name.
-      exactTitle: momentTitle(moment),
+      exactTitle: momentTitle(moment, now),
       ogUrl: new URL(`${MOMENT_PATH}${search}`, Astro.url).href,
     }),
   }}

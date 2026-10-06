@@ -17,6 +17,7 @@ import { z } from "zod";
 // Relative rather than `@/`, because astro.config.mjs imports this module too,
 // and the config is loaded before the alias exists.
 import { horizonTime } from "./horizon-time";
+import { zonedDaysBetween, zonedFields, zonedNextMidnight } from "./zoned-time";
 
 /** The converter's own page, which a shared moment names as canonical. */
 export const CONVERTER_PATH = "/";
@@ -97,7 +98,9 @@ export const roundForSharing = (value: number) =>
   +value.toFixed(SHARED_COORDINATE_DECIMALS);
 
 /** The two readings a moment is shown as, worked out from the moment itself:
-    its Horizon Time at its place, and its wall-clock time in its zone. */
+    its Horizon Time at its place, and its wall-clock time in its zone. The
+    zone itself is left unnamed: a reading is read at a glance, and the page
+    the link opens names it. */
 export function momentReadings({
   at,
   latitude,
@@ -113,14 +116,61 @@ export function momentReadings({
       hour: "numeric",
       minute: "2-digit",
       timeZone,
-      timeZoneName: "short",
     }),
   };
 }
 
-/** A moment's page title, which is also its link preview's title:
-    `3:02 tilset (3:42 PM EDT)`. */
-export function momentTitle(moment: HorizonMoment): string {
-  const { horizon, sexagesimal } = momentReadings(moment);
-  return `${horizon} (${sexagesimal})`;
+/** Days ahead within which a moment is named by its weekday. A week out the
+    weekday is today's again, so from there on only a date is unambiguous. */
+const WEEKDAY_HORIZON = 7;
+
+/** The day a moment falls on, as the sender would say it on `now`'s date in
+    the moment's zone: `Today`, `Tomorrow`, `Yesterday`, a short weekday for the
+    rest of the coming week — `Thu.` — and otherwise a short date — `Oct. 4`,
+    with the year once it isn't this one. Relative to `now`, so it reads true
+    only on the day it was worked out; whatever caches it must let it go after
+    `momentDayLifetime`. */
+export function momentDay({ at, timeZone }: HorizonMoment, now: Date): string {
+  const days = zonedDaysBetween(now, at, timeZone);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    at.toLocaleDateString("en-US", { ...options, timeZone });
+  /* A weekday or month name in its short form, with a period only where that
+     cuts it short: `Thu.` and `Oct.`, but `May`. */
+  const abbreviated = (field: "weekday" | "month") => {
+    const short = part({ [field]: "short" });
+    return short === part({ [field]: "long" }) ? short : `${short}.`;
+  };
+
+  if (days > 1 && days < WEEKDAY_HORIZON) return abbreviated("weekday");
+
+  const date = `${abbreviated("month")} ${part({ day: "numeric" })}`;
+  const year = zonedFields(at, timeZone).date.slice(0, 4);
+  return year === zonedFields(now, timeZone).date.slice(0, 4)
+    ? date
+    : `${date}, ${year}`;
+}
+
+/** How many whole seconds a `momentDay` worked out on `now` stays true: until
+    the next midnight in the moment's zone, when `Tomorrow` becomes `Today`.
+    At least one, so a cache header built from it is never zero. */
+export function momentDayLifetime(
+  { timeZone }: HorizonMoment,
+  now: Date,
+): number {
+  const left = zonedNextMidnight(now, timeZone).getTime() - now.getTime();
+  return Math.max(1, Math.floor(left / 1000));
+}
+
+/** A moment's page title, which is also its link preview's title: the
+    Horizon reading, and the day too unless it is today — `3:02 tilset`,
+    `3:02 tilset · Tomorrow`. The preview image and the page itself both carry
+    the wall-clock time. Relative to `now`, as `momentDay` is. */
+export function momentTitle(moment: HorizonMoment, now: Date): string {
+  const { horizon } = momentReadings(moment);
+  const day = momentDay(moment, now);
+  return day === "Today" ? horizon : `${horizon} · ${day}`;
 }

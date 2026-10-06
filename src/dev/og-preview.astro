@@ -13,10 +13,12 @@ import {
   MOMENT_IMAGE_PATH,
   MOMENT_PATH,
   horizonMomentSearch,
+  momentDay,
   momentReadings,
   parseHorizonMoment,
   type HorizonMoment,
 } from "@/lib/horizon-moment";
+import { zonedFields, zonedInstant } from "@/lib/zoned-time";
 import ChatPreview from "./ChatPreview.astro";
 
 const PLACES = [
@@ -49,48 +51,6 @@ const PLACES = [
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** The wall-clock fields of an instant in a zone. */
-const fieldsIn = (instant: Date, timeZone: string) => {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    })
-      .formatToParts(instant)
-      .map((p) => [p.type, p.value]),
-  );
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
-    time: `${parts.hour}:${parts.minute}`,
-    asUtc: Date.UTC(
-      +parts.year,
-      +parts.month - 1,
-      +parts.day,
-      +parts.hour,
-      +parts.minute,
-      +parts.second,
-    ),
-  };
-};
-
-/** The instant a wall-clock date and time name in a zone. Two passes settle
-    the zone's offset at that instant, DST changes included; a time skipped by
-    a spring-forward lands just after the gap, which is fine for a preview. */
-const instantAt = (date: string, time: string, timeZone: string) => {
-  const wall = Date.parse(`${date}T${time}:00Z`);
-  if (Number.isNaN(wall)) return null;
-  const offset = (t: number) =>
-    fieldsIn(new Date(t), timeZone).asUtc - Math.floor(t / 1000) * 1000;
-  const first = wall - offset(wall);
-  return new Date(wall - offset(first));
-};
-
 const isTimeZone = (value: string) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
@@ -105,13 +65,13 @@ const timeZone =
   params.get("tz") && isTimeZone(params.get("tz")!)
     ? params.get("tz")!
     : PLACES[0].timeZone;
-const now = fieldsIn(new Date(), timeZone);
+const now = zonedFields(new Date(), timeZone);
 const date = params.get("date") || now.date;
 const time = params.get("time") || now.time;
 const latitude = params.get("lat") ?? String(PLACES[0].latitude);
 const longitude = params.get("lon") ?? String(PLACES[0].longitude);
 
-const at = instantAt(date, time, timeZone);
+const at = zonedInstant(date, time, timeZone);
 const moment = at
   ? parseHorizonMoment(
       new URLSearchParams({
@@ -187,20 +147,41 @@ const preview = ogUrl
 const samples = moment
   ? Array.from({ length: 8 }, (_, i) => {
       const sampleTime = `${pad(i * 3)}:00`;
-      const instant = instantAt(date, sampleTime, timeZone)!;
+      const instant = zonedInstant(date, sampleTime, timeZone)!;
       const m = { ...moment, at: instant };
       return { m, href: toolUrl({ time: sampleTime }), ...momentReadings(m) };
     })
   : [];
 
+/* The chosen time on days around today, one per way the card can name a day:
+   yesterday, today, tomorrow, weekdays through the last one before today's
+   comes round again, then dates — a year out, the year too. */
+const today = zonedFields(new Date(), timeZone).date;
+const week = moment
+  ? [-2, -1, 0, 1, 2, 6, 7, 400].map((offset) => {
+      const day = new Date(
+        Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000,
+      )
+        .toISOString()
+        .slice(0, 10);
+      const m = { ...moment, at: zonedInstant(day, time, timeZone)! };
+      return {
+        m,
+        offset,
+        href: toolUrl({ date: day }),
+        day: momentDay(m, new Date()),
+      };
+    })
+  : [];
+
 /* The cases a design has to survive: the widest reading the standard gets to
    (a long summer day far north, counted from its midpoint), no reading at all
-   (polar night), and a zone with no short name. */
+   (polar night). */
 const edgeCases = [
   {
     why: "Longest reading",
     m: {
-      at: instantAt("2026-06-21", "13:30", "Atlantic/Reykjavik")!,
+      at: zonedInstant("2026-06-21", "13:30", "Atlantic/Reykjavik")!,
       latitude: 64.15,
       longitude: -21.94,
       timeZone: "Atlantic/Reykjavik",
@@ -209,19 +190,10 @@ const edgeCases = [
   {
     why: "Polar night",
     m: {
-      at: instantAt("2026-12-21", "12:00", "Arctic/Longyearbyen")!,
+      at: zonedInstant("2026-12-21", "12:00", "Arctic/Longyearbyen")!,
       latitude: 78.22,
       longitude: 15.65,
       timeZone: "Arctic/Longyearbyen",
-    },
-  },
-  {
-    why: "Zone with no short name",
-    m: {
-      at: instantAt(date, "09:00", "Asia/Kathmandu")!,
-      latitude: 27.72,
-      longitude: 85.32,
-      timeZone: "Asia/Kathmandu",
     },
   },
 ].map((c) => ({ ...c, ...momentReadings(c.m) }));
@@ -390,8 +362,27 @@ const sectionTitle = "mb-3 text-sm font-semibold text-gray-900";
             </section>
 
             <section>
+              <h2 class={sectionTitle}>Across the week</h2>
+              <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+                {week.map((w) => (
+                  <a href={w.href} class="flex flex-col gap-1">
+                    <img
+                      src={imageFor(w.m)}
+                      alt=""
+                      loading="lazy"
+                      class="aspect-[1.91/1] w-full border border-gray-200"
+                    />
+                    <span class="text-xs text-gray-500">
+                      {w.offset > 0 ? `+${w.offset}` : w.offset} days · {w.day}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+
+            <section>
               <h2 class={sectionTitle}>Edge cases</h2>
-              <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {edgeCases.map((c) => (
                   <figure class="flex flex-col gap-1">
                     <img

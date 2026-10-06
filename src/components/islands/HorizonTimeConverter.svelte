@@ -325,7 +325,7 @@
   $effect(() => {
     if (!shownMoment) return;
     const url = `${MOMENT_PATH}?${horizonMomentSearch(shownMoment)}`;
-    const title = momentTitle(shownMoment);
+    const title = momentTitle(shownMoment, new Date());
     const timer = setTimeout(() => {
       history.replaceState(history.state, "", url);
       document.title = title;

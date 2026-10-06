@@ -1,0 +1,88 @@
+/**
+ * Wall-clock dates and times in a named IANA zone, worked out with nothing but
+ * `Intl`, so the same code runs on the server and in the browser whatever zone
+ * the machine itself is in.
+ */
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** The wall-clock fields of an instant in a zone. `date` is `YYYY-MM-DD` and
+    `time` is `HH:MM`; `asUtc` is those same fields read as if they were UTC,
+    which is what makes two of them comparable by plain subtraction. */
+export function zonedFields(instant: Date, timeZone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(instant)
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+    asUtc: Date.UTC(
+      +parts.year,
+      +parts.month - 1,
+      +parts.day,
+      +parts.hour,
+      +parts.minute,
+      +parts.second,
+    ),
+  };
+}
+
+/** The instant a wall-clock date (`YYYY-MM-DD`) and time (`HH:MM`) name in a
+    zone, or null if they don't parse. Two passes settle the zone's offset at
+    that instant, DST changes included. A time a spring-forward skips — in some
+    zones that is midnight itself — has no instant, so it is read with the
+    offset from before the gap, landing just after it: 00:00 skipped to 01:00
+    becomes 01:00. */
+export function zonedInstant(
+  date: string,
+  time: string,
+  timeZone: string,
+): Date | null {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  if (Number.isNaN(wall)) return null;
+  const offset = (t: number) =>
+    zonedFields(new Date(t), timeZone).asUtc - Math.floor(t / 1000) * 1000;
+  const first = wall - offset(wall);
+  const instant = wall - offset(first);
+  if (zonedFields(new Date(instant), timeZone).asUtc === wall)
+    return new Date(instant);
+  // In a gap the two passes straddle it. A gap only ever opens when the offset
+  // grows, so the smaller of the two is the one from before it.
+  return new Date(wall - Math.min(offset(first), offset(instant)));
+}
+
+const DAY_MS = 86_400_000;
+
+/** Midnight UTC on an instant's calendar day in a zone: a whole-day count,
+    free of the zone's offset, so two of them differ by an exact multiple of a
+    day even across a DST change. */
+const zonedDayStart = (instant: Date, timeZone: string) => {
+  const { asUtc } = zonedFields(instant, timeZone);
+  return asUtc - (asUtc % DAY_MS);
+};
+
+/** How many calendar days `instant` falls after `from`, both read in `timeZone`:
+    0 on the same date, 1 the next, -1 the one before. */
+export const zonedDaysBetween = (from: Date, instant: Date, timeZone: string) =>
+  Math.round(
+    (zonedDayStart(instant, timeZone) - zonedDayStart(from, timeZone)) / DAY_MS,
+  );
+
+/** The first instant of the calendar day after `instant`'s, in a zone. */
+export function zonedNextMidnight(instant: Date, timeZone: string): Date {
+  const next = new Date(zonedDayStart(instant, timeZone) + DAY_MS);
+  const date = `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+  // Non-null: the date is built from numbers, so it always parses.
+  return zonedInstant(date, "00:00", timeZone)!;
+}
