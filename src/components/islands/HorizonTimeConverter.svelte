@@ -15,7 +15,7 @@
     zonedInstant,
     zonedNextMidnight,
   } from "@/lib/zoned-time";
-  import { PLAN_PATH, SHARED_PATH } from "@/lib/routes";
+  import { SHARED_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
@@ -215,7 +215,7 @@
 
   /** The moment the converter shows, or null while it shows nothing whole: a
       Horizon reading that failed to resolve leaves the last good instant
-      standing, and the address bar with it, and a moment with no place is
+      standing, and the share link with it, and a moment with no place is
       only half of one. */
   const shownMoment = $derived(
     instant && here.place && !(problem && source === "horizon")
@@ -233,24 +233,6 @@
         ).href
       : null,
   );
-
-  /* The address bar names the moment on screen, so a reload or Back lands on
-     it — except while showing now, when it is left bare, so a reload opens on
-     the new now rather than the minute the page was loaded in. Replaced rather
-     than pushed, so dragging the slider isn't a hundred steps of Back.
-     Debounced by the effect's own cleanup, because Safari throws once a page
-     replaces its URL ~100 times in ten seconds, which one drag can reach. */
-  $effect(() => {
-    if (!shownMoment) return;
-    const url = showingNow
-      ? PLAN_PATH
-      : `${PLAN_PATH}?${horizonMomentSearch(shownMoment)}`;
-    const timer = setTimeout(
-      () => history.replaceState(history.state, "", url),
-      300,
-    );
-    return () => clearTimeout(timer);
-  });
 
   /* The slider counts real minutes from local midnight, not wall-clock ones,
      so a 23- or 25-hour day is exactly as long as it really is. */
