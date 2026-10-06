@@ -75,12 +75,25 @@
   padding-inline: --spacing(5);
 }
 
-/* The site's one secondary button — Share, the calendar links — whether it is
-   a <button> or an <a>. A utility rather than a component, because its call
-   sites are split between Astro and Svelte. Its weight and colour are stated,
-   so a link drawn as one doesn't keep a link's. */
+/* The surface the site's secondary buttons share — border, fill, colour and
+   states — whether it is a <button> or an <a>. Utilities rather than
+   components, because their call sites are split between Astro and Svelte.
+   Its weight and colour are stated, so a link drawn as one doesn't keep a
+   link's. Shape lives in the two utilities below, so neither has to override
+   the other's radius or padding. */
+@utility button-surface {
+  @apply inline-flex h-9 shrink-0 items-center border border-gray-200 bg-white text-sm font-medium text-gray-700 no-underline transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-gray-500;
+}
+
+/* A labelled secondary button — the calendar links. */
 @utility button-outline {
-  @apply inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 text-sm font-medium text-gray-700 no-underline transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-gray-500;
+  @apply button-surface gap-1.5 rounded-md px-3;
+}
+
+/* An icon-only secondary button — Share. Round and square-sized, so the icon
+   sits dead centre; its call site carries the accessible name. */
+@utility button-icon {
+  @apply button-surface w-9 justify-center rounded-full;
 }
 
 @layer base {

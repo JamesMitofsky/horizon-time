@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { Check, Share } from "@lucide/svelte";
+  import { Check, Share, X } from "@lucide/svelte";
 
   let {
     url,
@@ -13,7 +13,8 @@
     title?: string;
   } = $props();
 
-  /** How long "Copied" stays up before the button reads as itself again. */
+  /** How long the copied (or failed) mark stays up before the button reads as
+      itself again. */
   const CONFIRM_MS = 2000;
 
   let status = $state<"idle" | "copied" | "failed">("idle");
@@ -50,21 +51,32 @@
     }
   }
 
-  onDestroy(() => clearTimeout(reset));
-</script>
-
-<button type="button" class="button-outline" onclick={share} disabled={!url}>
-  {#if status === "copied"}
-    <Check size={14} aria-hidden="true" />
-  {:else}
-    <Share size={14} aria-hidden="true" />
-  {/if}
-  <!-- Announced, so a screen reader hears that the copy happened. -->
-  <span aria-live="polite"
-    >{status === "copied"
+  const label = $derived(
+    status === "copied"
       ? "Link copied"
       : status === "failed"
         ? "Couldn't copy"
-        : "Share"}</span
-  >
+        : "Share",
+  );
+
+  onDestroy(() => clearTimeout(reset));
+</script>
+
+<button
+  type="button"
+  class="button-icon"
+  onclick={share}
+  disabled={!url}
+  title={label}
+>
+  {#if status === "copied"}
+    <Check size={16} aria-hidden="true" />
+  {:else if status === "failed"}
+    <X size={16} aria-hidden="true" />
+  {:else}
+    <Share size={16} aria-hidden="true" />
+  {/if}
+  <!-- The button's name, hidden from sight since the icon stands in for it,
+       and announced so a screen reader hears that the copy happened. -->
+  <span class="sr-only" aria-live="polite">{label}</span>
 </button>
