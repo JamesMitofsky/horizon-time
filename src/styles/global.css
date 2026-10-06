@@ -105,19 +105,30 @@
   padding-inline: --spacing(5);
 }
 
-/* The surface the site's secondary buttons share — border, fill, colour and
-   states — whether it is a <button> or an <a>. Utilities rather than
+/* What every button shares, whatever its weight — layout, focus ring and
+   disabled state — whether it is a <button> or an <a>. Utilities rather than
    components, because their call sites are split between Astro and Svelte.
-   Its weight and colour are stated, so a link drawn as one doesn't keep a
-   link's. Shape lives in the two utilities below, so neither has to override
-   the other's radius or padding. */
-@utility button-surface {
-  @apply inline-flex h-9 shrink-0 items-center border border-gray-200 bg-white text-sm font-medium text-gray-700 no-underline transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:focus-visible:ring-gray-500;
+   Its weight is stated, and each weight below states its colour, so a link
+   drawn as one doesn't keep a link's. */
+@utility button-base {
+  @apply inline-flex shrink-0 items-center border font-medium no-underline transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:focus-visible:ring-gray-500;
 }
 
-/* A labelled secondary button — the calendar links. */
+/* The filled surface of a secondary button — Share. Shape lives in the
+   utility that takes it, so none has to override another's radius or
+   padding. */
+@utility button-surface {
+  @apply button-base h-9 border-gray-200 bg-white text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800;
+}
+
+/* A labelled button a step quieter than a secondary one — the calendar
+   links, an aside to the moment rather than the point of the page. Still a
+   button, since it keeps a button's outline, but with no fill of its own, so
+   the sky shows through; and its outline, label and hover are the same ink
+   as `text-muted`, thinned by alpha, so they hold their contrast over every
+   sky as a caption does, where a fixed grey would only suit a white page. */
 @utility button-outline {
-  @apply button-surface gap-1.5 rounded-md px-3;
+  @apply button-base h-8 gap-1.5 rounded-md border-foreground/20 px-2.5 text-xs text-muted hover:bg-foreground/5 hover:text-ink;
 }
 
 /* An icon-only secondary button — Share. Round and square-sized, so the icon
