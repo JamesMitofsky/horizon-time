@@ -26,6 +26,7 @@ import {
   CLOUDS,
   cloudStart,
   glowGradient,
+  glowPercents,
   skyAt,
   type CloudImage,
   type SkyScheme,
@@ -71,8 +72,9 @@ const CARD_INSET = 96;
     run from its left margin, so most of their ink is in its left half. */
 const CARD_TEXT_FOCUS = { x: 0.3, y: 0.5 };
 
-/** Where the day sits, pinned in the bottom-right corner: in the glow's own
-    corner, so its sky can call for the other scheme from the readings'. */
+/** Where the day sits, pinned in the bottom-right corner: where the glow
+    rises at dawn and the far side of it at dusk, so its sky can call for
+    the other scheme from the readings'. */
 const CARD_DAY_FOCUS = { x: 0.8, y: 0.85 };
 
 /** Satori takes React elements but only reads `type` and `props`, so plain
@@ -214,7 +216,7 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
       paddingLeft: CARD_INSET,
       paddingRight: CARD_INSET,
       backgroundColor: sky.color,
-      backgroundImage: `url(${images.paper}), ${glowGradient(sky.glow)}`,
+      backgroundImage: `url(${images.paper}), ${glowGradient(sky.glow, glowPercents(sky.glowCentre))}`,
       backgroundRepeat: "repeat, no-repeat",
     },
     [
