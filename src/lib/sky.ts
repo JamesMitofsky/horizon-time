@@ -53,8 +53,11 @@ interface Keyframe {
 
    Lightness is the bound, not the taste. Captions on the page are gray-500,
    4.8:1 on white: the day palette keeps the light scheme's at 3.6:1 or better,
-   and the night palette keeps the dark scheme's at 3.3:1 or better, against
-   4.1:1 on its old near-black. Any deeper and the captions stop reading. */
+   and any deeper the captions stop reading. The night palette runs the other
+   way — its captions are light, so the deeper it goes the better they read:
+   3.6:1 at its palest, 4.2:1 in full night, past the 4.1:1 of the page's own
+   near-black. Full night sits darker than that near-black, so the page
+   reads as night rather than as the dark scheme's ground. */
 const DAY: readonly Keyframe[] = [
   { elevation: -2, color: [0.92, 0.04, 35], clouds: 0.85 },
   { elevation: 4, color: [0.93, 0.045, 75], clouds: 0.95 },
@@ -62,10 +65,10 @@ const DAY: readonly Keyframe[] = [
 ];
 
 const NIGHT: readonly Keyframe[] = [
-  { elevation: -18, color: [0.17, 0.03, 265], clouds: 0.12 },
-  { elevation: -9, color: [0.21, 0.04, 295], clouds: 0.18 },
-  { elevation: -2, color: [0.24, 0.045, 30], clouds: 0.24 },
-  { elevation: 4, color: [0.25, 0.04, 60], clouds: 0.28 },
+  { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12 },
+  { elevation: -9, color: [0.14, 0.04, 290], clouds: 0.18 },
+  { elevation: -2, color: [0.19, 0.045, 30], clouds: 0.24 },
+  { elevation: 4, color: [0.22, 0.04, 60], clouds: 0.28 },
 ];
 
 const RAD = Math.PI / 180;
