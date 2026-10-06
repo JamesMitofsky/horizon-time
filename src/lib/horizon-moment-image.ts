@@ -24,13 +24,16 @@ import {
 } from "@/lib/horizon-moment";
 import {
   CLOUDS,
+  SPARKLE_PATH,
   STARS,
   cloudStart,
   glowGradient,
   glowPercents,
   skyAt,
+  starCount,
   type CloudImage,
   type SkyScheme,
+  type Star,
 } from "@/lib/sky";
 
 /* Static WOFF cuts of the site's faces, because satori reads neither WOFF2 nor
@@ -130,6 +133,82 @@ const loadSkyImages = () =>
 const cloudWidth = (percent: number) =>
   Math.round((percent / 100) * MOMENT_IMAGE_SIZE.width);
 
+/** Where the card's text sits, as fractions of its width and height, with
+    room for the longest reading and a sparkle's rays: a star there would
+    read as a stray mark on a glyph, where on the page, which is looked at
+    for longer, it reads as a star behind the text. The readings span the
+    card's width, as the longest of them nearly does. */
+type CardArea = { left: number; right: number; top: number; bottom: number };
+const CARD_READINGS_AREA: CardArea = {
+  left: 0.05,
+  right: 0.95,
+  top: 0.23,
+  bottom: 0.77,
+};
+const CARD_DAY_AREA: CardArea = {
+  left: 0.6,
+  right: 0.95,
+  top: 0.77,
+  bottom: 0.94,
+};
+
+const inArea = (star: Star, area: CardArea) =>
+  star.left >= area.left * 100 &&
+  star.left <= area.right * 100 &&
+  star.top >= area.top * 100 &&
+  star.top <= area.bottom * 100;
+
+/** How much larger the card draws each star than the page does. The card
+    holds as many stars to its pixel as the page to its CSS pixel, but a
+    preview is shown well under its full size, where stars drawn at the
+    page's size would all but vanish. */
+const CARD_STAR_SCALE = 1.5;
+
+/** A star on the card, at `night` of its full brightness (`Sky.stars`): a
+    dot as a point of light with a halo, a sparkle as its rays over a glow,
+    as the page draws them. */
+function cardStar(star: Star, night: number): CardNode {
+  const size = star.size * CARD_STAR_SCALE;
+  const style: CardStyle = {
+    position: "absolute",
+    left: (star.left / 100) * MOMENT_IMAGE_SIZE.width - size / 2,
+    top: (star.top / 100) * MOMENT_IMAGE_SIZE.height - size / 2,
+    width: size,
+    height: size,
+    opacity: star.brightness * night,
+  };
+  if (!star.sparkle) {
+    return div(
+      {
+        ...style,
+        borderRadius: size,
+        backgroundColor: star.tint,
+        boxShadow: `0 0 ${size}px ${star.tint}99`,
+      },
+      "",
+    );
+  }
+  const rays = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 2 2"><path d="${SPARKLE_PATH}" fill="${star.tint}"/></svg>`;
+  return div(
+    {
+      ...style,
+      display: "flex",
+      backgroundImage: `radial-gradient(circle closest-side, ${star.tint}66, ${star.tint}00)`,
+    },
+    [
+      {
+        type: "img",
+        props: {
+          src: `data:image/svg+xml;base64,${Buffer.from(rays).toString("base64")}`,
+          width: size,
+          height: size,
+          style: {},
+        },
+      },
+    ],
+  );
+}
+
 /** A card as a PNG. Satori lays it out as an SVG, and sharp rasterises it. */
 async function toPng(card: CardNode) {
   const svg = await satori(card as unknown as Parameters<typeof satori>[0], {
@@ -165,29 +244,21 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
   const images = await loadSkyImages();
 
   /* Drawn first, so the clouds and readings paint over them; absolutely
-     placed, so the column's layout never sees them. Each at the top of its
-     twinkle, and scaled up from CSS pixels as the card is larger than a
-     phone's screen; none at all by day. */
+     placed, so the column's layout never sees them. Each at the peak of its
+     twinkle, and none at all by day. */
   const stars: CardNode[] =
     sky.stars === 0
       ? []
-      : STARS.map((star) => {
-          const size = star.size * 2;
-          return div(
-            {
-              position: "absolute",
-              left: Math.round((star.left / 100) * MOMENT_IMAGE_SIZE.width),
-              top: Math.round((star.top / 100) * MOMENT_IMAGE_SIZE.height),
-              width: size,
-              height: size,
-              borderRadius: size,
-              backgroundColor: "#fffaf0",
-              boxShadow: `0 0 ${size * 2}px #fffaf099`,
-              opacity: star.brightness * sky.stars,
-            },
-            "",
-          );
-        });
+      : STARS.slice(
+          0,
+          starCount(MOMENT_IMAGE_SIZE.width, MOMENT_IMAGE_SIZE.height),
+        )
+          .filter(
+            (star) =>
+              !inArea(star, CARD_READINGS_AREA) &&
+              (day === null || !inArea(star, CARD_DAY_AREA)),
+          )
+          .map((star) => cardStar(star, sky.stars));
 
   /* Drawn after the stars, so the readings paint over them; absolutely
      placed, so the column's layout never sees them. */

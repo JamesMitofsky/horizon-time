@@ -40,10 +40,12 @@
     CLOUDS,
     DRIFT_FROM,
     DRIFT_TO,
+    SPARKLE_PATH,
     STARS,
     glowGradient,
     glowPercents,
     skyAt,
+    starCount,
     type CloudImage,
   } from "@/lib/sky";
   import cloud1 from "@/assets/sky/cloud-1.webp";
@@ -146,6 +148,13 @@
     ].join("; ");
   });
 
+  /* As many stars as the sky's area holds (lib/sky.ts), measured on the
+     client: none on the server, which can't know the screen, and they fade
+     in once counted rather than a guess being drawn and then redrawn. */
+  let starsWidth = $state(0);
+  let starsHeight = $state(0);
+  const stars = $derived(STARS.slice(0, starCount(starsWidth, starsHeight)));
+
   /* Clouds already decoded when the sky mounts (cached) appear at once; the
      rest fade in as they decode, rather than popping in mid-drift. `instant`
      holds the fade off for the cached ones only until they have been painted,
@@ -178,25 +187,39 @@
   {#key sky === null}
     <div class="ground" style={groundStyle}></div>
   {/key}
-  <!-- Behind the clouds, as stars are. The outer element fades with the
-       sky; the inner one twinkles, so neither's opacity overrides the
-       other's. Each twinkle starts partway through, so they're out of step
-       from the first frame. -->
-  {#each STARS as star, i (i)}
-    <div
-      class="star"
-      style:left="{star.left}%"
-      style:top="{star.top}%"
-      style:--size="{star.size}px"
-      style:--brightness={star.brightness}
-    >
+  <!-- Behind the clouds, as stars are. Over the large viewport, as the
+       clouds' `vh` are, so a phone's toolbar sliding away neither moves the
+       stars nor changes how many there are. Each star's outer element fades
+       with the sky and the inner one twinkles, so neither's opacity
+       overrides the other's; by day the twinkling stops. -->
+  <div
+    class="stars"
+    class:starless={!sky?.stars}
+    bind:clientWidth={starsWidth}
+    bind:clientHeight={starsHeight}
+  >
+    {#each stars as star, i (i)}
       <div
-        class="twinkle"
-        style:--duration="{star.twinkle}s"
-        style:--delay="{-star.twinkle * ((i * 0.37) % 1)}s"
-      ></div>
-    </div>
-  {/each}
+        class="star"
+        class:sparkle={star.sparkle}
+        style:left="{star.left}%"
+        style:top="{star.top}%"
+        style:color={star.tint}
+        style:--size="{star.size}px"
+        style:--brightness={star.brightness}
+      >
+        <div
+          class="twinkle"
+          style:--duration="{star.twinkle}s"
+          style:--delay="{-star.twinkle * star.phase}s"
+        >
+          {#if star.sparkle}
+            <svg viewBox="-1 -1 2 2"><path d={SPARKLE_PATH} /></svg>
+          {/if}
+        </div>
+      </div>
+    {/each}
+  </div>
   {#each CLOUDS as cloud, i (i)}
     <img
       {@attach checkLoad(i)}
@@ -229,36 +252,109 @@
     transition-timing-function: ease-out;
   }
 
+  .stars {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100vh;
+  }
+
+  /* Centred on its place, and dimmed with the sky. */
   .star {
     position: absolute;
     width: var(--size);
     height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
     opacity: calc(var(--brightness) * var(--stars));
     transition: opacity 700ms ease-out;
   }
 
+  /* A star counted in after the sky appeared fades in, rather than popping
+     in at its brightness. */
+  @starting-style {
+    .star {
+      opacity: 0;
+    }
+  }
+
+  /* A dot: a point of light with a soft halo, flickering. */
   .twinkle {
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    background: #fffaf0;
-    box-shadow: 0 0 calc(var(--size) * 2) #fffaf099;
+    background: currentColor;
+    box-shadow: 0 0 var(--size)
+      color-mix(in srgb, currentColor 60%, transparent);
     animation: twinkle var(--duration) ease-in-out var(--delay) infinite;
   }
 
-  /* Dimming rather than winking out, and only now and then: most of each
-     cycle the star holds steady. */
+  /* A sparkle: its rays over a faint glow, flaring and shrinking. */
+  .sparkle .twinkle {
+    background: radial-gradient(
+      circle closest-side,
+      color-mix(in srgb, currentColor 40%, transparent),
+      transparent
+    );
+    box-shadow: none;
+    animation-name: sparkle;
+  }
+
+  .twinkle svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+    filter: drop-shadow(0 0 1px currentColor);
+  }
+
+  .starless .twinkle {
+    animation-play-state: paused;
+  }
+
+  /* Uneven, as a star's light is through moving air: it dims and recovers
+     by different amounts at different times, never winking out. */
   @keyframes twinkle {
     0%,
-    60%,
     100% {
       opacity: 1;
     }
-    75% {
-      opacity: 0.35;
+    18% {
+      opacity: 0.5;
     }
-    85% {
-      opacity: 0.8;
+    30% {
+      opacity: 0.9;
+    }
+    52% {
+      opacity: 0.65;
+    }
+    70% {
+      opacity: 1;
+    }
+    84% {
+      opacity: 0.4;
+    }
+  }
+
+  /* As it dims, a sparkle's rays draw in and turn a little; as it
+     brightens they flare past their length. */
+  @keyframes sparkle {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+    25% {
+      opacity: 0.55;
+      transform: scale(0.55) rotate(12deg);
+    }
+    45% {
+      opacity: 0.95;
+      transform: scale(1.1) rotate(-4deg);
+    }
+    70% {
+      opacity: 0.7;
+      transform: scale(0.75) rotate(6deg);
     }
   }
 
