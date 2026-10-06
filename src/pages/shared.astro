@@ -1,13 +1,11 @@
 ---
-import { CalendarPlus, Download } from "@lucide/svelte";
+import BrandIcon from "@/components/BrandIcon.astro";
 import SitePage from "@/components/SitePage.astro";
 import Sky from "@/components/islands/Sky.svelte";
 import ViewerLocalTime from "@/components/islands/ViewerLocalTime.svelte";
 import {
   MOMENT_IMAGE_SIZE,
-  formatCoordinates,
   horizonMomentSearch,
-  momentDay,
   momentDayLifetime,
   momentReadings,
   momentTitle,
@@ -35,10 +33,10 @@ const moment = parseHorizonMoment(Astro.url.searchParams);
 
 // The CDN keeps each moment's page, since a link dropped into a group chat is
 // fetched by every member's client. Scoped to the deployment, as Vercel's
-// cache is, so it can't outlive one. A moment's page names its day relative
-// to today (`Tomorrow`), so it is kept only until midnight in the moment's
-// zone, with one `now` shared by everything worked out from it; a link with
-// no moment depends on nothing but the URL.
+// cache is, so it can't outlive one. A moment's page title names its day
+// relative to today (`Tomorrow`), so it is kept only until midnight in the
+// moment's zone, with one `now` shared by everything worked out from it; a
+// link with no moment depends on nothing but the URL.
 const now = new Date();
 Astro.response.headers.set(
   "Cache-Control",
@@ -55,7 +53,6 @@ const search = moment ? `?${horizonMomentSearch(moment)}` : "";
 const pageUrl = new URL(`${SHARED_PATH}${search}`, Astro.url).href;
 
 const shown = moment && {
-  day: momentDay(moment, now),
   time: horizonTime(moment.at, moment),
   localTime: momentReadings(moment).localTime,
   date: moment.at.toLocaleDateString("en-US", {
@@ -65,7 +62,6 @@ const shown = moment && {
     year: "numeric",
     timeZone: moment.timeZone,
   }),
-  place: formatCoordinates(moment.latitude, moment.longitude),
   calendarFile: `${SHARED_CALENDAR_PATH}${search}`,
   googleCalendar: momentGoogleCalendarUrl(moment, pageUrl),
   scheme: skyAt(moment.at, moment).scheme,
@@ -75,7 +71,7 @@ const shown = moment && {
 {
   shown ? (
     <SitePage
-      heading="A shared moment"
+      heading="Rendezvous at"
       exactTitle={momentTitle(moment, now)}
       ogImage={new URL(`${SHARED_IMAGE_PATH}${search}`, Astro.url).href}
       ogImageSize={MOMENT_IMAGE_SIZE}
@@ -93,9 +89,7 @@ const shown = moment && {
       />
       <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-2">
-          <p class="text-xs font-semibold tracking-wide text-muted uppercase">
-            {shown.day}
-          </p>
+          <p class="text-xs font-semibold text-muted">{shown.date}</p>
           <p class="font-bitter text-5xl font-semibold tracking-tight text-gray-900 tabular-nums md:text-6xl dark:text-gray-100">
             {shown.time ? (
               <>
@@ -106,17 +100,12 @@ const shown = moment && {
               "—"
             )}
           </p>
-          {/* The place as small and faint as a time zone beside its time
-              (see PlaceLine.svelte), so where there is no reading, why not
-              is said on a line of its own at caption size. */}
+          {/* Where there is no reading, the dash alone doesn't say why. */}
           {!shown.time && (
             <p class="text-sm text-muted">
               The sun doesn't cross the horizon there then.
             </p>
           )}
-          <p class="text-xs text-faint">
-            {shown.time ? `Read at ${shown.place}` : shown.place}
-          </p>
         </div>
 
         <div class="flex flex-col gap-1">
@@ -129,7 +118,6 @@ const shown = moment && {
             </time>
             <span class="truncate text-xs text-faint">{moment.timeZone}</span>
           </p>
-          <p class="text-sm text-muted">{shown.date}</p>
           <ViewerLocalTime
             client:only="svelte"
             at={moment.at}
@@ -137,21 +125,32 @@ const shown = moment && {
           />
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <a href={shown.calendarFile} class="button-outline">
-            <Download size={14} aria-hidden="true" />
-            Download .ics
-          </a>
-          <a
-            href={shown.googleCalendar}
-            target="_blank"
-            rel="noreferrer noopener"
-            class="button-outline"
+        {/* Labelled as the dateline is, in the page's face rather than the
+            h2's Bitter, since it captions the links rather than heading a
+            section. */}
+        <section aria-labelledby="add-to-calendar" class="flex flex-col gap-2">
+          <h2
+            id="add-to-calendar"
+            class="font-mulish text-xs font-semibold text-muted"
           >
-            <CalendarPlus size={14} aria-hidden="true" />
-            Add to Google Calendar
-          </a>
-        </div>
+            Add to Calendar
+          </h2>
+          <div class="flex flex-wrap gap-2">
+            <a href={shown.calendarFile} class="button-outline">
+              <BrandIcon brand="apple" size={13} />
+              iCal
+            </a>
+            <a
+              href={shown.googleCalendar}
+              target="_blank"
+              rel="noreferrer noopener"
+              class="button-outline"
+            >
+              <BrandIcon brand="google" size={12} />
+              Google Calendar
+            </a>
+          </div>
+        </section>
       </div>
     </SitePage>
   ) : (
