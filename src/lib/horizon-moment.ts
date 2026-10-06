@@ -126,11 +126,11 @@ export function momentReadings({
 const WEEKDAY_HORIZON = 7;
 
 /** The day a moment falls on, as the sender would say it on `now`'s date in
-    the moment's zone: `Today`, `Tomorrow`, `Yesterday`, a short weekday for the
-    rest of the coming week — `Thu.` — and otherwise a short date — `Oct. 4`,
-    with the year once it isn't this one. Relative to `now`, so it reads true
-    only on the day it was worked out; whatever caches it must let it go after
-    `momentDayLifetime`. */
+    the moment's zone: `Today`, `Tomorrow`, `Yesterday`, the weekday's full name
+    for the rest of the coming week — `Thursday` — and otherwise a short date —
+    `Oct. 4`, with the year once it isn't this one. Relative to `now`, so it
+    reads true only on the day it was worked out; whatever caches it must let
+    it go after `momentDayLifetime`. */
 export function momentDay({ at, timeZone }: HorizonMoment, now: Date): string {
   const days = zonedDaysBetween(now, at, timeZone);
   if (days === 0) return "Today";
@@ -139,16 +139,15 @@ export function momentDay({ at, timeZone }: HorizonMoment, now: Date): string {
 
   const part = (options: Intl.DateTimeFormatOptions) =>
     at.toLocaleDateString("en-US", { ...options, timeZone });
-  /* A weekday or month name in its short form, with a period only where that
-     cuts it short: `Thu.` and `Oct.`, but `May`. */
-  const abbreviated = (field: "weekday" | "month") => {
-    const short = part({ [field]: "short" });
-    return short === part({ [field]: "long" }) ? short : `${short}.`;
-  };
 
-  if (days > 1 && days < WEEKDAY_HORIZON) return abbreviated("weekday");
+  if (days > 1 && days < WEEKDAY_HORIZON) return part({ weekday: "long" });
 
-  const date = `${abbreviated("month")} ${part({ day: "numeric" })}`;
+  /* The month's name in its short form, with a period only where that cuts
+     it short: `Oct.`, but `May`. */
+  const shortMonth = part({ month: "short" });
+  const month =
+    shortMonth === part({ month: "long" }) ? shortMonth : `${shortMonth}.`;
+  const date = `${month} ${part({ day: "numeric" })}`;
   const year = zonedFields(at, timeZone).date.slice(0, 4);
   return year === zonedFields(now, timeZone).date.slice(0, 4)
     ? date

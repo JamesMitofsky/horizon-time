@@ -5,7 +5,7 @@
   let { at, timeZone }: { at: Date; timeZone: string } = $props();
 
   const OPTIONS: Intl.DateTimeFormatOptions = {
-    weekday: "short",
+    weekday: "long",
     month: "short",
     day: "numeric",
     hour: "numeric",
