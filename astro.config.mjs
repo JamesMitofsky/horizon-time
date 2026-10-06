@@ -13,6 +13,7 @@ import tailwindcss from "@tailwindcss/vite";
 import checkLinks from "./src/integrations/check-links.mjs";
 import normalizeIcons from "./src/integrations/normalize-icons.mjs";
 import lqip from "./src/integrations/lqip.mjs";
+import devTools from "./src/integrations/dev-tools.mjs";
 import { createRequire } from "node:module";
 import { MOMENT_PATH } from "./src/lib/horizon-moment.ts";
 
@@ -78,6 +79,7 @@ export default defineConfig({
     }),
     pagefind(),
     checkLinks(),
+    devTools(),
   ],
   build: {
     // Shipping the site's CSS as a <link> costs a render-blocking round trip on

@@ -10,6 +10,10 @@ import { config } from "@/config";
 
 interface Props {
   title?: string;
+  /** The whole title, used as-is instead of `title` plus the site's name —
+      for a page whose title is its content, such as a shared moment's
+      reading. */
+  exactTitle?: string;
   description?: string;
   /** Absolute or root-relative URL of the social/OG image. */
   ogImage?: string;
@@ -38,9 +42,11 @@ const {
   pagefindBody = false,
 } = Astro.props;
 
-const fullTitle = title
-  ? `${title} - ${config.site.metadata.title.default}`
-  : config.site.metadata.title.default;
+const fullTitle =
+  Astro.props.exactTitle ??
+  (title
+    ? `${title} - ${config.site.metadata.title.default}`
+    : config.site.metadata.title.default);
 
 const canonical =
   Astro.props.canonical ?? new URL(Astro.url.pathname, config.baseUrl).href;

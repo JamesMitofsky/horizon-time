@@ -18,8 +18,11 @@ export const GET: APIRoute = async ({ url }) => {
       // The image is a pure function of the query, so the CDN may keep it for
       // as long as the deployment lives — Vercel's cache is scoped to one, so
       // a redesign can't be served stale from it. Browsers and chat apps get a
-      // day, which a redesign can outlast.
-      "Cache-Control": "public, max-age=86400, s-maxage=31536000",
+      // day, which a redesign can outlast. In dev the design is what's being
+      // changed, so nothing may keep it: a reload must show the latest edit.
+      "Cache-Control": import.meta.env.DEV
+        ? "no-store"
+        : "public, max-age=86400, s-maxage=31536000",
     },
   });
 };

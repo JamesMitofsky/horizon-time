@@ -1,0 +1,421 @@
+---
+/**
+ * Dev-only (injected by src/integrations/dev-tools.mjs): how a shared Horizon
+ * Time moment previews in a chat app, without a public URL for the app to
+ * fetch. The tags shown are the ones the real moment page returns, fetched
+ * from this dev server, and every image is the real PNG route — so editing
+ * the card in src/lib/horizon-moment-image.ts and reloading shows the edit.
+ */
+import "@fontsource-variable/mulish";
+import "@/styles/global.css";
+import { homeCoordinates, homePlace } from "@/constants";
+import {
+  MOMENT_IMAGE_PATH,
+  MOMENT_PATH,
+  horizonMomentSearch,
+  momentReadings,
+  parseHorizonMoment,
+  type HorizonMoment,
+} from "@/lib/horizon-moment";
+import ChatPreview from "./ChatPreview.astro";
+
+const PLACES = [
+  { name: homePlace, ...homeCoordinates, timeZone: "America/New_York" },
+  {
+    name: "London",
+    latitude: 51.51,
+    longitude: -0.13,
+    timeZone: "Europe/London",
+  },
+  {
+    name: "Sydney",
+    latitude: -33.87,
+    longitude: 151.21,
+    timeZone: "Australia/Sydney",
+  },
+  {
+    name: "Reykjavík",
+    latitude: 64.15,
+    longitude: -21.94,
+    timeZone: "Atlantic/Reykjavik",
+  },
+  {
+    name: "Kathmandu",
+    latitude: 27.72,
+    longitude: 85.32,
+    timeZone: "Asia/Kathmandu",
+  },
+];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** The wall-clock fields of an instant in a zone. */
+const fieldsIn = (instant: Date, timeZone: string) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(instant)
+      .map((p) => [p.type, p.value]),
+  );
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    time: `${parts.hour}:${parts.minute}`,
+    asUtc: Date.UTC(
+      +parts.year,
+      +parts.month - 1,
+      +parts.day,
+      +parts.hour,
+      +parts.minute,
+      +parts.second,
+    ),
+  };
+};
+
+/** The instant a wall-clock date and time name in a zone. Two passes settle
+    the zone's offset at that instant, DST changes included; a time skipped by
+    a spring-forward lands just after the gap, which is fine for a preview. */
+const instantAt = (date: string, time: string, timeZone: string) => {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  if (Number.isNaN(wall)) return null;
+  const offset = (t: number) =>
+    fieldsIn(new Date(t), timeZone).asUtc - Math.floor(t / 1000) * 1000;
+  const first = wall - offset(wall);
+  return new Date(wall - offset(first));
+};
+
+const isTimeZone = (value: string) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const params = Astro.url.searchParams;
+const timeZone =
+  params.get("tz") && isTimeZone(params.get("tz")!)
+    ? params.get("tz")!
+    : PLACES[0].timeZone;
+const now = fieldsIn(new Date(), timeZone);
+const date = params.get("date") || now.date;
+const time = params.get("time") || now.time;
+const latitude = params.get("lat") ?? String(PLACES[0].latitude);
+const longitude = params.get("lon") ?? String(PLACES[0].longitude);
+
+const at = instantAt(date, time, timeZone);
+const moment = at
+  ? parseHorizonMoment(
+      new URLSearchParams({
+        at: at.toISOString(),
+        lat: latitude,
+        lon: longitude,
+        tz: timeZone,
+      }),
+    )
+  : null;
+
+/** This tool's own URL with some fields changed, for presets and samples. */
+const toolUrl = (changes: Record<string, string>) => {
+  const next = new URLSearchParams({
+    date,
+    time,
+    tz: timeZone,
+    lat: latitude,
+    lon: longitude,
+    ...changes,
+  });
+  return `${Astro.url.pathname}?${next}`;
+};
+
+/* Added to every image URL so a reload refetches it; the route ignores it. */
+const bust = Date.now();
+const imageFor = (m: HorizonMoment) =>
+  `${MOMENT_IMAGE_PATH}?${horizonMomentSearch(m)}&v=${bust}`;
+
+const decode = (value: string) =>
+  value
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+
+/* What a crawler gets: the real moment page's head, from this server. */
+let tags: [string, string][] = [];
+let fetchError: string | null = null;
+if (moment) {
+  try {
+    const response = await fetch(
+      new URL(`${MOMENT_PATH}?${horizonMomentSearch(moment)}`, Astro.url),
+    );
+    const html = await response.text();
+    if (!response.ok) fetchError = `Moment page returned ${response.status}`;
+    tags = [
+      ...html.matchAll(
+        /<meta\s+(?:property|name)="((?:og|twitter):[^"]+)"\s+content="([^"]*)"/g,
+      ),
+    ].map(([, key, value]) => [key, decode(value)]);
+  } catch (error) {
+    fetchError = String(error);
+  }
+}
+const tag = (key: string) => tags.find(([k]) => k === key)?.[1];
+const ogUrl = tag("og:url");
+const preview = ogUrl
+  ? {
+      title: tag("og:title") ?? "",
+      description: tag("og:description"),
+      host: new URL(ogUrl).host,
+      url: ogUrl,
+      // Shown from this server, cache-busted, rather than the tag's own URL,
+      // so an edit to the card shows on reload.
+      image: imageFor(moment!),
+    }
+  : null;
+
+/* Eight readings across the chosen day, every three hours — enough that all
+   four labels turn up wherever the sun rises and sets. */
+const samples = moment
+  ? Array.from({ length: 8 }, (_, i) => {
+      const sampleTime = `${pad(i * 3)}:00`;
+      const instant = instantAt(date, sampleTime, timeZone)!;
+      const m = { ...moment, at: instant };
+      return { m, href: toolUrl({ time: sampleTime }), ...momentReadings(m) };
+    })
+  : [];
+
+/* The cases a design has to survive: the widest reading the standard gets to
+   (a long summer day far north, counted from its midpoint), no reading at all
+   (polar night), and a zone with no short name. */
+const edgeCases = [
+  {
+    why: "Longest reading",
+    m: {
+      at: instantAt("2026-06-21", "13:30", "Atlantic/Reykjavik")!,
+      latitude: 64.15,
+      longitude: -21.94,
+      timeZone: "Atlantic/Reykjavik",
+    },
+  },
+  {
+    why: "Polar night",
+    m: {
+      at: instantAt("2026-12-21", "12:00", "Arctic/Longyearbyen")!,
+      latitude: 78.22,
+      longitude: 15.65,
+      timeZone: "Arctic/Longyearbyen",
+    },
+  },
+  {
+    why: "Zone with no short name",
+    m: {
+      at: instantAt(date, "09:00", "Asia/Kathmandu")!,
+      latitude: 27.72,
+      longitude: 85.32,
+      timeZone: "Asia/Kathmandu",
+    },
+  },
+].map((c) => ({ ...c, ...momentReadings(c.m) }));
+
+const timeZones = Intl.supportedValuesOf("timeZone");
+const field =
+  "rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm tabular-nums focus:ring-2 focus:ring-gray-400 focus:outline-none";
+const sectionTitle = "mb-3 text-sm font-semibold text-gray-900";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>OG preview · dev</title>
+  </head>
+  <body class="bg-gray-50 font-mulish text-gray-900">
+    <main class="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8">
+      <header class="flex flex-col gap-1">
+        <h1 class="text-xl font-semibold">Horizon Time link preview</h1>
+        <p class="text-sm text-gray-500">
+          Edit <code>src/lib/horizon-moment-image.ts</code> and reload. Every image
+          below is the real PNG route; the tags are the real moment page's.
+        </p>
+      </header>
+
+      <form method="get" class="flex flex-wrap items-end gap-3" data-og-form>
+        <label class="flex flex-col gap-1 text-xs text-gray-500">
+          Date
+          <input type="date" name="date" value={date} class={field} />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-gray-500">
+          Time
+          <input type="time" name="time" value={time} class={field} />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-gray-500">
+          Time zone
+          <input
+            name="tz"
+            value={timeZone}
+            list="og-time-zones"
+            autocomplete="off"
+            class:list={[field, "w-56"]}
+          />
+          <datalist id="og-time-zones">
+            {timeZones.map((zone) => <option value={zone} />)}
+          </datalist>
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-gray-500">
+          Latitude
+          <input
+            name="lat"
+            value={latitude}
+            inputmode="decimal"
+            class:list={[field, "w-24"]}
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-gray-500">
+          Longitude
+          <input
+            name="lon"
+            value={longitude}
+            inputmode="decimal"
+            class:list={[field, "w-24"]}
+          />
+        </label>
+        <button
+          type="submit"
+          class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-100"
+          >Preview</button
+        >
+        <nav class="flex w-full flex-wrap gap-2 text-sm" aria-label="Places">
+          {
+            PLACES.map((place) => (
+              <a
+                href={toolUrl({
+                  lat: String(place.latitude),
+                  lon: String(place.longitude),
+                  tz: place.timeZone,
+                })}
+                class="rounded-full border border-gray-200 bg-white px-3 py-0.5 text-gray-700 hover:bg-gray-100"
+              >
+                {place.name}
+              </a>
+            ))
+          }
+        </nav>
+      </form>
+
+      {
+        !moment ? (
+          <p class="text-sm text-red-700">
+            Not a valid moment — check the date, time and coordinates.
+          </p>
+        ) : (
+          <>
+            <section>
+              <h2 class={sectionTitle}>As shared</h2>
+              {fetchError && (
+                <p class="mb-3 text-sm text-red-700">{fetchError}</p>
+              )}
+              {preview && (
+                <div class="grid gap-4 md:grid-cols-2">
+                  <ChatPreview app="imessage" scheme="light" {...preview} />
+                  <ChatPreview app="imessage" scheme="dark" {...preview} />
+                  <ChatPreview app="whatsapp" scheme="light" {...preview} />
+                  <ChatPreview app="whatsapp" scheme="dark" {...preview} />
+                  <figure class="flex flex-col gap-2">
+                    <figcaption class="text-xs text-gray-500">
+                      Square thumbnail (compact previews crop the centre)
+                    </figcaption>
+                    <img
+                      src={preview.image}
+                      alt=""
+                      class="size-32 rounded-md border border-gray-200 object-cover"
+                    />
+                  </figure>
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h2 class={sectionTitle}>Image at full size</h2>
+              <a href={preview?.image ?? imageFor(moment)} target="_blank">
+                <img
+                  src={preview?.image ?? imageFor(moment)}
+                  alt=""
+                  width="1200"
+                  height="630"
+                  class="h-auto max-w-full border border-gray-200"
+                />
+              </a>
+            </section>
+
+            <section>
+              <h2 class={sectionTitle}>Tags a crawler gets</h2>
+              <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs">
+                {tags.map(([key, value]) => (
+                  <>
+                    <dt class="font-mono text-gray-500">{key}</dt>
+                    <dd class="font-mono break-all">{value}</dd>
+                  </>
+                ))}
+              </dl>
+            </section>
+
+            <section>
+              <h2 class={sectionTitle}>Across the day</h2>
+              <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+                {samples.map((s) => (
+                  <a href={s.href} class="flex flex-col gap-1">
+                    <img
+                      src={imageFor(s.m)}
+                      alt=""
+                      loading="lazy"
+                      class="aspect-[1.91/1] w-full border border-gray-200"
+                    />
+                    <span class="text-xs text-gray-500">
+                      {s.sexagesimal} · {s.horizon}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+
+            <section>
+              <h2 class={sectionTitle}>Edge cases</h2>
+              <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {edgeCases.map((c) => (
+                  <figure class="flex flex-col gap-1">
+                    <img
+                      src={imageFor(c.m)}
+                      alt=""
+                      loading="lazy"
+                      class="aspect-[1.91/1] w-full border border-gray-200"
+                    />
+                    <figcaption class="text-xs text-gray-500">
+                      {c.why} · {c.horizon} · {c.sexagesimal}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </section>
+          </>
+        )
+      }
+    </main>
+
+    <script>
+      // Re-preview as soon as a field changes, so there is no button to reach for.
+      const form = document.querySelector<HTMLFormElement>("[data-og-form]");
+      form?.addEventListener("change", () => form.requestSubmit());
+    </script>
+  </body>
+</html>

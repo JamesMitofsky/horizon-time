@@ -7,6 +7,7 @@ import {
   MOMENT_IMAGE_SIZE,
   MOMENT_PATH,
   horizonMomentSearch,
+  momentTitle,
   parseHorizonMoment,
 } from "@/lib/horizon-moment";
 import { config } from "@/config";
@@ -44,6 +45,9 @@ Astro.response.headers.set(
       // preview with that deployment's image.
       ogImage: new URL(`${MOMENT_IMAGE_PATH}${search}`, Astro.url).href,
       ogImageSize: MOMENT_IMAGE_SIZE,
+      // The reading is the page's subject, so it is the whole title — which a
+      // chat app prints under the image — rather than the converter's name.
+      exactTitle: momentTitle(moment),
       ogUrl: new URL(`${MOMENT_PATH}${search}`, Astro.url).href,
     }),
   }}

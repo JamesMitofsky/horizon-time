@@ -15,8 +15,11 @@ type BaseProps = ComponentProps<typeof Base>;
 
 interface Props {
   entry: CollectionEntry<"stuff">;
-  /** Overrides the entry's own image and URLs in the page's head. */
-  meta?: Pick<BaseProps, "ogImage" | "ogImageSize" | "canonical" | "ogUrl">;
+  /** Overrides the entry's own title, image and URLs in the page's head. */
+  meta?: Pick<
+    BaseProps,
+    "exactTitle" | "ogImage" | "ogImageSize" | "canonical" | "ogUrl"
+  >;
   /** Handed to the MDX body, which reads them as `props`. */
   contentProps?: Record<string, unknown>;
 }

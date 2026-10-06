@@ -14,6 +14,9 @@
  * they like.
  */
 import { z } from "zod";
+// Relative rather than `@/`, because astro.config.mjs imports this module too,
+// and the config is loaded before the alias exists.
+import { horizonTime } from "./horizon-time";
 
 /** The converter's own page, which a shared moment names as canonical. */
 export const CONVERTER_PATH = "/stuff/horizon-time-converter";
@@ -92,3 +95,32 @@ export function horizonMomentSearch({
     `SHARED_COORDINATE_DECIMALS`. */
 export const roundForSharing = (value: number) =>
   +value.toFixed(SHARED_COORDINATE_DECIMALS);
+
+/** The two readings a moment is shown as, worked out from the moment itself:
+    its Horizon Time at its place, and its wall-clock time in its zone. */
+export function momentReadings({
+  at,
+  latitude,
+  longitude,
+  timeZone,
+}: HorizonMoment) {
+  const time = horizonTime(at, { latitude, longitude });
+  return {
+    /* Null only above the polar circles, where the sun has no pair of
+       crossings to measure from; the converter shows the same dash. */
+    horizon: time ? `${time.display} ${time.label}` : "—",
+    sexagesimal: at.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone,
+      timeZoneName: "short",
+    }),
+  };
+}
+
+/** A moment's page title, which is also its link preview's title:
+    `3:02 tilset (3:42 PM EDT)`. */
+export function momentTitle(moment: HorizonMoment): string {
+  const { horizon, sexagesimal } = momentReadings(moment);
+  return `${horizon} (${sexagesimal})`;
+}

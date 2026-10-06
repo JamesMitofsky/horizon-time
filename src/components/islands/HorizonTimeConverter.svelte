@@ -11,6 +11,7 @@
     CONVERTER_PATH,
     MOMENT_PATH,
     horizonMomentSearch,
+    momentTitle,
     roundForSharing,
   } from "@/lib/horizon-moment";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
@@ -306,31 +307,34 @@
     return () => controller.abort();
   });
 
-  /** The query naming what the converter shows, or null while it shows
-      nothing whole: a Horizon reading that failed to resolve leaves the last
-      good instant standing, and the address bar with it. */
-  const shareSearch = $derived(
+  /** The moment the converter shows, or null while it shows nothing whole: a
+      Horizon reading that failed to resolve leaves the last good instant
+      standing, and the address bar with it. */
+  const shownMoment = $derived(
     instant && !(problem && source === "horizon")
-      ? horizonMomentSearch({ at: instant, latitude, longitude, timeZone })
+      ? { at: instant, latitude, longitude, timeZone }
       : null,
   );
 
   /* The address bar always names the moment on screen, so whatever is shared
      from it — a copied link, the browser's share sheet — opens on that moment
-     and previews it. Replaced rather than pushed, so dragging the slider isn't
-     a hundred steps of Back. Debounced by the effect's own cleanup, because
-     Safari throws once a page replaces its URL ~100 times in ten seconds,
-     which one drag can reach. The path check is for a navigation already
-     underway, whose new page this must not rename. */
+     and previews it. The tab's title follows, as the moment page's own title
+     does, so the two never disagree. Replaced rather than pushed, so dragging
+     the slider isn't a hundred steps of Back. Debounced by the effect's own
+     cleanup, because Safari throws once a page replaces its URL ~100 times in
+     ten seconds, which one drag can reach. The path check is for a navigation
+     already underway, whose new page this must not rename. */
   $effect(() => {
-    if (!shareSearch) return;
-    const url = `${MOMENT_PATH}?${shareSearch}`;
+    if (!shownMoment) return;
+    const url = `${MOMENT_PATH}?${horizonMomentSearch(shownMoment)}`;
+    const title = momentTitle(shownMoment);
     const timer = setTimeout(() => {
       const path = location.pathname.replace(/\/$/, "");
       if (path !== CONVERTER_PATH && path !== MOMENT_PATH) return;
       // ClientRouter keeps its own entry in `history.state`; passing it back
       // keeps Back and Forward working.
       history.replaceState(history.state, "", url);
+      document.title = title;
     }, 300);
     return () => clearTimeout(timer);
   });

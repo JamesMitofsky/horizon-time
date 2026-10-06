@@ -1,0 +1,133 @@
+---
+/**
+ * A link preview as a chat app draws it, near enough to judge an OG image by:
+ * the size it is shown at, the crop it gets, and the chrome around it. Not a
+ * pixel copy of either app — the colours and proportions are theirs, the
+ * typography is the system face.
+ */
+interface Props {
+  app: "imessage" | "whatsapp";
+  scheme: "light" | "dark";
+  image: string;
+  title: string;
+  description?: string;
+  /** Host and path the link names, as the app prints it under the title. */
+  host: string;
+  /** The link itself, which WhatsApp also shows as the message text. */
+  url: string;
+}
+
+const { app, scheme, image, title, description, host, url } = Astro.props;
+const dark = scheme === "dark";
+
+/* Each app's own colours: the chat backdrop, the bubble the preview sits in,
+   and the panel under the image. */
+const colours = {
+  imessage: dark
+    ? {
+        backdrop: "#000000",
+        panel: "#262628",
+        text: "#ffffff",
+        muted: "#98989d",
+      }
+    : {
+        backdrop: "#ffffff",
+        panel: "#e9e9eb",
+        text: "#000000",
+        muted: "#6c6c70",
+      },
+  whatsapp: dark
+    ? {
+        backdrop: "#0b141a",
+        bubble: "#005c4b",
+        panel: "#025144",
+        text: "#e9edef",
+        muted: "#8696a0",
+        link: "#53bdeb",
+      }
+    : {
+        backdrop: "#efeae2",
+        bubble: "#d9fdd3",
+        panel: "#cff5c7",
+        text: "#111b21",
+        muted: "#667781",
+        link: "#027eb5",
+      },
+}[app];
+---
+
+<figure class="flex flex-col gap-2">
+  <figcaption class="text-xs text-gray-500">
+    {app === "imessage" ? "iMessage" : "WhatsApp"} · {scheme}
+  </figcaption>
+  <div
+    class="flex justify-end rounded-lg p-4 font-sans"
+    style={{ backgroundColor: colours.backdrop }}
+  >
+    {
+      app === "imessage" ? (
+        <div class="w-[260px] overflow-hidden rounded-2xl">
+          <img src={image} alt="" class="aspect-[1.91/1] w-full object-cover" />
+          <div class="px-3 py-2" style={{ backgroundColor: colours.panel }}>
+            <p
+              class="line-clamp-2 text-[13px] leading-tight font-semibold"
+              style={{ color: colours.text }}
+            >
+              {title}
+            </p>
+            <p
+              class="mt-0.5 truncate text-[12px]"
+              style={{ color: colours.muted }}
+            >
+              {host}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div
+          class="w-[300px] rounded-lg p-1"
+          style={{ backgroundColor: colours.bubble }}
+        >
+          <div
+            class="overflow-hidden rounded-md"
+            style={{ backgroundColor: colours.panel }}
+          >
+            <img
+              src={image}
+              alt=""
+              class="aspect-[1.91/1] w-full object-cover"
+            />
+            <div class="px-2.5 py-2">
+              <p
+                class="line-clamp-2 text-[13px] leading-tight font-semibold"
+                style={{ color: colours.text }}
+              >
+                {title}
+              </p>
+              {description && (
+                <p
+                  class="mt-0.5 line-clamp-2 text-[12px] leading-snug"
+                  style={{ color: colours.muted }}
+                >
+                  {description}
+                </p>
+              )}
+              <p
+                class="mt-1 truncate text-[11px]"
+                style={{ color: colours.muted }}
+              >
+                {host}
+              </p>
+            </div>
+          </div>
+          <p
+            class="truncate px-1.5 pt-1 pb-0.5 text-[13px] underline"
+            style={{ color: colours.link }}
+          >
+            {url}
+          </p>
+        </div>
+      )
+    }
+  </div>
+</figure>

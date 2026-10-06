@@ -9,8 +9,11 @@
  */
 import satori from "satori";
 import sharp from "sharp";
-import { horizonTime } from "@/lib/horizon-time";
-import { MOMENT_IMAGE_SIZE, type HorizonMoment } from "@/lib/horizon-moment";
+import {
+  MOMENT_IMAGE_SIZE,
+  momentReadings,
+  type HorizonMoment,
+} from "@/lib/horizon-moment";
 
 /* Static WOFF cuts of the site's faces, because satori reads neither WOFF2 nor
    variable fonts. Inlined into the server bundle by Vite's `?inline` rather
@@ -18,43 +21,24 @@ import { MOMENT_IMAGE_SIZE, type HorizonMoment } from "@/lib/horizon-moment";
    file tracing having picked them up. Latin only: every glyph the card can
    show is a digit, a Horizon label, AM/PM or a zone abbreviation. */
 import bitterSemibold from "@fontsource/bitter/files/bitter-latin-600-normal.woff?inline";
-import mulishSemibold from "@fontsource/mulish/files/mulish-latin-600-normal.woff?inline";
+import mulishBold from "@fontsource/mulish/files/mulish-latin-700-normal.woff?inline";
 
 const fromDataUrl = (dataUrl: string) =>
   Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
 
 const fonts = [
   { name: "Bitter", data: fromDataUrl(bitterSemibold), weight: 600 as const },
-  { name: "Mulish", data: fromDataUrl(mulishSemibold), weight: 600 as const },
+  { name: "Mulish", data: fromDataUrl(mulishBold), weight: 700 as const },
 ];
 
-/* The site's light-scheme `--foreground` and `--muted-foreground`. A preview
-   sits on whatever the chat app draws around it, so it carries its own
-   background rather than following a colour scheme. */
+/* The site's light-scheme `--foreground`, and a dark grey for the wall-clock
+   line: secondary to the Horizon reading, but read at a glance too, so well
+   above the site's muted grey. A preview sits on whatever the chat app draws
+   around it, so it carries its own background rather than following a
+   colour scheme. */
 const FOREGROUND = "hsl(0 0% 7%)";
-const MUTED = "hsl(240 3.8% 46.1%)";
+const SECONDARY = "hsl(240 5% 26%)";
 const BACKGROUND = "hsl(0 0% 100%)";
-
-/** The two lines the card shows, worked out from the moment itself. */
-export function momentReadings({
-  at,
-  latitude,
-  longitude,
-  timeZone,
-}: HorizonMoment) {
-  const time = horizonTime(at, { latitude, longitude });
-  return {
-    /* Null only above the polar circles, where the sun has no pair of
-       crossings to measure from; the converter shows the same dash. */
-    horizon: time ? `${time.display} ${time.label}` : "—",
-    sexagesimal: at.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone,
-      timeZoneName: "short",
-    }),
-  };
-}
 
 /** Satori takes React elements but only reads `type` and `props`, so plain
     objects in that shape do — no React needed on the server for one card. */
@@ -82,7 +66,7 @@ export async function renderMomentImage(moment: HorizonMoment) {
       flexDirection: "column",
       alignItems: "center",
       justifyContent: "center",
-      gap: 24,
+      gap: 28,
       backgroundColor: BACKGROUND,
     },
     [
@@ -100,10 +84,10 @@ export async function renderMomentImage(moment: HorizonMoment) {
       div(
         {
           fontFamily: "Mulish",
-          fontWeight: 600,
-          fontSize: 72,
+          fontWeight: 700,
+          fontSize: 88,
           lineHeight: 1,
-          color: MUTED,
+          color: SECONDARY,
         },
         sexagesimal,
       ),
