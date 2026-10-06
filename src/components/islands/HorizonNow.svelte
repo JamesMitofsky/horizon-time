@@ -1,10 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { horizonTime } from "@/lib/horizon-time";
-  import { NOW_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
-  import ShareButton from "@/components/islands/ShareButton.svelte";
   import Sky from "@/components/islands/Sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
@@ -70,8 +68,6 @@
           ? ""
           : "Horizon Time depends on where you are.",
   );
-
-  const shareUrl = new URL(NOW_PATH, window.location.origin).href;
 </script>
 
 <Sky at={now} place={here.place} />
@@ -101,8 +97,5 @@
     <span class="truncate text-xs text-faint">{here.timeZone}</span>
   </div>
 
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <PlaceLine location={here} />
-    <ShareButton url={shareUrl} title="Horizon Time" />
-  </div>
+  <PlaceLine location={here} />
 </div>

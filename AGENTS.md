@@ -14,7 +14,7 @@ script to make the error go away unless the rule itself is genuinely wrong.
 
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through; `islands/` holds the now view, the converter and the pieces they
-  share (place line, share button).
+  share (place line, sky), plus the converter's share button.
 - `src/lib/` — Horizon Time itself (`horizon-time.ts`), shareable moments
   (`horizon-moment.ts`), their preview image (`horizon-moment-image.ts`) and
   calendar event (`horizon-moment-calendar.ts`), and the viewer's location
