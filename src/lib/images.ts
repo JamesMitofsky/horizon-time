@@ -9,10 +9,23 @@ const assets = import.meta.glob<{ default: ImageMetadata }>(
   { eager: true },
 );
 
+// The same images' blurred placeholders (LQIP), encoded at build time by the
+// `lqip` Vite plugin (src/integrations/lqip.mjs). Same pattern as above, so
+// the two maps share their keys.
+const placeholders = import.meta.glob<string>(
+  "/src/assets/**/*.{webp,png,jpg,jpeg,avif,gif}",
+  { eager: true, query: "?lqip", import: "default" },
+);
+
 const byBasename = new Map<string, ImageMetadata>();
+// Keyed by the image's emitted URL rather than its object, since a component
+// that imports an image itself holds its own reference to the same asset.
+const lqipBySrc = new Map<string, string>();
 for (const [path, mod] of Object.entries(assets)) {
   const basename = path.split("/").pop();
   if (basename) byBasename.set(basename, mod.default);
+  const lqip = placeholders[path];
+  if (lqip) lqipBySrc.set(mod.default.src, lqip);
 }
 
 /**
@@ -26,40 +39,12 @@ export function resolveImage(src: string): ImageMetadata | undefined {
   return basename ? byBasename.get(basename) : undefined;
 }
 
-// Astro attaches the original file's absolute path as a non-enumerable `fsPath`
-// on every ESM-imported image (astro/dist/assets/utils/node.js + the build-time
-// proxy). We read it with sharp to generate the placeholder — no cwd assumption.
-type WithFsPath = ImageMetadata & { fsPath?: string };
-
-// Build-time cache of the tiny blurred data-URI placeholders (LQIP), keyed by
-// source path. Storing the in-flight promise dedupes concurrent encodes so each
-// image is processed by sharp at most once per build.
-const lqipCache = new Map<string, Promise<string>>();
-
-async function encodeLqip(fsPath: string): Promise<string> {
-  const { default: sharp } = await import("sharp");
-  const buffer = await sharp(fsPath)
-    .resize(24, 24, { fit: "inside" })
-    .webp({ quality: 40 })
-    .toBuffer();
-  return `data:image/webp;base64,${buffer.toString("base64")}`;
-}
-
 /**
- * Generate a tiny blurred base64 placeholder (LQIP) for a local image, used to
- * paint a blurred preview before the sharp image decodes. Returns undefined when
- * the image has no local source (e.g. a remote URL). Build-time only (sharp is
- * Node-only).
+ * The tiny blurred base64 placeholder (LQIP) for a local image, painted as a
+ * blurred preview before the sharp image decodes. Undefined for an image
+ * outside src/assets (e.g. a remote URL). Already encoded into the bundle, so
+ * it is safe on on-demand pages as well as prerendered ones.
  */
-export function getLqip(
-  image: ImageMetadata | undefined,
-): Promise<string | undefined> {
-  const fsPath = (image as WithFsPath | undefined)?.fsPath;
-  if (!fsPath) return Promise.resolve(undefined);
-  let pending = lqipCache.get(fsPath);
-  if (!pending) {
-    pending = encodeLqip(fsPath);
-    lqipCache.set(fsPath, pending);
-  }
-  return pending;
+export function getLqip(image: ImageMetadata | undefined): string | undefined {
+  return image ? lqipBySrc.get(image.src) : undefined;
 }

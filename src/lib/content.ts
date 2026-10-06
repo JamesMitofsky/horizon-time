@@ -75,7 +75,7 @@ export async function entryToPost(
     type: d.type,
     tags: d.tags,
     image,
-    imageLqip: await getLqip(image),
+    imageLqip: getLqip(image),
     imageAlt: d.image?.alt,
     youtube: d.youtube,
     preventShowingPreviewOnPost: d.preventShowingPreviewOnPost,

@@ -12,6 +12,7 @@ import rehypeHighlight from "rehype-highlight";
 import tailwindcss from "@tailwindcss/vite";
 import checkLinks from "./src/integrations/check-links.mjs";
 import normalizeIcons from "./src/integrations/normalize-icons.mjs";
+import lqip from "./src/integrations/lqip.mjs";
 import { createRequire } from "node:module";
 import { MOMENT_PATH } from "./src/lib/horizon-moment.ts";
 
@@ -97,7 +98,7 @@ export default defineConfig({
     defaultStrategy: "viewport",
   },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), lqip()],
     build: {
       // One stylesheet for the whole site rather than one per page. Vite's
       // default splits CSS by page, so a page that uses a component nobody

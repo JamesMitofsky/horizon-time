@@ -9,7 +9,7 @@ const boxStyle =
 // Local markdown images resolve to optimized assets with a blur-up placeholder;
 // remote/unknown sources fall back to a plain <img>.
 const resolved = typeof src === "string" ? resolveImage(src) : undefined;
-const lqip = await getLqip(resolved);
+const lqip = getLqip(resolved);
 ---
 
 {

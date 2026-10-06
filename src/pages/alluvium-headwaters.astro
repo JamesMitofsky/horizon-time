@@ -225,23 +225,18 @@ const sections: InspirationSection[] = [
   },
 ];
 
-// LQIPs are read off disk with sharp, so they resolve here in the frontmatter
-// rather than in the template. Done for every link in one pass, so the grid
-// below stays a plain map over data.
-const renderedSections = await Promise.all(
-  sections.map(async (section) => ({
-    ...section,
-    // Resolved here so the template reads a boolean rather than repeating the
-    // default on both of the two places that branch on it.
-    captioned: section.captions !== false,
-    links: await Promise.all(
-      section.links.map(async (link) => ({
-        ...link,
-        lqip: await getLqip(link.image),
-      })),
-    ),
+// LQIPs are looked up for every link in one pass here in the frontmatter, so
+// the grid below stays a plain map over data.
+const renderedSections = sections.map((section) => ({
+  ...section,
+  // Resolved here so the template reads a boolean rather than repeating the
+  // default on both of the two places that branch on it.
+  captioned: section.captions !== false,
+  links: section.links.map((link) => ({
+    ...link,
+    lqip: getLqip(link.image),
   })),
-);
+}));
 
 // The grid never drops below two columns — a single-column stack of screenshots
 // reads as a feed rather than as an index — and gains a third from `md` up.

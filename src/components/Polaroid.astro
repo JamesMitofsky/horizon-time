@@ -48,9 +48,9 @@ const {
 } = Astro.props;
 
 // Computed here rather than taken as a prop so no call site can forget it and
-// print a card that pops in blank. `getLqip` caches per file, so several
-// polaroids of the same photo cost one encode.
-const lqip = await getLqip(src);
+// print a card that pops in blank. The placeholder was encoded at build time,
+// so this is a lookup.
+const lqip = getLqip(src);
 ---
 
 <div class:list={["polaroid", className]}>
