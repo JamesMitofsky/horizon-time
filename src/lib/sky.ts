@@ -13,19 +13,20 @@
  *
  * Nor is it one colour across the screen. The sky round a low sun glows
  * warm and bright, and the sky across from it is the bluer or dimmer one, so
- * the screen is painted as a glow centred on the sun: at each point, the
- * colour the whole sky would have if the sun stood nearer the warmth of the
- * golden hour (near the sun) or further from it (away from it). By day and by
- * night that changes nothing, since the colour holds either side of the
- * keyframes; through the golden hour and twilight the glow slides down the
- * same run of colours as the sun sinks, so the dark rises out of the far
- * side of the screen and the light drains toward the sun's.
+ * the screen is painted as a glow out of its bottom-right corner: at each
+ * point, the colour the whole sky would have if the sun stood nearer the
+ * warmth of the golden hour (toward the corner) or further from it (toward
+ * the top left). By day and by night that changes nothing, since the colour
+ * holds either side of the keyframes; through the golden hour and twilight
+ * the glow slides down the same run of colours as the sun sinks, so the dark
+ * rises out of the top left and the light drains into the bottom right.
  *
  * The sky sets the page's scheme instead, from its colour behind the middle
  * of the screen, where the page's content sits: light while it is pale enough
- * that dark text reads better on it, dark from the moment light text does. Text has to flip somewhere on a sky that darkens smoothly,
- * and that is the point where the flip costs least — the two read equally
- * well there, so neither side of it is the worse one to be on.
+ * that dark text reads better on it, dark from the moment light text does.
+ * Text has to flip somewhere on a sky that darkens smoothly, and that is the
+ * point where the flip costs least — the two read equally well there, so
+ * neither side of it is the worse one to be on.
  */
 import { getPosition } from "suncalc";
 import type { HorizonCoordinates } from "@/lib/horizon-time";
@@ -39,22 +40,13 @@ export interface Sky {
   /** The sky's colour behind the middle of the screen, as `#rrggbb`: satori
       reads no newer colour syntax. */
   color: string;
-  /** The sky across the whole screen. */
-  glow: Glow;
+  /** The sky across the whole screen: `GLOW_STOPS` colours, as `#rrggbb`,
+      from its bottom-right corner to its top-left, evenly spaced, for
+      `glowGradient`. */
+  glow: string[];
   /** How much of each cloud's own opacity shows, 0–1. Clouds fade into the
       night rather than glowing against it. */
   clouds: number;
-}
-
-/** The sky as a glow round the sun, for `glowGradient`. */
-export interface Glow {
-  /** Where the sun stands on the screen, as fractions of its width and
-      height from the top left. */
-  x: number;
-  y: number;
-  /** `GLOW_STOPS` colours, as `#rrggbb`, from the sun out to the far side of
-      the sky, evenly spaced. */
-  stops: string[];
 }
 
 /** A colour as OKLCH: lightness 0–1, chroma, hue in degrees. */
@@ -107,40 +99,32 @@ const SCHEME_TURN = Math.sqrt(0.05 * 1.05) - 0.05;
 
 const RAD = Math.PI / 180;
 
-/* The screen is the sky seen facing south, squashed to fit: east on the left
-   and west on the right, so the sun crosses it the way the planner's slider
-   and the clouds run, the zenith at the top edge and the horizon along the
-   bottom. A sun below the horizon stands below the screen, as far under its
-   bottom edge as it is down the sky.
-
-   How far the glow reaches, from the sun to the far side of the sky, as
-   multiples of the screen's width and height. In those units the sun's
-   eastward and upward offsets each span at most one: the projection squashes
-   half the sky's width into the screen's and its full height into the
-   screen's, so the far side of the sky is a screen's width away across it,
-   and two of its heights from the zenith down to the nadir. */
-const GLOW_REACH_X = 1;
-const GLOW_REACH_Y = 2;
-
 /** How many colours the glow is sampled at. The gradient between them is a
-    straight line in sRGB, so enough that the keyframes' curve survives it. */
-export const GLOW_STOPS = 13;
+    straight line in sRGB, so enough that the keyframes' curve, and the
+    glow's own turn from light to dark, survive it. */
+export const GLOW_STOPS = 17;
 
-/** How far, in degrees, the glow moves the sun: the sky beside it is painted
-    as the whole sky would be with the sun up to this much nearer
-    `GLOW_WARMTH`, and the sky across from it as with the sun this much
-    further from it. Enough to read as a glow across a phone's screen, not so
-    much that the text's one scheme stops suiting the edges of it. */
+/** How far, in degrees, the glow moves the sun: the sky in the bottom-right
+    corner is painted as the whole sky would be with the sun up to this much
+    nearer `GLOW_WARMTH`, and the sky in the top-left as with the sun this
+    much further from it. Enough to read as a glow across a phone's screen,
+    not so much that the text's one scheme stops suiting the edges of it. */
 const GLOW_SPREAD = 4;
 
-/** The elevation the sky beside the sun is drawn toward: the keyframe that
-    ends the golden hour, the warmest pale sky. Toward it is up through
+/** The elevation the sky in the glow's corner is drawn toward: the keyframe
+    that ends the golden hour, the warmest pale sky. Toward it is up through
     twilight, where the sky round the sun is the brighter, and down through
     the golden hour, where it is the warmer, so either side the glow is the
     right way round. The pull eases off as the sun nears it rather than
     turning over, so for the few minutes the sun stands right at it the sky
     is all but even, and never jumps. */
 const GLOW_WARMTH = 4;
+
+/** How sharply the glow turns from its light corner to its dark one, across
+    the diagonal through the middle of the screen. At 0 the turn would be a
+    cosine, spread over the whole screen; higher packs it into a narrower
+    band, with each corner's colour held further toward the middle. */
+const GLOW_SHARPNESS = 1.5;
 
 /** Where the page's content sits, as fractions of the screen's width and
     height: the sky behind it is the colour the page's scheme is read from. */
@@ -153,52 +137,42 @@ export function skyAt(
   { latitude, longitude }: HorizonCoordinates,
   focus = SKY_FOCUS,
 ): Sky {
-  /* Elevation is apparent, refraction included, which is the sky's actual
-     light; azimuth runs clockwise from north. suncalc 2 gives both in
-     degrees, where 1.x gave radians. */
-  const { altitude, azimuth } = getPosition(at, latitude, longitude);
-  const east = Math.sin(azimuth * RAD) * Math.cos(altitude * RAD);
-  const up = Math.sin(altitude * RAD);
-  const x = (1 - east) / 2;
-  const y = 1 - up;
+  /* Apparent elevation, refraction included, which is the sky's actual
+     light. suncalc 2 gives it in degrees already, where 1.x gave radians. */
+  const { altitude } = getPosition(at, latitude, longitude);
 
-  /** The elevation the sky is painted as a given distance from the sun, 0
-      there and 1 at the far side of the sky: moved toward `GLOW_WARMTH` by
-      the cosine of the angle out to it, as near as a squashed sky can say,
-      so away from it past a right angle. `tanh` never moves it past
+  /** The elevation the sky is painted as a given distance across the glow,
+      0 in the bottom-right corner and 1 in the top-left: moved toward
+      `GLOW_WARMTH` on the corner's side of the middle and away from it on
+      the far side, by `GLOW_SPREAD` at most. `tanh` never moves it past
       `GLOW_WARMTH` and eases the pull off as the sun nears it. */
   const toward = Math.tanh((GLOW_WARMTH - altitude) / GLOW_SPREAD);
+  const turn = (distance: number) =>
+    Math.tanh(GLOW_SHARPNESS * Math.cos(Math.PI * distance)) /
+    Math.tanh(GLOW_SHARPNESS);
   const seen = (distance: number) =>
-    altitude + GLOW_SPREAD * toward * Math.cos(Math.PI * Math.min(distance, 1));
-  const behind = Math.hypot(
-    (focus.x - x) / GLOW_REACH_X,
-    (focus.y - y) / GLOW_REACH_Y,
-  );
+    altitude + GLOW_SPREAD * toward * turn(distance);
 
-  const { color, clouds } = tintAt(seen(behind));
+  const { color, clouds } = tintAt(
+    seen(Math.hypot(1 - focus.x, 1 - focus.y) / Math.SQRT2),
+  );
   const rgb = linearSrgb(color);
   return {
     scheme: luminance(rgb) >= SCHEME_TURN ? "light" : "dark",
     color: hex(rgb),
-    glow: {
-      x,
-      y,
-      stops: Array.from({ length: GLOW_STOPS }, (_, i) =>
-        hex(linearSrgb(tintAt(seen(i / (GLOW_STOPS - 1))).color)),
-      ),
-    },
+    glow: Array.from({ length: GLOW_STOPS }, (_, i) =>
+      hex(linearSrgb(tintAt(seen(i / (GLOW_STOPS - 1))).color)),
+    ),
     clouds,
   };
 }
 
-/** A glow as a CSS radial gradient. Given as strings so the page can paint it
-    from custom properties, which ease from one sky to the next where a
-    gradient itself cannot; satori is given the colours themselves. */
-export const glowGradient = (
-  [x, y]: readonly [string, string],
-  stops: readonly string[],
-) =>
-  `radial-gradient(ellipse ${GLOW_REACH_X * 100}% ${GLOW_REACH_Y * 100}% at ${x} ${y}, ${stops
+/** A glow as a CSS radial gradient, out of the bottom-right corner and
+    reaching the top-left. Its stops are given as strings so the page can
+    paint it from custom properties, which ease from one sky to the next
+    where a gradient itself cannot; satori is given the colours themselves. */
+export const glowGradient = (stops: readonly string[]) =>
+  `radial-gradient(ellipse ${Math.SQRT2 * 100}% ${Math.SQRT2 * 100}% at 100% 100%, ${stops
     .map((stop, i) => `${stop} ${(i / (stops.length - 1)) * 100}%`)
     .join(", ")})`;
 

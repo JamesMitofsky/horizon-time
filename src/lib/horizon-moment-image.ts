@@ -68,6 +68,10 @@ const CARD_INSET = 96;
     run from its left margin, so most of their ink is in its left half. */
 const CARD_TEXT_FOCUS = { x: 0.3, y: 0.5 };
 
+/** Where the day sits, pinned in the bottom-right corner: in the glow's own
+    corner, so its sky can call for the other scheme from the readings'. */
+const CARD_DAY_FOCUS = { x: 0.8, y: 0.85 };
+
 /** Satori takes React elements but only reads `type` and `props`, so plain
     objects in that shape do — no React needed on the server for one card. */
 type CardStyle = Record<string, string | number>;
@@ -128,6 +132,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
      of the card's middle, rather than from the page's middle. */
   const sky = skyAt(moment.at, moment, CARD_TEXT_FOCUS);
   const text = TEXT[sky.scheme];
+  const dayText = TEXT[skyAt(moment.at, moment, CARD_DAY_FOCUS).scheme];
   const images = await loadSkyImages();
 
   /* Drawn first, so the readings paint over them; absolutely placed, so the
@@ -159,10 +164,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
       paddingLeft: CARD_INSET,
       paddingRight: CARD_INSET,
       backgroundColor: sky.color,
-      backgroundImage: `url(${images.paper}), ${glowGradient(
-        [`${sky.glow.x * 100}%`, `${sky.glow.y * 100}%`],
-        sky.glow.stops,
-      )}`,
+      backgroundImage: `url(${images.paper}), ${glowGradient(sky.glow)}`,
       backgroundRepeat: "repeat, no-repeat",
     },
     [
@@ -201,7 +203,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
           fontSize: 60,
           lineHeight: 1,
           whiteSpace: "nowrap",
-          color: text.secondary,
+          color: dayText.secondary,
         },
         day,
       ),

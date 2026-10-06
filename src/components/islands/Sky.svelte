@@ -1,7 +1,7 @@
 <script lang="ts" module>
   import { GLOW_STOPS } from "@/lib/sky";
 
-  /* The glow's place and colours, as custom properties the gradient reads.
+  /* The glow's colours, as custom properties the gradient reads.
      Registered with their types, which is what lets a transition ease them
      from one sky to the next: a gradient can't be transitioned itself, and an
      unregistered property can only flip. A browser without registration
@@ -11,19 +11,20 @@
     { length: GLOW_STOPS },
     (_, i) => `--glow-${i}`,
   );
-  const GLOW_PROPERTIES = ["--glow-x", "--glow-y", ...GLOW_STOP_PROPERTIES];
 
-  const register = (name: string, syntax: string, initialValue: string) => {
-    try {
-      CSS.registerProperty({ name, syntax, inherits: false, initialValue });
-    } catch {
-      /* Already registered. */
-    }
-  };
   if (typeof CSS !== "undefined" && "registerProperty" in CSS) {
-    register("--glow-x", "<percentage>", "50%");
-    register("--glow-y", "<percentage>", "50%");
-    for (const name of GLOW_STOP_PROPERTIES) register(name, "<color>", "#0000");
+    for (const name of GLOW_STOP_PROPERTIES) {
+      try {
+        CSS.registerProperty({
+          name,
+          syntax: "<color>",
+          inherits: false,
+          initialValue: "#0000",
+        });
+      } catch {
+        /* Already registered. */
+      }
+    }
   }
 </script>
 
@@ -109,7 +110,6 @@
   /* The paper's grain over the glow, which is painted from the properties
      above rather than from the sky's colours themselves, so it eases. */
   const GROUND_IMAGE = `url(${paperNoise.src}), ${glowGradient(
-    ["var(--glow-x)", "var(--glow-y)"],
     GLOW_STOP_PROPERTIES.map((name) => `var(${name})`),
   )}`;
 
@@ -118,12 +118,8 @@
       ? [
           `background-color: ${sky.color}`,
           `background-image: ${GROUND_IMAGE}`,
-          `--glow-x: ${sky.glow.x * 100}%`,
-          `--glow-y: ${sky.glow.y * 100}%`,
-          ...sky.glow.stops.map(
-            (stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`,
-          ),
-          `transition-property: background-color, ${GLOW_PROPERTIES.join(", ")}`,
+          ...sky.glow.map((stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`),
+          `transition-property: background-color, ${GLOW_STOP_PROPERTIES.join(", ")}`,
         ].join("; ")
       : `background-color: ${GROUND}; background-image: url(${paperNoise.src})`,
   );
