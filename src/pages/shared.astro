@@ -1,6 +1,7 @@
 ---
 import { CalendarPlus, Download, PencilLine } from "@lucide/svelte";
 import SitePage from "@/components/SitePage.astro";
+import Sky from "@/components/islands/Sky.svelte";
 import ViewerLocalTime from "@/components/islands/ViewerLocalTime.svelte";
 import {
   MOMENT_IMAGE_SIZE,
@@ -80,6 +81,14 @@ const shown = moment && {
       canonical={pageUrl}
       noindex
     >
+      {/* The moment's own sky, the one its preview image is painted with.
+          Rendered here, so it is there before any script; hydrated only so a
+          cloud that decodes late fades in rather than staying hidden. */}
+      <Sky
+        client:load
+        at={moment.at}
+        place={{ latitude: moment.latitude, longitude: moment.longitude }}
+      />
       <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-2">
           <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">

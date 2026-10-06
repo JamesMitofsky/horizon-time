@@ -5,6 +5,7 @@
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
+  import Sky from "@/components/islands/Sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -67,6 +68,8 @@
 
   const shareUrl = new URL(NOW_PATH, window.location.origin).href;
 </script>
+
+<Sky at={now} place={here.place} />
 
 <div class="flex flex-col gap-6">
   <div class="flex flex-col gap-2">

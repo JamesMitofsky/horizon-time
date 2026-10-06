@@ -20,6 +20,7 @@
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
+  import Sky from "@/components/islands/Sky.svelte";
 
   const LABELS: HorizonLabel[] = ["pastrise", "tilset", "pastset", "tilrise"];
   const MINUTE_MS = 60 * 1000;
@@ -322,6 +323,11 @@
         : "border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900/50"
     }`;
 </script>
+
+<!-- The sky of the moment being planned, not of now: it follows the slider
+     and both cards. A Horizon reading that failed to resolve leaves the last
+     good instant standing, and the sky with it. -->
+<Sky at={instant} place={here.place} />
 
 <div class="mx-auto flex max-w-2xl flex-col gap-4">
   <div

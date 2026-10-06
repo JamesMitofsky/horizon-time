@@ -150,8 +150,11 @@
     color-scheme: light dark;
   }
 
+  /* No background of its own: the page's ground is the canvas above, and a
+     page with a sky (Sky.svelte) paints it in a fixed layer behind the body,
+     which a body background would cover. */
   body {
-    @apply bg-background font-medium text-ink;
+    @apply font-medium text-ink;
   }
 
   /* A page's title is sized by being an h1, not by remembering a class.

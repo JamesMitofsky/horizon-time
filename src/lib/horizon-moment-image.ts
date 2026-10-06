@@ -4,6 +4,10 @@
  * the bottom-right corner — nothing else, so a chat preview reads as the time
  * at a glance.
  *
+ * Behind them is the moment's own sky (lib/sky.ts) — its colour from the sun
+ * at that moment and place, its clouds where the page's sky has them when it
+ * first appears — so the preview and the page it opens show the same sky.
+ *
  * Server-only. Satori lays the card out and turns its text into paths, and
  * sharp rasterises that SVG — so no font has to exist where the function runs.
  * PNG rather than SVG because no messaging app will show an SVG preview.
@@ -16,6 +20,7 @@ import {
   momentReadings,
   type HorizonMoment,
 } from "@/lib/horizon-moment";
+import { CLOUDS, cloudStart, skyAt, type CloudImage } from "@/lib/sky";
 
 /* Static WOFF cuts of the site's faces, because satori reads neither WOFF2 nor
    variable fonts. Inlined into the server bundle by Vite's `?inline` rather
@@ -28,6 +33,11 @@ import mulishBold from "@fontsource/mulish/files/mulish-latin-700-normal.woff?in
 const fromDataUrl = (dataUrl: string) =>
   Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
 
+/* The sky's images, inlined for the same reason as the fonts. */
+import cloud1 from "@/assets/sky/cloud-1.webp?inline";
+import cloud3 from "@/assets/sky/cloud-3.webp?inline";
+import paperNoise from "@/assets/sky/paper-noise.webp?inline";
+
 const fonts = [
   { name: "Bitter", data: fromDataUrl(bitterSemibold), weight: 600 as const },
   { name: "Mulish", data: fromDataUrl(mulishBold), weight: 700 as const },
@@ -37,33 +47,89 @@ const fonts = [
    and day line: secondary to the Horizon reading, but read at a glance too, so well
    above the site's muted grey. A preview sits on whatever the chat app draws
    around it, so it carries its own background rather than following a
-   colour scheme. */
+   colour scheme: the light scheme's sky, which these two are dark enough to
+   read on at any hour. */
 const FOREGROUND = "hsl(0 0% 7%)";
 const SECONDARY = "hsl(240 5% 26%)";
-const BACKGROUND = "hsl(0 0% 100%)";
 
 /** The card's margin at its left and right edges. */
 const CARD_INSET = 96;
 
 /** Satori takes React elements but only reads `type` and `props`, so plain
     objects in that shape do — no React needed on the server for one card. */
-interface CardNode {
-  type: "div";
-  props: {
-    style: Record<string, string | number>;
-    children: CardNode[] | string;
-  };
+type CardStyle = Record<string, string | number>;
+type CardNode =
+  | { type: "div"; props: { style: CardStyle; children: CardNode[] | string } }
+  | {
+      type: "img";
+      props: { src: string; width: number; height: number; style: CardStyle };
+    };
+
+const div = (style: CardStyle, children: CardNode[] | string): CardNode => ({
+  type: "div",
+  props: { style, children },
+});
+
+/** A WebP data URL as a PNG one, resized to `width` if given: satori reads no
+    WebP. */
+async function asPng(webp: string, width?: number) {
+  const png = await sharp(fromDataUrl(webp))
+    .resize(width ? { width } : undefined)
+    .png()
+    .toBuffer();
+  return `data:image/png;base64,${png.toString("base64")}`;
 }
 
-const div = (
-  style: CardNode["props"]["style"],
-  children: CardNode["props"]["children"],
-): CardNode => ({ type: "div", props: { style, children } });
+const CLOUD_IMAGES: Record<CloudImage, string> = {
+  "cloud-1": cloud1,
+  "cloud-3": cloud3,
+};
+
+/** Each cloud's image at the size the card draws it, and the paper tile —
+    the same for every moment, so encoded once per instance and kept. */
+let skyImages:
+  | Promise<{ clouds: { src: string; height: number }[]; paper: string }>
+  | undefined;
+const loadSkyImages = () =>
+  (skyImages ??= (async () => {
+    const clouds = await Promise.all(
+      CLOUDS.map(async (cloud) => {
+        const width = cloudWidth(cloud.width);
+        const src = await asPng(CLOUD_IMAGES[cloud.image], width);
+        const { height = 0 } = await sharp(fromDataUrl(src)).metadata();
+        return { src, height };
+      }),
+    );
+    return { clouds, paper: await asPng(paperNoise) };
+  })());
+
+/** A width given as a percentage of the card's, in the card's pixels. */
+const cloudWidth = (percent: number) =>
+  Math.round((percent / 100) * MOMENT_IMAGE_SIZE.width);
 
 /** The card for `moment`, its day named as it stands on `now`'s date. */
 export async function renderMomentImage(moment: HorizonMoment, now: Date) {
   const { horizon, localTime } = momentReadings(moment);
   const day = momentDay(moment, now);
+  const sky = skyAt(moment.at, moment).light;
+  const images = await loadSkyImages();
+
+  /* Drawn first, so the readings paint over them; absolutely placed, so the
+     column's layout never sees them. */
+  const clouds: CardNode[] = CLOUDS.map((cloud, i) => ({
+    type: "img",
+    props: {
+      src: images.clouds[i].src,
+      width: cloudWidth(cloud.width),
+      height: images.clouds[i].height,
+      style: {
+        position: "absolute",
+        left: Math.round((cloudStart(cloud) / 100) * MOMENT_IMAGE_SIZE.width),
+        top: Math.round((cloud.top / 100) * MOMENT_IMAGE_SIZE.height),
+        opacity: cloud.opacity * sky.clouds,
+      },
+    },
+  }));
 
   const card = div(
     {
@@ -76,9 +142,12 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
       gap: 28,
       paddingLeft: CARD_INSET,
       paddingRight: CARD_INSET,
-      backgroundColor: BACKGROUND,
+      backgroundColor: sky.color,
+      backgroundImage: `url(${images.paper})`,
+      backgroundRepeat: "repeat",
     },
     [
+      ...clouds,
       div(
         {
           fontFamily: "Bitter",
