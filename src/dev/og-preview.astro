@@ -8,7 +8,6 @@
  */
 import "@fontsource-variable/mulish";
 import "@/styles/global.css";
-import { homeCoordinates, homePlace } from "@/constants";
 import {
   horizonMomentSearch,
   momentDay,
@@ -21,7 +20,12 @@ import { zonedFields, zonedInstant } from "@/lib/zoned-time";
 import ChatPreview from "./ChatPreview.astro";
 
 const PLACES = [
-  { name: homePlace, ...homeCoordinates, timeZone: "America/New_York" },
+  {
+    name: "DC",
+    latitude: 38.91,
+    longitude: -77.04,
+    timeZone: "America/New_York",
+  },
   {
     name: "London",
     latitude: 51.51,

@@ -3,17 +3,20 @@
   import type { ViewerLocation } from "@/lib/viewer-location.svelte";
 
   /** Names the place the readings are taken at, with the one control for
-      changing it: the device's own location. */
+      changing it: the device's own location. Nothing is named while no place
+      is known — the control alone is the way to supply one. */
   let { location }: { location: ViewerLocation } = $props();
 </script>
 
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-  <span
-    class="text-sm text-gray-500 dark:text-gray-400"
-    title={location.source === "approximate"
-      ? "Approximated from your IP address"
-      : undefined}>{location.label}</span
-  >
+  {#if location.label}
+    <span
+      class="text-sm text-gray-500 dark:text-gray-400"
+      title={location.source === "approximate"
+        ? "Approximated from your IP address"
+        : undefined}>{location.label}</span
+    >
+  {/if}
   <button
     type="button"
     onclick={location.locate}
@@ -25,6 +28,8 @@
       ? "Locating…"
       : location.locateFailed
         ? "Unavailable"
-        : "Use precise location"}
+        : location.place
+          ? "Use precise location"
+          : "Use your location"}
   </button>
 </div>

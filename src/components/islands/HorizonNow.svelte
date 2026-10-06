@@ -14,9 +14,9 @@
 
   let now = $state(new Date());
 
-  const time = $derived(
-    horizonTime(now, { latitude: here.latitude, longitude: here.longitude }),
-  );
+  /* Null both with no place to read under and where the sun doesn't cross
+     the horizon there now; `crossingLine` tells the two apart. */
+  const time = $derived(here.place ? horizonTime(now, here.place) : null);
 
   /* Repaints when either reading on screen next changes, and only then: the
      Horizon reading ticks on the minute measured from or to its crossing,
@@ -52,11 +52,17 @@
     at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
   /** The crossing the reading counts from or to, named in words with its
-      wall-clock time — what the label abbreviates. */
+      wall-clock time — what the label abbreviates. With no place yet, says
+      what the reading is waiting on, though not while the IP guess is still
+      out, which usually supplies one a moment later. */
   const crossingLine = $derived(
     time
       ? `${time.direction === "elapsed" ? "Since" : "Until"} ${time.crossingKind} at ${clockTime(time.crossing)}`
-      : "The sun doesn't cross the horizon here now.",
+      : here.place
+        ? "The sun doesn't cross the horizon here now."
+        : here.approximating
+          ? ""
+          : "Horizon Time depends on where you are.",
   );
 
   const shareUrl = new URL(NOW_PATH, window.location.origin).href;
@@ -74,7 +80,11 @@
         —
       {/if}
     </p>
-    <p class="text-sm text-gray-500 dark:text-gray-400">{crossingLine}</p>
+    <!-- min-h holds the line's height while it is empty, so the page doesn't
+         shift when the reading arrives. -->
+    <p class="min-h-5 text-sm text-gray-500 dark:text-gray-400">
+      {crossingLine}
+    </p>
   </div>
 
   <div class="flex items-baseline gap-2">

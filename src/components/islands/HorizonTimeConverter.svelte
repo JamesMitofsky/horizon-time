@@ -66,11 +66,6 @@
   /** Why the side not being edited could not be filled in, if it could not. */
   let problem = $state<string | null>(null);
 
-  const coordinates = () => ({
-    latitude: here.latitude,
-    longitude: here.longitude,
-  });
-
   /** Local midnight at the start of the shared date, and at the start of the
       next one — 23 or 25 hours apart across a DST change, not always 24. */
   const bounds = $derived.by((): { start: Date; end: Date } | null => {
@@ -96,13 +91,16 @@
     );
   };
 
+  /* With no place known, the Horizon side has nothing to be read under: it
+     stays blank (see `readout`) and its fields disabled until one arrives,
+     when `here` resyncs. */
   function syncFromLocal() {
     source = "local";
-    if (!instant) {
+    if (!instant || !here.place) {
       problem = null;
       return;
     }
-    const time = horizonTime(instant, coordinates());
+    const time = horizonTime(instant, here.place);
     if (!time) {
       problem = "The sun doesn't cross the horizon here then.";
       return;
@@ -117,6 +115,7 @@
     source = "horizon";
     if (
       !bounds ||
+      !here.place ||
       !Number.isInteger(hours) ||
       !Number.isInteger(minutes) ||
       hours < 0 ||
@@ -129,7 +128,7 @@
     const result = instantFromHorizonTimeWithin(
       label,
       hours * 3600 + minutes * 60,
-      coordinates(),
+      here.place,
       {
         ...bounds,
         // Where the reading matches twice on this date, stay with the time
@@ -225,10 +224,11 @@
 
   /** The moment the converter shows, or null while it shows nothing whole: a
       Horizon reading that failed to resolve leaves the last good instant
-      standing, and the address bar with it. */
+      standing, and the address bar with it, and a moment with no place is
+      only half of one. */
   const shownMoment = $derived(
-    instant && !(problem && source === "horizon")
-      ? { at: instant, ...coordinates(), timeZone }
+    instant && here.place && !(problem && source === "horizon")
+      ? { at: instant, ...here.place, timeZone }
       : null,
   );
 
@@ -283,7 +283,7 @@
       : 0;
 
   const daylight = $derived(
-    bounds ? daylightWithin(bounds, coordinates()) : null,
+    bounds && here.place ? daylightWithin(bounds, here.place) : null,
   );
 
   const ticks = $derived(
@@ -299,7 +299,9 @@
   );
 
   const readout = $derived(
-    problem && source === "local" ? "—" : `${hours}:${pad(minutes)} ${label}`,
+    !here.place || (problem && source === "local")
+      ? "—"
+      : `${hours}:${pad(minutes)} ${label}`,
   );
   const localReadout = $derived(
     instant && !(problem && source === "horizon")
@@ -311,7 +313,7 @@
   );
 
   const field =
-    "w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 tabular-nums focus:ring-2 focus:ring-gray-400 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:ring-gray-500";
+    "w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 tabular-nums focus:ring-2 focus:ring-gray-400 focus:outline-none disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:ring-gray-500";
   const caption =
     "text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400";
   const card = (active: boolean) =>
@@ -432,7 +434,8 @@
             min="0"
             max="23"
             class={field}
-            value={hours}
+            disabled={!here.place}
+            value={here.place ? hours : ""}
             oninput={(e) => {
               hours = e.currentTarget.valueAsNumber;
               syncFromHorizon();
@@ -448,7 +451,8 @@
             min="0"
             max="59"
             class={field}
-            value={pad(minutes)}
+            disabled={!here.place}
+            value={here.place ? pad(minutes) : ""}
             oninput={(e) => {
               minutes = e.currentTarget.valueAsNumber;
               syncFromHorizon();
@@ -459,6 +463,7 @@
           <span class="sr-only">Direction</span>
           <select
             class={field}
+            disabled={!here.place}
             value={label}
             onchange={(e) => {
               label = e.currentTarget.value as HorizonLabel;
