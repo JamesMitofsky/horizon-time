@@ -30,7 +30,14 @@ import { getTimes } from "suncalc";
 
 export type HorizonCrossing = "sunrise" | "sunset";
 export type HorizonDirection = "elapsed" | "countdown";
-export type HorizonLabel = "pastrise" | "pastset" | "tilset" | "tilrise";
+/** Every label, in the order a sun cycle reads them. */
+export const HORIZON_LABELS = [
+  "pastrise",
+  "tilset",
+  "pastset",
+  "tilrise",
+] as const;
+export type HorizonLabel = (typeof HORIZON_LABELS)[number];
 
 export interface HorizonCoordinates {
   latitude: number;

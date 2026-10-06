@@ -96,6 +96,15 @@
   @apply button-surface w-9 justify-center rounded-full;
 }
 
+/* The box a form field is drawn in — border, fill, type and focus ring —
+   shared by native inputs and the composite fields drawn to match them. The
+   ring is on `focus-within`, so a composite rings while any of its parts holds
+   focus, and a native input rings exactly as `focus` would. Disabled is read
+   from the element itself or, for a composite, from `aria-disabled`. */
+@utility field {
+  @apply h-10 w-full rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-900 tabular-nums focus-within:ring-2 focus-within:ring-gray-400 focus-within:outline-none disabled:opacity-50 aria-disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus-within:ring-gray-500;
+}
+
 @layer base {
   /* Surface colours as channel triplets rather than whole colours, so `@theme
      inline` above can wrap them in `hsl()` and the light and dark schemes

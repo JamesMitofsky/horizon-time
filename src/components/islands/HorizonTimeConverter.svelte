@@ -19,10 +19,10 @@
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
+  import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
   import Sky from "@/components/islands/Sky.svelte";
 
-  const LABELS: HorizonLabel[] = ["pastrise", "tilset", "pastset", "tilrise"];
   const MINUTE_MS = 60 * 1000;
 
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -91,7 +91,7 @@
     zonedInstant(date, `${pad(h)}:${pad(m)}`, timeZone);
 
   /* With no place known, the Horizon side has nothing to be read under: it
-     stays blank (see `readout`) and its fields disabled until one arrives,
+     stays blank (see `horizonResolved`) and its fields disabled until one arrives,
      when `here` resyncs. */
   function syncFromLocal() {
     source = "local";
@@ -112,15 +112,7 @@
 
   function syncFromHorizon() {
     source = "horizon";
-    if (
-      !bounds ||
-      !here.place ||
-      !Number.isInteger(hours) ||
-      !Number.isInteger(minutes) ||
-      hours < 0 ||
-      minutes < 0 ||
-      minutes > 59
-    ) {
+    if (!bounds || !here.place) {
       problem = null;
       return;
     }
@@ -301,13 +293,22 @@
       : [],
   );
 
+  /* Whether each side holds a reading of the moment on screen. The side
+     being edited always shows what was entered; the side computed from it
+     goes blank when it can't be, rather than keep a stale reading that no
+     longer matches the other. */
+  const horizonResolved = $derived(
+    !!here.place && !(problem && source === "local"),
+  );
+  const localResolved = $derived(
+    !!instant && !(problem && source === "horizon"),
+  );
+
   const readout = $derived(
-    !here.place || (problem && source === "local")
-      ? "—"
-      : `${hours}:${pad(minutes)} ${label}`,
+    horizonResolved ? `${hours}:${pad(minutes)} ${label}` : "—",
   );
   const localReadout = $derived(
-    instant && !(problem && source === "horizon")
+    localResolved && instant
       ? instant.toLocaleTimeString(undefined, {
           hour: "numeric",
           minute: "2-digit",
@@ -316,16 +317,13 @@
       : "—",
   );
 
-  const field =
-    "w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 tabular-nums focus:ring-2 focus:ring-gray-400 focus:outline-none disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:ring-gray-500";
   const caption =
     "text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400";
-  const card = (active: boolean) =>
-    `flex flex-col gap-3 rounded-lg border px-4 py-4 transition-colors ${
-      active
-        ? "border-gray-400 bg-white dark:border-gray-500 dark:bg-gray-900"
-        : "border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900/50"
-    }`;
+  /* Both sides are drawn alike, whichever was edited last: they are two
+     readings of one moment, and neither outranks the other. Where the reader
+     is typing shows in the focused field's ring. */
+  const card =
+    "flex flex-col gap-3 rounded-lg border border-gray-200 bg-white px-4 py-4 dark:border-gray-800 dark:bg-gray-900";
 </script>
 
 <!-- The sky of the moment being planned, not of now: it follows the slider
@@ -401,25 +399,21 @@
   </div>
 
   <div class="grid gap-4 sm:grid-cols-2">
-    <section class={card(source === "local")} aria-labelledby="ht-local">
+    <section class={card} aria-labelledby="ht-local">
       <div class="flex items-baseline justify-between gap-2">
         <h2 id="ht-local" class={caption}>Local Time</h2>
         <span class="truncate text-xs text-gray-400 dark:text-gray-500"
           >{timeZone}</span
         >
       </div>
-      <p
-        class="text-lg font-bold text-gray-900 tabular-nums dark:text-gray-100"
-        aria-live="polite"
-      >
-        {localReadout}
-      </p>
       <label class="flex flex-col gap-1">
         <span class="sr-only">Local time</span>
+        <!-- Typed in, segment by segment, with no picker: Chromium's clock
+             button, the one engine that draws one, is hidden. -->
         <input
           type="time"
-          class={field}
-          value={instant ? toTimeValue(instant) : ""}
+          class="field [&::-webkit-calendar-picker-indicator]:hidden"
+          value={localResolved && instant ? toTimeValue(instant) : ""}
           oninput={(e) => {
             const match = /^(\d{2}):(\d{2})/.exec(e.currentTarget.value);
             if (!match) return;
@@ -430,67 +424,28 @@
       </label>
     </section>
 
-    <section class={card(source === "horizon")} aria-labelledby="ht-horizon">
+    <section class={card} aria-labelledby="ht-horizon">
       <h2 id="ht-horizon" class={caption}>Horizon Time</h2>
-      <p
-        class="text-lg font-bold text-gray-900 tabular-nums dark:text-gray-100"
-        aria-live="polite"
-      >
-        {readout}
-      </p>
-      <div class="flex items-center gap-2">
-        <label class="w-16 shrink-0">
-          <span class="sr-only">Hours</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max="23"
-            class={field}
-            disabled={!here.place}
-            value={here.place ? hours : ""}
-            oninput={(e) => {
-              hours = e.currentTarget.valueAsNumber;
-              syncFromHorizon();
-            }}
-          />
-        </label>
-        <span class="text-gray-400" aria-hidden="true">:</span>
-        <label class="w-16 shrink-0">
-          <span class="sr-only">Minutes</span>
-          <input
-            type="number"
-            inputmode="numeric"
-            min="0"
-            max="59"
-            class={field}
-            disabled={!here.place}
-            value={here.place ? pad(minutes) : ""}
-            oninput={(e) => {
-              minutes = e.currentTarget.valueAsNumber;
-              syncFromHorizon();
-            }}
-          />
-        </label>
-        <label class="min-w-0 flex-1">
-          <span class="sr-only">Direction</span>
-          <select
-            class={field}
-            disabled={!here.place}
-            value={label}
-            onchange={(e) => {
-              label = e.currentTarget.value as HorizonLabel;
-              syncFromHorizon();
-            }}
-          >
-            {#each LABELS as option (option)}
-              <option value={option}>{option}</option>
-            {/each}
-          </select>
-        </label>
-      </div>
+      <HorizonTimeField
+        labelledby="ht-horizon"
+        disabled={!here.place}
+        value={horizonResolved ? { hours, minutes, label } : null}
+        onchange={(reading) => {
+          ({ hours, minutes, label } = reading);
+          syncFromHorizon();
+        }}
+      />
     </section>
   </div>
+
+  <!-- What an edit converted to, for a screen reader: the fields themselves
+       announce only when focused, so the side not being edited says its new
+       reading here. -->
+  <p class="sr-only" aria-live="polite">
+    {source === "local"
+      ? `Horizon Time ${readout}`
+      : `Local Time ${localReadout}`}
+  </p>
 
   {#if problem}
     <p class="text-sm text-red-700 dark:text-red-400" role="status">
