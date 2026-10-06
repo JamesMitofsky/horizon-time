@@ -6,6 +6,10 @@
 
 /** Horizon Time right now, where the reader is. Static. */
 export const NOW_PATH = "/";
+/** The link-preview image of every page without one of its own: Horizon Time
+    now, where whoever fetches it is. Rendered on demand, since it changes by
+    the minute and by the place. */
+export const NOW_IMAGE_PATH = "/now.png";
 /** The converter, for working out a moment to share. Static. */
 export const PLAN_PATH = "/plan";
 /** One shared moment, as a link from the planner names it. Rendered on demand,

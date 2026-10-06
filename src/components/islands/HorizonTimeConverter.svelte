@@ -39,9 +39,9 @@
   let source = $state<"local" | "horizon">("local");
 
   /* The moment this page's own address names, to open on instead of now —
-     the one a reload, or "Open in planner" on a shared moment, lands on. Read
-     from the address here rather than on the server: the page is static, and
-     the island renders only in the browser anyway. */
+     the one a planner link carrying a moment, or a reload of one, lands on.
+     Read from the address here rather than on the server: the page is static,
+     and the island renders only in the browser anyway. */
   const opened = parseHorizonMoment(
     new URLSearchParams(window.location.search),
   );

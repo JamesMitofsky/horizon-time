@@ -8,12 +8,18 @@
       goes once the device's location is the one in use, having nothing left
       to offer. */
   let { location }: { location: ViewerLocation } = $props();
+
+  /* Coordinates are drawn as small and faint as a time zone beside its time:
+     they say where the reading is taken, but nobody reads a place off them.
+     A city's name is how someone recognises where they are, so it stays as
+     prominent as any caption. */
+  const isCoordinates = $derived(location.source !== "approximate");
 </script>
 
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
   {#if location.label}
     <span
-      class="text-sm text-muted"
+      class={isCoordinates ? "text-xs text-faint" : "text-sm text-muted"}
       title={location.source === "approximate"
         ? "Approximated from your IP address"
         : location.source === "device"

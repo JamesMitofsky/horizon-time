@@ -1,5 +1,5 @@
 ---
-import { CalendarPlus, Download, PencilLine } from "@lucide/svelte";
+import { CalendarPlus, Download } from "@lucide/svelte";
 import SitePage from "@/components/SitePage.astro";
 import Sky from "@/components/islands/Sky.svelte";
 import ViewerLocalTime from "@/components/islands/ViewerLocalTime.svelte";
@@ -68,7 +68,6 @@ const shown = moment && {
   place: formatCoordinates(moment.latitude, moment.longitude),
   calendarFile: `${SHARED_CALENDAR_PATH}${search}`,
   googleCalendar: momentGoogleCalendarUrl(moment, pageUrl),
-  planner: `${PLAN_PATH}${search}`,
   scheme: skyAt(moment.at, moment).scheme,
 };
 ---
@@ -107,10 +106,16 @@ const shown = moment && {
               "—"
             )}
           </p>
-          <p class="text-sm text-muted">
-            {shown.time
-              ? `Read at ${shown.place}`
-              : `The sun doesn't cross the horizon at ${shown.place} then.`}
+          {/* The place as small and faint as a time zone beside its time
+              (see PlaceLine.svelte), so where there is no reading, why not
+              is said on a line of its own at caption size. */}
+          {!shown.time && (
+            <p class="text-sm text-muted">
+              The sun doesn't cross the horizon there then.
+            </p>
+          )}
+          <p class="text-xs text-faint">
+            {shown.time ? `Read at ${shown.place}` : shown.place}
           </p>
         </div>
 
@@ -145,10 +150,6 @@ const shown = moment && {
           >
             <CalendarPlus size={14} aria-hidden="true" />
             Add to Google Calendar
-          </a>
-          <a href={shown.planner} class="button-outline">
-            <PencilLine size={14} aria-hidden="true" />
-            Open in planner
           </a>
         </div>
       </div>
