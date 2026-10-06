@@ -4,7 +4,7 @@
  * the bottom-right corner — nothing else, so a chat preview reads as the time
  * at a glance.
  *
- * Behind them is the moment's own sky (lib/sky.ts) — its colour from the sun
+ * Behind them is the moment's own sky (lib/sky.ts) — its glow from the sun
  * at that moment and place, its clouds where the page's sky has them when it
  * first appears — so the preview and the page it opens show the same sky.
  *
@@ -23,6 +23,7 @@ import {
 import {
   CLOUDS,
   cloudStart,
+  glowGradient,
   skyAt,
   type CloudImage,
   type SkyScheme,
@@ -62,6 +63,14 @@ const TEXT: Record<SkyScheme, { foreground: string; secondary: string }> = {
 
 /** The card's margin at its left and right edges. */
 const CARD_INSET = 96;
+
+/** Where the card's readings sit, as fractions of its width and height: they
+    run from its left margin, so most of their ink is in its left half. */
+const CARD_TEXT_FOCUS = { x: 0.3, y: 0.5 };
+
+/** Where the day sits, pinned in the bottom-right corner: in the glow's own
+    corner, so its sky can call for the other scheme from the readings'. */
+const CARD_DAY_FOCUS = { x: 0.8, y: 0.85 };
 
 /** Satori takes React elements but only reads `type` and `props`, so plain
     objects in that shape do — no React needed on the server for one card. */
@@ -119,8 +128,11 @@ const cloudWidth = (percent: number) =>
 export async function renderMomentImage(moment: HorizonMoment, now: Date) {
   const { horizon, localTime } = momentReadings(moment);
   const day = momentDay(moment, now);
-  const sky = skyAt(moment.at, moment);
+  /* Its text's scheme read from the sky behind the reading, which sits left
+     of the card's middle, rather than from the page's middle. */
+  const sky = skyAt(moment.at, moment, CARD_TEXT_FOCUS);
   const text = TEXT[sky.scheme];
+  const dayText = TEXT[skyAt(moment.at, moment, CARD_DAY_FOCUS).scheme];
   const images = await loadSkyImages();
 
   /* Drawn first, so the readings paint over them; absolutely placed, so the
@@ -152,8 +164,8 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
       paddingLeft: CARD_INSET,
       paddingRight: CARD_INSET,
       backgroundColor: sky.color,
-      backgroundImage: `url(${images.paper})`,
-      backgroundRepeat: "repeat",
+      backgroundImage: `url(${images.paper}), ${glowGradient(sky.glow)}`,
+      backgroundRepeat: "repeat, no-repeat",
     },
     [
       ...clouds,
@@ -191,7 +203,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
           fontSize: 60,
           lineHeight: 1,
           whiteSpace: "nowrap",
-          color: text.secondary,
+          color: dayText.secondary,
         },
         day,
       ),

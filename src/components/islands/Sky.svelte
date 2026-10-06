@@ -1,9 +1,40 @@
+<script lang="ts" module>
+  import { GLOW_STOPS } from "@/lib/sky";
+
+  /* The glow's colours, as custom properties the gradient reads.
+     Registered with their types, which is what lets a transition ease them
+     from one sky to the next: a gradient can't be transitioned itself, and an
+     unregistered property can only flip. A browser without registration
+     still paints each sky, only without the easing. Registered once per page
+     (a second registration throws, as it does when this module reloads). */
+  const GLOW_STOP_PROPERTIES = Array.from(
+    { length: GLOW_STOPS },
+    (_, i) => `--glow-${i}`,
+  );
+
+  if (typeof CSS !== "undefined" && "registerProperty" in CSS) {
+    for (const name of GLOW_STOP_PROPERTIES) {
+      try {
+        CSS.registerProperty({
+          name,
+          syntax: "<color>",
+          inherits: false,
+          initialValue: "#0000",
+        });
+      } catch {
+        /* Already registered. */
+      }
+    }
+  }
+</script>
+
 <script lang="ts">
   import type { HorizonCoordinates } from "@/lib/horizon-time";
   import {
     CLOUDS,
     DRIFT_FROM,
     DRIFT_TO,
+    glowGradient,
     skyAt,
     type CloudImage,
   } from "@/lib/sky";
@@ -76,6 +107,23 @@
   /* With no sky yet, the ground stays the page's own. */
   const GROUND = "hsl(var(--background))";
 
+  /* The paper's grain over the glow, which is painted from the properties
+     above rather than from the sky's colours themselves, so it eases. */
+  const GROUND_IMAGE = `url(${paperNoise.src}), ${glowGradient(
+    GLOW_STOP_PROPERTIES.map((name) => `var(${name})`),
+  )}`;
+
+  const groundStyle = $derived(
+    sky
+      ? [
+          `background-color: ${sky.color}`,
+          `background-image: ${GROUND_IMAGE}`,
+          ...sky.glow.map((stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`),
+          `transition-property: background-color, ${GLOW_STOP_PROPERTIES.join(", ")}`,
+        ].join("; ")
+      : `background-color: ${GROUND}; background-image: url(${paperNoise.src})`,
+  );
+
   /* Clouds already decoded when the sky mounts (cached) appear at once; the
      rest fade in as they decode, rather than popping in mid-drift. `instant`
      holds the fade off for the cached ones only until they have been painted,
@@ -105,11 +153,7 @@
        transition from, so it lands on the sky outright rather than fading
        in from the page's plain ground. -->
   {#key sky === null}
-    <div
-      class="ground"
-      style:background-color={sky?.color ?? GROUND}
-      style:background-image="url({paperNoise.src})"
-    ></div>
+    <div class="ground" style={groundStyle}></div>
   {/key}
   {#each CLOUDS as cloud, i (i)}
     <img
@@ -134,10 +178,13 @@
   .ground {
     position: absolute;
     inset: 0;
-    background-repeat: repeat;
+    background-repeat: repeat, no-repeat;
     /* Long enough that dragging the planner's slider through a twilight
-       reads as the light changing, short enough to keep up with it. */
-    transition: background-color 700ms ease-out;
+       reads as the light changing, short enough to keep up with it. What
+       eases is set with the glow's properties (`groundStyle`). */
+    transition-property: background-color;
+    transition-duration: 700ms;
+    transition-timing-function: ease-out;
   }
 
   .cloud {

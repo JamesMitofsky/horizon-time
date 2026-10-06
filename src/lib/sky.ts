@@ -1,5 +1,5 @@
 /**
- * The sky behind a moment: the colour it is painted, worked out from how high
+ * The sky behind a moment: the colours it is painted, worked out from where
  * the sun stands at that moment's place, and the clouds drifting across it.
  * One source for the page's backdrop (`Sky.svelte`) and the shared moment's
  * link-preview image, so the two always show the same sky for the same moment.
@@ -11,11 +11,22 @@
  * day sky and night sky to swap between, so no moment of the day, and no
  * drag of the planner's slider, can make it jump.
  *
- * The sky sets the page's scheme instead, from its own colour: light while it
- * is pale enough that dark text reads better on it, dark from the moment
- * light text does. Text has to flip somewhere on a sky that darkens smoothly,
- * and that is the point where the flip costs least — the two read equally
- * well there, so neither side of it is the worse one to be on.
+ * Nor is it one colour across the screen. The sky round a low sun glows
+ * warm and bright, and the sky across from it is the bluer or dimmer one, so
+ * the screen is painted as a glow out of its bottom-right corner: at each
+ * point, the colour the whole sky would have if the sun stood nearer the
+ * warmth of the golden hour (toward the corner) or further from it (toward
+ * the top left). By day and by night that changes nothing, since the colour
+ * holds either side of the keyframes; through the golden hour and twilight
+ * the glow slides down the same run of colours as the sun sinks, so the dark
+ * rises out of the top left and the light drains into the bottom right.
+ *
+ * The sky sets the page's scheme instead, from its colour behind the middle
+ * of the screen, where the page's content sits: light while it is pale enough
+ * that dark text reads better on it, dark from the moment light text does.
+ * Text has to flip somewhere on a sky that darkens smoothly, and that is the
+ * point where the flip costs least — the two read equally well there, so
+ * neither side of it is the worse one to be on.
  */
 import { getPosition } from "suncalc";
 import type { HorizonCoordinates } from "@/lib/horizon-time";
@@ -26,8 +37,13 @@ export type SkyScheme = "light" | "dark";
 export interface Sky {
   /** Light while the sky is pale enough for dark text, dark after. */
   scheme: SkyScheme;
-  /** The sky's colour, as `#rrggbb`: satori reads no newer colour syntax. */
+  /** The sky's colour behind the middle of the screen, as `#rrggbb`: satori
+      reads no newer colour syntax. */
   color: string;
+  /** The sky across the whole screen: `GLOW_STOPS` colours, as `#rrggbb`,
+      from its bottom-right corner to its top-left, evenly spaced, for
+      `glowGradient`. */
+  glow: string[];
   /** How much of each cloud's own opacity shows, 0–1. Clouds fade into the
       night rather than glowing against it. */
   clouds: number;
@@ -61,9 +77,11 @@ interface Keyframe {
    deep at mid-latitudes, longer nearer the poles. On the way it passes
    through mid-tones, which no fixed text colour reads well on; that is why
    the page's secondary text is thinned ink rather than grey (global.css).
-   Through a mid-latitude dusk the body text holds 4.5:1 or better, and
-   captions 3:1 or better but for the few minutes either side of the scheme
-   turning, where they bottom out at 2.7:1. */
+   Behind the middle of the screen, through a mid-latitude dusk, the body
+   text holds 4.5:1 or better, and captions 3:1 or better but for the few
+   minutes either side of the scheme turning, where they bottom out at 2.7:1.
+   Toward the screen's edges the glow (below) paints the sky as it stands a
+   few degrees of sun either way, so text there dips lower around the turn. */
 const KEYFRAMES: readonly Keyframe[] = [
   { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12 },
   { elevation: -12, color: [0.16, 0.04, 282], clouds: 0.18 },
@@ -81,24 +99,82 @@ const SCHEME_TURN = Math.sqrt(0.05 * 1.05) - 0.05;
 
 const RAD = Math.PI / 180;
 
-/** The sun's elevation above the horizon, in degrees, at `at` and `place` —
-    apparent, refraction included, which is the sky's actual light. suncalc 2
-    gives it in degrees already, where 1.x gave radians. */
-export const sunElevation = (
+/** How many colours the glow is sampled at. The gradient between them is a
+    straight line in sRGB, so enough that the keyframes' curve, and the
+    glow's own turn from light to dark, survive it. */
+export const GLOW_STOPS = 17;
+
+/** How far, in degrees, the glow moves the sun: the sky in the bottom-right
+    corner is painted as the whole sky would be with the sun up to this much
+    nearer `GLOW_WARMTH`, and the sky in the top-left as with the sun this
+    much further from it. Enough to read as a glow across a phone's screen,
+    not so much that the text's one scheme stops suiting the edges of it. */
+const GLOW_SPREAD = 4;
+
+/** The elevation the sky in the glow's corner is drawn toward: the keyframe
+    that ends the golden hour, the warmest pale sky. Toward it is up through
+    twilight, where the sky round the sun is the brighter, and down through
+    the golden hour, where it is the warmer, so either side the glow is the
+    right way round. The pull eases off as the sun nears it rather than
+    turning over, so for the few minutes the sun stands right at it the sky
+    is all but even, and never jumps. */
+const GLOW_WARMTH = 4;
+
+/** How sharply the glow turns from its light corner to its dark one, across
+    the diagonal through the middle of the screen. At 0 the turn would be a
+    cosine, spread over the whole screen; higher packs it into a narrower
+    band, with each corner's colour held further toward the middle. */
+const GLOW_SHARPNESS = 1.5;
+
+/** Where the page's content sits, as fractions of the screen's width and
+    height: the sky behind it is the colour the page's scheme is read from. */
+export const SKY_FOCUS = { x: 0.5, y: 0.5 };
+
+/** The sky over `place` at `at`, its scheme read from the colour behind
+    `focus` (see `SKY_FOCUS`). */
+export function skyAt(
   at: Date,
   { latitude, longitude }: HorizonCoordinates,
-) => getPosition(at, latitude, longitude).altitude;
+  focus = SKY_FOCUS,
+): Sky {
+  /* Apparent elevation, refraction included, which is the sky's actual
+     light. suncalc 2 gives it in degrees already, where 1.x gave radians. */
+  const { altitude } = getPosition(at, latitude, longitude);
 
-/** The sky over `place` at `at`. */
-export function skyAt(at: Date, place: HorizonCoordinates): Sky {
-  const { color, clouds } = tintAt(sunElevation(at, place));
+  /** The elevation the sky is painted as a given distance across the glow,
+      0 in the bottom-right corner and 1 in the top-left: moved toward
+      `GLOW_WARMTH` on the corner's side of the middle and away from it on
+      the far side, by `GLOW_SPREAD` at most. `tanh` never moves it past
+      `GLOW_WARMTH` and eases the pull off as the sun nears it. */
+  const toward = Math.tanh((GLOW_WARMTH - altitude) / GLOW_SPREAD);
+  const turn = (distance: number) =>
+    Math.tanh(GLOW_SHARPNESS * Math.cos(Math.PI * distance)) /
+    Math.tanh(GLOW_SHARPNESS);
+  const seen = (distance: number) =>
+    altitude + GLOW_SPREAD * toward * turn(distance);
+
+  const { color, clouds } = tintAt(
+    seen(Math.hypot(1 - focus.x, 1 - focus.y) / Math.SQRT2),
+  );
   const rgb = linearSrgb(color);
   return {
     scheme: luminance(rgb) >= SCHEME_TURN ? "light" : "dark",
     color: hex(rgb),
+    glow: Array.from({ length: GLOW_STOPS }, (_, i) =>
+      hex(linearSrgb(tintAt(seen(i / (GLOW_STOPS - 1))).color)),
+    ),
     clouds,
   };
 }
+
+/** A glow as a CSS radial gradient, out of the bottom-right corner and
+    reaching the top-left. Its stops are given as strings so the page can
+    paint it from custom properties, which ease from one sky to the next
+    where a gradient itself cannot; satori is given the colours themselves. */
+export const glowGradient = (stops: readonly string[]) =>
+  `radial-gradient(ellipse ${Math.SQRT2 * 100}% ${Math.SQRT2 * 100}% at 100% 100%, ${stops
+    .map((stop, i) => `${stop} ${(i / (stops.length - 1)) * 100}%`)
+    .join(", ")})`;
 
 /** The colour, in OKLab, and cloud cover the sky has at a solar elevation. */
 function tintAt(elevation: number) {
