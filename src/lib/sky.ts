@@ -1,6 +1,7 @@
 /**
  * The sky behind a moment: the colours it is painted, worked out from where
- * the sun stands at that moment's place, and the clouds drifting across it.
+ * the sun stands at that moment's place, the clouds drifting across it, and
+ * by night the stars behind them.
  * One source for the page's backdrop (`Sky.svelte`) and the shared moment's
  * link-preview image, so the two always show the same sky for the same moment.
  *
@@ -54,6 +55,9 @@ export interface Sky {
   /** How much of each cloud's own opacity shows, 0–1. Clouds fade into the
       night rather than glowing against it. */
   clouds: number;
+  /** How much of each star's own brightness shows, 0–1: none until the sky
+      is deep enough for one to be seen, all of it by full night. */
+  stars: number;
 }
 
 /** Where a glow sits on the screen, as fractions of its width and height:
@@ -75,6 +79,7 @@ interface Keyframe {
   elevation: number;
   color: Oklch;
   clouds: number;
+  stars: number;
 }
 
 /* Ordered by elevation. Between two keyframes the colour is blended in OKLab
@@ -99,15 +104,19 @@ interface Keyframe {
    text holds 4.5:1 or better, and captions 3:1 or better but for the few
    minutes either side of the scheme turning, where they bottom out at 2.7:1.
    Toward the screen's edges the glow (below) paints the sky as it stands a
-   few degrees of sun either way, so text there dips lower around the turn. */
+   few degrees of sun either way, so text there dips lower around the turn.
+
+   Stars come out as a real sky's do: the first few late in civil twilight,
+   once it has dimmed past lavender, most of them by the end of nautical
+   twilight, and all by full night. */
 const KEYFRAMES: readonly Keyframe[] = [
-  { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12 },
-  { elevation: -12, color: [0.16, 0.04, 282], clouds: 0.18 },
-  { elevation: -7, color: [0.32, 0.055, 305], clouds: 0.3 },
-  { elevation: -4, color: [0.57, 0.07, 10], clouds: 0.55 },
-  { elevation: -1, color: [0.86, 0.055, 40], clouds: 0.85 },
-  { elevation: 4, color: [0.93, 0.045, 75], clouds: 0.95 },
-  { elevation: 12, color: [0.915, 0.045, 228], clouds: 1 },
+  { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12, stars: 1 },
+  { elevation: -12, color: [0.16, 0.04, 282], clouds: 0.18, stars: 0.7 },
+  { elevation: -7, color: [0.32, 0.055, 305], clouds: 0.3, stars: 0.15 },
+  { elevation: -4, color: [0.57, 0.07, 10], clouds: 0.55, stars: 0 },
+  { elevation: -1, color: [0.86, 0.055, 40], clouds: 0.85, stars: 0 },
+  { elevation: 4, color: [0.93, 0.045, 75], clouds: 0.95, stars: 0 },
+  { elevation: 12, color: [0.915, 0.045, 228], clouds: 1, stars: 0 },
 ];
 
 /* The sky's relative luminance at which black text and white text read at
@@ -168,7 +177,7 @@ export function skyAt(
     Math.tanh(GLOW_SHARPNESS);
   const seen = (distance: number) => altitude + GLOW_SPREAD * turn(distance);
 
-  const { color, clouds } = tintAt(
+  const { color, clouds, stars } = tintAt(
     seen(Math.hypot(focus.x - x, focus.y - y) / reach),
   );
   const rgb = linearSrgb(color);
@@ -180,6 +189,7 @@ export function skyAt(
     ),
     glowCentre: { x, y, reach },
     clouds,
+    stars,
   };
 }
 
@@ -207,7 +217,8 @@ export const glowPercents = ({ x, y, reach }: GlowCentre) => ({
 
 const percent = (fraction: number) => `${+(fraction * 100).toFixed(2)}%`;
 
-/** The colour, in OKLab, and cloud cover the sky has at a solar elevation. */
+/** The colour, in OKLab, cloud cover and starlight the sky has at a solar
+    elevation. */
 function tintAt(elevation: number) {
   const upper = KEYFRAMES.findIndex((k) => k.elevation > elevation);
   const [from, to] =
@@ -225,6 +236,7 @@ function tintAt(elevation: number) {
   return {
     color: a.map((v, i) => lerp(v, b[i], t)) as Lab,
     clouds: lerp(from.clouds, to.clouds, t),
+    stars: lerp(from.stars, to.stars, t),
   };
 }
 
@@ -266,6 +278,107 @@ const hex = (rgb: Rgb) =>
         .padStart(2, "0");
     })
     .join("")}`;
+
+/* ── Stars ───────────────────────────────────────────────────────────────── */
+
+/** One star, fixed in the sky and twinkling. */
+export interface Star {
+  /** Where its centre sits, as percentages of the sky's width and height. */
+  left: number;
+  top: number;
+  /** Its whole extent, in CSS pixels: a dot's diameter, or a sparkle's span
+      from tip to tip. */
+  size: number;
+  /** A sparkle, with four rays, rather than a dot. Only the brightest are. */
+  sparkle: boolean;
+  /** Its opacity at full night, at the peak of its twinkle; `Sky.stars`
+      scales it. */
+  brightness: number;
+  /** Its colour, as `#rrggbb`: stars run from blue-white to pale gold. */
+  tint: string;
+  /** Seconds one twinkle takes. Each star's differs, so they never pulse in
+      step. */
+  twinkle: number;
+  /** How far into its twinkle the star is when the sky appears, 0–1. */
+  phase: number;
+}
+
+/** CSS pixels of sky to each star: the screen shows as many as fit its area
+    at this density (`starCount`), so a phone and a desktop show the same
+    sky, not the desktop's stars crammed onto the phone. */
+const STAR_AREA = 22_000;
+
+/** The most stars any screen shows, enough to fill a large desktop one. */
+const STAR_LIMIT = 100;
+
+/** A four-pointed sparkle in a box from -1 to 1 each way, its sides drawn in
+    toward the centre so it is all rays. */
+export const SPARKLE_PATH =
+  "M0-1C.07-.07.07-.07 1 0 .07.07.07.07 0 1-.07.07-.07.07-1 0-.07-.07-.07-.07 0-1Z";
+
+const STAR_TINTS = ["#fffaf0", "#eef3ff", "#fff1dc"] as const;
+
+/** How many of `STARS` a sky `width` by `height` CSS pixels shows: always
+    the first ones, which are spread evenly over the sky however many are
+    taken. */
+export const starCount = (width: number, height: number) =>
+  Math.min(STARS.length, Math.round((width * height) / STAR_AREA));
+
+/* Placed along a Halton sequence, whose every run from the start is spread
+   evenly over the square without falling into a grid, so a phone's handful
+   and a desktop's hundred are both an even scatter: no clumps, no bare
+   patches. Everything else is drawn from a seeded generator, so the page,
+   on server and client, and its preview image all show the same stars, and
+   a reload never rearranges the sky.
+
+   Brightness is skewed as a real sky's is: most stars faint, a few bright,
+   and only the brightest given rays. And all of them dim toward the
+   horizon, where a real sky's stars are seen through more air. */
+export const STARS: readonly Star[] = (() => {
+  const random = mulberry32(0x5ca77e);
+  return Array.from({ length: STAR_LIMIT }, (_, i) => {
+    const x = halton(i + 1, 2);
+    const y = halton(i + 1, 3);
+    const magnitude = random() ** 3;
+    const sparkle = magnitude > 0.42;
+    const horizon = 1 - 0.55 * y ** 2;
+    const tint = random();
+    return {
+      left: round(x * 100),
+      top: round(y * 100),
+      size: round(sparkle ? 8 + 10 * magnitude : 1.5 + 2.5 * magnitude),
+      sparkle,
+      brightness: round((0.5 + 0.5 * magnitude) * horizon),
+      tint: STAR_TINTS[tint < 0.6 ? 0 : tint < 0.85 ? 1 : 2],
+      twinkle: round(3 + 4 * random()),
+      phase: round(random()),
+    };
+  });
+})();
+
+/** The `index`th term of the Halton sequence in `base`, in [0, 1). */
+function halton(index: number, base: number) {
+  let result = 0;
+  for (let f = 1 / base, i = index; i > 0; i = Math.floor(i / base)) {
+    result += f * (i % base);
+    f /= base;
+  }
+  return result;
+}
+
+/** A small seeded generator of numbers in [0, 1). */
+function mulberry32(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+function round(value: number) {
+  return +value.toFixed(2);
+}
 
 /* ── Clouds ──────────────────────────────────────────────────────────────── */
 

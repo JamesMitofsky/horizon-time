@@ -40,9 +40,12 @@
     CLOUDS,
     DRIFT_FROM,
     DRIFT_TO,
+    SPARKLE_PATH,
+    STARS,
     glowGradient,
     glowPercents,
     skyAt,
+    starCount,
     type CloudImage,
   } from "@/lib/sky";
   import cloud1 from "@/assets/sky/cloud-1.webp";
@@ -145,6 +148,13 @@
     ].join("; ");
   });
 
+  /* As many stars as the sky's area holds (lib/sky.ts), measured on the
+     client: none on the server, which can't know the screen, and they fade
+     in once counted rather than a guess being drawn and then redrawn. */
+  let starsWidth = $state(0);
+  let starsHeight = $state(0);
+  const stars = $derived(STARS.slice(0, starCount(starsWidth, starsHeight)));
+
   /* Clouds already decoded when the sky mounts (cached) appear at once; the
      rest fade in as they decode, rather than popping in mid-drift. `instant`
      holds the fade off for the cached ones only until they have been painted,
@@ -166,6 +176,7 @@
   class="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
   aria-hidden="true"
   style:--clouds={sky?.clouds ?? 0}
+  style:--stars={sky?.stars ?? 0}
   style:--drift-from="{DRIFT_FROM}vw"
   style:--drift-to="{DRIFT_TO}vw"
 >
@@ -176,10 +187,59 @@
   {#key sky === null}
     <div class="ground" style={groundStyle}></div>
   {/key}
+  <!-- The stars as light added to the sky: drawn over black and screened
+       onto the ground, where black adds nothing. Each cloud drifts through
+       it as a black cover, in step with the cloud drawn over it, taking out
+       the light of every star behind it — which the cloud itself, all but
+       clear at night, could not hide. Over the large viewport, as the
+       clouds' `vh` are, so a phone's toolbar sliding away neither moves the
+       stars nor changes how many there are. Each star's outer element fades
+       with the sky and the inner one twinkles, so neither's opacity
+       overrides the other's; by day the twinkling stops. -->
+  <div
+    class="stars"
+    class:starless={!sky?.stars}
+    bind:clientWidth={starsWidth}
+    bind:clientHeight={starsHeight}
+  >
+    {#each stars as star, i (i)}
+      <div
+        class="star"
+        class:sparkle={star.sparkle}
+        style:left="{star.left}%"
+        style:top="{star.top}%"
+        style:color={star.tint}
+        style:--size="{star.size}px"
+        style:--brightness={star.brightness}
+      >
+        <div
+          class="twinkle"
+          style:--duration="{star.twinkle}s"
+          style:--delay="{-star.twinkle * star.phase}s"
+        >
+          {#if star.sparkle}
+            <svg viewBox="-1 -1 2 2"><path d={SPARKLE_PATH} /></svg>
+          {/if}
+        </div>
+      </div>
+    {/each}
+    {#each CLOUDS as cloud, i (i)}
+      <img
+        class="drift cover"
+        src={IMAGES[cloud.image]}
+        alt=""
+        decoding="async"
+        style:top="{cloud.top}vh"
+        style:width="{cloud.width}vw"
+        style:--duration="{cloud.duration}s"
+        style:--delay="{-cloud.head}s"
+      />
+    {/each}
+  </div>
   {#each CLOUDS as cloud, i (i)}
     <img
       {@attach checkLoad(i)}
-      class="cloud"
+      class="drift cloud"
       class:loaded={loaded[i]}
       class:instant={instant[i]}
       src={IMAGES[cloud.image]}
@@ -208,15 +268,136 @@
     transition-timing-function: ease-out;
   }
 
-  .cloud {
+  .stars {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100vh;
+    background: #000;
+    mix-blend-mode: screen;
+  }
+
+  /* A cloud's shape in black, at its full alpha rather than the cloud's
+     opacity: a star behind its body is gone, one under its soft edge
+     dimmed. */
+  .cover {
+    filter: brightness(0);
+  }
+
+  /* Centred on its place, and dimmed with the sky. */
+  .star {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+    opacity: calc(var(--brightness) * var(--stars));
+    transition: opacity 700ms ease-out;
+  }
+
+  /* A star counted in after the sky appeared fades in, rather than popping
+     in at its brightness. */
+  @starting-style {
+    .star {
+      opacity: 0;
+    }
+  }
+
+  /* A dot: a point of light with a soft halo, flickering. */
+  .twinkle {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 var(--size)
+      color-mix(in srgb, currentColor 60%, transparent);
+    animation: twinkle var(--duration) ease-in-out var(--delay) infinite;
+  }
+
+  /* A sparkle: its rays over a faint glow, flaring and shrinking. */
+  .sparkle .twinkle {
+    background: radial-gradient(
+      circle closest-side,
+      color-mix(in srgb, currentColor 40%, transparent),
+      transparent
+    );
+    box-shadow: none;
+    animation-name: sparkle;
+  }
+
+  .twinkle svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+    filter: drop-shadow(0 0 1px currentColor);
+  }
+
+  .starless .twinkle {
+    animation-play-state: paused;
+  }
+
+  /* Uneven, as a star's light is through moving air: it dims and recovers
+     by different amounts at different times, never winking out. */
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    18% {
+      opacity: 0.5;
+    }
+    30% {
+      opacity: 0.9;
+    }
+    52% {
+      opacity: 0.65;
+    }
+    70% {
+      opacity: 1;
+    }
+    84% {
+      opacity: 0.4;
+    }
+  }
+
+  /* As it dims, a sparkle's rays draw in and turn a little; as it
+     brightens they flare past their length. */
+  @keyframes sparkle {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+    25% {
+      opacity: 0.55;
+      transform: scale(0.55) rotate(12deg);
+    }
+    45% {
+      opacity: 0.95;
+      transform: scale(1.1) rotate(-4deg);
+    }
+    70% {
+      opacity: 0.7;
+      transform: scale(0.75) rotate(6deg);
+    }
+  }
+
+  /* A cloud, or its cover among the stars. Both are created in the same
+     frame with the same timing, so each cover keeps exactly to its cloud. */
+  .drift {
     position: absolute;
     left: 0;
     height: auto;
+    will-change: transform;
+    transform: translate3d(var(--drift-from), 0, 0);
+    animation: cloud-drift var(--duration) linear var(--delay) infinite;
+  }
+
+  .cloud {
     opacity: 0;
     will-change: transform, opacity;
-    transform: translate3d(var(--drift-from), 0, 0);
     transition: opacity 700ms ease-out;
-    animation: cloud-drift var(--duration) linear var(--delay) infinite;
   }
 
   /* The cloud's own opacity, dimmed by how dark the sky is. */
@@ -242,11 +423,17 @@
      at the start of its drift. */
   @media (prefers-reduced-motion: reduce) {
     .ground,
+    .star,
     .cloud {
       transition: none;
     }
-    .cloud {
+    .drift {
       animation-play-state: paused;
+    }
+    /* Removed rather than paused, so every star holds at full brightness
+       instead of whatever point of its twinkle it was frozen at. */
+    .twinkle {
+      animation: none;
     }
   }
 </style>
