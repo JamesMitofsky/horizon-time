@@ -14,7 +14,7 @@
   };
 
   const here = new ViewerLocation();
-  onMount(() => here.approximate());
+  onMount(() => here.find());
 
   let now = $state(new Date());
 
@@ -64,14 +64,14 @@
   /** The crossing the reading counts from or to, named with its wall-clock
       time: `Sunset at 7:11 PM`. The direction is left to the label, which
       already says it — `til` or `past`. With no place yet, says
-      what the reading is waiting on, though not while the IP guess is still
-      out, which usually supplies one a moment later. */
+      what the reading is waiting on, though not while the quiet look for
+      one is still out, which usually supplies one a moment later. */
   const crossingLine = $derived(
     time
       ? `${CROSSING_NAMES[time.crossingKind]} at ${clockTime(time.crossing)}`
       : here.place
         ? "The sun doesn't cross the horizon here now."
-        : here.approximating
+        : here.finding
           ? ""
           : "Horizon Time depends on where you are.",
   );

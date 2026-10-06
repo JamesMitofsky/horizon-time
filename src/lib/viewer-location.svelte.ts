@@ -1,8 +1,8 @@
 /**
  * Whose sky the readings are taken under, shared by every page that reads
- * Horizon Time live: the reader's rough location from their IP, or their
- * device's own when they ask for it — or, on a page opened from a shared
- * moment, the sender's. Until one of those is known there is no place at all,
+ * Horizon Time live: their device's own location once they have let the site
+ * use it, and their rough location from their IP until then — or, on a page
+ * opened from a shared moment, the sender's. Until one of those is known there is no place at all,
  * rather than a stand-in: a reading taken under someone else's sky would look
  * like the reader's own and be quietly wrong.
  *
@@ -59,9 +59,9 @@ export class ViewerLocation {
   /** The zone wall-clock times are read in: the place's own, or a shared
       moment's, and the browser's until there is a place. */
   timeZone = $state(BROWSER_TIME_ZONE);
-  /** Whether the IP guess is still out — while it is, an unknown place is
-      not yet worth remarking on. */
-  approximating = $state(false);
+  /** Whether the quiet look for the place that `find` starts is still out —
+      while it is, an unknown place is not yet worth remarking on. */
+  finding = $state(false);
   locating = $state(false);
   locateFailed = $state(false);
   #approximateCity = $state<string | null>(null);
@@ -100,59 +100,87 @@ export class ViewerLocation {
     this.#onchange();
   }
 
+  /* Whether the reader has already let this site use the device's location.
+     The browser keeps that grant itself — across pages and sessions, for as
+     long as the reader leaves it — so it is read back from there rather than
+     remembered here, and withdrawing it in the browser's settings is all it
+     takes to stop. Reading it never prompts. False wherever the Permissions
+     API can't say: an older runtime has no `navigator.permissions`, and some
+     reject the `geolocation` name. */
+  async #deviceAllowed() {
+    try {
+      const status = await navigator.permissions.query({
+        name: "geolocation",
+      });
+      return status.state === "granted";
+    } catch {
+      return false;
+    }
+  }
+
+  /** The device's position, or null where it can't be had. Prompts for
+      permission unless the reader has already answered. */
+  #devicePosition() {
+    return new Promise<GeolocationCoordinates | null>((resolve) => {
+      if (!("geolocation" in navigator)) return resolve(null);
+      navigator.geolocation.getCurrentPosition(
+        (position) => resolve(position.coords),
+        () => resolve(null),
+        { maximumAge: 10 * 60 * 1000, timeout: 15000 },
+      );
+    });
+  }
+
   /** Asks for the device's location, which prompts for permission — so only
       ever on the reader's say. */
-  locate = () => {
-    if (!("geolocation" in navigator)) {
-      this.locateFailed = true;
-      return;
-    }
+  locate = async () => {
     this.locating = true;
     this.locateFailed = false;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        this.locating = false;
-        this.#set(
-          position.coords.latitude,
-          position.coords.longitude,
-          "device",
-        );
-      },
-      () => {
-        this.locating = false;
-        this.locateFailed = true;
-      },
-      { maximumAge: 10 * 60 * 1000, timeout: 15000 },
-    );
+    const coords = await this.#devicePosition();
+    this.locating = false;
+    if (coords) this.#set(coords.latitude, coords.longitude, "device");
+    else this.locateFailed = true;
   };
 
-  /** Opens on the reader's own sky where the IP can be placed. Fetched rather
-      than asked for with the geolocation API, because that prompts for
-      permission before the reader has done anything. Any failure (local dev,
-      an unplaceable address, a network error) leaves the place unknown, for
-      the reader to supply with `locate`. A shared link already says whose sky
-      to use. Call from `onMount`; returns its cleanup. */
-  approximate(): () => void {
+  /** Opens on the reader's own sky without asking them anything: the
+      device's location where they have already allowed it, and otherwise
+      their IP's — fetched rather than asked for with the geolocation API,
+      which would prompt before the reader has done anything. Any failure
+      (local dev, an unplaceable address, a network error) leaves the place
+      unknown, for the reader to supply with `locate`. A shared link already
+      says whose sky to use. Call from `onMount`; returns its cleanup. */
+  find(): () => void {
     if (this.source !== "unknown") return () => {};
     const controller = new AbortController();
-    this.approximating = true;
-    fetch("/api/approximate-location", { signal: controller.signal })
-      .then((response) => (response.status === 200 ? response.json() : null))
-      .then(
-        (
-          guess: {
-            latitude: number;
-            longitude: number;
-            city: string | null;
-          } | null,
-        ) => {
-          if (!guess || this.source !== "unknown") return;
-          this.#approximateCity = guess.city;
-          this.#set(guess.latitude, guess.longitude, "approximate");
-        },
-      )
-      .catch(() => {})
-      .finally(() => (this.approximating = false));
+    this.finding = true;
+    this.#find(controller.signal).finally(() => (this.finding = false));
     return () => controller.abort();
+  }
+
+  async #find(signal: AbortSignal) {
+    /* A device that was allowed but can't place itself now (no fix, a
+       timeout) falls through to the IP guess, as if never allowed: that
+       failure wasn't asked for, so it isn't reported as `locateFailed`. */
+    if (await this.#deviceAllowed()) {
+      this.locating = true;
+      const coords = await this.#devicePosition();
+      this.locating = false;
+      if (signal.aborted) return;
+      if (coords) {
+        this.#set(coords.latitude, coords.longitude, "device");
+        return;
+      }
+    }
+    const guess: {
+      latitude: number;
+      longitude: number;
+      city: string | null;
+    } | null = await fetch("/api/approximate-location", { signal })
+      .then((response) => (response.status === 200 ? response.json() : null))
+      .catch(() => null);
+    /* The reader may have used `locate` while the guess was out. */
+    if (!guess || this.source !== "unknown") return;
+    this.#approximateCity = guess.city;
+    this.#set(guess.latitude, guess.longitude, "approximate");
   }
 }
