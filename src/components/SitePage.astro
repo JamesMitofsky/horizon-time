@@ -1,7 +1,8 @@
 ---
 /**
  * A whole page of the site: its nav, its title, its content, and the credit
- * under it. Every route renders through this, so the pages cannot drift apart.
+ * centered at the foot of the page. Every route renders through this, so the
+ * pages cannot drift apart.
  */
 import type { ComponentProps } from "astro/types";
 import Base from "@/layouts/Base.astro";
@@ -21,7 +22,7 @@ const { heading, hideHeading = false, ...meta } = Astro.props;
 
 <Base {...meta}>
   <div class="page-column flex flex-1 flex-col pt-8 pb-22 md:pt-12 md:pb-34">
-    <div class="mx-auto flex w-full max-w-2xl flex-col">
+    <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       <SiteNav class="mb-10 md:mb-14" />
       <h1
         class:list={[
@@ -32,7 +33,7 @@ const { heading, hideHeading = false, ...meta } = Astro.props;
         {heading}
       </h1>
       <slot />
-      <footer class="mt-6">
+      <footer class="mt-auto pt-6 text-center">
         <ParagondayCredit />
       </footer>
     </div>
