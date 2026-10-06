@@ -12,6 +12,19 @@ import rehypeHighlight from "rehype-highlight";
 import tailwindcss from "@tailwindcss/vite";
 import checkLinks from "./src/integrations/check-links.mjs";
 import normalizeIcons from "./src/integrations/normalize-icons.mjs";
+import { createRequire } from "node:module";
+import { MOMENT_PATH } from "./src/lib/horizon-moment.ts";
+
+// Satori, which draws the Horizon Time share images, shapes text with
+// harfbuzzjs, and harfbuzzjs reads its `hb.wasm` off disk from a path it builds
+// at runtime — which the function's file tracing can't follow, so the file is
+// left out and every image request aborts in production while working in dev.
+// Resolved through satori itself rather than written as a path, so it tracks
+// whichever harfbuzzjs satori depends on and wherever pnpm puts it.
+const require = createRequire(import.meta.url);
+const harfbuzzWasm = createRequire(require.resolve("satori")).resolve(
+  "harfbuzzjs/hb.wasm",
+);
 
 // https://astro.build/config
 export default defineConfig({
@@ -35,7 +48,7 @@ export default defineConfig({
     // Astro server to bind.
     allowedHosts: ["mit-mac-paddy-whack.local"],
   },
-  adapter: vercel(),
+  adapter: vercel({ includeFiles: [harfbuzzWasm] }),
   // React is here for the UX Playground only: its exhibits are snippets lifted
   // out of other projects (src/components/isolated/README.md), and one of those
   // projects is React. Rendering it as React means the exhibit is the code that
@@ -55,7 +68,13 @@ export default defineConfig({
     svelte(),
     react(),
     mdx(),
-    sitemap(),
+    // The Horizon Time moment page only means something with a moment in its
+    // query, and with one it names the converter as canonical — so on its own
+    // it is a duplicate of that page, not a page to list.
+    sitemap({
+      filter: (page) =>
+        new URL(page).pathname.replace(/\/$/, "") !== MOMENT_PATH,
+    }),
     pagefind(),
     checkLinks(),
   ],

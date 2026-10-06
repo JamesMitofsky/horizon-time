@@ -13,6 +13,16 @@ interface Props {
   description?: string;
   /** Absolute or root-relative URL of the social/OG image. */
   ogImage?: string;
+  /** Pixel size of `ogImage`, where known. Lets a preview be laid out at full
+      size before the image has been fetched — the first share of an image
+      that is rendered on request otherwise tends to come through small. */
+  ogImageSize?: { width: number; height: number };
+  /** Absolute canonical URL, where it is not this page's own path — a page
+      that is one view of another names that one. */
+  canonical?: string;
+  /** Absolute `og:url`, where a link preview should name this exact URL
+      rather than the canonical one. Defaults to the canonical URL. */
+  ogUrl?: string;
   /** Set true on pages that should not be indexed (e.g. unlisted posts). */
   noindex?: boolean;
   /** Set true to enable Pagefind body indexing on this page. */
@@ -23,6 +33,7 @@ const {
   title,
   description = config.site.metadata.description,
   ogImage = `${config.baseUrl}/og-image.jpeg`,
+  ogImageSize,
   noindex = false,
   pagefindBody = false,
 } = Astro.props;
@@ -31,7 +42,9 @@ const fullTitle = title
   ? `${title} - ${config.site.metadata.title.default}`
   : config.site.metadata.title.default;
 
-const canonical = new URL(Astro.url.pathname, config.baseUrl).href;
+const canonical =
+  Astro.props.canonical ?? new URL(Astro.url.pathname, config.baseUrl).href;
+const ogUrl = Astro.props.ogUrl ?? canonical;
 ---
 
 <!doctype html>
@@ -51,7 +64,18 @@ const canonical = new URL(Astro.url.pathname, config.baseUrl).href;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:url" content={canonical} />
+    {
+      ogImageSize && (
+        <>
+          <meta property="og:image:width" content={String(ogImageSize.width)} />
+          <meta
+            property="og:image:height"
+            content={String(ogImageSize.height)}
+          />
+        </>
+      )
+    }
+    <meta property="og:url" content={ogUrl} />
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="sitemap" href="/sitemap-index.xml" />

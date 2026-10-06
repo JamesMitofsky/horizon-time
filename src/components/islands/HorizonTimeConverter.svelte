@@ -7,13 +7,26 @@
     instantFromHorizonTimeWithin,
     type HorizonLabel,
   } from "@/lib/horizon-time";
+  import {
+    CONVERTER_PATH,
+    MOMENT_PATH,
+    horizonMomentSearch,
+    roundForSharing,
+  } from "@/lib/horizon-moment";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
 
   let {
     latitude: initialLatitude,
     longitude: initialLongitude,
     place: initialPlace,
-  }: { latitude: number; longitude: number; place: string } = $props();
+    shared,
+  }: {
+    latitude: number;
+    longitude: number;
+    place: string;
+    /** The moment a shared link names, to open on instead of now. */
+    shared?: { at: Date; latitude: number; longitude: number };
+  } = $props();
 
   const LABELS: HorizonLabel[] = ["pastrise", "tilset", "pastset", "tilrise"];
   const HORIZON_TIME_HREF = "https://paragonday.systems/";
@@ -38,14 +51,19 @@
      becomes `3:20 tilset`. */
   let source = $state<"local" | "horizon">("local");
 
-  let latitude = $state(initialLatitude);
-  let longitude = $state(initialLongitude);
+  /* A shared link brings its place with it: its Horizon reading is only the
+     sender's if it is read under the sender's sky. */
+  let latitude = $state(shared?.latitude ?? initialLatitude);
+  let longitude = $state(shared?.longitude ?? initialLongitude);
   let locating = $state(false);
   let locateFailed = $state(false);
   /* Where the coordinates came from. Only the home default may be replaced by
      the IP guess: once the reader has used the device's location, a slow guess
-     arriving afterwards must not overwrite it. */
-  let locationSource = $state<"default" | "approximate" | "device">("default");
+     arriving afterwards must not overwrite it, and a shared link's place is
+     part of what the link says. */
+  let locationSource = $state<"default" | "approximate" | "device" | "shared">(
+    shared ? "shared" : "default",
+  );
   let approximateCity = $state<string | null>(null);
 
   let date = $state("");
@@ -62,9 +80,15 @@
   let problem = $state<string | null>(null);
 
   /* No range check: the coordinates only ever come from the site's own
-     constants, the device's geolocation, or the location route, which
-     validates what it returns. */
+     constants, the device's geolocation, or the location route and a shared
+     link's moment, both of which validate what they hand over. */
   const coordinates = () => ({ latitude, longitude });
+
+  /* A shared place is named by its coordinates rather than by a name the link
+     carries: a link is anyone's to write, and a name in it would put their
+     words on this page. Home keeps its name, since that one is the site's. */
+  const formatCoordinates = (lat: number, lon: number) =>
+    `${Math.abs(lat)}°${lat < 0 ? "S" : "N"}, ${Math.abs(lon)}°${lon < 0 ? "W" : "E"}`;
 
   /** Names the place the readings are for, now there are no coordinate fields
       to show it. */
@@ -73,7 +97,10 @@
       ? "Your location"
       : locationSource === "approximate"
         ? `~${approximateCity ?? "your area"}`
-        : initialPlace,
+        : locationSource === "shared" &&
+            (latitude !== initialLatitude || longitude !== initialLongitude)
+          ? formatCoordinates(latitude, longitude)
+          : initialPlace,
   );
 
   /** Local midnight at the start of the shared date, and at the start of the
@@ -199,8 +226,8 @@
     locateFailed = false;
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        latitude = +position.coords.latitude.toFixed(4);
-        longitude = +position.coords.longitude.toFixed(4);
+        latitude = roundForSharing(position.coords.latitude);
+        longitude = roundForSharing(position.coords.longitude);
         locationSource = "device";
         locating = false;
         resync();
@@ -213,7 +240,13 @@
     );
   }
 
-  setNow();
+  if (shared) {
+    date = toDateValue(shared.at);
+    instant = shared.at;
+    syncFromLocal();
+  } else {
+    setNow();
+  }
 
   /* While the converter shows the current minute, it follows the clock, so a
      page left open stays on "now" instead of going stale a minute after load.
@@ -247,8 +280,9 @@
      be placed. Fetched rather than asked for with the geolocation API, because
      that prompts for permission before the reader has done anything. Any
      failure (local dev, an unplaceable address, a network error) leaves the
-     home default in place. */
+     home default in place. A shared link already says whose sky to use. */
   onMount(() => {
+    if (locationSource !== "default") return;
     const controller = new AbortController();
     fetch("/api/approximate-location", { signal: controller.signal })
       .then((response) => (response.status === 200 ? response.json() : null))
@@ -261,8 +295,8 @@
           } | null,
         ) => {
           if (!guess || locationSource !== "default") return;
-          latitude = +guess.latitude.toFixed(4);
-          longitude = +guess.longitude.toFixed(4);
+          latitude = roundForSharing(guess.latitude);
+          longitude = roundForSharing(guess.longitude);
           approximateCity = guess.city;
           locationSource = "approximate";
           resync();
@@ -270,6 +304,35 @@
       )
       .catch(() => {});
     return () => controller.abort();
+  });
+
+  /** The query naming what the converter shows, or null while it shows
+      nothing whole: a Horizon reading that failed to resolve leaves the last
+      good instant standing, and the address bar with it. */
+  const shareSearch = $derived(
+    instant && !(problem && source === "horizon")
+      ? horizonMomentSearch({ at: instant, latitude, longitude, timeZone })
+      : null,
+  );
+
+  /* The address bar always names the moment on screen, so whatever is shared
+     from it — a copied link, the browser's share sheet — opens on that moment
+     and previews it. Replaced rather than pushed, so dragging the slider isn't
+     a hundred steps of Back. Debounced by the effect's own cleanup, because
+     Safari throws once a page replaces its URL ~100 times in ten seconds,
+     which one drag can reach. The path check is for a navigation already
+     underway, whose new page this must not rename. */
+  $effect(() => {
+    if (!shareSearch) return;
+    const url = `${MOMENT_PATH}?${shareSearch}`;
+    const timer = setTimeout(() => {
+      const path = location.pathname.replace(/\/$/, "");
+      if (path !== CONVERTER_PATH && path !== MOMENT_PATH) return;
+      // ClientRouter keeps its own entry in `history.state`; passing it back
+      // keeps Back and Forward working.
+      history.replaceState(history.state, "", url);
+    }, 300);
+    return () => clearTimeout(timer);
   });
 
   /* The slider counts real minutes from local midnight, not wall-clock ones,

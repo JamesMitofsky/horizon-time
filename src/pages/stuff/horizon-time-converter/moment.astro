@@ -1,0 +1,51 @@
+---
+import { getEntry } from "astro:content";
+import StuffEntryPage from "@/components/StuffEntryPage.astro";
+import {
+  CONVERTER_PATH,
+  MOMENT_IMAGE_PATH,
+  MOMENT_IMAGE_SIZE,
+  MOMENT_PATH,
+  horizonMomentSearch,
+  parseHorizonMoment,
+} from "@/lib/horizon-moment";
+import { config } from "@/config";
+
+// On-demand (serverless) — the Horizon Time converter opened on a shared
+// moment. The converter itself is a static page; this is the same page with
+// the moment's own preview image in its head, which is the whole reason it is
+// rendered per request: a chat app builds its preview from the HTML, and
+// never runs the script that could otherwise have said which moment it was.
+export const prerender = false;
+
+const entry = await getEntry("stuff", "horizon-time-converter");
+if (!entry) throw new Error("The Horizon Time converter entry is missing");
+
+/* A link with a missing or broken moment still opens the converter, on its
+   default instant, rather than failing — it is the same page either way. */
+const moment = parseHorizonMoment(Astro.url.searchParams);
+const search = moment ? `?${horizonMomentSearch(moment)}` : "";
+
+// The CDN keeps each moment's page, since it depends on nothing but the URL,
+// and a link dropped into a group chat is fetched by every member's client.
+// Scoped to the deployment, as Vercel's cache is, so it can't outlive one.
+Astro.response.headers.set(
+  "Cache-Control",
+  "public, max-age=0, s-maxage=31536000",
+);
+---
+
+<StuffEntryPage
+  entry={entry}
+  meta={{
+    canonical: new URL(CONVERTER_PATH, config.baseUrl).href,
+    ...(moment && {
+      // Built on the request's own origin, so a preview deployment's links
+      // preview with that deployment's image.
+      ogImage: new URL(`${MOMENT_IMAGE_PATH}${search}`, Astro.url).href,
+      ogImageSize: MOMENT_IMAGE_SIZE,
+      ogUrl: new URL(`${MOMENT_PATH}${search}`, Astro.url).href,
+    }),
+  }}
+  contentProps={{ moment }}
+/>

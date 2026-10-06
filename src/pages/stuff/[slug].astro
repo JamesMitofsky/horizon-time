@@ -1,10 +1,7 @@
 ---
 import type { GetStaticPaths } from "astro";
-import { getCollection, render, type CollectionEntry } from "astro:content";
-import Base from "@/layouts/Base.astro";
-import ArticleDetail from "@/components/ArticleDetail.astro";
-import { entryToPost, ogImageUrl } from "@/lib/content";
-import { mdxComponents } from "@/mdx-components";
+import { getCollection, type CollectionEntry } from "astro:content";
+import StuffEntryPage from "@/components/StuffEntryPage.astro";
 
 export const getStaticPaths = (async () => {
   const entries = await getCollection("stuff");
@@ -15,25 +12,6 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths;
 
 const { entry } = Astro.props as { entry: CollectionEntry<"stuff"> };
-const { Content, headings } = await render(entry);
-const post = await entryToPost(entry);
-const isListPost = post.type.includes("list");
-const ogImage = ogImageUrl(post);
 ---
 
-<Base
-  title={post.title}
-  description={post.description}
-  ogImage={ogImage}
-  pagefindBody={true}
->
-  <ArticleDetail
-    post={post}
-    headings={headings}
-    showDescription
-    class="font-mulish"
-    noProse={isListPost}
-  >
-    <Content components={mdxComponents} />
-  </ArticleDetail>
-</Base>
+<StuffEntryPage entry={entry} />
