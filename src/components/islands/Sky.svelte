@@ -1,13 +1,41 @@
+<script lang="ts" module>
+  import { GLOW_STOPS } from "@/lib/sky";
+
+  /* The glow's place and colours, as custom properties the gradient reads.
+     Registered with their types, which is what lets a transition ease them
+     from one sky to the next: a gradient can't be transitioned itself, and an
+     unregistered property can only flip. A browser without registration
+     still paints each sky, only without the easing. Registered once per page
+     (a second registration throws, as it does when this module reloads). */
+  const GLOW_STOP_PROPERTIES = Array.from(
+    { length: GLOW_STOPS },
+    (_, i) => `--glow-${i}`,
+  );
+  const GLOW_PROPERTIES = ["--glow-x", "--glow-y", ...GLOW_STOP_PROPERTIES];
+
+  const register = (name: string, syntax: string, initialValue: string) => {
+    try {
+      CSS.registerProperty({ name, syntax, inherits: false, initialValue });
+    } catch {
+      /* Already registered. */
+    }
+  };
+  if (typeof CSS !== "undefined" && "registerProperty" in CSS) {
+    register("--glow-x", "<percentage>", "50%");
+    register("--glow-y", "<percentage>", "50%");
+    for (const name of GLOW_STOP_PROPERTIES) register(name, "<color>", "#0000");
+  }
+</script>
+
 <script lang="ts">
-  import { untrack } from "svelte";
   import type { HorizonCoordinates } from "@/lib/horizon-time";
   import {
     CLOUDS,
     DRIFT_FROM,
     DRIFT_TO,
+    glowGradient,
     skyAt,
     type CloudImage,
-    type Sky,
   } from "@/lib/sky";
   import cloud1 from "@/assets/sky/cloud-1.webp";
   import cloud3 from "@/assets/sky/cloud-3.webp";
@@ -78,136 +106,27 @@
   /* With no sky yet, the ground stays the page's own. */
   const GROUND = "hsl(var(--background))";
 
-  /* A new sky is not painted over the old all at once: it spreads across the
-     screen from where the change in the light comes from, as a disc of the
-     new colour with a soft edge, and becomes the ground once it covers it.
+  /* The paper's grain over the glow, which is painted from the properties
+     above rather than from the sky's colours themselves, so it eases. */
+  const GROUND_IMAGE = `url(${paperNoise.src}), ${glowGradient(
+    ["var(--glow-x)", "var(--glow-y)"],
+    GLOW_STOP_PROPERTIES.map((name) => `var(${name})`),
+  )}`;
 
-     Where that is follows the sun. The sky is drawn facing south — east on
-     the left, west on the right, so the sun crosses it the way the planner's
-     slider and the clouds run — as a dome squashed into the screen: the
-     zenith at the top edge, the horizon along the bottom. A sky growing
-     lighter spreads from the sun, and one growing darker from the point
-     opposite it, as a real one does: dawn breaks over the sun, but dusk
-     rises out of the eastern horizon, the earth's own shadow, while the west
-     still glows. Either point, when it is below the horizon, spreads from the
-     horizon straight above it, the nearest of the sky to it.
-
-     Changes too close together to each get their own disc, such as the
-     planner's slider being dragged, are taken at most every `SPREAD_GAP_MS`,
-     the latest one last, so a drag through a dusk reads as ripples of
-     darkening rather than one disc per minute of it. */
-  const SPREAD_MS = 1200;
-  const SPREAD_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
-  const SPREAD_GAP_MS = 150;
-  /** How much of a disc's radius is solid colour; the rest is its soft edge,
-      fading out. A disc is done once its solid part reaches the far corner. */
-  const CORE = 0.6;
-
-  type Tint = Pick<Sky, "color" | "lightness">;
-
-  interface Wash extends Tint {
-    id: number;
-    /** The disc's centre and full radius, edge included, in pixels. */
-    x: number;
-    y: number;
-    radius: number;
-  }
-
-  /* The sky the page opens on lands outright, as it is server-rendered, and
-     so does one that goes. */
-  let ground = $state<Tint | null>(untrack(() => sky));
-  /** The discs still spreading over the ground, newest on top. */
-  let washes = $state<Wash[]>([]);
-  let washCount = 0;
-  let lastSpread = -Infinity;
-  let pending: ReturnType<typeof setTimeout> | undefined;
-
-  $effect(() => {
-    const next = sky;
-    untrack(() => spreadTo(next));
-  });
-
-  function spreadTo(next: Sky | null) {
-    clearTimeout(pending);
-    if (
-      !next ||
-      !ground ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      ground = next;
-      washes = [];
-      return;
-    }
-    const top = washes.at(-1) ?? ground;
-    if (next.color === top.color) return;
-    const wait = lastSpread + SPREAD_GAP_MS - performance.now();
-    if (wait > 0) {
-      pending = setTimeout(() => spreadTo(next), wait);
-      return;
-    }
-    lastSpread = performance.now();
-    washes.push(washOver(top, next));
-  }
-
-  function washOver(from: Tint, to: Sky): Wash {
-    const { innerWidth: width, innerHeight: height } = window;
-    const source =
-      to.lightness >= from.lightness
-        ? to.sun
-        : { east: -to.sun.east, up: -to.sun.up };
-    const x = (width / 2) * (1 - source.east);
-    const y = height * (1 - Math.max(source.up, 0));
-    const farthest = Math.hypot(
-      Math.max(x, width - x),
-      Math.max(y, height - y),
-    );
-    return {
-      id: ++washCount,
-      color: to.color,
-      lightness: to.lightness,
-      x,
-      y,
-      radius: farthest / CORE,
-    };
-  }
-
-  /* Once a disc covers the screen, it and everything under it is one colour:
-     that becomes the ground, in the same update that drops them, so nothing
-     shows through in between. Discs started after it carry on over it. */
-  function settle(id: number) {
-    const index = washes.findIndex((wash) => wash.id === id);
-    if (index === -1) return;
-    const { color, lightness } = washes[index];
-    ground = { color, lightness };
-    washes = washes.slice(index + 1);
-  }
-
-  /* Grown by a transform alone, which the compositor runs without repainting
-     the screen, so a drag's worth of discs costs next to nothing. A disc
-     dropped before it is done (one under a newer disc that finished first, or
-     the whole sky going) has its animation cancelled, which settles nothing. */
-  const spread = (id: number) => (node: HTMLElement) => {
-    const animation = node.animate(
-      [{ transform: "scale(0)" }, { transform: "scale(1)" }],
-      { duration: SPREAD_MS, easing: SPREAD_EASING, fill: "forwards" },
-    );
-    animation.finished.then(
-      () => settle(id),
-      () => {},
-    );
-    return () => animation.cancel();
-  };
-
-  /* The page's text turns from one scheme to the other over as long as the
-     sky takes to spread (global.css), so the two arrive together. */
-  $effect(() => {
-    const root = document.documentElement;
-    root.style.setProperty("--sky-spread", `${SPREAD_MS}ms`);
-    return () => {
-      root.style.removeProperty("--sky-spread");
-      clearTimeout(pending);
-    };
-  });
+  const groundStyle = $derived(
+    sky
+      ? [
+          `background-color: ${sky.color}`,
+          `background-image: ${GROUND_IMAGE}`,
+          `--glow-x: ${sky.glow.x * 100}%`,
+          `--glow-y: ${sky.glow.y * 100}%`,
+          ...sky.glow.stops.map(
+            (stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`,
+          ),
+          `transition-property: background-color, ${GLOW_PROPERTIES.join(", ")}`,
+        ].join("; ")
+      : `background-color: ${GROUND}; background-image: url(${paperNoise.src})`,
+  );
 
   /* Clouds already decoded when the sky mounts (cached) appear at once; the
      rest fade in as they decode, rather than popping in mid-drift. `instant`
@@ -233,22 +152,13 @@
   style:--drift-from="{DRIFT_FROM}vw"
   style:--drift-to="{DRIFT_TO}vw"
 >
-  <div class="ground" style:background-color={ground?.color ?? GROUND}></div>
-  {#each washes as wash (wash.id)}
-    <div
-      {@attach spread(wash.id)}
-      class="wash"
-      style:left="{wash.x - wash.radius}px"
-      style:top="{wash.y - wash.radius}px"
-      style:width="{wash.radius * 2}px"
-      style:height="{wash.radius * 2}px"
-      style:--color={wash.color}
-      style:--core="{CORE * 100}%"
-    ></div>
-  {/each}
-  <!-- Over every colour rather than painted with each, so a disc spreading
-       across the ground moves no grain with it. -->
-  <div class="grain" style:background-image="url({paperNoise.src})"></div>
+  <!-- Faded from one sky to the next, which never jumps (lib/sky.ts), but
+       redrawn when the sky first appears: a fresh element has nothing to
+       transition from, so it lands on the sky outright rather than fading
+       in from the page's plain ground. -->
+  {#key sky === null}
+    <div class="ground" style={groundStyle}></div>
+  {/key}
   {#each CLOUDS as cloud, i (i)}
     <img
       {@attach checkLoad(i)}
@@ -269,26 +179,16 @@
 </div>
 
 <style>
-  .ground,
-  .grain {
+  .ground {
     position: absolute;
     inset: 0;
-  }
-
-  .grain {
-    background-repeat: repeat;
-  }
-
-  /* Solid out to `--core` of its radius, then fading to nothing at its edge.
-     Held at nothing until its animation starts (`spread`). */
-  .wash {
-    position: absolute;
-    transform: scale(0);
-    background: radial-gradient(
-      closest-side,
-      var(--color) var(--core),
-      transparent
-    );
+    background-repeat: repeat, no-repeat;
+    /* Long enough that dragging the planner's slider through a twilight
+       reads as the light changing, short enough to keep up with it. What
+       eases is set with the glow's properties (`groundStyle`). */
+    transition-property: background-color;
+    transition-duration: 700ms;
+    transition-timing-function: ease-out;
   }
 
   .cloud {
@@ -324,8 +224,11 @@
      it at — removing the animation would leave every one parked off-screen
      at the start of its drift. */
   @media (prefers-reduced-motion: reduce) {
+    .ground,
     .cloud {
       transition: none;
+    }
+    .cloud {
       animation-play-state: paused;
     }
   }
