@@ -187,7 +187,11 @@
   {#key sky === null}
     <div class="ground" style={groundStyle}></div>
   {/key}
-  <!-- Behind the clouds, as stars are. Over the large viewport, as the
+  <!-- The stars as light added to the sky: drawn over black and screened
+       onto the ground, where black adds nothing. Each cloud drifts through
+       it as a black cover, in step with the cloud drawn over it, taking out
+       the light of every star behind it — which the cloud itself, all but
+       clear at night, could not hide. Over the large viewport, as the
        clouds' `vh` are, so a phone's toolbar sliding away neither moves the
        stars nor changes how many there are. Each star's outer element fades
        with the sky and the inner one twinkles, so neither's opacity
@@ -219,11 +223,23 @@
         </div>
       </div>
     {/each}
+    {#each CLOUDS as cloud, i (i)}
+      <img
+        class="drift cover"
+        src={IMAGES[cloud.image]}
+        alt=""
+        decoding="async"
+        style:top="{cloud.top}vh"
+        style:width="{cloud.width}vw"
+        style:--duration="{cloud.duration}s"
+        style:--delay="{-cloud.head}s"
+      />
+    {/each}
   </div>
   {#each CLOUDS as cloud, i (i)}
     <img
       {@attach checkLoad(i)}
-      class="cloud"
+      class="drift cloud"
       class:loaded={loaded[i]}
       class:instant={instant[i]}
       src={IMAGES[cloud.image]}
@@ -258,6 +274,15 @@
     left: 0;
     width: 100%;
     height: 100vh;
+    background: #000;
+    mix-blend-mode: screen;
+  }
+
+  /* A cloud's shape in black, at its full alpha rather than the cloud's
+     opacity: a star behind its body is gone, one under its soft edge
+     dimmed. */
+  .cover {
+    filter: brightness(0);
   }
 
   /* Centred on its place, and dimmed with the sky. */
@@ -358,15 +383,21 @@
     }
   }
 
-  .cloud {
+  /* A cloud, or its cover among the stars. Both are created in the same
+     frame with the same timing, so each cover keeps exactly to its cloud. */
+  .drift {
     position: absolute;
     left: 0;
     height: auto;
+    will-change: transform;
+    transform: translate3d(var(--drift-from), 0, 0);
+    animation: cloud-drift var(--duration) linear var(--delay) infinite;
+  }
+
+  .cloud {
     opacity: 0;
     will-change: transform, opacity;
-    transform: translate3d(var(--drift-from), 0, 0);
     transition: opacity 700ms ease-out;
-    animation: cloud-drift var(--duration) linear var(--delay) infinite;
   }
 
   /* The cloud's own opacity, dimmed by how dark the sky is. */
@@ -396,7 +427,7 @@
     .cloud {
       transition: none;
     }
-    .cloud {
+    .drift {
       animation-play-state: paused;
     }
     /* Removed rather than paused, so every star holds at full brightness

@@ -111,23 +111,60 @@ const CLOUD_IMAGES: Record<CloudImage, string> = {
   "cloud-3": cloud3,
 };
 
-/** Each cloud's image at the size the card draws it, and the paper tile —
-    the same for every moment, so encoded once per instance and kept. */
-let skyImages:
-  | Promise<{ clouds: { src: string; height: number }[]; paper: string }>
-  | undefined;
+/** A cloud as the card draws it: its image at that size, and the alpha of
+    each of its pixels, which says how much of a star behind it shows. */
+interface CardCloud {
+  src: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  alpha: Uint8Array;
+}
+
+/** Each cloud as the card draws it, and the paper tile — the same for every
+    moment, so encoded once per instance and kept. */
+let skyImages: Promise<{ clouds: CardCloud[]; paper: string }> | undefined;
 const loadSkyImages = () =>
   (skyImages ??= (async () => {
     const clouds = await Promise.all(
       CLOUDS.map(async (cloud) => {
-        const width = cloudWidth(cloud.width);
-        const src = await asPng(CLOUD_IMAGES[cloud.image], width);
-        const { height = 0 } = await sharp(fromDataUrl(src)).metadata();
-        return { src, height };
+        const src = await asPng(
+          CLOUD_IMAGES[cloud.image],
+          cloudWidth(cloud.width),
+        );
+        const { data, info } = await sharp(fromDataUrl(src))
+          .ensureAlpha()
+          .extractChannel(3)
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        return {
+          src,
+          left: Math.round((cloudStart(cloud) / 100) * MOMENT_IMAGE_SIZE.width),
+          top: Math.round((cloud.top / 100) * MOMENT_IMAGE_SIZE.height),
+          width: info.width,
+          height: info.height,
+          alpha: new Uint8Array(data),
+        };
       }),
     );
     return { clouds, paper: await asPng(paperNoise) };
   })());
+
+/** How much of the light at the card's pixel `x`, `y` the clouds let
+    through, 0–1: none behind a cloud's body, some under its soft edge. The
+    page's stars are covered by the clouds' shapes as they drift (Sky.svelte);
+    the card's sky holds still, so each star is simply dimmed by what lies
+    over it. */
+function cloudClearance(clouds: readonly CardCloud[], x: number, y: number) {
+  return clouds.reduce((clear, cloud) => {
+    const column = Math.floor(x - cloud.left);
+    const row = Math.floor(y - cloud.top);
+    if (column < 0 || column >= cloud.width || row < 0 || row >= cloud.height)
+      return clear;
+    return clear * (1 - cloud.alpha[row * cloud.width + column] / 255);
+  }, 1);
+}
 
 /** A width given as a percentage of the card's, in the card's pixels. */
 const cloudWidth = (percent: number) =>
@@ -164,10 +201,10 @@ const inArea = (star: Star, area: CardArea) =>
     page's size would all but vanish. */
 const CARD_STAR_SCALE = 1.5;
 
-/** A star on the card, at `night` of its full brightness (`Sky.stars`): a
+/** A star on the card, at `light` of its full brightness: a
     dot as a point of light with a halo, a sparkle as its rays over a glow,
     as the page draws them. */
-function cardStar(star: Star, night: number): CardNode {
+function cardStar(star: Star, light: number): CardNode {
   const size = star.size * CARD_STAR_SCALE;
   const style: CardStyle = {
     position: "absolute",
@@ -175,7 +212,7 @@ function cardStar(star: Star, night: number): CardNode {
     top: (star.top / 100) * MOMENT_IMAGE_SIZE.height - size / 2,
     width: size,
     height: size,
-    opacity: star.brightness * night,
+    opacity: star.brightness * light,
   };
   if (!star.sparkle) {
     return div(
@@ -245,7 +282,7 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
 
   /* Drawn first, so the clouds and readings paint over them; absolutely
      placed, so the column's layout never sees them. Each at the peak of its
-     twinkle, and none at all by day. */
+     twinkle, dimmed by any cloud in front of it, and none at all by day. */
   const stars: CardNode[] =
     sky.stars === 0
       ? []
@@ -258,24 +295,38 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
               !inArea(star, CARD_READINGS_AREA) &&
               (day === null || !inArea(star, CARD_DAY_AREA)),
           )
-          .map((star) => cardStar(star, sky.stars));
+          .map((star) => ({
+            star,
+            light:
+              sky.stars *
+              cloudClearance(
+                images.clouds,
+                (star.left / 100) * MOMENT_IMAGE_SIZE.width,
+                (star.top / 100) * MOMENT_IMAGE_SIZE.height,
+              ),
+          }))
+          .filter(({ light }) => light > 0.01)
+          .map(({ star, light }) => cardStar(star, light));
 
   /* Drawn after the stars, so the readings paint over them; absolutely
      placed, so the column's layout never sees them. */
-  const clouds: CardNode[] = CLOUDS.map((cloud, i) => ({
-    type: "img",
-    props: {
-      src: images.clouds[i].src,
-      width: cloudWidth(cloud.width),
-      height: images.clouds[i].height,
-      style: {
-        position: "absolute",
-        left: Math.round((cloudStart(cloud) / 100) * MOMENT_IMAGE_SIZE.width),
-        top: Math.round((cloud.top / 100) * MOMENT_IMAGE_SIZE.height),
-        opacity: cloud.opacity * sky.clouds,
+  const clouds: CardNode[] = CLOUDS.map((cloud, i) => {
+    const { src, left, top, width, height } = images.clouds[i];
+    return {
+      type: "img",
+      props: {
+        src,
+        width,
+        height,
+        style: {
+          position: "absolute",
+          left,
+          top,
+          opacity: cloud.opacity * sky.clouds,
+        },
       },
-    },
-  }));
+    };
+  });
 
   /* Pinned to the corner rather than set in the column, so the readings
      stay centred as a pair, and the longest day (`Sep. 29, 2027`) can't
