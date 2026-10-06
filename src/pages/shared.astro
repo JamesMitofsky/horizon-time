@@ -1,0 +1,161 @@
+---
+import { CalendarPlus, Download, PencilLine } from "@lucide/svelte";
+import SitePage from "@/components/SitePage.astro";
+import ViewerLocalTime from "@/components/islands/ViewerLocalTime.svelte";
+import {
+  MOMENT_IMAGE_SIZE,
+  formatCoordinates,
+  horizonMomentSearch,
+  momentDay,
+  momentDayLifetime,
+  momentReadings,
+  momentTitle,
+  parseHorizonMoment,
+} from "@/lib/horizon-moment";
+import { momentGoogleCalendarUrl } from "@/lib/horizon-moment-calendar";
+import { horizonTime } from "@/lib/horizon-time";
+import {
+  NOW_PATH,
+  PLAN_PATH,
+  SHARED_CALENDAR_PATH,
+  SHARED_IMAGE_PATH,
+  SHARED_PATH,
+} from "@/lib/routes";
+
+// On-demand (serverless) — one shared moment, as the planner's share button
+// links to it. Rendered per request for its head: a chat app builds its
+// preview from the HTML, and never runs the script that could otherwise have
+// said which moment it was. Everything but the viewer's own wall-clock time
+// is known here, so the page itself is server-rendered too.
+export const prerender = false;
+
+const moment = parseHorizonMoment(Astro.url.searchParams);
+
+// The CDN keeps each moment's page, since a link dropped into a group chat is
+// fetched by every member's client. Scoped to the deployment, as Vercel's
+// cache is, so it can't outlive one. A moment's page names its day relative
+// to today (`Tomorrow`), so it is kept only until midnight in the moment's
+// zone, with one `now` shared by everything worked out from it; a link with
+// no moment depends on nothing but the URL.
+const now = new Date();
+Astro.response.headers.set(
+  "Cache-Control",
+  `public, max-age=0, s-maxage=${
+    moment ? momentDayLifetime(moment, now) : 31536000
+  }`,
+);
+if (!moment) Astro.response.status = 404;
+
+/* Built on the request's own origin, so a preview deployment's links preview,
+   and add to calendars, with that deployment's own pages. Normalised through
+   `horizonMomentSearch`, so every spelling of a moment names one URL. */
+const search = moment ? `?${horizonMomentSearch(moment)}` : "";
+const pageUrl = new URL(`${SHARED_PATH}${search}`, Astro.url).href;
+
+const shown = moment && {
+  day: momentDay(moment, now),
+  time: horizonTime(moment.at, moment),
+  sexagesimal: momentReadings(moment).sexagesimal,
+  date: moment.at.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: moment.timeZone,
+  }),
+  place: formatCoordinates(moment.latitude, moment.longitude),
+  calendarFile: `${SHARED_CALENDAR_PATH}${search}`,
+  googleCalendar: momentGoogleCalendarUrl(moment, pageUrl),
+  planner: `${PLAN_PATH}${search}`,
+};
+---
+
+{
+  shown ? (
+    <SitePage
+      heading="A shared moment"
+      exactTitle={momentTitle(moment, now)}
+      ogImage={new URL(`${SHARED_IMAGE_PATH}${search}`, Astro.url).href}
+      ogImageSize={MOMENT_IMAGE_SIZE}
+      canonical={pageUrl}
+      noindex
+    >
+      <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-2">
+          <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">
+            {shown.day}
+          </p>
+          <p class="font-bitter text-5xl font-semibold tracking-tight text-gray-900 tabular-nums md:text-6xl dark:text-gray-100">
+            {shown.time ? (
+              <>
+                <time datetime={shown.time.duration}>{shown.time.display}</time>{" "}
+                <span class="text-gray-500 dark:text-gray-400">
+                  {shown.time.label}
+                </span>
+              </>
+            ) : (
+              "—"
+            )}
+          </p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            {shown.time
+              ? `Read at ${shown.place}`
+              : `The sun doesn't cross the horizon at ${shown.place} then.`}
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <p class="flex items-baseline gap-2">
+            <time
+              datetime={moment.at.toISOString()}
+              class="text-lg font-bold text-gray-900 tabular-nums dark:text-gray-100"
+            >
+              {shown.sexagesimal}
+            </time>
+            <span class="truncate text-xs text-gray-400 dark:text-gray-500">
+              {moment.timeZone}
+            </span>
+          </p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">{shown.date}</p>
+          <ViewerLocalTime
+            client:only="svelte"
+            at={moment.at}
+            timeZone={moment.timeZone}
+          />
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <a href={shown.calendarFile} class="button-outline">
+            <Download size={14} aria-hidden="true" />
+            Download .ics
+          </a>
+          <a
+            href={shown.googleCalendar}
+            target="_blank"
+            rel="noreferrer noopener"
+            class="button-outline"
+          >
+            <CalendarPlus size={14} aria-hidden="true" />
+            Add to Google Calendar
+          </a>
+          <a href={shown.planner} class="button-outline">
+            <PencilLine size={14} aria-hidden="true" />
+            Open in planner
+          </a>
+        </div>
+      </div>
+    </SitePage>
+  ) : (
+    <SitePage
+      title="Moment not found"
+      heading="This link doesn't name a moment"
+      noindex
+    >
+      <p class="text-sm text-gray-500 dark:text-gray-400">
+        It may have been cut short when it was copied. See{" "}
+        <a href={NOW_PATH}>the time now</a>, or{" "}
+        <a href={PLAN_PATH}>plan a moment</a> of your own.
+      </p>
+    </SitePage>
+  )
+}

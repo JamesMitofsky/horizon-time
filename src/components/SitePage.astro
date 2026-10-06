@@ -1,0 +1,32 @@
+---
+/**
+ * A whole page of the site: its nav, its title, its content, and the credit
+ * under it. Every route renders through this, so the pages cannot drift apart.
+ */
+import type { ComponentProps } from "astro/types";
+import Base from "@/layouts/Base.astro";
+import SiteNav from "@/components/SiteNav.astro";
+import ParagondayCredit from "@/components/ParagondayCredit.svelte";
+
+type Props = ComponentProps<typeof Base> & {
+  /** The page's visible title, its h1. */
+  heading: string;
+};
+
+const { heading, ...meta } = Astro.props;
+---
+
+<Base {...meta}>
+  <div class="page-column flex flex-1 flex-col pt-8 pb-22 md:pt-12 md:pb-34">
+    <div class="mx-auto flex w-full max-w-2xl flex-col">
+      <SiteNav />
+      <h1 class="mt-10 mb-8 font-bitter tracking-tight text-pretty md:mt-14">
+        {heading}
+      </h1>
+      <slot />
+      <footer class="mt-6">
+        <ParagondayCredit />
+      </footer>
+    </div>
+  </div>
+</Base>

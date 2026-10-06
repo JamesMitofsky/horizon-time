@@ -6,7 +6,7 @@ import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 import devTools from "./src/integrations/dev-tools.mjs";
 import { createRequire } from "node:module";
-import { MOMENT_PATH } from "./src/lib/horizon-moment.ts";
+import { SHARED_PATH } from "./src/lib/routes.ts";
 
 // Satori, which draws the Horizon Time share images, shapes text with
 // harfbuzzjs, and harfbuzzjs reads its `hb.wasm` off disk from a path it builds
@@ -55,19 +55,18 @@ export default defineConfig({
   adapter: vercel({ includeFiles: [harfbuzzWasm] }),
   integrations: [
     svelte(),
-    // The moment page only means something with a moment in its query, and
-    // with one it names the converter as canonical — so on its own it is a
-    // duplicate of that page, not a page to list.
+    // A shared moment's page only means something with a moment in its
+    // query, and each one is noindex — so on its own it is not a page to list.
     sitemap({
       filter: (page) =>
-        new URL(page).pathname.replace(/\/$/, "") !== MOMENT_PATH,
+        new URL(page).pathname.replace(/\/$/, "") !== SHARED_PATH,
     }),
     devTools(),
   ],
   build: {
     // Shipping the site's CSS as a <link> costs a render-blocking round trip on
-    // first paint. The site is one page, so there is no second page for a
-    // cached stylesheet to pay off on: inline it.
+    // first paint. The site's pages share one small stylesheet, cheaper to
+    // repeat in each than to fetch once: inline it.
     inlineStylesheets: "always",
   },
   vite: {

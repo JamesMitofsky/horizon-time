@@ -10,14 +10,13 @@ import "@fontsource-variable/mulish";
 import "@/styles/global.css";
 import { homeCoordinates, homePlace } from "@/constants";
 import {
-  MOMENT_IMAGE_PATH,
-  MOMENT_PATH,
   horizonMomentSearch,
   momentDay,
   momentReadings,
   parseHorizonMoment,
   type HorizonMoment,
 } from "@/lib/horizon-moment";
+import { SHARED_IMAGE_PATH, SHARED_PATH } from "@/lib/routes";
 import { zonedFields, zonedInstant } from "@/lib/zoned-time";
 import ChatPreview from "./ChatPreview.astro";
 
@@ -99,7 +98,7 @@ const toolUrl = (changes: Record<string, string>) => {
 /* Added to every image URL so a reload refetches it; the route ignores it. */
 const bust = Date.now();
 const imageFor = (m: HorizonMoment) =>
-  `${MOMENT_IMAGE_PATH}?${horizonMomentSearch(m)}&v=${bust}`;
+  `${SHARED_IMAGE_PATH}?${horizonMomentSearch(m)}&v=${bust}`;
 
 const decode = (value: string) =>
   value
@@ -115,7 +114,7 @@ let fetchError: string | null = null;
 if (moment) {
   try {
     const response = await fetch(
-      new URL(`${MOMENT_PATH}?${horizonMomentSearch(moment)}`, Astro.url),
+      new URL(`${SHARED_PATH}?${horizonMomentSearch(moment)}`, Astro.url),
     );
     const html = await response.text();
     if (!response.ok) fetchError = `Moment page returned ${response.status}`;

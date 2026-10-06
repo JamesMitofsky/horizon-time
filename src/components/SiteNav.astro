@@ -1,0 +1,27 @@
+---
+/** The site's two pages a reader moves between. A shared moment is reached by
+    its link, never from here, so it has no entry — and on it neither entry is
+    the current one. */
+import { NOW_PATH, PLAN_PATH } from "@/lib/routes";
+
+const LINKS = [
+  { href: NOW_PATH, text: "Now" },
+  { href: PLAN_PATH, text: "Plan" },
+];
+
+const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
+---
+
+<nav aria-label="Site" class="flex gap-5 text-sm">
+  {
+    LINKS.map(({ href, text }) => (
+      <a
+        href={href}
+        aria-current={href === here ? "page" : undefined}
+        class="font-medium text-gray-500 transition-colors hover:text-gray-900 aria-[current=page]:text-ink dark:text-gray-400 dark:hover:text-gray-100"
+      >
+        {text}
+      </a>
+    ))
+  }
+</nav>

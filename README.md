@@ -1,9 +1,9 @@
 # Horizon Time
 
-A one-page converter between clock time and
 [Horizon Time](https://paragonday.systems/) — how long since or until the sun
-crosses the horizon where you are. Any moment can be shared as a link, and the
-link previews as that moment's reading.
+crosses the horizon where you are — right now, and a converter for planning a
+moment in it. A planned moment can be shared as a link, which previews as that
+moment's reading and adds to a calendar.
 
 ## Development
 
@@ -17,12 +17,15 @@ chat apps.
 
 ## Routes
 
-| Route                       | What it is                                                   |
-| --------------------------- | ------------------------------------------------------------ |
-| `/`                         | The converter. Static.                                       |
-| `/moment?at=&lat=&lon=&tz=` | The converter opened on a shared moment. Rendered on demand. |
-| `/moment.png?…`             | That moment's link-preview image. Rendered on demand.        |
-| `/api/approximate-location` | The visitor's rough location from Vercel's IP geolocation.   |
+| Route                       | What it is                                                             |
+| --------------------------- | ---------------------------------------------------------------------- |
+| `/`                         | Horizon Time now, where you are. Static.                               |
+| `/plan`                     | The converter, for planning a moment to share. Static.                 |
+| `/shared?at=&lat=&lon=&tz=` | One shared moment. Rendered on demand.                                 |
+| `/shared.png?…`             | That moment's link-preview image. Rendered on demand.                  |
+| `/shared.ics?…`             | That moment as a calendar file. Rendered on demand.                    |
+| `/moment`, `/moment.png`    | Old addresses of the two above, redirected so sent links keep working. |
+| `/api/approximate-location` | The visitor's rough location from Vercel's IP geolocation.             |
 
 ## Domain
 

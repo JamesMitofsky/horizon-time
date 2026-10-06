@@ -1,33 +1,12 @@
 ---
-import { homeCoordinates, homePlace } from "@/constants";
-import type { HorizonMoment } from "@/lib/horizon-moment";
 import HorizonTimeConverter from "@/components/islands/HorizonTimeConverter.svelte";
-
-interface Props {
-  /** A shared moment to open on, where the page was reached by one. */
-  moment?: HorizonMoment | null;
-}
-
-const { moment } = Astro.props;
 ---
 
 {
   /* client:only — the converter opens on the viewer's current moment in the
     viewer's own time zone, neither of which exists at build time. Rendered on
     the server, it would show the build's clock and then jump on hydration. A
-    shared moment's instant is known on the server, but its wall-clock time is
-    still the viewer's, so it is no different. */
+    moment named in the page's address is read in the browser for the same
+    reason: its wall-clock time is still the viewer's. */
 }
-<HorizonTimeConverter
-  client:only="svelte"
-  latitude={homeCoordinates.latitude}
-  longitude={homeCoordinates.longitude}
-  place={homePlace}
-  shared={moment
-    ? {
-        at: moment.at,
-        latitude: moment.latitude,
-        longitude: moment.longitude,
-      }
-    : undefined}
-/>
+<HorizonTimeConverter client:only="svelte" />

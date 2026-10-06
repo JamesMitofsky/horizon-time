@@ -1,0 +1,10 @@
+---
+import HorizonNow from "@/components/islands/HorizonNow.svelte";
+---
+
+{
+  /* client:only — "now" is the viewer's moment, in the viewer's time zone,
+    neither of which exists at build time. Rendered on the server, it would
+    show the build's clock and then jump on hydration. */
+}
+<HorizonNow client:only="svelte" />

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ArrowUpRight, LocateFixed, RotateCcw } from "@lucide/svelte";
   import {
     daylightWithin,
     horizonTime,
@@ -8,28 +7,16 @@
     type HorizonLabel,
   } from "@/lib/horizon-time";
   import {
-    MOMENT_PATH,
     horizonMomentSearch,
-    momentTitle,
-    roundForSharing,
+    parseHorizonMoment,
   } from "@/lib/horizon-moment";
+  import { PLAN_PATH, SHARED_PATH } from "@/lib/routes";
+  import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
-
-  let {
-    latitude: initialLatitude,
-    longitude: initialLongitude,
-    place: initialPlace,
-    shared,
-  }: {
-    latitude: number;
-    longitude: number;
-    place: string;
-    /** The moment a shared link names, to open on instead of now. */
-    shared?: { at: Date; latitude: number; longitude: number };
-  } = $props();
+  import PlaceLine from "@/components/islands/PlaceLine.svelte";
+  import ShareButton from "@/components/islands/ShareButton.svelte";
 
   const LABELS: HorizonLabel[] = ["pastrise", "tilset", "pastset", "tilrise"];
-  const HORIZON_TIME_HREF = "https://paragonday.systems/";
   const MINUTE_MS = 60 * 1000;
 
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -51,20 +38,20 @@
      becomes `3:20 tilset`. */
   let source = $state<"local" | "horizon">("local");
 
-  /* A shared link brings its place with it: its Horizon reading is only the
-     sender's if it is read under the sender's sky. */
-  let latitude = $state(shared?.latitude ?? initialLatitude);
-  let longitude = $state(shared?.longitude ?? initialLongitude);
-  let locating = $state(false);
-  let locateFailed = $state(false);
-  /* Where the coordinates came from. Only the home default may be replaced by
-     the IP guess: once the reader has used the device's location, a slow guess
-     arriving afterwards must not overwrite it, and a shared link's place is
-     part of what the link says. */
-  let locationSource = $state<"default" | "approximate" | "device" | "shared">(
-    shared ? "shared" : "default",
+  /* The moment this page's own address names, to open on instead of now —
+     the one a reload, or "Open in planner" on a shared moment, lands on. Read
+     from the address here rather than on the server: the page is static, and
+     the island renders only in the browser anyway. */
+  const opened = parseHorizonMoment(
+    new URLSearchParams(window.location.search),
   );
-  let approximateCity = $state<string | null>(null);
+
+  /* A moment brings its place with it: its Horizon reading is only the
+     sender's if it is read under the sender's sky. */
+  const here = new ViewerLocation({
+    shared: opened ?? undefined,
+    onchange: () => resync(),
+  });
 
   let date = $state("");
   /* The local side is held as an instant rather than an `HH:MM` string,
@@ -79,29 +66,10 @@
   /** Why the side not being edited could not be filled in, if it could not. */
   let problem = $state<string | null>(null);
 
-  /* No range check: the coordinates only ever come from the site's own
-     constants, the device's geolocation, or the location route and a shared
-     link's moment, both of which validate what they hand over. */
-  const coordinates = () => ({ latitude, longitude });
-
-  /* A shared place is named by its coordinates rather than by a name the link
-     carries: a link is anyone's to write, and a name in it would put their
-     words on this page. Home keeps its name, since that one is the site's. */
-  const formatCoordinates = (lat: number, lon: number) =>
-    `${Math.abs(lat)}°${lat < 0 ? "S" : "N"}, ${Math.abs(lon)}°${lon < 0 ? "W" : "E"}`;
-
-  /** Names the place the readings are for, now there are no coordinate fields
-      to show it. */
-  const placeLabel = $derived(
-    locationSource === "device"
-      ? "Your location"
-      : locationSource === "approximate"
-        ? `~${approximateCity ?? "your area"}`
-        : locationSource === "shared" &&
-            (latitude !== initialLatitude || longitude !== initialLongitude)
-          ? formatCoordinates(latitude, longitude)
-          : initialPlace,
-  );
+  const coordinates = () => ({
+    latitude: here.latitude,
+    longitude: here.longitude,
+  });
 
   /** Local midnight at the start of the shared date, and at the start of the
       next one — 23 or 25 hours apart across a DST change, not always 24. */
@@ -217,32 +185,9 @@
       !(problem && source === "horizon"),
   );
 
-  function locate() {
-    if (!("geolocation" in navigator)) {
-      locateFailed = true;
-      return;
-    }
-    locating = true;
-    locateFailed = false;
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        latitude = roundForSharing(position.coords.latitude);
-        longitude = roundForSharing(position.coords.longitude);
-        locationSource = "device";
-        locating = false;
-        resync();
-      },
-      () => {
-        locating = false;
-        locateFailed = true;
-      },
-      { maximumAge: 10 * 60 * 1000, timeout: 15000 },
-    );
-  }
-
-  if (shared) {
-    date = toDateValue(shared.at);
-    instant = shared.at;
+  if (opened) {
+    date = toDateValue(opened.at);
+    instant = opened.at;
     syncFromLocal();
   } else {
     setNow();
@@ -276,60 +221,43 @@
     };
   });
 
-  /* Opens on the reader's own sky rather than the site's home where the IP can
-     be placed. Fetched rather than asked for with the geolocation API, because
-     that prompts for permission before the reader has done anything. Any
-     failure (local dev, an unplaceable address, a network error) leaves the
-     home default in place. A shared link already says whose sky to use. */
-  onMount(() => {
-    if (locationSource !== "default") return;
-    const controller = new AbortController();
-    fetch("/api/approximate-location", { signal: controller.signal })
-      .then((response) => (response.status === 200 ? response.json() : null))
-      .then(
-        (
-          guess: {
-            latitude: number;
-            longitude: number;
-            city: string | null;
-          } | null,
-        ) => {
-          if (!guess || locationSource !== "default") return;
-          latitude = roundForSharing(guess.latitude);
-          longitude = roundForSharing(guess.longitude);
-          approximateCity = guess.city;
-          locationSource = "approximate";
-          resync();
-        },
-      )
-      .catch(() => {});
-    return () => controller.abort();
-  });
+  onMount(() => here.approximate());
 
   /** The moment the converter shows, or null while it shows nothing whole: a
       Horizon reading that failed to resolve leaves the last good instant
       standing, and the address bar with it. */
   const shownMoment = $derived(
     instant && !(problem && source === "horizon")
-      ? { at: instant, latitude, longitude, timeZone }
+      ? { at: instant, ...coordinates(), timeZone }
       : null,
   );
 
-  /* The address bar always names the moment on screen, so whatever is shared
-     from it — a copied link, the browser's share sheet — opens on that moment
-     and previews it. The tab's title follows, as the moment page's own title
-     does, so the two never disagree. Replaced rather than pushed, so dragging
-     the slider isn't a hundred steps of Back. Debounced by the effect's own
-     cleanup, because Safari throws once a page replaces its URL ~100 times in
-     ten seconds, which one drag can reach. */
+  /** The link the share button hands out: the moment's own page, which
+      previews as its reading, rather than this one. */
+  const shareUrl = $derived(
+    shownMoment
+      ? new URL(
+          `${SHARED_PATH}?${horizonMomentSearch(shownMoment)}`,
+          window.location.origin,
+        ).href
+      : null,
+  );
+
+  /* The address bar names the moment on screen, so a reload or Back lands on
+     it — except while showing now, when it is left bare, so a reload opens on
+     the new now rather than the minute the page was loaded in. Replaced rather
+     than pushed, so dragging the slider isn't a hundred steps of Back.
+     Debounced by the effect's own cleanup, because Safari throws once a page
+     replaces its URL ~100 times in ten seconds, which one drag can reach. */
   $effect(() => {
     if (!shownMoment) return;
-    const url = `${MOMENT_PATH}?${horizonMomentSearch(shownMoment)}`;
-    const title = momentTitle(shownMoment, new Date());
-    const timer = setTimeout(() => {
-      history.replaceState(history.state, "", url);
-      document.title = title;
-    }, 300);
+    const url = showingNow
+      ? PLAN_PATH
+      : `${PLAN_PATH}?${horizonMomentSearch(shownMoment)}`;
+    const timer = setTimeout(
+      () => history.replaceState(history.state, "", url),
+      300,
+    );
     return () => clearTimeout(timer);
   });
 
@@ -401,19 +329,9 @@
     <div class="min-w-0 sm:w-xs">
       <MonthCalendar value={date} onselect={setDate} />
     </div>
-    <!-- Hidden rather than removed while showing now, so its space stays held
-         and the page doesn't jump when it appears. `invisible` also takes it
-         out of the tab order and the accessibility tree. -->
-    <button
-      type="button"
-      onclick={() => setNow()}
-      class="inline-flex h-9 items-center gap-1.5 self-end rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-700 transition-[color,background-color,opacity,visibility] hover:bg-gray-50 sm:self-start dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 {showingNow
-        ? 'invisible opacity-0'
-        : 'opacity-100'}"
-    >
-      <RotateCcw size={14} aria-hidden="true" />
-      Now
-    </button>
+    <div class="self-end sm:self-start">
+      <ShareButton url={shareUrl} title="A moment in Horizon Time" />
+    </div>
   </div>
 
   <div class="flex flex-col gap-1">
@@ -562,72 +480,10 @@
     </p>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <span
-      class="text-sm text-gray-500 dark:text-gray-400"
-      title={locationSource === "approximate"
-        ? "Approximated from your IP address"
-        : undefined}>{placeLabel}</span
-    >
-    <button
-      type="button"
-      onclick={locate}
-      disabled={locating}
-      class="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5 text-xs text-gray-400 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:border-gray-800 dark:text-gray-500 dark:hover:border-gray-700 dark:hover:bg-gray-900 dark:hover:text-gray-300 dark:focus-visible:ring-gray-500"
-    >
-      <LocateFixed size={12} aria-hidden="true" />
-      {locating
-        ? "Locating…"
-        : locateFailed
-          ? "Unavailable"
-          : "Use precise location"}
-    </button>
-  </div>
-
-  <p class="text-sm text-gray-500 dark:text-gray-400">
-    An artifact in dialogue with <a
-      href={HORIZON_TIME_HREF}
-      target="_blank"
-      rel="noreferrer noopener"
-      class="paragonday-name whitespace-nowrap text-gray-700 italic underline decoration-gray-300 underline-offset-2 transition-colors hover:text-gray-900 hover:decoration-gray-500 dark:text-gray-300 dark:decoration-gray-600 dark:hover:text-gray-100 dark:hover:decoration-gray-400"
-      >Paragonday Systems<ArrowUpRight
-        size={13}
-        class="mb-0.5 ml-0.5 inline opacity-50"
-        aria-hidden="true"
-      /></a
-    >
-  </p>
+  <PlaceLine location={here} />
 </div>
 
 <style>
-  /* GLC Plantin, for Paragonday Systems' name alone. A commercial face, so the
-     file is cut down to exactly what that name needs: its 13 characters, the
-     "st" ligature in "Systems", and kerning (8 KB rather than 439 KB). Other
-     text set in it falls back to the surrounding face. If the name's text ever
-     changes, regenerate it from the original OTF:
-       pyftsubset glc-plantin.otf --text="Paragonday Systems" \
-         --glyphs=uniFB06 --no-layout-closure --layout-features=kern,liga \
-         --no-hinting --desubroutinize --name-IDs=0,1,2 \
-         --drop-tables+=FFTM --flavor=woff2
-     `--no-layout-closure` keeps the font's other ligatures (æ, œ), which this
-     name never triggers, out of the file; `uniFB06` is the one it does use.
-     The face is italic, and declared so: the link is italic too, and a face
-     declared normal would get a synthetic slant on top of its real one. */
-  @font-face {
-    font-family: "GLC Plantin Paragonday";
-    src: url("../../assets/fonts/glc-plantin-italic-paragonday.woff2")
-      format("woff2");
-    font-style: italic;
-    font-weight: 400;
-    font-display: swap;
-  }
-
-  .paragonday-name {
-    /* Falls back to the face it would otherwise inherit, so a failed load
-       — or a letter outside the subset — reads as the line around it. */
-    font-family: "GLC Plantin Paragonday", var(--font-mulish);
-  }
-
   /* Only the thumb is drawn by the input; its track is the daylight strip
      underneath, so the input's own track is made invisible in each engine. */
   .day-slider {
