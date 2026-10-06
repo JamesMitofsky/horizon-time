@@ -22,20 +22,18 @@ const elsewhere = LINKS.filter(({ href }) => href !== here);
 
 <nav
   aria-label="Site"
-  class:list={[
-    "flex flex-wrap gap-x-8 gap-y-2 justify-end text-sm",
-    className,
-  ]}
+  class:list={["flex flex-wrap justify-end gap-x-8 gap-y-2 text-sm", className]}
 >
   {
     elsewhere.map(({ href, text }) => (
       <a
         href={href}
-        class="font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100"
+        class="font-medium text-muted transition-colors hover:text-gray-900 dark:hover:text-gray-100"
       >
         {/* `align-middle` sets the chevron's middle at half the x-height, where
             the eye reads the middle of a mostly lowercase label. */}
-        {text}<ChevronRight
+        {text}
+        <ChevronRight
           size={14}
           class="ml-0.5 inline align-middle"
           aria-hidden="true"

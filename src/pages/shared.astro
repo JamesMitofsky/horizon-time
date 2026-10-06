@@ -94,22 +94,20 @@ const shown = moment && {
       />
       <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-2">
-          <p class="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">
+          <p class="text-xs font-semibold tracking-wide text-muted uppercase">
             {shown.day}
           </p>
           <p class="font-bitter text-5xl font-semibold tracking-tight text-gray-900 tabular-nums md:text-6xl dark:text-gray-100">
             {shown.time ? (
               <>
                 <time datetime={shown.time.duration}>{shown.time.display}</time>{" "}
-                <span class="text-gray-500 dark:text-gray-400">
-                  {shown.time.label}
-                </span>
+                <span class="text-muted">{shown.time.label}</span>
               </>
             ) : (
               "—"
             )}
           </p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">
+          <p class="text-sm text-muted">
             {shown.time
               ? `Read at ${shown.place}`
               : `The sun doesn't cross the horizon at ${shown.place} then.`}
@@ -124,11 +122,9 @@ const shown = moment && {
             >
               {shown.localTime}
             </time>
-            <span class="truncate text-xs text-gray-400 dark:text-gray-500">
-              {moment.timeZone}
-            </span>
+            <span class="truncate text-xs text-faint">{moment.timeZone}</span>
           </p>
-          <p class="text-sm text-gray-500 dark:text-gray-400">{shown.date}</p>
+          <p class="text-sm text-muted">{shown.date}</p>
           <ViewerLocalTime
             client:only="svelte"
             at={moment.at}
@@ -163,7 +159,7 @@ const shown = moment && {
       heading="This link doesn't name a moment"
       noindex
     >
-      <p class="text-sm text-gray-500 dark:text-gray-400">
+      <p class="text-sm text-muted">
         It may have been cut short when it was copied. See{" "}
         <a href={NOW_PATH}>the time now</a>, or{" "}
         <a href={PLAN_PATH}>plan a moment</a> of your own.

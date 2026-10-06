@@ -5,21 +5,26 @@
  * link-preview image, so the two always show the same sky for the same moment.
  *
  * The colour follows the sun's elevation rather than the clock: blue by day,
- * warm either side of a crossing, lavender through twilight, deep at night.
- * Nothing about the reader enters into it — not their clock, and not their
- * device's colour scheme. The sky sets the page's scheme instead: light while
- * the sun is up, dark once it has set, so a pale day sky always carries the
- * light scheme's grey captions and a deep night sky the dark scheme's light
- * ones. Within those bounds, night is as deep as it gets.
+ * warm either side of a crossing, rose and then lavender through twilight,
+ * deep at night. Nothing about the reader enters into it — not their clock,
+ * and not their device's colour scheme. It is one continuous sky: there is no
+ * day sky and night sky to swap between, so no moment of the day, and no
+ * drag of the planner's slider, can make it jump.
+ *
+ * The sky sets the page's scheme instead, from its own colour: light while it
+ * is pale enough that dark text reads better on it, dark from the moment
+ * light text does. Text has to flip somewhere on a sky that darkens smoothly,
+ * and that is the point where the flip costs least — the two read equally
+ * well there, so neither side of it is the worse one to be on.
  */
 import { getPosition } from "suncalc";
-import { isDaytime, type HorizonCoordinates } from "@/lib/horizon-time";
+import type { HorizonCoordinates } from "@/lib/horizon-time";
 
 export type SkyScheme = "light" | "dark";
 
 /** The sky at one moment, and the scheme the page reads in under it. */
 export interface Sky {
-  /** Light while the sun is up, dark once it has set. */
+  /** Light while the sky is pale enough for dark text, dark after. */
   scheme: SkyScheme;
   /** The sky's colour, as `#rrggbb`: satori reads no newer colour syntax. */
   color: string;
@@ -38,38 +43,41 @@ interface Keyframe {
   clouds: number;
 }
 
-/* Each ordered by elevation. Between two keyframes the colour is blended in
-   OKLab rather than swung round the hue wheel, so the warm morning sky fades
-   to a pale haze on its way to blue instead of turning green; below the first
-   keyframe and above the last it holds. The breakpoints sit where the sky's
-   look changes: -18° is astronomical night, -9° the middle of nautical
-   twilight, -2° just under the horizon, 4° the end of the golden hour, and by
-   12° it is plain day.
+/* Ordered by elevation. Between two keyframes the colour is blended in OKLab
+   rather than swung round the hue wheel, so the warm evening sky fades to a
+   pale haze on its way to blue instead of turning green; below the first
+   keyframe and above the last it holds.
 
-   The crossing itself falls between -2° and 4°, so each palette keeps the
-   keyframe just past it on the far side: the day sky is never shown at -2°,
-   nor the night sky at 4°, but the blend up to the crossing runs towards
-   them, and both sides of a sunset meet in the same warm hue.
+   The breakpoints sit where a real sky's look changes. By 12° it is plain
+   day, and 4° ends the golden hour. The sun crosses the horizon at about
+   -0.35° (refraction lifts it), and the sky is still bright there — it is
+   civil twilight, down to -6°, that takes the light out of it, so most of the
+   fall in lightness is spent between -1° and -7°: warm at the crossing, rose
+   as it dims, lavender by the end of civil twilight. -12° ends nautical
+   twilight and -18° is full night, as deep as the sky gets.
 
-   Lightness is the bound, not the taste. Captions on the page are gray-500,
-   4.8:1 on white: the day palette keeps the light scheme's at 3.6:1 or better,
-   and any deeper the captions stop reading. The night palette runs the other
-   way — its captions are light, so the deeper it goes the better they read:
-   3.6:1 at its palest, 4.2:1 in full night, past the 4.1:1 of the page's own
-   near-black. Full night sits darker than that near-black, so the page
-   reads as night rather than as the dark scheme's ground. */
-const DAY: readonly Keyframe[] = [
-  { elevation: -2, color: [0.92, 0.04, 35], clouds: 0.85 },
+   Lightness is spread over that fall rather than dropped in one step, so the
+   sky darkens at the pace the sun sinks — about half an hour from pale to
+   deep at mid-latitudes, longer nearer the poles. On the way it passes
+   through mid-tones, which no fixed text colour reads well on; that is why
+   the page's secondary text is thinned ink rather than grey (global.css).
+   Through a mid-latitude dusk the body text holds 4.5:1 or better, and
+   captions 3:1 or better but for the few minutes either side of the scheme
+   turning, where they bottom out at 2.7:1. */
+const KEYFRAMES: readonly Keyframe[] = [
+  { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12 },
+  { elevation: -12, color: [0.16, 0.04, 282], clouds: 0.18 },
+  { elevation: -7, color: [0.32, 0.055, 305], clouds: 0.3 },
+  { elevation: -4, color: [0.57, 0.07, 10], clouds: 0.55 },
+  { elevation: -1, color: [0.86, 0.055, 40], clouds: 0.85 },
   { elevation: 4, color: [0.93, 0.045, 75], clouds: 0.95 },
   { elevation: 12, color: [0.915, 0.045, 228], clouds: 1 },
 ];
 
-const NIGHT: readonly Keyframe[] = [
-  { elevation: -18, color: [0.11, 0.03, 265], clouds: 0.12 },
-  { elevation: -9, color: [0.14, 0.04, 290], clouds: 0.18 },
-  { elevation: -2, color: [0.19, 0.045, 30], clouds: 0.24 },
-  { elevation: 4, color: [0.22, 0.04, 60], clouds: 0.28 },
-];
+/* The sky's relative luminance at which black text and white text read at
+   the same contrast, (Y + 0.05) / 0.05 = 1.05 / (Y + 0.05): about 0.18.
+   Paler than this, dark text reads better; deeper, light text does. */
+const SCHEME_TURN = Math.sqrt(0.05 * 1.05) - 0.05;
 
 const RAD = Math.PI / 180;
 
@@ -81,28 +89,26 @@ export const sunElevation = (
   { latitude, longitude }: HorizonCoordinates,
 ) => getPosition(at, latitude, longitude).altitude;
 
-/** The sky over `place` at `at`. Day is told from night by the same sunrise
-    and sunset the reading counts from, so the page turns dark at the minute
-    it says the sun has set; where the sun has crossed no horizon to count
-    from, by which side of it the sun is on. */
+/** The sky over `place` at `at`. */
 export function skyAt(at: Date, place: HorizonCoordinates): Sky {
-  const elevation = sunElevation(at, place);
-  const day = isDaytime(at, place) ?? elevation > 0;
+  const { color, clouds } = tintAt(sunElevation(at, place));
+  const rgb = linearSrgb(color);
   return {
-    scheme: day ? "light" : "dark",
-    ...tintAt(elevation, day ? DAY : NIGHT),
+    scheme: luminance(rgb) >= SCHEME_TURN ? "light" : "dark",
+    color: hex(rgb),
+    clouds,
   };
 }
 
-/** The colour and cloud cover one palette paints at a given solar elevation. */
-function tintAt(elevation: number, palette: readonly Keyframe[]) {
-  const upper = palette.findIndex((k) => k.elevation > elevation);
+/** The colour, in OKLab, and cloud cover the sky has at a solar elevation. */
+function tintAt(elevation: number) {
+  const upper = KEYFRAMES.findIndex((k) => k.elevation > elevation);
   const [from, to] =
     upper === -1
-      ? [palette.at(-1)!, palette.at(-1)!]
+      ? [KEYFRAMES.at(-1)!, KEYFRAMES.at(-1)!]
       : upper === 0
-        ? [palette[0], palette[0]]
-        : [palette[upper - 1], palette[upper]];
+        ? [KEYFRAMES[0], KEYFRAMES[0]]
+        : [KEYFRAMES[upper - 1], KEYFRAMES[upper]];
   const t =
     from === to
       ? 0
@@ -110,41 +116,49 @@ function tintAt(elevation: number, palette: readonly Keyframe[]) {
   const a = oklab(from.color);
   const b = oklab(to.color);
   return {
-    color: hex(a.map((v, i) => lerp(v, b[i], t)) as [number, number, number]),
+    color: a.map((v, i) => lerp(v, b[i], t)) as Lab,
     clouds: lerp(from.clouds, to.clouds, t),
   };
 }
 
+type Lab = [l: number, a: number, b: number];
+type Rgb = [r: number, g: number, b: number];
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const oklab = ([l, c, h]: Oklch): [number, number, number] => [
+const oklab = ([l, c, h]: Oklch): Lab => [
   l,
   c * Math.cos(h * RAD),
   c * Math.sin(h * RAD),
 ];
 
-/** OKLab to `#rrggbb`, by Björn Ottosson's published matrices. A channel
-    outside sRGB is clipped — the warm day keyframes brush the edge of the
-    gamut, and a clipped red there is no different to the eye. */
-function hex([l, a, b]: [number, number, number]): string {
+/** OKLab to linear sRGB, by Björn Ottosson's published matrices. A channel
+    outside sRGB is clipped — the warm keyframes brush the edge of the gamut,
+    and a clipped red there is no different to the eye. */
+function linearSrgb([l, a, b]: Lab): Rgb {
   const l_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m_ = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s_ = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const linear = [
+  return [
     4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
     -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
     -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
-  ];
-  return `#${linear
-    .map((v) => {
-      const c = Math.min(Math.max(v, 0), 1);
+  ].map((v) => Math.min(Math.max(v, 0), 1)) as Rgb;
+}
+
+/** WCAG relative luminance of a linear sRGB colour. */
+const luminance = ([r, g, b]: Rgb) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** Linear sRGB to `#rrggbb`. */
+const hex = (rgb: Rgb) =>
+  `#${rgb
+    .map((c) => {
       const srgb = c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
       return Math.round(srgb * 255)
         .toString(16)
         .padStart(2, "0");
     })
     .join("")}`;
-}
 
 /* ── Clouds ──────────────────────────────────────────────────────────────── */
 

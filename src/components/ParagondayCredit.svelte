@@ -7,7 +7,7 @@
   const HORIZON_TIME_HREF = "https://paragonday.systems/";
 </script>
 
-<p class="text-sm text-gray-500 dark:text-gray-400">
+<p class="text-sm text-muted">
   An artifact in dialogue with <a
     href={HORIZON_TIME_HREF}
     target="_blank"

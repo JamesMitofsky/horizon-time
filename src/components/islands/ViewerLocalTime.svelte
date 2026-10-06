@@ -23,7 +23,7 @@
 </script>
 
 {#if !same}
-  <p class="text-sm text-gray-500 dark:text-gray-400">
+  <p class="text-sm text-muted">
     <span class="font-semibold text-gray-700 tabular-nums dark:text-gray-300"
       >{local}</span
     >

@@ -30,15 +30,47 @@
   const scheme = $derived(sky?.scheme ?? null);
 
   /* The sky sets the page's scheme, so the text is always the kind its sky
-     was made to carry (see global.css). Read by itself, so a sky that only
-     changes colour leaves the attribute alone. A page that knows its sky on
-     the server (Base.astro's `scheme`) already has the same value here. With
-     no sky, the attribute goes, and the page falls back to the device's. */
+     calls for (see global.css). Read by itself, so a sky that only changes
+     colour leaves the attribute alone. A page that knows its sky on the
+     server (Base.astro's `scheme`) already has the same value here. With no
+     sky, the attribute goes, and the page falls back to the device's.
+
+     A turn from one scheme to the other happens only where the two read
+     equally well (lib/sky.ts), and is crossfaded rather than flipped:
+     `data-scheme-turning` lends the page's colours a transition (global.css)
+     until every one it started has run, so the text eases over in step with
+     the sky beneath it. The sky's first scheme lands outright, as its colour
+     does. */
+  let turns = 0;
   $effect(() => {
-    if (!scheme) return;
     const root = document.documentElement;
+    if (!scheme) {
+      delete root.dataset.scheme;
+      return;
+    }
+    const previous = root.dataset.scheme;
+    if (previous === scheme) return;
+    if (!previous) {
+      root.dataset.scheme = scheme;
+      return;
+    }
+    const turn = ++turns;
+    root.dataset.schemeTurning = "";
     root.dataset.scheme = scheme;
-    return () => delete root.dataset.scheme;
+    void Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished),
+    ).then(() => {
+      if (turn === turns) delete root.dataset.schemeTurning;
+    });
+  });
+
+  $effect(() => () => {
+    const root = document.documentElement;
+    delete root.dataset.scheme;
+    delete root.dataset.schemeTurning;
   });
 
   /* With no sky yet, the ground stays the page's own. */
@@ -68,11 +100,11 @@
   style:--drift-from="{DRIFT_FROM}vw"
   style:--drift-to="{DRIFT_TO}vw"
 >
-  <!-- Redrawn rather than faded when the scheme turns: the text flips with
-       it at once, and a pale sky still fading out under the dark scheme's
-       light text would not read. A fresh element has nothing to transition
-       from, so it lands on the new sky outright. -->
-  {#key scheme}
+  <!-- Faded from one sky to the next, which never jumps (lib/sky.ts), but
+       redrawn when the sky first appears: a fresh element has nothing to
+       transition from, so it lands on the sky outright rather than fading
+       in from the page's plain ground. -->
+  {#key sky === null}
     <div
       class="ground"
       style:background-color={sky?.color ?? GROUND}

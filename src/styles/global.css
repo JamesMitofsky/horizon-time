@@ -2,9 +2,10 @@
 
 /* The dark scheme, behind every `dark:` utility and `@variant dark` below. A
    page with a sky has it set by the sky (Sky.svelte), as `data-scheme` on
-   <html>: light while the sun is up, dark once it has set, whatever the
-   reader's device prefers — the sky's colours follow the sun alone, so the
-   text drawn on them has to as well. A page with no sky, or one still waiting
+   <html>: light while the sky is pale enough for dark text, dark once light
+   text reads better on it, whatever the reader's device prefers — the sky's
+   colours follow the sun alone, so the text drawn on them has to as well. A
+   page with no sky, or one still waiting
    on a place to read the sky at, carries no `data-scheme`, and there the
    device's preference is the only signal left. */
 @custom-variant dark {
@@ -78,6 +79,17 @@
        opacity modifier replaces the channel rather than multiplying it, so the
        result is 50, not 48. Fine to use, just not additive. */
   --color-ink: hsl(var(--ink) / 0.96);
+
+  /* Secondary text, as `text-muted` — captions, labels, the nav — and the
+     faintest, as `text-faint` — a time zone beside its time, a slider's
+     ticks. The same ink, thinner, rather than fixed greys: a grey holds its
+     contrast only on the ground it was picked against, and the sky
+     (Sky.svelte) is every ground from day to night, mid-tones included. Ink
+     thinned by alpha darkens or lightens whatever is behind it in proportion,
+     so a caption keeps reading through dusk. On plain white, muted is
+     gray-500's 4.8:1. */
+  --color-muted: hsl(var(--ink) / var(--muted-alpha));
+  --color-faint: hsl(var(--ink) / 0.4);
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
 }
@@ -140,6 +152,7 @@
        modifiers (`bg-foreground/35` and friends), which is exactly what a
        baked-in alpha cannot survive. */
     --ink: 0 0% 0%;
+    --muted-alpha: 0.55;
 
     --primary: 240 5.9% 10%;
     --primary-foreground: 0 0% 98%;
@@ -160,6 +173,9 @@
       /* Inverted for the same reason it is black on light: the alpha is what
          takes the edge off, so the channels underneath are the pure extreme. */
       --ink: 0 0% 100%;
+      /* Light text thinned reads dimmer than dark text thinned as far, so it
+         keeps a little more: 7.7:1 on the near-black, about gray-400's. */
+      --muted-alpha: 0.62;
 
       --primary: 0 0% 98%;
       --primary-foreground: 240 5.9% 10%;
@@ -189,6 +205,24 @@
 
     @variant dark {
       color-scheme: dark;
+    }
+  }
+
+  /* The sky turning the page's scheme (Sky.svelte): every colour eases to
+     the other scheme's over the time the sky's own colour takes, rather than
+     flipping under it. In the base layer, so an element that states its own
+     transition keeps it — the buttons' quicker `transition-colors` among
+     them. */
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-scheme-turning],
+    :root[data-scheme-turning] *,
+    :root[data-scheme-turning] *::before,
+    :root[data-scheme-turning] *::after {
+      transition-property:
+        color, background-color, border-color, outline-color,
+        text-decoration-color, fill, stroke;
+      transition-duration: 700ms;
+      transition-timing-function: ease-out;
     }
   }
 

@@ -299,8 +299,7 @@
       : "—",
   );
 
-  const caption =
-    "text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400";
+  const caption = "text-xs font-semibold tracking-wide text-muted uppercase";
   /* Both sides are drawn alike, whichever was edited last: they are two
      readings of one moment, and neither outranks the other. Where the reader
      is typing shows in the focused field's ring. */
@@ -367,10 +366,7 @@
         }}
       />
     </div>
-    <div
-      class="relative h-4 text-xs text-gray-400 dark:text-gray-500"
-      aria-hidden="true"
-    >
+    <div class="relative h-4 text-xs text-faint" aria-hidden="true">
       {#each ticks as tick, i (tick.hour)}
         <span
           class="absolute {i === 0 ? '' : '-translate-x-1/2'}"
@@ -384,9 +380,7 @@
     <section class={card} aria-labelledby="ht-local">
       <div class="flex items-baseline justify-between gap-2">
         <h2 id="ht-local" class={caption}>Local Time</h2>
-        <span class="truncate text-xs text-gray-400 dark:text-gray-500"
-          >{timeZone}</span
-        >
+        <span class="truncate text-xs text-faint">{timeZone}</span>
       </div>
       <label class="flex flex-col gap-1">
         <span class="sr-only">Local time</span>

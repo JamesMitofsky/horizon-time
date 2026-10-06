@@ -83,13 +83,13 @@
     >
       {#if time}
         <time datetime={time.duration}>{time.display}</time>
-        <span class="text-gray-500 dark:text-gray-400">{time.label}</span>
+        <span class="text-muted">{time.label}</span>
       {:else}
         —
       {/if}
     </p>
     {#if status}
-      <p class="text-sm text-gray-500 dark:text-gray-400">{status}</p>
+      <p class="text-sm text-muted">{status}</p>
     {/if}
   </div>
 
@@ -98,9 +98,7 @@
       class="text-lg font-bold text-gray-900 tabular-nums dark:text-gray-100"
       >{clockTime(now)}</span
     >
-    <span class="truncate text-xs text-gray-400 dark:text-gray-500"
-      >{here.timeZone}</span
-    >
+    <span class="truncate text-xs text-faint">{here.timeZone}</span>
   </div>
 
   <div class="flex flex-wrap items-center justify-between gap-3">

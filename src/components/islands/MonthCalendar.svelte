@@ -160,8 +160,7 @@
           <th
             scope="col"
             abbr={weekday.long}
-            class="pb-1 text-xs font-medium text-gray-400 dark:text-gray-500"
-            >{weekday.short}</th
+            class="pb-1 text-xs font-medium text-faint">{weekday.short}</th
           >
         {/each}
       </tr>
