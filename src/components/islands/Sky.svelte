@@ -37,6 +37,7 @@
     glowGradient,
     skyAt,
     type CloudImage,
+    type GlowCorner,
   } from "@/lib/sky";
   import cloud1 from "@/assets/sky/cloud-1.webp";
   import cloud3 from "@/assets/sky/cloud-3.webp";
@@ -108,16 +109,25 @@
   const GROUND = "hsl(var(--background))";
 
   /* The paper's grain over the glow, which is painted from the properties
-     above rather than from the sky's colours themselves, so it eases. */
-  const GROUND_IMAGE = `url(${paperNoise.src}), ${glowGradient(
-    GLOW_STOP_PROPERTIES.map((name) => `var(${name})`),
-  )}`;
+     above rather than from the sky's colours themselves, so it eases: one
+     image for each corner the glow can be round. The image itself can't
+     ease, but the corner changes only at the turn of noon or midnight, where
+     the glow has eased to even, so the change of shape shows nothing. */
+  const groundImage = (corner: GlowCorner) =>
+    `url(${paperNoise.src}), ${glowGradient(
+      GLOW_STOP_PROPERTIES.map((name) => `var(${name})`),
+      corner,
+    )}`;
+  const GROUND_IMAGES: Record<GlowCorner, string> = {
+    "bottom-right": groundImage("bottom-right"),
+    "top-left": groundImage("top-left"),
+  };
 
   const groundStyle = $derived(
     sky
       ? [
           `background-color: ${sky.color}`,
-          `background-image: ${GROUND_IMAGE}`,
+          `background-image: ${GROUND_IMAGES[sky.glowCorner]}`,
           ...sky.glow.map((stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`),
           `transition-property: background-color, ${GLOW_STOP_PROPERTIES.join(", ")}`,
         ].join("; ")

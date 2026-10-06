@@ -18,8 +18,13 @@
  * the top left). The corner runs a few minutes ahead of the middle and the
  * top left a few minutes behind, so through a dusk the warmth, then the rose,
  * then the dark each rise out of the corner and reach the top left last, and
- * through a dawn the light does the same. By day and by night that changes
- * nothing, since the colour holds either side of the keyframes.
+ * through a dawn the light does the same. The colours are arcs round one
+ * corner, and it is the light that is round, as a glow is, with the dark
+ * closing in round it: through a dawn the arcs are round the bottom-right,
+ * which the light rises out of, and through a dusk round the top-left, which
+ * the day's light shrinks into as the dark comes in from the bottom-right.
+ * By day and by night none of it shows, since the colour holds either side
+ * of the keyframes.
  *
  * The sky sets the page's scheme instead, from its colour behind the middle
  * of the screen, where the page's content sits: light while it is pale enough
@@ -44,6 +49,11 @@ export interface Sky {
       from its bottom-right corner to its top-left, evenly spaced, for
       `glowGradient`. */
   glow: string[];
+  /** The corner the glow's colours are arcs round: the one painted with the
+      higher sun, so that it is the light that is round and the dark that
+      closes in round it. The bottom-right while the sun rises, the top-left
+      while it sets. */
+  glowCorner: GlowCorner;
   /** How much of each cloud's own opacity shows, 0–1. Clouds fade into the
       night rather than glowing against it. */
   clouds: number;
@@ -165,18 +175,29 @@ export function skyAt(
     glow: Array.from({ length: GLOW_STOPS }, (_, i) =>
       hex(linearSrgb(tintAt(seen(i / (GLOW_STOPS - 1))).color)),
     ),
+    /* The corner leads, so it is the higher-sun one while the sun rises. At
+       the turn of noon or midnight, where this flips, the lead has eased to
+       nothing and the sky is even, so the flip shows nothing. */
+    glowCorner: lead >= 0 ? "bottom-right" : "top-left",
     clouds,
   };
 }
 
-/** A glow as a CSS radial gradient, out of the bottom-right corner and
-    reaching the top-left. Its stops are given as strings so the page can
-    paint it from custom properties, which ease from one sky to the next
+/** A corner of the screen the glow's colours can be arcs round. */
+export type GlowCorner = "bottom-right" | "top-left";
+
+/** A glow as a CSS radial gradient: `stops`, in screen order from the
+    bottom-right corner to the top-left, drawn as arcs round `corner` that
+    reach the opposite one. The stops are given as strings so the page can
+    paint them from custom properties, which ease from one sky to the next
     where a gradient itself cannot; satori is given the colours themselves. */
-export const glowGradient = (stops: readonly string[]) =>
-  `radial-gradient(ellipse ${Math.SQRT2 * 100}% ${Math.SQRT2 * 100}% at 100% 100%, ${stops
+export const glowGradient = (stops: readonly string[], corner: GlowCorner) => {
+  const outward = corner === "bottom-right" ? stops : [...stops].reverse();
+  const at = corner === "bottom-right" ? "100% 100%" : "0% 0%";
+  return `radial-gradient(ellipse ${Math.SQRT2 * 100}% ${Math.SQRT2 * 100}% at ${at}, ${outward
     .map((stop, i) => `${stop} ${(i / (stops.length - 1)) * 100}%`)
     .join(", ")})`;
+};
 
 /** The sun's pace at `at`: how fast its elevation is climbing, in degrees a
     minute, negative while it sinks. Read off the elevation itself, half a

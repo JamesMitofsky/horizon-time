@@ -164,7 +164,7 @@ export async function renderMomentImage(moment: HorizonMoment, now: Date) {
       paddingLeft: CARD_INSET,
       paddingRight: CARD_INSET,
       backgroundColor: sky.color,
-      backgroundImage: `url(${images.paper}), ${glowGradient(sky.glow)}`,
+      backgroundImage: `url(${images.paper}), ${glowGradient(sky.glow, sky.glowCorner)}`,
       backgroundRepeat: "repeat, no-repeat",
     },
     [
