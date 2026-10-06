@@ -77,14 +77,15 @@ export class ViewerLocation {
   }
 
   /** Names the place the readings are for, or null while there is none. A
-      shared place is named by its coordinates (see `formatCoordinates`). */
+      guess from the IP is named by the city it came with; the device's own
+      location and a shared place by their coordinates (see
+      `formatCoordinates`), which are what the readings are actually taken
+      at — no lookup to name them, so the device's never leaves it. */
   label = $derived.by(() => {
-    if (this.source === "device") return "Your location";
+    if (!this.place) return null;
     if (this.source === "approximate")
       return `~${this.#approximateCity ?? "your area"}`;
-    if (this.source === "shared" && this.place)
-      return formatCoordinates(this.place.latitude, this.place.longitude);
-    return null;
+    return formatCoordinates(this.place.latitude, this.place.longitude);
   });
 
   /* No range check on what is set: the coordinates only ever come from the

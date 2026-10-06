@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { horizonTime, type HorizonCrossing } from "@/lib/horizon-time";
+  import { horizonTime } from "@/lib/horizon-time";
   import { NOW_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
@@ -8,10 +8,6 @@
   import Sky from "@/components/islands/Sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
-  const CROSSING_NAMES: Record<HorizonCrossing, string> = {
-    sunrise: "Sunrise",
-    sunset: "Sunset",
-  };
 
   const here = new ViewerLocation();
   onMount(() => here.find());
@@ -19,7 +15,7 @@
   let now = $state(new Date());
 
   /* Null both with no place to read under and where the sun doesn't cross
-     the horizon there now; `crossingLine` tells the two apart. */
+     the horizon there now; `status` tells the two apart. */
   const time = $derived(here.place ? horizonTime(now, here.place) : null);
 
   /* Repaints when either reading on screen next changes, and only then: the
@@ -61,14 +57,13 @@
       timeZone: here.timeZone,
     });
 
-  /** The crossing the reading counts from or to, named with its wall-clock
-      time: `Sunset at 7:11 PM`. The direction is left to the label, which
-      already says it — `til` or `past`. With no place yet, says
-      what the reading is waiting on, though not while the quiet look for
-      one is still out, which usually supplies one a moment later. */
-  const crossingLine = $derived(
+  /** What the reading is waiting on while there is none: a place, or a sun
+      that crosses the horizon there now. Nothing while the quiet look for a
+      place is still out, which usually supplies one a moment later, and
+      nothing once there is a reading, which speaks for itself. */
+  const status = $derived(
     time
-      ? `${CROSSING_NAMES[time.crossingKind]} at ${clockTime(time.crossing)}`
+      ? ""
       : here.place
         ? "The sun doesn't cross the horizon here now."
         : here.finding
@@ -93,11 +88,9 @@
         —
       {/if}
     </p>
-    <!-- min-h holds the line's height while it is empty, so the page doesn't
-         shift when the reading arrives. -->
-    <p class="min-h-5 text-sm text-gray-500 dark:text-gray-400">
-      {crossingLine}
-    </p>
+    {#if status}
+      <p class="text-sm text-gray-500 dark:text-gray-400">{status}</p>
+    {/if}
   </div>
 
   <div class="flex items-baseline gap-2">
