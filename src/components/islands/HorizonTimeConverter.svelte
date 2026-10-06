@@ -72,7 +72,7 @@
     locationSource === "device"
       ? "Your location"
       : locationSource === "approximate"
-        ? `≈ ${approximateCity ?? "your area"}`
+        ? `~${approximateCity ?? "your area"}`
         : initialPlace,
   );
 
