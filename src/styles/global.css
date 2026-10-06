@@ -221,7 +221,7 @@
       transition-property:
         color, background-color, border-color, outline-color,
         text-decoration-color, fill, stroke;
-      transition-duration: 700ms;
+      transition-duration: var(--sky-spread, 700ms);
       transition-timing-function: ease-out;
     }
   }

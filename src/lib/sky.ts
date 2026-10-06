@@ -31,6 +31,12 @@ export interface Sky {
   /** How much of each cloud's own opacity shows, 0–1. Clouds fade into the
       night rather than glowing against it. */
   clouds: number;
+  /** The colour's OKLab lightness, 0–1: which way a change of sky goes. */
+  lightness: number;
+  /** Where the sun stands, as the eastward and upward parts of a unit vector
+      pointing at it, each -1–1. The northward part is left out: it is the
+      one a sky drawn facing south (`Sky.svelte`) has no use for. */
+  sun: { east: number; up: number };
 }
 
 /** A colour as OKLCH: lightness 0–1, chroma, hue in degrees. */
@@ -81,22 +87,26 @@ const SCHEME_TURN = Math.sqrt(0.05 * 1.05) - 0.05;
 
 const RAD = Math.PI / 180;
 
-/** The sun's elevation above the horizon, in degrees, at `at` and `place` —
-    apparent, refraction included, which is the sky's actual light. suncalc 2
-    gives it in degrees already, where 1.x gave radians. */
-export const sunElevation = (
+/** The sky over `place` at `at`. */
+export function skyAt(
   at: Date,
   { latitude, longitude }: HorizonCoordinates,
-) => getPosition(at, latitude, longitude).altitude;
-
-/** The sky over `place` at `at`. */
-export function skyAt(at: Date, place: HorizonCoordinates): Sky {
-  const { color, clouds } = tintAt(sunElevation(at, place));
+): Sky {
+  /* Elevation is apparent, refraction included, which is the sky's actual
+     light; azimuth runs clockwise from north. suncalc 2 gives both in
+     degrees, where 1.x gave radians. */
+  const { altitude, azimuth } = getPosition(at, latitude, longitude);
+  const { color, clouds } = tintAt(altitude);
   const rgb = linearSrgb(color);
   return {
     scheme: luminance(rgb) >= SCHEME_TURN ? "light" : "dark",
     color: hex(rgb),
     clouds,
+    lightness: color[0],
+    sun: {
+      east: Math.sin(azimuth * RAD) * Math.cos(altitude * RAD),
+      up: Math.sin(altitude * RAD),
+    },
   };
 }
 
