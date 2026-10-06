@@ -11,10 +11,10 @@
     parseHorizonMoment,
   } from "@/lib/horizon-moment";
   import {
-    addLocalDays,
-    parseLocalDate,
-    toLocalDateValue,
-  } from "@/lib/local-date";
+    zonedFields,
+    zonedInstant,
+    zonedNextMidnight,
+  } from "@/lib/zoned-time";
   import { PLAN_PATH, SHARED_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
@@ -26,15 +26,11 @@
   const MINUTE_MS = 60 * 1000;
 
   const pad = (n: number) => String(n).padStart(2, "0");
-  const toTimeValue = (d: Date) =>
-    `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const floorToMinute = (d: Date) =>
     new Date(Math.floor(d.getTime() / MINUTE_MS) * MINUTE_MS);
 
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
   /* One date, shared by both sides: a Horizon reading is resolved to the
-     instant it names on that local date, so the two sides always describe the
+     instant it names on that date at the place, so the two sides always describe the
      same day. Within the day, each side keeps its own fields, and whichever was
      edited last is the source the other is recomputed from. Deriving both from
      one shared instant instead would rewrite the side being typed into:
@@ -54,8 +50,20 @@
      sender's if it is read under the sender's sky. */
   const here = new ViewerLocation({
     shared: opened ?? undefined,
-    onchange: () => resync(),
+    onchange: () => {
+      /* A new place can bring a new zone, and in it the instant on screen may
+         fall on another date: the instant is kept and its date re-read there,
+         so the day and the slider describe the same moment as before. */
+      if (instant) date = zonedFields(instant, timeZone).date;
+      resync();
+    },
   });
+
+  /** The zone every wall-clock time here is read and written in — the
+      place's, not the browser's, so the local side is the clock on the wall
+      under the sky the Horizon side is read from. */
+  const timeZone = $derived(here.timeZone);
+  const toTimeValue = (d: Date) => zonedFields(d, timeZone).time;
 
   let date = $state("");
   /* The local side is held as an instant rather than an `HH:MM` string,
@@ -70,25 +78,17 @@
   /** Why the side not being edited could not be filled in, if it could not. */
   let problem = $state<string | null>(null);
 
-  /** Local midnight at the start of the shared date, and at the start of the
-      next one — 23 or 25 hours apart across a DST change, not always 24. */
+  /** Midnight at the start of the shared date in the place's zone, and at
+      the start of the next one — 23 or 25 hours apart across a DST change,
+      not always 24. */
   const bounds = $derived.by((): { start: Date; end: Date } | null => {
-    const start = parseLocalDate(date);
-    return start ? { start, end: addLocalDays(start, 1) } : null;
+    const start = zonedInstant(date, "00:00", timeZone);
+    return start ? { start, end: zonedNextMidnight(start, timeZone) } : null;
   });
 
-  /** A wall-clock time on the shared date, as the browser resolves it. */
-  const atWallClock = (h: number, m: number): Date | null => {
-    if (!bounds) return null;
-    const { start } = bounds;
-    return new Date(
-      start.getFullYear(),
-      start.getMonth(),
-      start.getDate(),
-      h,
-      m,
-    );
-  };
+  /** A wall-clock time on the shared date, in the place's zone. */
+  const atWallClock = (h: number, m: number): Date | null =>
+    zonedInstant(date, `${pad(h)}:${pad(m)}`, timeZone);
 
   /* With no place known, the Horizon side has nothing to be read under: it
      stays blank (see `readout`) and its fields disabled until one arrives,
@@ -158,7 +158,7 @@
     const previous = instant;
     date = value;
     if (previous)
-      instant = atWallClock(previous.getHours(), previous.getMinutes());
+      instant = zonedInstant(value, toTimeValue(previous), timeZone);
     resync();
   }
 
@@ -167,7 +167,7 @@
 
   function setNow(minute = floorToMinute(new Date())) {
     clock = minute;
-    date = toLocalDateValue(minute);
+    date = zonedFields(minute, timeZone).date;
     instant = minute;
     syncFromLocal();
   }
@@ -184,7 +184,7 @@
   );
 
   if (opened) {
-    date = toLocalDateValue(opened.at);
+    date = zonedFields(opened.at, timeZone).date;
     instant = opened.at;
     syncFromLocal();
   } else {
@@ -292,7 +292,10 @@
           return {
             hour: h,
             at: along(at),
-            text: at.toLocaleTimeString(undefined, { hour: "numeric" }),
+            text: at.toLocaleTimeString(undefined, {
+              hour: "numeric",
+              timeZone,
+            }),
           };
         })
       : [],
@@ -308,6 +311,7 @@
       ? instant.toLocaleTimeString(undefined, {
           hour: "numeric",
           minute: "2-digit",
+          timeZone,
         })
       : "—",
   );
@@ -334,7 +338,11 @@
     class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
   >
     <div class="min-w-0 sm:w-xs">
-      <MonthCalendar value={date} onselect={setDate} />
+      <MonthCalendar
+        value={date}
+        today={zonedFields(clock, timeZone).date}
+        onselect={setDate}
+      />
     </div>
     <div class="self-end sm:self-start">
       <ShareButton url={shareUrl} title="A moment in Horizon Time" />

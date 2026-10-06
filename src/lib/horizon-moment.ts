@@ -29,7 +29,8 @@ export const MOMENT_IMAGE_SIZE = { width: 1200, height: 630 } as const;
     the reading barely moves. */
 const SHARED_COORDINATE_DECIMALS = 2;
 
-const isTimeZone = (value: string) => {
+/** Whether this runtime's `Intl` knows `value` as a time zone. */
+export const isTimeZone = (value: string) => {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: value });
     return true;

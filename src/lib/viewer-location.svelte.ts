@@ -5,8 +5,17 @@
  * moment, the sender's. Until one of those is known there is no place at all,
  * rather than a stand-in: a reading taken under someone else's sky would look
  * like the reader's own and be quietly wrong.
+ *
+ * The place also names the zone its wall-clock times are read in, so the
+ * clock beside a reading is the one on the wall where the sky is — not
+ * wherever the reader's device happens to be set to.
  */
-import { formatCoordinates, roundForSharing } from "@/lib/horizon-moment";
+import tzLookup from "@photostructure/tz-lookup";
+import {
+  formatCoordinates,
+  isTimeZone,
+  roundForSharing,
+} from "@/lib/horizon-moment";
 
 export type LocationSource = "unknown" | "approximate" | "device" | "shared";
 
@@ -15,9 +24,25 @@ export interface Place {
   longitude: number;
 }
 
+/** The zone the browser itself is set to. */
+const BROWSER_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The zone in force at a place, looked up from its coordinates on the device
+    itself, so the place never leaves it. Falls back to the browser's zone for
+    a name this runtime's `Intl` doesn't know, which an older one may not. */
+function timeZoneAt(latitude: number, longitude: number) {
+  try {
+    const zone = tzLookup(latitude, longitude);
+    return isTimeZone(zone) ? zone : BROWSER_TIME_ZONE;
+  } catch {
+    return BROWSER_TIME_ZONE;
+  }
+}
+
 interface Options {
-  /** The place a shared moment was read at, to open on instead. */
-  shared?: Place;
+  /** The place a shared moment was read at, and the zone it was sent in, to
+      open on instead. */
+  shared?: Place & { timeZone: string };
   /** Called after the place changes, for a caller that recomputes from it
       imperatively rather than by deriving. */
   onchange?: () => void;
@@ -31,6 +56,9 @@ export class ViewerLocation {
      arriving afterwards must not overwrite it, and a shared link's place is
      part of what the link says. */
   source = $state<LocationSource>("unknown");
+  /** The zone wall-clock times are read in: the place's own, or a shared
+      moment's, and the browser's until there is a place. */
+  timeZone = $state(BROWSER_TIME_ZONE);
   /** Whether the IP guess is still out — while it is, an unknown place is
       not yet worth remarking on. */
   approximating = $state(false);
@@ -44,6 +72,7 @@ export class ViewerLocation {
     if (shared) {
       this.place = { latitude: shared.latitude, longitude: shared.longitude };
       this.source = "shared";
+      this.timeZone = shared.timeZone;
     }
   }
 
@@ -67,6 +96,7 @@ export class ViewerLocation {
       longitude: roundForSharing(longitude),
     };
     this.source = source;
+    this.timeZone = timeZoneAt(latitude, longitude);
     this.#onchange();
   }
 

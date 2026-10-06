@@ -8,7 +8,6 @@
   import Sky from "@/components/islands/Sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const here = new ViewerLocation();
   onMount(() => here.approximate());
@@ -49,8 +48,14 @@
       document.removeEventListener("visibilitychange", onVisibilityChange);
   });
 
+  /* In the place's zone rather than the browser's, so the clock is the one
+     on the wall under the sky being read. */
   const clockTime = (at: Date) =>
-    at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    at.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: here.timeZone,
+    });
 
   /** The crossing the reading counts from or to, named in words with its
       wall-clock time — what the label abbreviates. With no place yet, says
@@ -96,7 +101,7 @@
       >{clockTime(now)}</span
     >
     <span class="truncate text-xs text-gray-400 dark:text-gray-500"
-      >{timeZone}</span
+      >{here.timeZone}</span
     >
   </div>
 

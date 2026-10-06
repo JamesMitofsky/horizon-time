@@ -15,10 +15,16 @@
 
   let {
     value,
+    today,
     onselect,
   }: {
-    /** The selected date, as `YYYY-MM-DD` in local time. */
+    /** The selected date, as `YYYY-MM-DD`. */
     value: string;
+    /** Today's date, as `YYYY-MM-DD` — given rather than read off the
+        browser's clock, because it is today in the zone the dates are
+        picked in, which need not be the browser's. Kept current by the
+        caller, so a page left open past midnight moves it on. */
+    today: string;
     onselect: (value: string) => void;
   } = $props();
 
@@ -74,7 +80,7 @@
   /* The month on screen. It snaps back to the selection's month whenever the
      selection changes, but the month buttons can page away from it without
      changing the selected date. */
-  let view = $derived(monthOf(selected ?? new Date()));
+  let view = $derived(monthOf(selected ?? parseLocalDate(today) ?? new Date()));
 
   /* Always six weeks, so paging between months never changes the grid's
      height and shoves the rest of the page up and down. */
@@ -92,13 +98,6 @@
       ? toLocalDateValue(selected)
       : toLocalDateValue(view),
   );
-
-  /* Re-read whenever the grid is rebuilt rather than once at load, so a page
-     left open past midnight picks up the new "today" on its next change. */
-  const today = $derived.by(() => {
-    void weeks;
-    return toLocalDateValue(new Date());
-  });
 
   async function onkeydown(e: KeyboardEvent, day: Date) {
     let target: Date;
