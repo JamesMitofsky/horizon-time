@@ -385,10 +385,13 @@
       <label class="flex flex-col gap-1">
         <span class="sr-only">Local time</span>
         <!-- Typed in, segment by segment, with no picker: Chromium's clock
-             button, the one engine that draws one, is hidden. -->
+             button, the one engine that draws one, is hidden. The native
+             appearance is dropped because iOS Safari themes a time input
+             with a minimum width of its own, which outlasts `w-full` and
+             pushes the field past its card on a narrow screen. -->
         <input
           type="time"
-          class="field [&::-webkit-calendar-picker-indicator]:hidden"
+          class="field appearance-none [&::-webkit-calendar-picker-indicator]:hidden"
           value={localResolved && instant ? toTimeValue(instant) : ""}
           oninput={(e) => {
             const match = /^(\d{2}):(\d{2})/.exec(e.currentTarget.value);
