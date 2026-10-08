@@ -15,7 +15,13 @@ script to make the error go away unless the rule itself is genuinely wrong.
 
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through; `islands/` holds the now view, the converter and the pieces they
-  share (place line, sky), plus the converter's share button.
+  share (place line), plus the converter's share button and the page's sky
+  (`PageSky.svelte`).
+- Navigation is client-side (Astro's `ClientRouter`, in `Base.astro`), so the
+  sky stays up across pages. Each page names its sky to `SitePage` (`sky`): a
+  moment known on the server, or `"live"`, where its island hands the moment
+  over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). The swap that keeps
+  the sky in place is `src/lib/page-swap.ts`.
 - `src/lib/` — Horizon Time itself (`horizon-time.ts`), shareable moments
   (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
