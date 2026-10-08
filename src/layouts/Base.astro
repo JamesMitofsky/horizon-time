@@ -3,8 +3,11 @@ import "@fontsource-variable/bitter";
 import "@fontsource-variable/mulish";
 import "@/styles/global.css";
 import Analytics from "@vercel/analytics/astro";
+import { ClientRouter } from "astro:transitions";
+import PageSky from "@/components/islands/PageSky.svelte";
 import { siteDescription, siteName } from "@/constants";
 import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
+import type { PageSkySource } from "@/lib/page-sky.svelte";
 import { NOW_IMAGE_PATH } from "@/lib/routes";
 import type { SkyScheme } from "@/lib/sky";
 
@@ -34,6 +37,10 @@ interface Props {
       the server, so the page is in it before any script runs. Otherwise the
       page's sky sets it once there is one (Sky.svelte). */
   scheme?: SkyScheme;
+  /** What the page's sky is drawn for (lib/page-sky): a moment known here,
+      `"live"` where the page's island works its moment out in the browser,
+      or nothing for a page with no sky. */
+  sky?: PageSkySource;
 }
 
 const {
@@ -41,6 +48,7 @@ const {
   description = siteDescription,
   noindex = false,
   scheme,
+  sky,
 } = Astro.props;
 
 /* A page with no image of its own previews as Horizon Time now. A page's own
@@ -89,11 +97,27 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="sitemap" href="/sitemap-index.xml" />
+    <ClientRouter />
   </head>
   <body class="font-mulish antialiased">
+    {
+      /* The sky, kept across navigations so it stays up from page to page
+        rather than being redrawn on each (see the script below). A child of
+        the body itself, which is what lets it stay where it is. Rendered here
+        for a sky known on the server, so it is there before any script. */
+    }
+    <PageSky client:load transition:persist="sky" source={sky} />
     <main class="flex min-h-screen w-full flex-col">
       <slot />
     </main>
     <Analytics />
   </body>
 </html>
+
+<script>
+  import { swapPage } from "@/lib/page-swap";
+
+  document.addEventListener("astro:before-swap", (event) => {
+    event.swap = () => swapPage(event.newDocument);
+  });
+</script>

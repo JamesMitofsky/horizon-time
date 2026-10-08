@@ -21,7 +21,7 @@
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
-  import Sky from "@/components/islands/Sky.svelte";
+  import { drawLiveSky } from "@/lib/page-sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
 
@@ -213,6 +213,19 @@
 
   onMount(() => here.find());
 
+  /* The sky of the moment being planned, not of now: it follows the slider
+     and both cards. A Horizon reading that failed to resolve leaves the last
+     good instant standing, and the sky with it. While the place is still
+     being looked for, the sky the reader came from stays up — after the look
+     is started above, since effects run in the order they are declared. */
+  drawLiveSky(() =>
+    instant && here.place
+      ? { at: instant, place: here.place }
+      : here.finding
+        ? undefined
+        : null,
+  );
+
   /** The moment the converter shows, or null while it shows nothing whole: a
       Horizon reading that failed to resolve leaves the last good instant
       standing, and the share link with it, and a moment with no place is
@@ -306,11 +319,6 @@
   const card =
     "flex flex-col gap-3 rounded-lg border border-gray-200 bg-white px-4 py-4 dark:border-gray-800 dark:bg-gray-900";
 </script>
-
-<!-- The sky of the moment being planned, not of now: it follows the slider
-     and both cards. A Horizon reading that failed to resolve leaves the last
-     good instant standing, and the sky with it. -->
-<Sky at={instant} place={here.place} />
 
 <div class="mx-auto flex max-w-2xl flex-col gap-4">
   <div

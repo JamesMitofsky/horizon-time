@@ -3,7 +3,7 @@
   import { horizonTime } from "@/lib/horizon-time";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
-  import Sky from "@/components/islands/Sky.svelte";
+  import { drawLiveSky } from "@/lib/page-sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
 
@@ -11,6 +11,18 @@
   onMount(() => here.find());
 
   let now = $state(new Date());
+
+  /* Now's sky, here. While the place is still being looked for, the sky the
+     reader came from stays up. After the look is started above: effects run
+     in the order they are declared, so this one never sees the place unknown
+     with no look out yet. */
+  drawLiveSky(() =>
+    here.place
+      ? { at: now, place: here.place }
+      : here.finding
+        ? undefined
+        : null,
+  );
 
   /* Null both with no place to read under and where the sun doesn't cross
      the horizon there now; `status` tells the two apart. */
@@ -69,8 +81,6 @@
           : "Horizon Time depends on where you are.",
   );
 </script>
-
-<Sky at={now} place={here.place} />
 
 <div class="flex flex-col gap-6">
   <div class="flex flex-col gap-2">
