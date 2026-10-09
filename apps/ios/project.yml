@@ -46,7 +46,10 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
-        # Set your own team here or in Xcode's Signing & Capabilities.
+        # The team that signs App Store builds, which scripts/build-ipa.sh
+        # reads from here. Override it in Signing & Capabilities to run on a
+        # device under a different team.
+        DEVELOPMENT_TEAM: 4328AG5SK7
         CODE_SIGN_STYLE: Automatic
 schemes:
   HorizonCalendar:

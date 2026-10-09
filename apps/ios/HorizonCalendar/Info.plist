@@ -10,5 +10,7 @@
 	<string>Your days start at sunrise where you are. Your approximate location is enough, and it never leaves your device.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
