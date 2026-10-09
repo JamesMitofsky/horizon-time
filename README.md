@@ -6,6 +6,7 @@ crosses the horizon where you are.
 | Project                                          | What it is                                                                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------- |
 | [`apps/web`](apps/web)                           | The site: Horizon Time now, and a planner for sharing a moment in it.            |
+| [`apps/ios`](apps/ios)                           | An iOS app: your Apple Calendar with each day running sunrise to sunrise.        |
 | [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against. |
 
 ## Development
@@ -18,6 +19,8 @@ pnpm dev      # the site
 pnpm build    # the site, after the repository's checks
 pnpm fixtures # regenerate fixtures/horizon-time.json after changing the spec
 ```
+
+The iOS app builds with Xcode; see [`apps/ios`](apps/ios).
 
 # License
 

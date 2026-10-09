@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Horizon Time</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Horizon Time shows the events in your calendars. It only reads them and never changes them.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your days start at sunrise where you are. Your approximate location is enough, and it never leaves your device.</string>
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
+</dict>
+</plist>

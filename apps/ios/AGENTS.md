@@ -1,0 +1,23 @@
+# AGENTS.md — the iOS app
+
+SwiftUI, iOS 17+, bundle ID `com.ordinaryshapes.horizontime`. Paths below are
+relative to `apps/ios/`.
+
+- `project.yml` — XcodeGen spec. The `.xcodeproj` is generated and ignored,
+  so add files on disk and never edit a project file.
+- `HorizonTimeKit/` — a local Swift package with no dependency beyond
+  Foundation, so `swift test` runs it on Linux:
+  - `SunCalc.swift` and `HorizonTime.swift` port
+    `packages/horizon-time/src/horizon-time.ts`, which is the specification.
+    Change the TypeScript first, run `pnpm fixtures`, then make the Swift
+    follow until its tests pass against `fixtures/horizon-time.json`. Keep the
+    port's arithmetic in whole Unix milliseconds and its operation order as
+    the JavaScript writes it.
+  - `Day.swift` is a page of the calendar: a sun cycle, or midnight to
+    midnight where the sun doesn't cross the horizon.
+  - `TimelineLayout.swift` places overlapping events in columns, and
+    `HiddenCalendars.swift` is the persisted calendar picker state.
+- `HorizonTime/` — the app: `CalendarStore` (EventKit, read-only),
+  `LocationModel` (CoreLocation, reduced accuracy), and the views.
+- App icons are PNG, which the repository's webp check exempts for asset
+  catalogs only.

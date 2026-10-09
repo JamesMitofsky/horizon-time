@@ -1,0 +1,62 @@
+# XcodeGen spec for the app: `xcodegen` here writes HorizonTime.xcodeproj,
+# which is not committed (see the root .gitignore), so the project file never
+# carries merge conflicts or per-machine noise. Run it again after adding or
+# removing files.
+name: HorizonTime
+options:
+  bundleIdPrefix: com.ordinaryshapes
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Swift 5 mode with complete concurrency checking: data-race problems in
+    # the app surface as warnings to fix rather than as a build that won't
+    # compile. HorizonTimeKit, which has no UI or framework callbacks, is in
+    # Swift 6 mode.
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+packages:
+  HorizonTimeKit:
+    path: HorizonTimeKit
+targets:
+  HorizonTime:
+    type: application
+    platform: iOS
+    sources:
+      - HorizonTime
+    dependencies:
+      - package: HorizonTimeKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizontime
+        PRODUCT_NAME: HorizonTime
+        # Not "HorizonTime", which would collide with HorizonTimeKit's
+        # HorizonTime type wherever the app names it.
+        PRODUCT_MODULE_NAME: HorizonTimeApp
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # The generated Info.plist covers the bundle boilerplate, and the
+        # keys in HorizonTime/Info.plist (privacy strings, display name,
+        # reduced-accuracy location) are merged into it.
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: HorizonTime/Info.plist
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        # Set your own team here or in Xcode's Signing & Capabilities.
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  HorizonTime:
+    build:
+      targets:
+        HorizonTime: all
+    run:
+      config: Debug
+    archive:
+      config: Release

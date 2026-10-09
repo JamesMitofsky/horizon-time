@@ -1,0 +1,56 @@
+name: iOS
+
+on:
+  pull_request:
+    paths:
+      - "apps/ios/**"
+      - "fixtures/**"
+      - ".github/workflows/ios.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/ios/**"
+      - "fixtures/**"
+      - ".github/workflows/ios.yml"
+  # The macOS job runs only from here: macOS minutes bill at ten times the
+  # Linux rate on a private repository.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The Swift port of Horizon Time against the TypeScript's fixtures, plus
+  # the rest of HorizonTimeKit's tests. Foundation-only, so Linux suffices.
+  kit-linux:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test HorizonTimeKit
+        working-directory: apps/ios/HorizonTimeKit
+        run: swift test
+
+  # The app itself, and the kit again on Apple's libm, which is the one the
+  # app ships with.
+  app-macos:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test HorizonTimeKit
+        working-directory: apps/ios/HorizonTimeKit
+        run: swift test
+      - name: Generate the Xcode project
+        working-directory: apps/ios
+        run: |
+          brew install xcodegen
+          xcodegen
+      - name: Build the app
+        working-directory: apps/ios
+        run: |
+          xcodebuild build \
+            -project HorizonTime.xcodeproj \
+            -scheme HorizonTime \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO

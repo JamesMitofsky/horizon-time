@@ -23,7 +23,10 @@ const BANNED = new Set([
 
 // Exempt paths — formats mandated by a platform, not by us. Matched against the
 // repo-relative posix path. Each entry says which platform needs it.
-const EXEMPT = [];
+const EXEMPT = [
+  // iOS: asset catalogs compile app icons from PNG only.
+  /^apps\/ios\/.*\.xcassets\/AppIcon\.appiconset\/[^/]+\.png$/,
+];
 
 const staged = process.argv.includes("--staged");
 

@@ -5,6 +5,9 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 
 - `apps/web/` — the site: Astro with Svelte 5 islands, deployed to Vercel with
   `apps/web` as the project's Root Directory.
+- `apps/ios/` — the iOS app, SwiftUI, built from an XcodeGen spec. Its
+  Horizon Time is a Swift port tested against the fixtures below; the site
+  skips deploying for commits that only touch it.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package
@@ -13,6 +16,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   forces a fixture update, which in turn fails any port that hasn't followed.
 - `scripts/` — checks that hold across the whole repository, run by
   `pnpm check`.
+- `.github/workflows/ios.yml` — the Swift tests on Linux for changes to the
+  app or the fixtures, and a macOS build of the app, started by hand.
 
 Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc` and the
 lockfile. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.
