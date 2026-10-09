@@ -18,11 +18,11 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
   moment known on the server, or `"live"`, where its island hands the moment
   over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). The swap that keeps
   the sky in place is `src/lib/page-swap.ts`.
-- `src/lib/` — Horizon Time itself (`horizon-time.ts`), shareable moments
-  (`horizon-moment.ts`), their preview image and the current reading's
+- `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location
   (`viewer-location.svelte.ts`; on the server, `request-location.ts`).
+- Horizon Time itself is `@horizon-time/core` (`packages/horizon-time`).
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
 - Raster images must be `.webp`; the root `scripts/check-webp-images.mjs`

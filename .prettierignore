@@ -4,3 +4,7 @@
 
 # Lockfile — owned by pnpm.
 pnpm-lock.yaml
+
+# Generated, one case per line so a change to the spec reviews as a diff;
+# Prettier would expand every case over several lines.
+fixtures/

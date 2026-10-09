@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { horizonTime } from "@/lib/horizon-time";
+  import { horizonTime } from "@horizon-time/core";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import { drawLiveSky } from "@/lib/page-sky.svelte";

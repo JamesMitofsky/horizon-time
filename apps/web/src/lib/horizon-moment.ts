@@ -15,7 +15,7 @@
 import { z } from "zod";
 // Relative rather than `@/`, because astro.config.mjs imports this module too,
 // and the config is loaded before the alias exists.
-import { horizonTime } from "./horizon-time";
+import { horizonTime } from "@horizon-time/core";
 import { zonedDaysBetween, zonedFields, zonedNextMidnight } from "./zoned-time";
 
 /** A link-preview card's size — a shared moment's, and the current reading's

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
-  import { HORIZON_LABELS, type HorizonLabel } from "@/lib/horizon-time";
+  import { HORIZON_LABELS, type HorizonLabel } from "@horizon-time/core";
 
   /* A Horizon Time reading as one field, drawn and driven like the browser's
      own `<input type="time">` that sits beside it. Hours and minutes are

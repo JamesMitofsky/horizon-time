@@ -35,7 +35,7 @@
 </script>
 
 <script lang="ts">
-  import type { HorizonCoordinates } from "@/lib/horizon-time";
+  import type { HorizonCoordinates } from "@horizon-time/core";
   import {
     CLOUDS,
     DRIFT_FROM,
