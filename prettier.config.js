@@ -22,7 +22,7 @@ export default {
   // Tailwind v4 has no JS config file — the plugin learns the theme (and any
   // custom utilities) by reading the CSS entry point that does
   // `@import "tailwindcss"`. Same file the VS Code extension is pointed at.
-  tailwindStylesheet: "./src/styles/global.css",
+  tailwindStylesheet: "./apps/web/src/styles/global.css",
 
   // `class` and `className` are sorted out of the box. Astro's `class:list`
   // is a separate attribute the plugin doesn't know about by default.

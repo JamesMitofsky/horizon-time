@@ -7,7 +7,7 @@
   },
   // Tailwind v4 has no auto-discovered JS config; the extension finds the
   // theme by reading the CSS entry point that does `@import "tailwindcss"`.
-  "tailwindCSS.experimental.configFile": "src/styles/global.css",
+  "tailwindCSS.experimental.configFile": "apps/web/src/styles/global.css",
   // Astro's `class:list` and Svelte's `class:` directive aren't plain `class`.
   "tailwindCSS.classAttributes": ["class", "className", "class:list"],
   // Prettier is the single formatter for the repo. Set globally, then again
