@@ -6,7 +6,7 @@
  * the sky up from one page to the next (Base.astro) — so a live page's island
  * hands its moment over here rather than drawing a sky of its own.
  */
-import type { HorizonCoordinates } from "@/lib/horizon-time";
+import type { HorizonCoordinates } from "@horizon-time/core";
 
 /** A moment and the place its sky is read over. */
 export interface SkyMoment {

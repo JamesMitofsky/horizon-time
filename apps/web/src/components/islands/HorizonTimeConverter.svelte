@@ -5,7 +5,7 @@
     horizonTime,
     instantFromHorizonTimeWithin,
     type HorizonLabel,
-  } from "@/lib/horizon-time";
+  } from "@horizon-time/core";
   import {
     horizonMomentSearch,
     parseHorizonMoment,

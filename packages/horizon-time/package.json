@@ -1,0 +1,21 @@
+{
+  "name": "@horizon-time/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/horizon-time.ts"
+  },
+  "scripts": {
+    "fixtures": "node scripts/fixtures.ts",
+    "fixtures:check": "node scripts/fixtures.ts --check"
+  },
+  "dependencies": {
+    "suncalc": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/suncalc": "^1.9.2",
+    "typescript": "^6.0.3"
+  }
+}

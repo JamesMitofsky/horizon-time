@@ -35,7 +35,7 @@
  * neither side of it is the worse one to be on.
  */
 import { getPosition } from "suncalc";
-import type { HorizonCoordinates } from "@/lib/horizon-time";
+import type { HorizonCoordinates } from "@horizon-time/core";
 
 export type SkyScheme = "light" | "dark";
 
