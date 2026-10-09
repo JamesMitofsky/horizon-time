@@ -2,55 +2,33 @@ import EventKit
 import HorizonTimeKit
 import SwiftUI
 
-/// One day at a time, sunrise to sunrise, stepped with the arrows or a
-/// sideways swipe.
+/// One day at a time, sunrise to sunrise, paged sideways with a swipe or
+/// stepped with the arrows.
 struct DayScreen: View {
   let coordinates: HorizonCoordinates
 
   @Environment(CalendarStore.self) private var store
-  /// The day being looked at, or nil to follow the current one, which rolls
-  /// over an hour before sunrise, or an hour before an earlier event, rather
-  /// than at midnight.
-  @State private var pinnedDate: CalendarDate?
   @State private var showingCalendars = false
   @State private var selection: EventSelection?
 
   var body: some View {
     NavigationStack {
       TimelineView(.everyMinute) { context in
-        let calendar = Calendar.current
         let now = context.date
-        let today = Day.date(onTimelineAt: now, coordinates, calendar: calendar) {
+        // The current day, which rolls over an hour before sunrise, or an
+        // hour before an earlier event, rather than at midnight.
+        let today = Day.date(onTimelineAt: now, coordinates, calendar: .current) {
           store.timedEventStarts(in: $0)
         }
-        let date = pinnedDate ?? today
-
-        DayPage(
-          day: Day.on(date, coordinates, calendar: calendar),
-          next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
+        DayPager(
+          today: today,
           coordinates: coordinates,
           now: now,
           onSelect: { selection = EventSelection(event: $0) }
         )
-        .simultaneousGesture(
-          DragGesture(minimumDistance: 24).onEnded { drag in
-            let dx = drag.translation.width
-            guard abs(dx) > 80, abs(dx) > 2 * abs(drag.translation.height) else { return }
-            step(dx < 0 ? 1 : -1, today: today)
-          }
-        )
-        .navigationTitle(title(date, calendar: calendar))
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .topBarLeading) {
             Button("Calendars", systemImage: "calendar") { showingCalendars = true }
-          }
-          ToolbarItemGroup(placement: .topBarTrailing) {
-            if date != today {
-              Button("Today") { pinnedDate = nil }
-            }
-            Button("Previous Day", systemImage: "chevron.left") { step(-1, today: today) }
-            Button("Next Day", systemImage: "chevron.right") { step(1, today: today) }
           }
         }
       }
@@ -63,10 +41,94 @@ struct DayScreen: View {
         .ignoresSafeArea()
     }
   }
+}
 
-  private func step(_ days: Int, today: CalendarDate) {
-    let next = (pinnedDate ?? today).adding(days: days)
-    pinnedDate = next == today ? nil : next
+/// The days side by side in a paging scroll view, so a swipe drags the next
+/// day in under the finger and lets it settle, and the arrows slide it in.
+///
+/// The pages run ten years either side of the day the screen opened on
+/// rather than without end. A lazy stack builds only the pages near the one
+/// in view, so the span costs nothing until it's paged through, and a fixed
+/// one never has to grow at its leading edge, which would shift the content
+/// under a scroll view that's moving.
+private struct DayPager: View {
+  let today: CalendarDate
+  let coordinates: HorizonCoordinates
+  let now: Date
+  let onSelect: (EKEvent) -> Void
+
+  @State private var dates: DateSpan
+  /// The day in view. While that's today it moves on with the rollover, and
+  /// otherwise it stays put.
+  @State private var position: CalendarDate?
+
+  private static let reach = 3653
+
+  init(
+    today: CalendarDate, coordinates: HorizonCoordinates, now: Date, onSelect: @escaping (EKEvent) -> Void
+  ) {
+    self.today = today
+    self.coordinates = coordinates
+    self.now = now
+    self.onSelect = onSelect
+    // Only read when the pager is first made: SwiftUI keeps the state from
+    // then on, and a later `today` moves `position` instead. Starting on a
+    // page, rather than setting it once the pager appears, means the first
+    // frame isn't the far end of the span.
+    _dates = State(
+      initialValue: DateSpan(start: today.adding(days: -Self.reach), count: 2 * Self.reach + 1))
+    _position = State(initialValue: today)
+  }
+
+  var body: some View {
+    let calendar = Calendar.current
+    let shown = position ?? today
+
+    ScrollView(.horizontal) {
+      LazyHStack(spacing: 0) {
+        ForEach(dates, id: \.self) { date in
+          DayPage(
+            day: Day.on(date, coordinates, calendar: calendar),
+            next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
+            coordinates: coordinates,
+            now: now,
+            onSelect: onSelect
+          )
+          .containerRelativeFrame(.horizontal)
+        }
+      }
+      .scrollTargetLayout()
+    }
+    .scrollTargetBehavior(.paging)
+    .scrollPosition(id: $position)
+    .scrollIndicators(.hidden)
+    .onChange(of: today) { old, new in
+      if position == old { move(to: new) }
+    }
+    .navigationTitle(title(shown, calendar: calendar))
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        if shown != today {
+          Button("Today") { move(to: today) }
+        }
+        Button("Previous Day", systemImage: "chevron.left") { move(to: shown.adding(days: -1)) }
+        Button("Next Day", systemImage: "chevron.right") { move(to: shown.adding(days: 1)) }
+      }
+    }
+  }
+
+  /// Pages to `target`, sliding it in when it's next to the day in view.
+  /// Further away it's shown at once: animating there would build and slide
+  /// past every page between.
+  private func move(to target: CalendarDate) {
+    guard dates.contains(target) else { return }
+    let current = position ?? today
+    if target == current.adding(days: 1) || target == current.adding(days: -1) {
+      withAnimation { position = target }
+    } else {
+      position = target
+    }
   }
 
   private func title(_ date: CalendarDate, calendar: Calendar) -> String {
@@ -74,6 +136,24 @@ struct DayScreen: View {
     noon.hour = 12
     guard let day = calendar.date(from: noon) else { return "" }
     return day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+  }
+}
+
+/// Consecutive dates, each worked out when it's asked for, so a span of
+/// years costs nothing to make.
+private struct DateSpan: RandomAccessCollection {
+  let start: CalendarDate
+  let count: Int
+
+  var startIndex: Int { 0 }
+  var endIndex: Int { count }
+
+  subscript(offset: Int) -> CalendarDate {
+    start.adding(days: offset)
+  }
+
+  func contains(_ date: CalendarDate) -> Bool {
+    start <= date && date < start.adding(days: count)
   }
 }
 
@@ -213,6 +293,9 @@ private struct AllDayStrip: View {
       .padding(.horizontal)
       .padding(.bottom, 8)
     }
+    // Events that fit leave the strip with nothing to scroll, so a swipe
+    // across it pages the day instead of rubber-banding the strip.
+    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
   }
 }
 
