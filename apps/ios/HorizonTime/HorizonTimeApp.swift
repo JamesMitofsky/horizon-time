@@ -1,0 +1,22 @@
+import SwiftUI
+
+@main
+struct HorizonTimeApp: App {
+  @State private var store = CalendarStore()
+  @State private var location = LocationModel()
+  @Environment(\.scenePhase) private var scenePhase
+
+  var body: some Scene {
+    WindowGroup {
+      RootView()
+        .environment(store)
+        .environment(location)
+    }
+    .onChange(of: scenePhase) { _, phase in
+      // Back from Settings, or from somewhere else entirely.
+      guard phase == .active else { return }
+      store.refreshAccess()
+      location.refresh()
+    }
+  }
+}

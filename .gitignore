@@ -26,3 +26,11 @@ npm-debug.log*
 # claude code
 .claude/settings.local.json
 .claude/worktrees/
+
+# xcode (the project is generated from apps/ios/project.yml)
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
