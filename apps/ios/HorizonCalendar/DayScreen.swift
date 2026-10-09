@@ -7,8 +7,10 @@ import SwiftUI
 struct DayScreen: View {
   let coordinates: HorizonCoordinates
 
+  @Environment(CalendarStore.self) private var store
   /// The day being looked at, or nil to follow the current one, which rolls
-  /// over at sunrise rather than at midnight.
+  /// over an hour before sunrise, or an hour before an earlier event, rather
+  /// than at midnight.
   @State private var pinnedDate: CalendarDate?
   @State private var showingCalendars = false
   @State private var selection: EventSelection?
@@ -18,11 +20,14 @@ struct DayScreen: View {
       TimelineView(.everyMinute) { context in
         let calendar = Calendar.current
         let now = context.date
-        let today = Day.date(containing: now, coordinates, calendar: calendar)
+        let today = Day.date(onTimelineAt: now, coordinates, calendar: calendar) {
+          store.timedEventStarts(in: $0)
+        }
         let date = pinnedDate ?? today
 
         DayPage(
           day: Day.on(date, coordinates, calendar: calendar),
+          next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
           coordinates: coordinates,
           now: now,
           onSelect: { selection = EventSelection(event: $0) }
@@ -77,45 +82,80 @@ struct EventSelection: Identifiable {
   var id: ObjectIdentifier { ObjectIdentifier(event) }
 }
 
-/// A day's header, all-day events and timeline, with its events fetched
-/// again whenever the day, the calendars shown, or the store change.
+/// A day's header, all-day events and timeline, with its events and the
+/// span of its timeline worked out again whenever the day, the calendars
+/// shown, or the store change. Early events on this day and the next move
+/// where the timeline starts and ends, so the span depends on them too.
 private struct DayPage: View {
   let day: Day
+  /// The page after this one, whose top is where this one's timeline ends.
+  let next: Day
   let coordinates: HorizonCoordinates
   let now: Date
   let onSelect: (EKEvent) -> Void
 
   @Environment(CalendarStore.self) private var store
-  @State private var events: [EKEvent] = []
+  @State private var contents: Contents?
 
   private struct FetchKey: Hashable {
-    let interval: DateInterval
+    let day: Day
+    let next: Day
     let revision: Int
     let hidden: HiddenCalendars
   }
 
+  private struct Contents {
+    let key: FetchKey
+    let span: DateInterval
+    /// All-day events on the day, and timed ones on its timeline.
+    let allDay: [EKEvent]
+    let timed: [EKEvent]
+  }
+
   var body: some View {
-    let allDay = events.filter(\.isAllDay)
+    let key = FetchKey(day: day, next: next, revision: store.revision, hidden: store.hidden)
+    // Until the fetch for this key has run, the span without events, rather
+    // than another day's.
+    let current = contents.flatMap { $0.key == key ? $0 : nil }
     VStack(spacing: 0) {
       header
-      if !allDay.isEmpty {
+      if let allDay = current?.allDay, !allDay.isEmpty {
         AllDayStrip(events: allDay, onSelect: onSelect)
       }
       Divider()
       DayTimeline(
         day: day,
-        events: events.filter { !$0.isAllDay },
+        span: current?.span ?? day.timeline(next: next, coordinates) { _ in [] },
+        events: current?.timed ?? [],
         coordinates: coordinates,
         now: now,
         onSelect: onSelect
       )
     }
-    .onChange(
-      of: FetchKey(interval: day.interval, revision: store.revision, hidden: store.hidden),
-      initial: true
-    ) {
-      events = store.events(in: day.interval)
+    .onChange(of: key, initial: true) { _, key in
+      contents = fetch(key)
     }
+  }
+
+  private func fetch(_ key: FetchKey) -> Contents {
+    let span = day.timeline(next: next, coordinates) { store.timedEventStarts(in: $0) }
+    // All-day events still go by the day itself: which dates' they are
+    // doesn't change with the timeline's lead.
+    let hull = DateInterval(
+      start: min(span.start, day.interval.start), end: max(span.end, day.interval.end))
+    let events = store.events(in: hull)
+    func overlaps(_ event: EKEvent, _ interval: DateInterval) -> Bool {
+      event.startDate < interval.end && event.endDate > interval.start
+    }
+    return Contents(
+      key: key,
+      span: span,
+      allDay: events.filter { $0.isAllDay && overlaps($0, day.interval) },
+      // A zero-length event at the top still belongs here.
+      timed: events.filter {
+        !$0.isAllDay && (overlaps($0, span) || $0.startDate == span.start)
+      }
+    )
   }
 
   @ViewBuilder private var header: some View {

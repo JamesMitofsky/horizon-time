@@ -14,7 +14,9 @@ relative to `apps/ios/`.
     port's arithmetic in whole Unix milliseconds and its operation order as
     the JavaScript writes it.
   - `Day.swift` is a page of the calendar: a sun cycle, or midnight to
-    midnight where the sun doesn't cross the horizon.
+    midnight where the sun doesn't cross the horizon. Its timeline opens an
+    hour before sunrise, or an hour before an earlier morning event, and
+    ends where the next page's opens, so pages meet without overlapping.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
