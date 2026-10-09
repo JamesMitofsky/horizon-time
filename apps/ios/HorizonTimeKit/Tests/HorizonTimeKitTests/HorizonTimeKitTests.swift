@@ -60,17 +60,34 @@ final class HorizonTimeTests: XCTestCase {
 
 final class CalendarDateTests: XCTestCase {
   /// Agrees with Foundation's Gregorian calendar across centuries and leap
-  /// days, both ways.
+  /// days, both ways, from 1600 on. Earlier than that the two part ways on
+  /// purpose: Foundation switches to the Julian calendar before October 1582,
+  /// while `CalendarDate`, like JavaScript's `Date.UTC`, stays Gregorian.
   func testCivilDaysMatchesFoundation() {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "UTC")!
     let epoch = Date(timeIntervalSince1970: 0)
-    for days in stride(from: -200_000, through: 200_000, by: 997) {
+    for days in stride(from: -135_140, through: 200_000, by: 997) {
       let date = calendar.date(byAdding: .day, value: days, to: epoch)!
       let parts = calendar.dateComponents([.year, .month, .day], from: date)
       let civil = CalendarDate(year: parts.year!, month: parts.month!, day: parts.day!)
       XCTAssertEqual(civil.civilDays, days)
       XCTAssertEqual(CalendarDate(civilDays: days), civil)
+    }
+  }
+
+  /// Before 1582 the count stays proleptic Gregorian. Values from JavaScript:
+  /// `Date.UTC`'s millisecond count over 86,400,000.
+  func testCivilDaysIsProlepticGregorianLikeJavaScript() {
+    let cases: [(CalendarDate, Int)] = [
+      (CalendarDate(year: 1000, month: 1, day: 1), -354_285),
+      (CalendarDate(year: 1490, month: 8, day: 21), -175_084),
+      (CalendarDate(year: 1582, month: 10, day: 4), -141_438),
+      (CalendarDate(year: 1600, month: 1, day: 1), -135_140),
+    ]
+    for (date, days) in cases {
+      XCTAssertEqual(date.civilDays, days, "\(date)")
+      XCTAssertEqual(CalendarDate(civilDays: days), date)
     }
   }
 
