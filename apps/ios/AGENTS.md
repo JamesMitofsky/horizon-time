@@ -1,6 +1,6 @@
 # AGENTS.md — the iOS app
 
-SwiftUI, iOS 17+, bundle ID `com.ordinaryshapes.horizontime`. Paths below are
+SwiftUI, iOS 17+, bundle ID `com.ordinaryshapes.horizoncalendar`. Paths below are
 relative to `apps/ios/`.
 
 - `project.yml` — XcodeGen spec. The `.xcodeproj` is generated and ignored,
@@ -19,7 +19,7 @@ relative to `apps/ios/`.
     ends where the next page's opens, so pages meet without overlapping.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
-- `HorizonTime/` — the app: `CalendarStore` (EventKit, read-only),
+- `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
   `LocationModel` (CoreLocation, reduced accuracy), and the views.
 - App icons are PNG, which the repository's webp check exempts for asset
   catalogs only.

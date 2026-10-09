@@ -5,9 +5,9 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 
 - `apps/web/` — the site: Astro with Svelte 5 islands, deployed to Vercel with
   `apps/web` as the project's Root Directory.
-- `apps/ios/` — the iOS app, SwiftUI, built from an XcodeGen spec. Its
-  Horizon Time is a Swift port tested against the fixtures below; the site
-  skips deploying for commits that only touch it.
+- `apps/ios/` — Horizon Time & Calendar, the iOS app: SwiftUI, built from
+  an XcodeGen spec. Its Horizon Time is a Swift port tested against the
+  fixtures below; the site skips deploying for commits that only touch it.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package

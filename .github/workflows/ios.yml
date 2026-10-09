@@ -50,7 +50,7 @@ jobs:
         working-directory: apps/ios
         run: |
           xcodebuild build \
-            -project HorizonTime.xcodeproj \
-            -scheme HorizonTime \
+            -project HorizonCalendar.xcodeproj \
+            -scheme HorizonCalendar \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO

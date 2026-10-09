@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct HorizonTimeApp: App {
+struct HorizonCalendarApp: App {
   @State private var store = CalendarStore()
   @State private var location = LocationModel()
   @Environment(\.scenePhase) private var scenePhase

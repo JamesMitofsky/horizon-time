@@ -1,8 +1,8 @@
-# XcodeGen spec for the app: `xcodegen` here writes HorizonTime.xcodeproj,
+# XcodeGen spec for the app: `xcodegen` here writes HorizonCalendar.xcodeproj,
 # which is not committed (see the root .gitignore), so the project file never
 # carries merge conflicts or per-machine noise. Run it again after adding or
 # removing files.
-name: HorizonTime
+name: HorizonCalendar
 options:
   bundleIdPrefix: com.ordinaryshapes
   deploymentTarget:
@@ -22,28 +22,25 @@ packages:
   HorizonTimeKit:
     path: HorizonTimeKit
 targets:
-  HorizonTime:
+  HorizonCalendar:
     type: application
     platform: iOS
     sources:
-      - HorizonTime
+      - HorizonCalendar
     dependencies:
       - package: HorizonTimeKit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizontime
-        PRODUCT_NAME: HorizonTime
-        # Not "HorizonTime", which would collide with HorizonTimeKit's
-        # HorizonTime type wherever the app names it.
-        PRODUCT_MODULE_NAME: HorizonTimeApp
+        PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizoncalendar
+        PRODUCT_NAME: HorizonCalendar
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # The generated Info.plist covers the bundle boilerplate, and the
-        # keys in HorizonTime/Info.plist (privacy strings, display name,
+        # keys in HorizonCalendar/Info.plist (privacy strings, display name,
         # reduced-accuracy location) are merged into it.
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_FILE: HorizonTime/Info.plist
+        INFOPLIST_FILE: HorizonCalendar/Info.plist
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
@@ -52,10 +49,10 @@ targets:
         # Set your own team here or in Xcode's Signing & Capabilities.
         CODE_SIGN_STYLE: Automatic
 schemes:
-  HorizonTime:
+  HorizonCalendar:
     build:
       targets:
-        HorizonTime: all
+        HorizonCalendar: all
     run:
       config: Debug
     archive:
