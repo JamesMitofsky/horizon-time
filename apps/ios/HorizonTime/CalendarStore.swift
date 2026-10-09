@@ -76,6 +76,14 @@ final class CalendarStore {
     return eventStore.events(matching: predicate)
   }
 
+  /// When each timed event from a visible calendar that starts in
+  /// `interval` starts, for placing the top of a day's timeline.
+  func timedEventStarts(in interval: DateInterval) -> [Date] {
+    events(in: interval)
+      .filter { !$0.isAllDay && interval.start <= $0.startDate && $0.startDate < interval.end }
+      .map(\.startDate)
+  }
+
   private func storeChanged() {
     reloadCalendars()
     revision += 1

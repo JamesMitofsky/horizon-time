@@ -4,12 +4,16 @@ import SwiftUI
 
 /// A day's hours, top to bottom, with its timed events laid over them.
 ///
-/// On a sun day the gutter reads Horizon Time: the crossings at the top,
-/// middle and bottom, and between them whole hours counted from the nearer
-/// crossing (`3:00 pastrise`), the same reading the site gives, with the
-/// clock time beneath each. Daytime and nighttime are shaded apart.
+/// On a sun day the timeline runs from an hour before sunrise, or before an
+/// earlier event, to where the next day's begins (`Day.timeline`). Its
+/// gutter reads Horizon Time: the crossings, and between them whole hours
+/// counted from the nearer crossing (`3:00 pastrise`), the same reading the
+/// site gives, with the clock time beneath each. Daytime and nighttime are
+/// shaded apart.
 struct DayTimeline: View {
   let day: Day
+  /// The stretch of time shown, top to bottom.
+  let span: DateInterval
   let events: [EKEvent]
   let coordinates: HorizonCoordinates
   let now: Date
@@ -26,9 +30,8 @@ struct DayTimeline: View {
   private let minimumEventDuration: TimeInterval = 20 * 60
 
   var body: some View {
-    let interval = day.interval
     // y() already includes the inset above the first line.
-    let height = y(interval.end) + edgeInset
+    let height = y(span.end) + edgeInset
 
     ScrollViewReader { proxy in
       ScrollView {
@@ -45,7 +48,7 @@ struct DayTimeline: View {
         .overlay(alignment: .topLeading) { scrollAnchor }
       }
       .onAppear { proxy.scrollTo(Self.anchorID, anchor: .center) }
-      .onChange(of: interval) { proxy.scrollTo(Self.anchorID, anchor: .center) }
+      .onChange(of: span) { proxy.scrollTo(Self.anchorID, anchor: .center) }
     }
   }
 
@@ -53,8 +56,14 @@ struct DayTimeline: View {
 
   /// The vertical position of an instant, measured from the top of the view.
   private func y(_ instant: Date) -> CGFloat {
-    let clamped = min(max(instant, day.interval.start), day.interval.end)
-    return edgeInset + CGFloat(clamped.timeIntervalSince(day.interval.start) / 3600) * hourHeight
+    let clamped = min(max(instant, span.start), span.end)
+    return edgeInset + CGFloat(clamped.timeIntervalSince(span.start) / 3600) * hourHeight
+  }
+
+  /// Whether a gutter line at `instant` is drawn: the span's bottom edge
+  /// included, where the next day's top line is drawn again.
+  private func isShown(_ instant: Date) -> Bool {
+    span.start <= instant && instant <= span.end
   }
 
   // MARK: Layers
@@ -63,7 +72,8 @@ struct DayTimeline: View {
     if case .sun(let cycle) = day {
       let night = Color.indigo.opacity(0.10)
       VStack(spacing: 0) {
-        Color.orange.opacity(0.06).frame(height: y(cycle.sunset))
+        night.frame(height: y(cycle.sunrise))
+        Color.orange.opacity(0.06).frame(height: y(cycle.sunset) - y(cycle.sunrise))
         night
       }
     }
@@ -81,21 +91,28 @@ struct DayTimeline: View {
     var lines: [GutterLine]
     switch day {
     case .sun(let cycle):
-      let crossings = [
-        GutterLine(instant: cycle.sunrise, primary: "Sunrise", secondary: clockTime(cycle.sunrise), isCrossing: true),
-        GutterLine(instant: cycle.sunset, primary: "Sunset", secondary: clockTime(cycle.sunset), isCrossing: true),
-        GutterLine(
-          instant: cycle.nextSunrise, primary: "Sunrise", secondary: clockTime(cycle.nextSunrise), isCrossing: true),
+      func crossing(_ instant: Date, _ name: String) -> GutterLine {
+        GutterLine(instant: instant, primary: name, secondary: clockTime(instant), isCrossing: true)
+      }
+      var crossings = [
+        crossing(cycle.sunrise, "Sunrise"), crossing(cycle.sunset, "Sunset"),
+        crossing(cycle.nextSunrise, "Sunrise"),
       ]
-      let marks = cycle.hourMarks.map {
+      var hourMarks = cycle.hourMarks
+      // Above sunrise is the night before, read against its own sunset.
+      if let previous = SunCycle.on(cycle.date.adding(days: -1), coordinates) {
+        crossings.append(crossing(previous.sunset, "Sunset"))
+        hourMarks += previous.hourMarks.filter { $0.instant < cycle.sunrise }
+      }
+      let marks = hourMarks.map {
         GutterLine(
           instant: $0.instant, primary: "\($0.display) \($0.label.rawValue)", secondary: clockTime($0.instant),
           isCrossing: false)
       }
-      lines = (crossings + marks).sorted { $0.instant < $1.instant }
-    case .midnight(_, let interval):
-      lines = stride(from: 0.0, through: interval.duration, by: 3600).map {
-        let instant = interval.start.addingTimeInterval($0)
+      lines = (crossings + marks).filter { isShown($0.instant) }.sorted { $0.instant < $1.instant }
+    case .midnight:
+      lines = stride(from: 0.0, through: span.duration, by: 3600).map {
+        let instant = span.start.addingTimeInterval($0)
         return GutterLine(instant: instant, primary: clockTime(instant), secondary: "", isCrossing: false)
       }
     }
@@ -167,7 +184,7 @@ struct DayTimeline: View {
   }
 
   @ViewBuilder private func nowLine(width: CGFloat) -> some View {
-    if day.interval.contains(now) {
+    if span.start <= now && now < span.end {
       HStack(spacing: 0) {
         Circle().fill(.red).frame(width: 8, height: 8)
         Rectangle().fill(.red).frame(height: 1.5)
@@ -182,10 +199,10 @@ struct DayTimeline: View {
   private static let anchorID = "timeline-anchor"
 
   /// An invisible point to scroll to: now when it's on this day, otherwise
-  /// the first sunrise. Laid out with padding rather than an offset, which
-  /// scrolling wouldn't see.
+  /// the top. Laid out with padding rather than an offset, which scrolling
+  /// wouldn't see.
   private var scrollAnchor: some View {
-    let target = day.interval.contains(now) ? now : day.interval.start
+    let target = span.start <= now && now < span.end ? now : span.start
     return Color.clear
       .frame(width: 1, height: 1)
       .id(Self.anchorID)

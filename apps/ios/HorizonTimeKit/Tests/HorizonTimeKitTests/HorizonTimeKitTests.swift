@@ -140,6 +140,146 @@ final class DayTests: XCTestCase {
   }
 }
 
+final class DayTimelineSpanTests: XCTestCase {
+  private let lyon = HorizonCoordinates(latitude: 45.76, longitude: 4.84)
+  private let tromso = HorizonCoordinates(latitude: 69.6492, longitude: 18.9553)
+  private let paris: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
+    return calendar
+  }()
+  private let october9 = CalendarDate(year: 2026, month: 10, day: 9)
+
+  private func noEvents(_: DateInterval) -> [Date] { [] }
+
+  /// Every start it's given, whatever the interval asked about, which the
+  /// span is expected to narrow down itself.
+  private func events(_ starts: [Date]) -> (DateInterval) -> [Date] { { _ in starts } }
+
+  private func sun(_ date: CalendarDate, _ coordinates: HorizonCoordinates) throws -> SunCycle {
+    try XCTUnwrap(SunCycle.on(date, coordinates))
+  }
+
+  func testOpensAnHourBeforeSunriseAndEndsWhereTheNextPageOpens() throws {
+    let day = Day.on(october9, lyon, calendar: paris)
+    let next = Day.on(october9.adding(days: 1), lyon, calendar: paris)
+    let span = day.timeline(next: next, lyon, eventStarts: noEvents)
+    let cycle = try sun(october9, lyon)
+    XCTAssertEqual(span.start, cycle.sunrise.addingTimeInterval(-3600))
+    XCTAssertEqual(span.end, cycle.nextSunrise.addingTimeInterval(-3600))
+  }
+
+  /// One cycle's next sunrise is exactly the next cycle's sunrise, so the
+  /// marks of the night before, which count down to the former, line up with
+  /// a span measured from the latter.
+  func testCyclesChainExactly() throws {
+    let sydney = HorizonCoordinates(latitude: -33.8688, longitude: 151.2093)
+    for place in [lyon, sydney] {
+      for offset in 0..<366 {
+        let date = CalendarDate(year: 2026, month: 1, day: 1).adding(days: offset)
+        XCTAssertEqual(try sun(date, place).nextSunrise, try sun(date.adding(days: 1), place).sunrise, "\(date)")
+      }
+    }
+  }
+
+  func testAnEarlyEventPullsTheTopUpAndEndsTheDayBeforeThere() throws {
+    let cycle = try sun(october9, lyon)
+    let early = cycle.sunrise.addingTimeInterval(-2 * 3600)
+    let day = Day.on(october9, lyon, calendar: paris)
+    XCTAssertEqual(day.top(lyon, eventStarts: events([early])), early.addingTimeInterval(-3600))
+
+    let before = Day.on(october9.adding(days: -1), lyon, calendar: paris)
+    XCTAssertEqual(
+      before.timeline(next: day, lyon, eventStarts: events([early])).end, early.addingTimeInterval(-3600))
+  }
+
+  func testAnEventJustBeforeSunriseStillGetsItsHour() throws {
+    let cycle = try sun(october9, lyon)
+    let early = cycle.sunrise.addingTimeInterval(-15 * 60)
+    let day = Day.on(october9, lyon, calendar: paris)
+    XCTAssertEqual(day.top(lyon, eventStarts: events([early])), early.addingTimeInterval(-3600))
+  }
+
+  func testEventsAfterSunriseOrBeforeTheMiddleOfTheNightLeaveTheTop() throws {
+    let cycle = try sun(october9, lyon)
+    let day = Day.on(october9, lyon, calendar: paris)
+    let morning = day.morning(lyon)
+    let lateNight = morning.start.addingTimeInterval(-60)
+    let afterSunrise = cycle.sunrise.addingTimeInterval(10 * 60)
+    XCTAssertEqual(
+      day.top(lyon, eventStarts: events([lateNight, afterSunrise])), cycle.sunrise.addingTimeInterval(-3600))
+  }
+
+  /// The morning opens where a reading turns from the last sunset to this
+  /// sunrise.
+  func testTheMorningIsTheTilriseHalfOfTheNight() throws {
+    let cycle = try sun(october9, lyon)
+    let morning = Day.on(october9, lyon, calendar: paris).morning(lyon)
+    XCTAssertEqual(morning.end, cycle.sunrise)
+    XCTAssertEqual(try XCTUnwrap(HorizonTime.at(morning.start.addingTimeInterval(-60), lyon)).label, .pastset)
+    let opening = try XCTUnwrap(HorizonTime.at(morning.start.addingTimeInterval(60), lyon))
+    XCTAssertEqual(opening.label, .tilrise)
+    XCTAssertEqual(opening.crossing, cycle.sunrise)
+  }
+
+  func testAMidnightPageOpensAtMidnight() {
+    var oslo = Calendar(identifier: .gregorian)
+    oslo.timeZone = TimeZone(identifier: "Europe/Oslo")!
+    let day = Day.on(CalendarDate(year: 2026, month: 12, day: 21), tromso, calendar: oslo)
+    let early = day.interval.start.addingTimeInterval(-600)
+    XCTAssertEqual(day.top(tromso, eventStarts: events([early])), day.interval.start)
+    XCTAssertEqual(day.morning(tromso).duration, 0)
+  }
+
+  /// Consecutive pages meet exactly, with early events and without, so no
+  /// instant is on two pages or none. Where the sun stops crossing they may
+  /// not, but every page still shows something.
+  func testPagesMeetThroughTheYear() throws {
+    var oslo = Calendar(identifier: .gregorian)
+    oslo.timeZone = TimeZone(identifier: "Europe/Oslo")!
+    let start = CalendarDate(year: 2026, month: 1, day: 1)
+    for (place, calendar) in [(lyon, paris), (tromso, oslo)] {
+      // An event at 4:00 UTC every other day: before sunrise in Lyon's
+      // winter, after it in summer.
+      let starts = (0..<370).filter { $0.isMultiple(of: 2) }.map {
+        Date(timeIntervalSince1970: Double(start.civilDays + $0) * 86_400 + 4 * 3600)
+      }
+      for eventStarts in [noEvents, events(starts)] {
+        var previous: (Day, DateInterval)?
+        for offset in 0..<366 {
+          let date = start.adding(days: offset)
+          let day = Day.on(date, place, calendar: calendar)
+          let span = day.timeline(
+            next: Day.on(date.adding(days: 1), place, calendar: calendar), place, eventStarts: eventStarts)
+          XCTAssertGreaterThan(span.duration, 0, "\(date)")
+          if let (before, beforeSpan) = previous, case .sun = before, case .sun = day {
+            XCTAssertEqual(beforeSpan.end, span.start, "\(date)")
+          }
+          previous = (day, span)
+        }
+      }
+    }
+  }
+
+  func testTheCalendarTurnsOverAtTheNextTop() throws {
+    let next = try sun(october9.adding(days: 1), lyon)
+    func date(at instant: Date, _ eventStarts: (DateInterval) -> [Date]) -> CalendarDate {
+      Day.date(onTimelineAt: instant, lyon, calendar: paris, eventStarts: eventStarts)
+    }
+    XCTAssertEqual(date(at: next.sunrise.addingTimeInterval(-90 * 60), noEvents), october9)
+    XCTAssertEqual(date(at: next.sunrise.addingTimeInterval(-30 * 60), noEvents), next.date)
+
+    let early = events([next.sunrise.addingTimeInterval(-3 * 3600)])
+    XCTAssertEqual(date(at: next.sunrise.addingTimeInterval(-4.5 * 3600), early), october9)
+    XCTAssertEqual(date(at: next.sunrise.addingTimeInterval(-3.5 * 3600), early), next.date)
+
+    // Events are only asked about near the turn.
+    let cycle = try sun(october9, lyon)
+    let noon = cycle.sunrise.addingTimeInterval(5 * 3600)
+    XCTAssertEqual(date(at: noon) { _ in XCTFail("asked about events at noon"); return [] }, october9)
+  }
+}
+
 final class TimelineLayoutTests: XCTestCase {
   private func at(_ hour: Double) -> Date { Date(timeIntervalSince1970: hour * 3600) }
 
