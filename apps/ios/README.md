@@ -1,4 +1,4 @@
-# Horizon Time for iOS
+# Horizon Calendar
 
 Your Apple Calendar, one day at a time, where a day runs from one sunrise to
 the next instead of midnight to midnight. The gutter reads Horizon Time
@@ -16,8 +16,8 @@ Needs Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 ```bash
 brew install xcodegen
 cd apps/ios
-xcodegen            # writes HorizonTime.xcodeproj (not committed)
-open HorizonTime.xcodeproj
+xcodegen            # writes HorizonCalendar.xcodeproj (not committed)
+open HorizonCalendar.xcodeproj
 ```
 
 Choose your team under Signing & Capabilities, then run. Run `xcodegen` again

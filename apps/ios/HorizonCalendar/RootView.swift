@@ -15,7 +15,7 @@ struct RootView: View {
       PermissionNeeded(
         title: "Calendar Access Is Off",
         systemImage: "calendar.badge.exclamationmark",
-        message: "Horizon Time needs full access to read your calendars. It never changes them."
+        message: "Horizon Calendar needs full access to read your calendars. It never changes them."
       )
     case .granted:
       if let coordinates = location.coordinates {
@@ -25,7 +25,7 @@ struct RootView: View {
           title: "Location Is Off",
           systemImage: "location.slash",
           message:
-            "Your days start at sunrise where you are, so Horizon Time needs your approximate location."
+            "Your days start at sunrise where you are, so Horizon Calendar needs your approximate location."
         )
       } else {
         ProgressView("Finding your sunrise…")
@@ -48,7 +48,7 @@ private struct Welcome: View {
       Image(systemName: "sunrise")
         .font(.system(size: 64))
         .foregroundStyle(.orange)
-      Text("Horizon Time")
+      Text("Horizon Calendar")
         .font(.largeTitle.bold())
       Text(
         "Your calendar, with each day running from one sunrise to the next, and its times read against the horizon."

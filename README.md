@@ -3,11 +3,11 @@
 [Horizon Time](https://paragonday.systems/) — how long since or until the sun
 crosses the horizon where you are.
 
-| Project                                          | What it is                                                                       |
-| ------------------------------------------------ | -------------------------------------------------------------------------------- |
-| [`apps/web`](apps/web)                           | The site: Horizon Time now, and a planner for sharing a moment in it.            |
-| [`apps/ios`](apps/ios)                           | An iOS app: your Apple Calendar with each day running sunrise to sunrise.        |
-| [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against. |
+| Project                                          | What it is                                                                          |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| [`apps/web`](apps/web)                           | The site: Horizon Time now, and a planner for sharing a moment in it.               |
+| [`apps/ios`](apps/ios)                           | Horizon Calendar, an iOS app: your Apple Calendar with each day sunrise to sunrise. |
+| [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.    |
 
 ## Development
 
