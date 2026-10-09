@@ -1,52 +1,27 @@
 {
   "name": "horizon-time",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": "24.x"
   },
   "scripts": {
-    "dev": "astro dev",
-    "dev:lan": "astro dev --host",
-    "build": "node scripts/check-webp-images.mjs && astro build",
-    "preview": "astro preview",
-    "astro": "astro",
+    "dev": "pnpm --filter @horizon-time/web dev",
+    "dev:lan": "pnpm --filter @horizon-time/web dev:lan",
+    "build": "pnpm --filter @horizon-time/web build",
+    "preview": "pnpm --filter @horizon-time/web preview",
+    "check": "node scripts/check-webp-images.mjs",
+    "check:images": "node scripts/check-webp-images.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:images": "node scripts/check-webp-images.mjs",
     "prepare": "husky"
   },
-  "dependencies": {
-    "@astrojs/sitemap": "^3.7.4",
-    "@astrojs/svelte": "^9.0.1",
-    "@astrojs/vercel": "^11.0.11",
-    "@fontsource-variable/bitter": "^5.3.0",
-    "@fontsource-variable/mulish": "^5.3.0",
-    "@fontsource/bitter": "^5.3.0",
-    "@fontsource/mulish": "^5.3.0",
-    "@lucide/svelte": "^1.25.0",
-    "@photostructure/tz-lookup": "^11.7.0",
-    "@vercel/analytics": "^2.0.1",
-    "astro": "^7.3.5",
-    "satori": "^0.35.0",
-    "sharp": "^0.34.5",
-    "suncalc": "^2.0.2",
-    "svelte": "^5.56.7",
-    "zod": "^4.4.3"
-  },
   "devDependencies": {
-    "@astrojs/check": "^0.9.10",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^24",
-    "@types/suncalc": "^1.9.2",
     "husky": "^9.1.7",
     "prettier": "^3.9.6",
     "prettier-plugin-astro": "^0.14.1",
     "prettier-plugin-svelte": "^4.1.1",
-    "prettier-plugin-tailwindcss": "^0.8.1",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^6.0.3"
+    "prettier-plugin-tailwindcss": "^0.8.1"
   },
   "packageManager": "pnpm@10.32.1+sha512.a706938f0e89ac1456b6563eab4edf1d1faf3368d1191fc5c59790e96dc918e4456ab2e67d613de1043d2e8c81f87303e6b40d4ffeca9df15ef1ad567348f2be"
 }
