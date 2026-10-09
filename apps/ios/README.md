@@ -1,4 +1,4 @@
-# Horizon Calendar
+# Horizon Time & Calendar
 
 Your Apple Calendar, one day at a time, where a day runs from one sunrise to
 the next instead of midnight to midnight. The gutter reads Horizon Time

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Horizon Calendar</string>
+	<string>Horizon Time &amp; Calendar</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Horizon Calendar shows the events in your calendars. It only reads them and never changes them.</string>
+	<string>Horizon Time &amp; Calendar shows the events in your calendars. It only reads them and never changes them.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your days start at sunrise where you are. Your approximate location is enough, and it never leaves your device.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>
