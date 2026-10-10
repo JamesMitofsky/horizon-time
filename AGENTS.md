@@ -14,6 +14,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   (`pnpm fixtures`) for other implementations to test against. Never edit it
   by hand. `pnpm check` fails when it's out of date, so a change to the spec
   forces a fixture update, which in turn fails any port that hasn't followed.
+  `fixtures/sky.json` does the same for the site's sky, which the iOS
+  widget ports.
 - `scripts/` — checks that hold across the whole repository, run by
   `pnpm check`.
 - `.github/workflows/ios.yml` — the Swift tests on Linux for changes to the

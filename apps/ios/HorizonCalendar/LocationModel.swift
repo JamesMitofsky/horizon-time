@@ -1,13 +1,15 @@
 import CoreLocation
 import HorizonTimeKit
 import Observation
+import WidgetKit
 
 /// Where the person is, roughly: sunrise moves about four minutes per degree
 /// of longitude, so the reduced-accuracy location iOS offers by default (a few
 /// kilometres) is plenty, and is all the app asks for.
 ///
 /// The last place is kept across launches, so the calendar opens straight
-/// away and still works where no fix arrives.
+/// away and still works where no fix arrives. It's kept where the widget can
+/// read it too, which is told whenever it moves.
 @MainActor @Observable
 final class LocationModel: NSObject, CLLocationManagerDelegate {
   enum Access {
@@ -24,17 +26,15 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
 
   /// Closer than this, a new fix isn't worth recomputing the day for.
   private static let meaningfulMoveMeters = 1_000.0
-  private static let latitudeKey = "lastLatitude"
-  private static let longitudeKey = "lastLongitude"
 
-  init(defaults: UserDefaults = .standard) {
+  /// `legacy` is where the place was kept before the widget shared it.
+  init(defaults: UserDefaults = .horizonShared, legacy: UserDefaults = .standard) {
     self.defaults = defaults
-    if defaults.object(forKey: Self.latitudeKey) != nil {
-      coordinates = HorizonCoordinates(
-        latitude: defaults.double(forKey: Self.latitudeKey),
-        longitude: defaults.double(forKey: Self.longitudeKey))
-    }
+    let shared = HorizonCoordinates.saved(in: defaults)
+    coordinates = shared ?? HorizonCoordinates.migrated(to: defaults, from: legacy)
     super.init()
+    // A widget added before the place was shared has been waiting for one.
+    if shared == nil, coordinates != nil { WidgetCenter.shared.reloadAllTimelines() }
     // Read after super.init, since it's a property of self. Setting the
     // delegate also reports the status, but not necessarily before the first
     // render.
@@ -65,8 +65,8 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
     let new = HorizonCoordinates(
       latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
     coordinates = new
-    defaults.set(new.latitude, forKey: Self.latitudeKey)
-    defaults.set(new.longitude, forKey: Self.longitudeKey)
+    new.save(to: defaults)
+    WidgetCenter.shared.reloadAllTimelines()
   }
 
   private static func access(_ status: CLAuthorizationStatus) -> Access {

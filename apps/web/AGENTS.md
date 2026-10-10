@@ -25,5 +25,10 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
 - Horizon Time itself is `@horizon-time/core` (`packages/horizon-time`).
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
+- `src/lib/sky.ts` is also the specification for the iOS widget's sky:
+  `scripts/sky-fixtures.ts` writes `fixtures/sky.json` from it
+  (`pnpm fixtures`), and `pnpm check` fails when that's out of date. The
+  widget draws the images in `src/assets/sky` too, so renaming one breaks
+  its build.
 - Raster images must be `.webp`; the root `scripts/check-webp-images.mjs`
   gates it.

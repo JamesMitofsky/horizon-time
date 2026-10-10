@@ -29,6 +29,11 @@ targets:
       - HorizonCalendar
     dependencies:
       - package: HorizonTimeKit
+      # Embedded in the app, as an app extension has to be.
+      - target: HorizonTimeWidget
+    # The App Group the app shares the last place with the widget through.
+    entitlements:
+      path: HorizonCalendar/HorizonCalendar.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizoncalendar
@@ -49,6 +54,39 @@ targets:
         # The team that signs App Store builds, which scripts/build-ipa.sh
         # reads from here. Override it in Signing & Capabilities to run on a
         # device under a different team.
+        DEVELOPMENT_TEAM: 4328AG5SK7
+        CODE_SIGN_STYLE: Automatic
+  # Horizon Time on the Home Screen, in StandBy and on the Lock Screen.
+  HorizonTimeWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - HorizonTimeWidget
+      # The site's own sky images, so the widget's sky is drawn from the
+      # same art as the site's and the two never drift apart.
+      - path: ../web/src/assets/sky/cloud-1.webp
+        buildPhase: resources
+      - path: ../web/src/assets/sky/cloud-3.webp
+        buildPhase: resources
+      - path: ../web/src/assets/sky/paper-noise.webp
+        buildPhase: resources
+    dependencies:
+      - package: HorizonTimeKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: HorizonTimeWidget/HorizonTimeWidget.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizoncalendar.widget
+        PRODUCT_NAME: HorizonTimeWidget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        # As the app's: the generated Info.plist with the keys in
+        # HorizonTimeWidget/Info.plist (the extension point, and asking for
+        # location) merged in.
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: HorizonTimeWidget/Info.plist
+        SKIP_INSTALL: YES
         DEVELOPMENT_TEAM: 4328AG5SK7
         CODE_SIGN_STYLE: Automatic
 schemes:
