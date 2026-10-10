@@ -9,9 +9,9 @@
  *
  * Three layers, so a port that drifts shows where:
  *
- * - `sunTimes`: suncalc's `getTimes` sunrise and sunset, the primitive the rest
- *   is built on, asked at the start, middle and end of a UTC day to pin how it
- *   anchors an instant to a day.
+ * - `sunTimes`: `sunCrossings` — suncalc's `getTimes` at Horizon Time's own
+ *   crossing altitude — the primitive the rest is built on, asked at the start,
+ *   middle and end of a UTC day to pin how it anchors an instant to a day.
  * - `sunCycles`: `sunCycleOn` for each place and date.
  * - `readings`: `horizonTime` at instants through each cycle, both halves of
  *   both phases, so every label and the midpoint switch are covered.
@@ -25,9 +25,9 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { getTimes } from "suncalc";
 import {
   horizonTime,
+  sunCrossings,
   sunCycleOn,
   type CalendarDate,
   type HorizonCoordinates,
@@ -44,7 +44,7 @@ interface Place extends HorizonCoordinates {
 /** Spread across hemispheres, both sides of the date line and the equator,
     and into the nulls: Tromsø is past the polar circle, and Rovaniemi, just
     south of it, still has a midsummer with no sunset, because the crossing is
-    taken 0.8333° below the horizon rather than at it. */
+    taken 50′ below the horizon rather than at it. */
 const PLACES: Place[] = [
   { name: "Lyon", latitude: 45.76, longitude: 4.84 },
   { name: "Washington", latitude: 38.9072, longitude: -77.0369 },
@@ -127,7 +127,7 @@ function build() {
         Date.UTC(date.year, date.month - 1, date.day, 12, 0, 0, 0),
         Date.UTC(date.year, date.month - 1, date.day, 23, 59, 59, 999),
       ]) {
-        const { sunrise, sunset } = getTimes(
+        const { sunrise, sunset } = sunCrossings(
           new Date(at),
           place.latitude,
           place.longitude,

@@ -21,12 +21,10 @@
  * to that. So a cycle reads pastrise → tilset → pastset → tilrise → pastrise,
  * switching at each crossing and at the midpoint of each phase.
  *
- * Crossings come from suncalc, which places sunrise and sunset at the sun's
- * geometric centre 0.8333° below the true horizon (0.5667° atmospheric
- * refraction + 0.2667° angular semidiameter) — the USNO convention Paragonday
- * adopts, so no altitude override is needed.
+ * Crossings are solved by suncalc at `CROSSING_ALTITUDE`, the USNO convention
+ * Paragonday adopts.
  */
-import { getTimes } from "suncalc";
+import { addTime, getTimes, times } from "suncalc";
 
 export type HorizonCrossing = "sunrise" | "sunset";
 export type HorizonDirection = "elapsed" | "countdown";
@@ -83,10 +81,44 @@ const LABELS: Record<
  * collapsed sunset and sunrise — which is deliberately not implemented here:
  * the one caller is a fixed temperate location that cannot reach it, and a
  * sundip written blind is worse than an honest null. `getTimes` also sets
- * `alwaysUp` / `alwaysDown` on those cycles, which is where a real
- * implementation would branch.
+ * `alwaysUp` / `alwaysDown` on those cycles, but against its own -0.833° row,
+ * so a real implementation would branch on the noon altitude against
+ * `CROSSING_ALTITUDE` instead.
  */
 const isCrossing = (date: Date | null): date is Date => date !== null;
+
+/**
+ * The sun's altitude at sunrise and sunset, in degrees: its geometric centre
+ * 50′ below the true horizon, which is 34′ (0.5667°) of standard atmospheric
+ * refraction plus its 16′ (0.2667°) angular semidiameter.
+ */
+export const CROSSING_ALTITUDE = -50 / 60;
+
+/* suncalc's own sunrise and sunset round this to -0.833°, and its getTimes only
+   solves the angles in its shared `times` table, so Horizon Time adds a row of
+   its own. Checked by name first because a module can be evaluated more than
+   once in a process (dev-server HMR), and each run would add another row. */
+const RISE = "horizonSunrise";
+const SET = "horizonSunset";
+if (!times.some(([, riseName]) => riseName === RISE))
+  addTime(CROSSING_ALTITUDE, RISE, SET);
+
+const asCrossing = (value: unknown): Date | null =>
+  value instanceof Date ? value : null;
+
+/**
+ * Sunrise and sunset at `CROSSING_ALTITUDE` for the UTC solar day `date` falls
+ * in, the way suncalc's `getTimes` anchors it; null for a crossing the sun
+ * doesn't make that day.
+ */
+export function sunCrossings(
+  date: Date,
+  latitude: number,
+  longitude: number,
+): { sunrise: Date | null; sunset: Date | null } {
+  const result = getTimes(date, latitude, longitude);
+  return { sunrise: asCrossing(result[RISE]), sunset: asCrossing(result[SET]) };
+}
 
 /**
  * Every crossing in the three-day window around `now`, in order. Three days
@@ -103,7 +135,7 @@ const crossingsAround = (
 ): { at: Date; kind: HorizonCrossing }[] =>
   [-1, 0, 1]
     .flatMap((offsetDays) => {
-      const { sunrise, sunset } = getTimes(
+      const { sunrise, sunset } = sunCrossings(
         new Date(now.getTime() + offsetDays * DAY_MS),
         latitude,
         longitude,
@@ -243,8 +275,8 @@ export function sunCycleOn(
   const noon =
     Date.UTC(date.year, date.month - 1, date.day, 12) -
     solarOffsetMs(longitude);
-  const { sunrise, sunset } = getTimes(new Date(noon), latitude, longitude);
-  const { sunrise: nextSunrise } = getTimes(
+  const { sunrise, sunset } = sunCrossings(new Date(noon), latitude, longitude);
+  const { sunrise: nextSunrise } = sunCrossings(
     new Date(noon + DAY_MS),
     latitude,
     longitude,
