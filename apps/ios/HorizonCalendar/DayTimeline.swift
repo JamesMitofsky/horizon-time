@@ -9,7 +9,9 @@ import SwiftUI
 /// gutter reads Horizon Time: the crossings, and between them whole hours
 /// counted from the nearer crossing (`3:00 pastrise`), the same reading the
 /// site gives, with the clock time beneath each. Daytime and nighttime are
-/// shaded apart.
+/// shaded apart, and the timeline stays light in Dark Mode: the shading is
+/// a faint tint, and over a dark background day and night both come out
+/// black.
 struct DayTimeline: View {
   let day: Day
   /// The stretch of time shown, top to bottom.
@@ -47,9 +49,13 @@ struct DayTimeline: View {
         .frame(height: height)
         .overlay(alignment: .topLeading) { scrollAnchor }
       }
+      // Behind the ScrollView rather than its content, so the overscroll
+      // past either end stays light too.
+      .background(.background)
       .onAppear { proxy.scrollTo(Self.anchorID, anchor: .center) }
       .onChange(of: span) { proxy.scrollTo(Self.anchorID, anchor: .center) }
     }
+    .environment(\.colorScheme, .light)
   }
 
   // MARK: Geometry
