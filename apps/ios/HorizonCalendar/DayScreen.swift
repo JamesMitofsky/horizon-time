@@ -86,6 +86,7 @@ struct EventSelection: Identifiable {
 /// span of its timeline worked out again whenever the day, the calendars
 /// shown, or the store change. Early events on this day and the next move
 /// where the timeline starts and ends, so the span depends on them too.
+/// The timeline scrolls further up than its span, through its `window`.
 private struct DayPage: View {
   let day: Day
   /// The page after this one, whose top is where this one's timeline ends.
@@ -107,7 +108,8 @@ private struct DayPage: View {
   private struct Contents {
     let key: FetchKey
     let span: DateInterval
-    /// All-day events on the day, and timed ones on its timeline.
+    let window: DateInterval
+    /// All-day events on the day, and timed ones in its window.
     let allDay: [EKEvent]
     let timed: [EKEvent]
   }
@@ -126,6 +128,7 @@ private struct DayPage: View {
       DayTimeline(
         day: day,
         span: current?.span ?? day.timeline(next: next, coordinates) { _ in [] },
+        window: current?.window ?? day.window(next: next, coordinates) { _ in [] },
         events: current?.timed ?? [],
         coordinates: coordinates,
         now: now,
@@ -139,10 +142,11 @@ private struct DayPage: View {
 
   private func fetch(_ key: FetchKey) -> Contents {
     let span = day.timeline(next: next, coordinates) { store.timedEventStarts(in: $0) }
+    let window = day.window(next: next, coordinates) { store.timedEventStarts(in: $0) }
     // All-day events still go by the day itself: which dates' they are
     // doesn't change with the timeline's lead.
     let hull = DateInterval(
-      start: min(span.start, day.interval.start), end: max(span.end, day.interval.end))
+      start: min(window.start, day.interval.start), end: max(window.end, day.interval.end))
     let events = store.events(in: hull)
     func overlaps(_ event: EKEvent, _ interval: DateInterval) -> Bool {
       event.startDate < interval.end && event.endDate > interval.start
@@ -150,10 +154,11 @@ private struct DayPage: View {
     return Contents(
       key: key,
       span: span,
+      window: window,
       allDay: events.filter { $0.isAllDay && overlaps($0, day.interval) },
       // A zero-length event at the top still belongs here.
       timed: events.filter {
-        !$0.isAllDay && (overlaps($0, span) || $0.startDate == span.start)
+        !$0.isAllDay && (overlaps($0, window) || $0.startDate == window.start)
       }
     )
   }
