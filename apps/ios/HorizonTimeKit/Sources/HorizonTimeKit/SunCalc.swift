@@ -1,9 +1,10 @@
 import Foundation
 
-/// The sunrise-and-sunset part of suncalc 2.0.2's `getTimes`, which the site's
+/// The rise-and-set part of suncalc 2.0.2's `getTimes`, which the site's
 /// Horizon Time (`packages/horizon-time`) is built on, ported line for line so
-/// the two agree to the millisecond. `fixtures/horizon-time.json` holds the
-/// JavaScript's own answers, and the tests hold this to them.
+/// the two agree to the millisecond; and the elevation from its `getPosition`.
+/// `fixtures/horizon-time.json` holds the JavaScript's own answers, and the
+/// tests hold this to them.
 ///
 /// It works the way the JavaScript does, in Unix milliseconds as `Double`s,
 /// rather than in `Date`s. That way the one place JavaScript's arithmetic
@@ -21,13 +22,30 @@ enum SunCalc {
   private static let J1970 = 2_440_588.0
   private static let J2000 = 2_451_545.0
   private static let J0 = 0.0009
-  private static let sunriseAngle = -50.0 / 60
+  static let sunriseAngle = -50.0 / 60
+  /// The edge of the golden hour, `getTimes`' `goldenHourEnd` and
+  /// `goldenHour`.
+  static let goldenHourAngle = 6.0
+  /// The end of nautical twilight, `getTimes`' `nauticalDawn` and
+  /// `nauticalDusk`.
+  static let nauticalAngle = -12.0
 
   /// Sunrise and sunset, in Unix milliseconds, for the UTC solar day `instant`
   /// falls in; nil for a crossing the sun doesn't make that day.
   static func sunriseSunset(
     atMs instant: Double, latitude: Double, longitude: Double
   ) -> (sunrise: Double?, sunset: Double?) {
+    let times = crossings(atMs: instant, latitude: latitude, longitude: longitude, angle: sunriseAngle)
+    return (times.rise, times.set)
+  }
+
+  /// When the sun's centre reaches `angle` degrees, rising and setting, in
+  /// Unix milliseconds, for the UTC solar day `instant` falls in, as
+  /// `getTimes` takes each of its `times`; nil for one the sun doesn't
+  /// reach that day.
+  static func crossings(
+    atMs instant: Double, latitude: Double, longitude: Double, angle: Double
+  ) -> (rise: Double?, set: Double?) {
     let lw = rad * -longitude
     let phi = rad * latitude
     // Observer height is always 0 here, so suncalc's height correction is
@@ -37,13 +55,26 @@ enum SunCalc {
     let dt = solarTransit(d + J0 + lw / (2 * Double.pi), lw: lw)
     let dec = sunCoords(toDaysTT(dt)).dec
 
-    let h0 = (sunriseAngle + dh) * rad
+    let h0 = (angle + dh) * rad
     let jrise = getSetJ(h0: h0, dt: dt, sign: -1, lw: lw, phi: phi, decT: dec)
     let jset = getSetJ(h0: h0, dt: dt, sign: 1, lw: lw, phi: phi, decT: dec)
     return (
       jrise.isNaN ? nil : fromJulian(jrise + J2000),
       jset.isNaN ? nil : fromJulian(jset + J2000)
     )
+  }
+
+  /// The sun's true elevation, in degrees above the horizon, at `instant`
+  /// (Unix milliseconds): suncalc's `getPosition(…).altitude` without the
+  /// refraction it adds, which is the elevation `getTimes`' angles are
+  /// measured in.
+  static func altitude(atMs instant: Double, latitude: Double, longitude: Double) -> Double {
+    let lw = rad * -longitude
+    let phi = rad * latitude
+    let d = toDays(instant)
+    let c = sunCoords(toDaysTT(d))
+    let H = siderealTime(d, lw) - c.ra
+    return altitude(H, phi, c.dec) / rad
   }
 
   // MARK: - Date conversions

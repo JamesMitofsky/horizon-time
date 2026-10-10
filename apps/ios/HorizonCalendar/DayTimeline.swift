@@ -7,15 +7,16 @@ import SwiftUI
 /// It lays out the frame every page shares (`DayFrame`), a day on from the
 /// page before's, so a time of day is at the same height on every page and
 /// only the sun's crossings move from one to the next. On a sun day the
-/// day's own timeline runs from an hour before sunrise, or before an earlier
-/// event, to where the next day's begins (`Day.timeline`). Above and below
-/// it the frame shows the ends of the days either side, marked off from
-/// this one. Its gutter reads Horizon Time: the crossings, and between them
+/// day's own timeline runs from the middle of the night before to the
+/// middle of the next (`Day.timeline`). Above and below it the frame shows
+/// the few minutes of night either side that belong to the days before and
+/// after, marked off from this one. Its gutter reads Horizon Time: the crossings, and between them
 /// whole hours counted from the nearer crossing (`3:00 pastrise`), the same
-/// reading the site gives, with the clock time beneath each. Daytime and
-/// nighttime are shaded apart, and the timeline stays light in Dark Mode:
-/// the shading is a faint tint, and over a dark background day and night
-/// both come out black.
+/// reading the site gives, with the clock time beneath each. Day is left
+/// white, golden hour and twilight are faintly tinted, and night is dark,
+/// with whatever's written over it in light text. The timeline looks the
+/// same in Dark Mode: it's laid out light throughout, and only night turns
+/// its text.
 ///
 /// It doesn't scroll itself: every page sits in one vertical scroll view,
 /// so paging sideways keeps the clock where it was.
@@ -29,6 +30,8 @@ struct DayTimeline: View {
   let events: [EKEvent]
   let coordinates: HorizonCoordinates
   let now: Date
+  /// How far the last band of shading runs on below the timeline.
+  let overhang: CGFloat
   let onSelect: (EKEvent) -> Void
 
   static let hourHeight: CGFloat = 60
@@ -42,10 +45,11 @@ struct DayTimeline: View {
   private let minimumEventDuration: TimeInterval = 20 * 60
 
   var body: some View {
+    let zones = Daylight.zones(over: extent, coordinates)
     GeometryReader { geometry in
       let eventsWidth = geometry.size.width - gutterWidth - 8
       ZStack(alignment: .topLeading) {
-        shading
+        shading(zones)
         gutter
         boundaries(width: geometry.size.width)
         eventLayer(width: eventsWidth)
@@ -53,6 +57,7 @@ struct DayTimeline: View {
       }
     }
     .frame(height: Self.height(of: extent))
+    .background(alignment: .bottom) { runOn(zones.last) }
     .background(.background)
     .environment(\.colorScheme, .light)
   }
@@ -93,20 +98,64 @@ struct DayTimeline: View {
 
   // MARK: Layers
 
-  /// Night across the frame, and each daytime in it over that. A midnight
-  /// page, with no crossings of its own, isn't shaded.
-  @ViewBuilder private var shading: some View {
-    if case .sun = day {
-      ZStack(alignment: .topLeading) {
-        Color.indigo.opacity(0.10)
-        ForEach(cycles, id: \.date) { cycle in
-          Color.orange.opacity(0.06)
-            .frame(height: max(0, y(cycle.sunset) - y(cycle.sunrise)))
-            .offset(y: y(cycle.sunrise))
-        }
+  /// Golden hour, twilight and night (`Daylight`), each a band of its own
+  /// tint, with day left white, so each crossing has golden hour on its daytime side and
+  /// twilight on its night-time side, each as long as it really is. A
+  /// midnight page is shaded too: polar night still has twilight at noon.
+  /// The first and last bands also cover the insets above and below the
+  /// frame, and the last runs on past it (`runOn`).
+  private func shading(_ zones: [Daylight.Zone]) -> some View {
+    let height = Self.height(of: extent)
+    return ZStack(alignment: .topLeading) {
+      ForEach(zones.indices, id: \.self) { i in
+        let zone = zones[i]
+        let top = i == 0 ? 0 : y(zone.interval.start)
+        let bottom = i == zones.count - 1 ? height : y(zone.interval.end)
+        Rectangle()
+          .fill(Self.tint(zone.phase))
+          .frame(height: bottom - top)
+          .offset(y: top)
       }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .accessibilityHidden(true)
   }
+
+  /// The last band carried on below the timeline, `overhang` deep, so what
+  /// shows under the end of the page, behind the home indicator and when
+  /// it's pulled up past the end, is the tint the frame ends in rather than
+  /// a strip of white. It shows no more time: no lines, labels or events.
+  private func runOn(_ last: Daylight.Zone?) -> some View {
+    Rectangle()
+      .fill(Self.tint(last?.phase ?? .day))
+      .frame(height: overhang)
+      .offset(y: overhang)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+  }
+
+  private static func tint(_ phase: Daylight.Phase) -> Color {
+    switch phase {
+    case .day: .clear
+    case .goldenHour: .orange.opacity(0.14)
+    case .twilight: .purple.opacity(0.09)
+    // The site's sky at the end of nautical twilight, oklch(0.16 0.04 282)
+    // (`apps/web/src/lib/sky.ts`).
+    case .night: Color(red: 0.043, green: 0.041, blue: 0.117)
+    }
+  }
+
+  /// The colour scheme for what's written at `instant`, or `points` below
+  /// it: dark over night, so its text and hairlines turn light, and light
+  /// everywhere else.
+  private func scheme(at instant: Date, shiftedBy points: CGFloat = 0) -> ColorScheme {
+    let shifted = instant.addingTimeInterval(Double(points / Self.hourHeight) * 3600)
+    return Daylight.phase(at: shifted, coordinates) == .night ? .dark : .light
+  }
+
+  /// How far a gutter label's two lines sit above and below its line, which
+  /// may be either side of where night begins.
+  private let labelLineOffset: CGFloat = 7
 
   private struct GutterLine: Identifiable {
     let instant: Date
@@ -173,10 +222,14 @@ struct DayTimeline: View {
           Text(line.primary)
             .font(line.isCrossing ? .caption.weight(.semibold) : .caption2.monospacedDigit())
             .foregroundStyle(line.isCrossing ? .primary : .secondary)
+            .environment(
+              \.colorScheme,
+              scheme(at: line.instant, shiftedBy: line.secondary.isEmpty ? 0 : -labelLineOffset))
           if !line.secondary.isEmpty {
             Text(line.secondary)
               .font(.caption2.monospacedDigit())
               .foregroundStyle(.tertiary)
+              .environment(\.colorScheme, scheme(at: line.instant, shiftedBy: labelLineOffset))
           }
         }
         .lineLimit(1)
@@ -185,6 +238,7 @@ struct DayTimeline: View {
         Rectangle()
           .fill(line.isCrossing ? Color.orange.opacity(0.6) : Color.secondary.opacity(0.25))
           .frame(height: line.isCrossing ? 1 : 0.5)
+          .environment(\.colorScheme, scheme(at: line.instant))
       }
       .frame(height: 28)
       .offset(y: y(line.instant) - 14)
@@ -209,6 +263,7 @@ struct DayTimeline: View {
     Rectangle()
       .fill(Color.secondary.opacity(0.5))
       .frame(width: width - gutterWidth, height: 1)
+      .environment(\.colorScheme, scheme(at: instant))
       // Just above the instant, ending on the line.
       .offset(x: gutterWidth, y: y(instant) - 1)
       .allowsHitTesting(false)
@@ -238,6 +293,8 @@ struct DayTimeline: View {
         height: bottom - top - 2
       )
       .frame(width: max(0, columnWidth - 2), height: max(0, bottom - top - 2))
+      // Read where its title is, at the top of what's shown of it.
+      .environment(\.colorScheme, scheme(at: max(event.startDate, extent.start)))
       // Over before this day begins, or starting once the next has: one of
       // theirs. A zero-length event at the top is still this day's.
       .opacity(isOutsideSpan(event) ? 0.5 : 1)
