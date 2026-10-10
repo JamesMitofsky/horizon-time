@@ -33,7 +33,7 @@ struct DayScreen: View {
           )
           .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-              Button("Calendars", systemImage: "calendar") { showingCalendars = true }
+              Button("Calendars", systemImage: "tray") { showingCalendars = true }
             }
           }
         } else {
