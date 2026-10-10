@@ -152,3 +152,90 @@ extension Day {
     return instant >= next.top(coordinates, eventStarts: eventStarts) ? next.date : date
   }
 }
+
+// MARK: - The frame every page shares
+
+extension CalendarDate {
+  /// Mean solar midnight at `longitude` as this date begins, the midnight
+  /// whose noon `SunCycle.on` asks about. Consecutive dates' are exactly a day
+  /// apart, whatever the zone and its daylight saving.
+  public func solarMidnight(longitude: Double) -> Date {
+    Date(timeIntervalSince1970: Double(civilDays) * 86_400 - longitude / 15 * 3600)
+  }
+}
+
+/// The stretch of time every page lays its timeline over: the same offset
+/// from each date's solar midnight and the same length, so it's a day
+/// further on from one page to the next. An instant and the one a day later
+/// therefore sit at the same height on consecutive pages, and paging between
+/// days leaves the clock where it was while sunrise and sunset move.
+///
+/// Within the frame, a page's `timeline` is its own and the rest belongs to
+/// the pages either side, there for context, as a `window` is above it.
+public struct DayFrame: Hashable, Sendable {
+  /// From a date's solar midnight to the top of its frame: negative where
+  /// the frame reaches into the night before.
+  public let start: TimeInterval
+  public let duration: TimeInterval
+
+  public init(start: TimeInterval, duration: TimeInterval) {
+    self.start = start
+    self.duration = duration
+  }
+
+  /// The frame of the page for `date`.
+  public func interval(on date: CalendarDate, _ coordinates: HorizonCoordinates) -> DateInterval {
+    DateInterval(
+      start: date.solarMidnight(longitude: coordinates.longitude).addingTimeInterval(start), duration: duration)
+  }
+
+  /// The least frame, to whole hours of solar time, that holds every page's
+  /// `window` through the year around `date`, whatever its events, so no
+  /// page there has anything that falls outside it.
+  ///
+  /// Early events only ever pull a page's top up to an hour before its
+  /// `morning`, and pull the end of the page before up with it, so the
+  /// frame needs that hour above each morning and nothing more below.
+  /// Where a sun day meets a midnight day, events can keep the two pages
+  /// from meeting, and a page then runs to its own end (see `timeline`), so
+  /// there the frame holds that end too.
+  ///
+  /// A year of pages covers every season. Further away the sun keeps the
+  /// same times to within minutes, which rounding out to whole hours leaves
+  /// room for.
+  public static func around(
+    _ date: CalendarDate, _ coordinates: HorizonCoordinates, calendar: Calendar
+  ) -> DayFrame {
+    var low = TimeInterval.infinity
+    var high = -TimeInterval.infinity
+    for offset in -183...183 {
+      let page = date.adding(days: offset)
+      let day = Day.on(page, coordinates, calendar: calendar)
+      let next = Day.on(page.adding(days: 1), coordinates, calendar: calendar)
+      let window = day.window(next: next, coordinates) { _ in [] }
+      var top = window.start
+      var bottom = window.end
+      if day.isSun {
+        top = min(top, day.morning(coordinates).start.addingTimeInterval(-Day.lead))
+      }
+      if day.isSun != next.isSun {
+        bottom = max(bottom, day.interval.end)
+      }
+      let midnight = page.solarMidnight(longitude: coordinates.longitude)
+      low = min(low, top.timeIntervalSince(midnight))
+      high = max(high, bottom.timeIntervalSince(midnight))
+    }
+    let start = (low / 3600).rounded(.down) * 3600
+    let end = (high / 3600).rounded(.up) * 3600
+    return DayFrame(start: start, duration: end - start)
+  }
+}
+
+extension Day {
+  fileprivate var isSun: Bool {
+    switch self {
+    case .sun: true
+    case .midnight: false
+    }
+  }
+}
