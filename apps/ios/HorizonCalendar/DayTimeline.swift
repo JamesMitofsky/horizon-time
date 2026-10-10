@@ -301,87 +301,36 @@ private struct EventBlock: View {
 // MARK: - Previews
 
 #if DEBUG
-  /// A fixed day for the canvas: Lyon on Saturday 10 October 2026, with a few
-  /// events made in memory, so the preview needs neither calendar nor
-  /// location access. Built the way `DayPage` builds its timeline, so the
-  /// span and window answer to the sample events as they would to real ones.
-  @MainActor private enum TimelinePreview {
-    static let coordinates = HorizonCoordinates(latitude: 45.764, longitude: 4.8357)
-    static let date = CalendarDate(year: 2026, month: 10, day: 10)
-    static let zone = TimeZone(identifier: "Europe/Paris")!
-
-    static func timeline(at hour: Int, _ minute: Int) -> some View {
-      // Clock labels format in the process's zone, which in the canvas is
-      // the Mac's. The preview runs in a process of its own, so this reads
-      // them in Lyon's without touching the app.
-      NSTimeZone.default = zone
-      var calendar = Calendar(identifier: .gregorian)
-      calendar.timeZone = zone
-
-      let events = sampleEvents(calendar)
-      func eventStarts(_ interval: DateInterval) -> [Date] {
-        events.map(\.startDate).filter { interval.start <= $0 && $0 < interval.end }
-      }
-      let day = Day.on(date, coordinates, calendar: calendar)
-      let next = Day.on(date.adding(days: 1), coordinates, calendar: calendar)
-      return DayTimeline(
-        day: day,
-        span: day.timeline(next: next, coordinates, eventStarts: eventStarts),
-        window: day.window(next: next, coordinates, eventStarts: eventStarts),
-        events: events,
-        coordinates: coordinates,
-        now: instant(hour, minute, calendar),
-        onSelect: { _ in }
-      )
-    }
-
-    private static func instant(_ hour: Int, _ minute: Int, _ calendar: Calendar) -> Date {
-      var parts = date.components()
-      parts.hour = hour
-      parts.minute = minute
-      return calendar.date(from: parts)!
-    }
-
-    private static func sampleEvents(_ calendar: Calendar) -> [EKEvent] {
-      let store = EKEventStore()
-      func eventCalendar(_ title: String, _ color: UIColor) -> EKCalendar {
-        let eventCalendar = EKCalendar(for: .event, eventStore: store)
-        eventCalendar.title = title
-        eventCalendar.cgColor = color.cgColor
-        return eventCalendar
-      }
-      let personal = eventCalendar("Personal", .systemBlue)
-      let work = eventCalendar("Work", .systemGreen)
-      func event(
-        _ title: String, _ start: (Int, Int), minutes: Int, _ eventCalendar: EKCalendar
-      ) -> EKEvent {
-        let event = EKEvent(eventStore: store)
-        event.title = title
-        event.startDate = instant(start.0, start.1, calendar)
-        event.endDate = event.startDate.addingTimeInterval(TimeInterval(minutes * 60))
-        event.calendar = eventCalendar
-        return event
-      }
-      return [
-        // Before sunrise, so it pulls the day's top up to an hour above it.
-        event("Run along the Saône", (6, 45), minutes: 45, personal),
-        event("Croix-Rousse market", (9, 30), minutes: 90, personal),
-        event("Lunch", (12, 30), minutes: 60, personal),
-        // Overlaps lunch, for side-by-side columns.
-        event("Call", (13, 0), minutes: 30, work),
-        event("Fourvière at sunset", (18, 45), minutes: 60, personal),
-        event("Dinner", (20, 15), minutes: 120, personal),
-      ]
-    }
+  /// One page's timeline on its own, Saturday 10 October 2026 in the sample
+  /// week (`SampleData`), with now held at `hour:minute`. Built the way
+  /// `DayPage` builds it, so the span and window answer to the sample events
+  /// as they would to real ones.
+  @MainActor private func sampleTimeline(at hour: Int, _ minute: Int) -> some View {
+    SampleData.useLyonTime()
+    let store = SampleData.store()
+    let coordinates = SampleData.coordinates
+    let date = CalendarDate(year: 2026, month: 10, day: 10)
+    let day = Day.on(date, coordinates, calendar: SampleData.calendar)
+    let next = Day.on(date.adding(days: 1), coordinates, calendar: SampleData.calendar)
+    let window = day.window(next: next, coordinates) { store.timedEventStarts(in: $0) }
+    return DayTimeline(
+      day: day,
+      span: day.timeline(next: next, coordinates) { store.timedEventStarts(in: $0) },
+      window: window,
+      events: store.events(in: window).filter { !$0.isAllDay },
+      coordinates: coordinates,
+      now: SampleData.instant(date, hour, minute),
+      onSelect: { _ in }
+    )
   }
 
   // Each opens where the app would with now at that time: dawn at the top of
   // the day, dusk half a screen above now.
   #Preview("Dawn") {
-    TimelinePreview.timeline(at: 7, 30)
+    sampleTimeline(at: 7, 30)
   }
 
   #Preview("Dusk") {
-    TimelinePreview.timeline(at: 19, 30)
+    sampleTimeline(at: 19, 30)
   }
 #endif

@@ -95,3 +95,17 @@ private struct PermissionNeeded: View {
     }
   }
 }
+
+// MARK: - Previews
+
+#if DEBUG
+  // The whole app over the sample week in Lyon (`SampleData`), live: page
+  // between days, open the calendar picker, tap an event.
+  #Preview("App") {
+    SampleData.app()
+  }
+
+  #Preview("First launch") {
+    SampleData.app(access: .undetermined)
+  }
+#endif

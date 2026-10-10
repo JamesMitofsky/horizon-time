@@ -22,31 +22,26 @@ final class CalendarStore {
   private(set) var revision = 0
   private(set) var hidden: HiddenCalendars
 
-  @ObservationIgnored private let eventStore = EKEventStore()
+  @ObservationIgnored private let source: any EventSource
   @ObservationIgnored private let defaults: UserDefaults
 
-  init(defaults: UserDefaults = .standard) {
+  init(source: any EventSource = EventKitSource(), defaults: UserDefaults = .standard) {
+    self.source = source
     self.defaults = defaults
     hidden = HiddenCalendars.load(from: defaults)
-    access = Self.currentAccess()
+    access = source.access
     if access == .granted { reloadCalendars() }
-
-    // The store lives as long as the app, so the observer is never removed.
-    _ = NotificationCenter.default.addObserver(
-      forName: .EKEventStoreChanged, object: eventStore, queue: .main
-    ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.storeChanged() }
-    }
+    source.onChange { [weak self] in self?.storeChanged() }
   }
 
   func requestAccess() async {
-    _ = try? await eventStore.requestFullAccessToEvents()
+    await source.requestAccess()
     refreshAccess()
   }
 
   /// Picks up a permission changed in Settings while the app was away.
   func refreshAccess() {
-    let current = Self.currentAccess()
+    let current = source.access
     guard current != access else { return }
     access = current
     if access == .granted { reloadCalendars() }
@@ -71,9 +66,7 @@ final class CalendarStore {
     // EventKit with an empty list, which `calendars: nil` (all of them) sits
     // too close to.
     guard !visible.isEmpty else { return [] }
-    let predicate = eventStore.predicateForEvents(
-      withStart: interval.start, end: interval.end, calendars: visible)
-    return eventStore.events(matching: predicate)
+    return source.events(in: interval, calendars: visible)
   }
 
   /// When each timed event from a visible calendar that starts in
@@ -90,7 +83,7 @@ final class CalendarStore {
   }
 
   private func reloadCalendars() {
-    calendars = eventStore.calendars(for: .event).sorted {
+    calendars = source.calendars().sorted {
       let a = ($0.source?.title ?? "", $0.title)
       let b = ($1.source?.title ?? "", $1.title)
       return a.0.localizedStandardCompare(b.0) == .orderedSame
@@ -98,12 +91,53 @@ final class CalendarStore {
         : a.0.localizedStandardCompare(b.0) == .orderedAscending
     }
   }
+}
 
-  private static func currentAccess() -> Access {
+/// Where a `CalendarStore` reads calendars and events from: EventKit in the
+/// app, and events made in memory in previews (`SampleEventSource`).
+@MainActor protocol EventSource: AnyObject {
+  /// The permission as it stands now.
+  var access: CalendarStore.Access { get }
+  func requestAccess() async
+  /// Every event calendar, in no particular order.
+  func calendars() -> [EKCalendar]
+  /// Events from `calendars` that overlap `interval`, all-day ones included.
+  func events(in interval: DateInterval, calendars: [EKCalendar]) -> [EKEvent]
+  /// Calls `handler` whenever the calendars or their events change.
+  func onChange(_ handler: @escaping @MainActor @Sendable () -> Void)
+}
+
+@MainActor final class EventKitSource: EventSource {
+  private let eventStore = EKEventStore()
+
+  var access: CalendarStore.Access {
     switch EKEventStore.authorizationStatus(for: .event) {
     case .fullAccess: .granted
     case .notDetermined: .undetermined
     default: .denied
+    }
+  }
+
+  func requestAccess() async {
+    _ = try? await eventStore.requestFullAccessToEvents()
+  }
+
+  func calendars() -> [EKCalendar] {
+    eventStore.calendars(for: .event)
+  }
+
+  func events(in interval: DateInterval, calendars: [EKCalendar]) -> [EKEvent] {
+    let predicate = eventStore.predicateForEvents(
+      withStart: interval.start, end: interval.end, calendars: calendars)
+    return eventStore.events(matching: predicate)
+  }
+
+  func onChange(_ handler: @escaping @MainActor @Sendable () -> Void) {
+    // The source lives as long as the app, so the observer is never removed.
+    _ = NotificationCenter.default.addObserver(
+      forName: .EKEventStoreChanged, object: eventStore, queue: .main
+    ) { _ in
+      MainActor.assumeIsolated { handler() }
     }
   }
 }

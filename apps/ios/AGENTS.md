@@ -24,6 +24,11 @@ relative to `apps/ios/`.
     `HiddenCalendars.swift` is the persisted calendar picker state.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
   `LocationModel` (CoreLocation, reduced accuracy), and the views.
+  `CalendarStore` reads through an `EventSource`, so previews can hand it
+  `SampleData.swift`'s week in Lyon instead of EventKit, and `LocationModel`
+  can be pinned to a place. Keep preview-only code inside `#if DEBUG`.
+- `scripts/open-in-xcode.sh` — regenerates the project, opens it in Xcode
+  and runs it on a simulator, waiting until the app is up or the build fails.
 - `scripts/build-ipa.sh` — archives with the team in `project.yml` and, with
   `UPLOAD=1`, uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.
