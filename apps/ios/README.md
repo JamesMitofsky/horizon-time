@@ -9,12 +9,13 @@ appear, and remembers.
 It only reads your calendars, and only uses your approximate location, to
 know where the sun rises.
 
-Its widget shows Horizon Time now. On the Home Screen and in StandBy it sits
-over the site's sky as it stands where you are: a glow round the sun's place,
-rising out of the bottom-right corner and setting into the bottom-left, with
-stars by night and clouds that fade into it. On the Lock Screen, where the
-system tints every widget, it's the reading inline, in a ring that fills
-through the day or night, or with the crossing ahead.
+Its widget shows Horizon Time now. On the Home Screen it sits over the site's
+sky as it stands where you are: a glow round the sun's place, rising out of
+the bottom-right corner and setting into the bottom-left, with stars by night
+and clouds that fade into it. StandBy takes every widget's background away,
+so there it's the reading alone. On the Lock Screen, where the system tints
+every widget, it's the reading inline, in a ring that fills through the day or
+night, or with the crossing ahead.
 
 ## Building
 

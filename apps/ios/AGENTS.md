@@ -38,8 +38,11 @@ relative to `apps/ios/`.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
   `LocationModel` (CoreLocation, reduced accuracy), and the views.
 - `HorizonTimeWidget/` — the widget extension: Horizon Time over the site's
-  sky on the Home Screen and in StandBy, and in the system's tint on the
-  Lock Screen. Its timeline has an entry at each change of the reading. It
+  sky on the Home Screen, and in the system's tint on the Lock Screen.
+  StandBy removes the sky, as it does every widget's background, and draws
+  the rest straight onto black, so wherever `showsWidgetContainerBackground`
+  is false the text takes the system's colours rather than the sky's. Its
+  timeline has an entry at each change of the reading. It
   takes its own location fix where the person allows widgets their location
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
