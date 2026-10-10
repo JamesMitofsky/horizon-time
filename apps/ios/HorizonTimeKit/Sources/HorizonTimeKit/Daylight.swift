@@ -1,57 +1,74 @@
 import Foundation
 
-/// How light it is outside, from 0 for night to 1 for day, read from the
-/// sun's elevation rather than its crossings, so a timeline shaded by it
-/// brightens through dawn and dims through dusk instead of switching at
-/// sunrise and sunset. Twilight lasts as long as it really does: under an
-/// hour at mid-latitudes, hours near the poles, and all day under polar
-/// twilight or a sun that never climbs far.
+/// Day, golden hour, twilight and night, by where the sun is: day while it's
+/// more than 6° above the horizon, golden hour from there down to the
+/// horizon, twilight from there down to the end of nautical twilight, 12°
+/// below it, and night under that. The boundaries are suncalc's own —
+/// `getTimes`' golden hour, sunrise and sunset, and nautical dawn and dusk —
+/// so golden hour gives way to twilight exactly at the crossings the
+/// timeline marks.
+///
+/// The light turns on both sides of a crossing, then, but not evenly: the
+/// sun takes as long as it really does to cover each stretch. In Lyon in
+/// October that's about 40 minutes of golden hour and an hour of twilight;
+/// near the poles each runs for hours, a summer night where the sun never
+/// sinks 12° is all twilight, and a winter's day where it never climbs 6° is
+/// all golden hour.
 public enum Daylight {
-  /// The elevation, in degrees, at and below which it's night: the end of
-  /// civil twilight, near where the site's sky reaches its lavender
-  /// keyframe (`apps/web/src/lib/sky.ts`).
-  public static let nightElevation = -7.0
-  /// The elevation, in degrees, from which it's day: the end of the golden
-  /// hour, where the site's sky takes on its daytime colours.
-  public static let dayElevation = 4.0
-
-  /// The sun's apparent elevation at `instant`, in degrees above the
-  /// horizon, refraction included.
-  public static func elevation(at instant: Date, _ coordinates: HorizonCoordinates) -> Double {
-    SunCalc.altitude(
-      atMs: instant.timeIntervalSince1970 * 1000, latitude: coordinates.latitude,
-      longitude: coordinates.longitude)
+  public enum Phase: Hashable, Sendable {
+    case day, goldenHour, twilight, night
   }
 
-  /// How light it is at `instant`, 0 through 1: eased between
-  /// `nightElevation` and `dayElevation`, so it leaves night and arrives at
-  /// day gently rather than with a corner.
-  public static func level(at instant: Date, _ coordinates: HorizonCoordinates) -> Double {
-    let t = (elevation(at: instant, coordinates) - nightElevation) / (dayElevation - nightElevation)
-    let s = min(max(t, 0), 1)
-    return s * s * (3 - 2 * s)
+  /// A stretch of time in one phase.
+  public struct Zone: Hashable, Sendable {
+    public let phase: Phase
+    public let interval: DateInterval
   }
 
-  public struct Sample: Hashable, Sendable {
-    public let instant: Date
-    public let level: Double
+  /// Each phase but night, from the top, with the elevation the sun has to
+  /// be above for it.
+  private static let floors: [(phase: Phase, angle: Double)] = [
+    (.day, SunCalc.goldenHourAngle),
+    (.goldenHour, SunCalc.sunriseAngle),
+    (.twilight, SunCalc.nauticalAngle),
+  ]
+
+  /// The phase at `instant`.
+  public static func phase(at instant: Date, _ coordinates: HorizonCoordinates) -> Phase {
+    let elevation = SunCalc.altitude(
+      atMs: epochMs(instant), latitude: coordinates.latitude, longitude: coordinates.longitude)
+    return floors.first { elevation > $0.angle }?.phase ?? .night
   }
 
-  /// How light it is across `interval`, sampled every `step` from its start
-  /// and at its end, for a gradient to join up with straight lines. A sample
-  /// with the same level on both sides of it adds nothing to that, so
-  /// through full day and full night only the ends of each stretch are kept.
-  public static func samples(
-    over interval: DateInterval, _ coordinates: HorizonCoordinates, every step: TimeInterval = 5 * 60
-  ) -> [Sample] {
-    precondition(step > 0)
-    var instants = stride(from: 0, to: interval.duration, by: step).map {
-      interval.start.addingTimeInterval($0)
+  /// `interval` cut into its phases, in order, each ending where the next
+  /// begins; none for an empty interval.
+  public static func zones(over interval: DateInterval, _ coordinates: HorizonCoordinates) -> [Zone] {
+    let start = epochMs(interval.start)
+    let end = epochMs(interval.end)
+    // Every crossing of any floor on the solar days the interval touches,
+    // with a day to spare either side: wherever the phase can change.
+    var cuts = Set<Double>()
+    for day in stride(from: start - SunCalc.dayMs, through: end + SunCalc.dayMs, by: SunCalc.dayMs) {
+      for (_, angle) in floors {
+        let times = SunCalc.crossings(
+          atMs: day, latitude: coordinates.latitude, longitude: coordinates.longitude, angle: angle)
+        for cut in [times.rise, times.set].compactMap({ $0 }) where start < cut && cut < end {
+          cuts.insert(cut)
+        }
+      }
     }
-    instants.append(interval.end)
-    let all = instants.map { Sample(instant: $0, level: level(at: $0, coordinates)) }
-    return all.indices.filter { i in
-      i == 0 || i == all.count - 1 || !(all[i - 1].level == all[i].level && all[i].level == all[i + 1].level)
-    }.map { all[$0] }
+    let edges = [start] + cuts.sorted() + [end]
+    var zones: [Zone] = []
+    for (from, to) in zip(edges, edges.dropFirst()) where from < to {
+      // Between two crossings the phase holds, so its middle tells it.
+      let phase = phase(at: instant(ms: (from + to) / 2), coordinates)
+      if let last = zones.last, last.phase == phase {
+        zones[zones.count - 1] = Zone(
+          phase: phase, interval: DateInterval(start: last.interval.start, end: instant(ms: to)))
+      } else {
+        zones.append(Zone(phase: phase, interval: DateInterval(start: instant(ms: from), end: instant(ms: to))))
+      }
+    }
+    return zones
   }
 }

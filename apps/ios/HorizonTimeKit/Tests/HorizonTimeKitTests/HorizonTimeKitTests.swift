@@ -427,92 +427,114 @@ final class DaylightTests: XCTestCase {
   private let tromso = HorizonCoordinates(latitude: 69.6492, longitude: 18.9553)
   private let sydney = HorizonCoordinates(latitude: -33.8688, longitude: 151.2093)
 
-  private func at(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
+  private func at(_ ms: Double) -> Date { instant(ms: ms) }
 
-  /// The same elevations as suncalc 2.0.2's `getPosition(…).altitude`, which
-  /// the site's sky reads; these were taken from it under Node.
-  func testElevationMatchesSuncalc() {
-    let cases: [(Double, HorizonCoordinates, Double)] = [
-      (1_791_600_000_000, lyon, -32.582354158967625),
-      (1_791_600_000_000, tromso, -15.128671044526216),
-      (1_791_600_000_000, sydney, 59.654341965659206),
-      (1_791_633_600_000, lyon, 37.01068190013788),
-      (1_791_633_600_000, tromso, 12.165628150158785),
-      (1_791_633_600_000, sydney, -42.23568294044821),
-      (1_767_225_600_000, tromso, -41.64587289795295),
+  /// The golden hour's edges and nautical dawn and dusk as suncalc 2.0.2's
+  /// `getTimes` gives them, taken from it under Node: nil where it gives an
+  /// Invalid Date.
+  func testCrossingsMatchSuncalc() {
+    let cases: [(Double, HorizonCoordinates, Double, Double?, Double?)] = [
+      (1_791_633_600_000, lyon, SunCalc.goldenHourAngle, 1_791_613_834_815, 1_791_649_442_062),
+      (1_791_633_600_000, tromso, SunCalc.goldenHourAngle, 1_791_615_839_924, 1_791_640_612_086),
+      (1_791_633_600_000, sydney, SunCalc.goldenHourAngle, 1_791_575_631_575, 1_791_617_471_537),
+      (1_781_870_400_000, lyon, SunCalc.goldenHourAngle, 1_781_843_793_730, 1_781_894_853_378),
+      (1_781_870_400_000, tromso, SunCalc.goldenHourAngle, 1_781_830_609_846, 1_781_901_273_220),
+      (1_766_318_400_000, tromso, SunCalc.goldenHourAngle, nil, nil),
+      (1_791_633_600_000, lyon, SunCalc.nauticalAngle, 1_791_607_568_396, 1_791_655_698_017),
+      (1_791_633_600_000, tromso, SunCalc.nauticalAngle, 1_791_602_645_675, 1_791_653_749_316),
+      (1_791_633_600_000, sydney, SunCalc.nauticalAngle, 1_791_570_343_108, 1_791_622_772_107),
+      (1_781_870_400_000, lyon, SunCalc.nauticalAngle, 1_781_835_641_429, 1_781_903_008_610),
+      (1_781_870_400_000, tromso, SunCalc.nauticalAngle, nil, nil),
+      (1_766_318_400_000, tromso, SunCalc.nauticalAngle, 1_766_299_610_348, 1_766_327_871_221),
     ]
-    for (ms, place, want) in cases {
-      XCTAssertEqual(Daylight.elevation(at: at(ms), place), want, accuracy: 1e-9, "\(place) at \(ms)")
+    for (ms, place, angle, rise, set) in cases {
+      let times = SunCalc.crossings(
+        atMs: ms, latitude: place.latitude, longitude: place.longitude, angle: angle)
+      XCTAssertEqual(times.rise, rise, "\(place) at \(ms), \(angle)°")
+      XCTAssertEqual(times.set, set, "\(place) at \(ms), \(angle)°")
     }
   }
 
-  /// Sunrise is taken with the sun's centre 0.833° below the horizon, where
-  /// refraction lifts it to about -0.35°.
-  func testElevationAtSunriseIsTheApparentCrossing() throws {
+  /// At the crossings the sun's centre is where suncalc took them.
+  func testElevationAtTheCrossingsIsTheirAngle() throws {
     let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 10), lyon))
-    XCTAssertEqual(Daylight.elevation(at: cycle.sunrise, lyon), -0.349, accuracy: 0.01)
-    XCTAssertEqual(Daylight.elevation(at: cycle.sunset, lyon), -0.349, accuracy: 0.01)
-  }
-
-  /// Night an hour before sunrise, day an hour after, and a steady climb
-  /// between rather than a step at the crossing; the reverse around sunset.
-  func testLevelBlendsThroughDawnAndDusk() throws {
-    let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 10), lyon))
-    for (crossing, rising) in [(cycle.sunrise, true), (cycle.sunset, false)] {
-      let levels = stride(from: -60.0, through: 60, by: 1).map {
-        Daylight.level(at: crossing.addingTimeInterval($0 * 60), lyon)
-      }
-      XCTAssertEqual(levels.first, rising ? 0 : 1)
-      XCTAssertEqual(levels.last, rising ? 1 : 0)
-      for (a, b) in zip(levels, levels.dropFirst()) {
-        XCTAssertTrue(rising ? a <= b : a >= b)
-        // A minute's change is never the whole of it.
-        XCTAssertLessThan(abs(b - a), 0.1)
-      }
-      let atCrossing = Daylight.level(at: crossing, lyon)
-      XCTAssertGreaterThan(atCrossing, 0.2)
-      XCTAssertLessThan(atCrossing, 0.8)
+    for crossing in [cycle.sunrise, cycle.sunset] {
+      let elevation = SunCalc.altitude(
+        atMs: epochMs(crossing), latitude: lyon.latitude, longitude: lyon.longitude)
+      XCTAssertEqual(elevation, SunCalc.sunriseAngle, accuracy: 0.001)
     }
   }
 
-  /// Where the sun stays near the horizon, it's never quite night or quite
-  /// day: polar night's noon is twilight, and the midnight sun's midnight
-  /// is short of full day.
-  func testPolarTwilightIsPartway() {
-    let polarNoon = Daylight.level(at: ISO8601DateFormatter().date(from: "2026-12-21T10:45:00Z")!, tromso)
-    XCTAssertGreaterThan(polarNoon, 0)
-    XCTAssertLessThan(polarNoon, 1)
-    let midnightSun = Daylight.level(at: ISO8601DateFormatter().date(from: "2026-06-21T22:45:00Z")!, tromso)
-    XCTAssertGreaterThan(midnightSun, 0.5)
-    XCTAssertLessThan(midnightSun, 1)
-  }
-
-  /// The samples span the interval end to end, and joined with straight
-  /// lines they give every five-minute level, though the flat stretches of
-  /// day and night are left to their ends.
-  func testSamplesTraceTheLevelWithoutTheFlatStretches() throws {
+  /// Night, twilight from nautical dawn to sunrise, golden hour until the
+  /// sun is 6° up, day until it's back down to 6°, golden hour to sunset,
+  /// twilight to nautical dusk, and night again, meeting exactly at the
+  /// crossings the timeline marks.
+  func testZonesRunFromNauticalDawnToNauticalDusk() throws {
     let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 10), lyon))
-    let span = DateInterval(
-      start: cycle.sunrise.addingTimeInterval(-3600), end: cycle.nextSunrise.addingTimeInterval(-3600))
-    let samples = Daylight.samples(over: span, lyon)
-    XCTAssertEqual(samples.first?.instant, span.start)
-    XCTAssertEqual(samples.last?.instant, span.end)
-    XCTAssertEqual(samples, samples.sorted { $0.instant < $1.instant })
-    // About an hour of each twilight, at one sample per five minutes.
-    XCTAssertLessThan(samples.count, 50)
-
-    for instant in stride(from: 0, to: span.duration, by: 5 * 60).map(span.start.addingTimeInterval) {
-      let next = try XCTUnwrap(samples.firstIndex { $0.instant >= instant })
-      let b = samples[next]
-      let a = next > 0 ? samples[next - 1] : b
-      let t = b.instant == a.instant ? 0 : instant.timeIntervalSince(a.instant) / b.instant.timeIntervalSince(a.instant)
-      XCTAssertEqual(a.level + t * (b.level - a.level), Daylight.level(at: instant, lyon), accuracy: 1e-12)
+    let dawn = at(1_791_607_568_396)
+    let goldenHourEnd = at(1_791_613_834_815)
+    let goldenHour = at(1_791_649_442_062)
+    let dusk = at(1_791_655_698_017)
+    let span = DateInterval(start: dawn.addingTimeInterval(-3600), end: dusk.addingTimeInterval(3600))
+    let zones = Daylight.zones(over: span, lyon)
+    XCTAssertEqual(
+      zones.map(\.phase), [.night, .twilight, .goldenHour, .day, .goldenHour, .twilight, .night])
+    XCTAssertEqual(
+      zones.map(\.interval.end).dropLast(),
+      [dawn, cycle.sunrise, goldenHourEnd, goldenHour, cycle.sunset, dusk])
+    // In Lyon in October, about 40 minutes of golden hour on the daytime
+    // side of each crossing and over an hour of twilight on the other.
+    for i in [2, 4] {
+      XCTAssertEqual(zones[i].interval.duration, 40 * 60, accuracy: 5 * 60)
     }
+    for i in [1, 5] {
+      XCTAssertGreaterThan(zones[i].interval.duration, 3600)
+    }
+    assertTiles(zones, span)
   }
 
-  func testSamplesOfAnEmptyIntervalAreItsOneInstant() {
-    let instant = Date(timeIntervalSince1970: 1_791_600_000)
-    let samples = Daylight.samples(over: DateInterval(start: instant, duration: 0), lyon)
-    XCTAssertEqual(samples.map(\.instant), [instant])
+  /// Where the sun never sinks to -12°, the night is all twilight; under
+  /// polar night, noon is twilight between two nights; under the midnight
+  /// sun, midnight is golden hour between two days; and where the sun rises
+  /// but never climbs 6°, the day is all golden hour.
+  func testZonesAtTheExtremes() {
+    let whiteNight = DateInterval(start: at(1_781_870_400_000), duration: 86400)
+    let midnightSun = Daylight.zones(over: whiteNight, tromso)
+    XCTAssertEqual(midnightSun.map(\.phase), [.day, .goldenHour, .day])
+    assertTiles(midnightSun, whiteNight)
+
+    let polarNight = DateInterval(start: at(1_766_275_200_000), duration: 86400)
+    let zones = Daylight.zones(over: polarNight, tromso)
+    XCTAssertEqual(zones.map(\.phase), [.night, .twilight, .night])
+    assertTiles(zones, polarNight)
+
+    let lowSun = DateInterval(start: at(1_769_904_000_000), duration: 86400)
+    let winter = Daylight.zones(over: lowSun, tromso)
+    XCTAssertEqual(winter.map(\.phase), [.night, .twilight, .goldenHour, .twilight, .night])
+    XCTAssertEqual(winter[2].interval.start, at(1_769_934_243_195))
+    XCTAssertEqual(winter[2].interval.end, at(1_769_952_754_843))
+    assertTiles(winter, lowSun)
+
+    // A late-May night in Tromsø, after the midnight sun has begun to set
+    // again: no night, just twilight between sunset and sunrise.
+    let summer = DateInterval(start: at(1_779_062_400_000), duration: 86400)
+    XCTAssertFalse(Daylight.zones(over: summer, tromso).map(\.phase).contains(.night))
+  }
+
+  func testZonesOfAnEmptyIntervalAreNone() {
+    let instant = at(1_791_600_000_000)
+    XCTAssertEqual(Daylight.zones(over: DateInterval(start: instant, duration: 0), lyon), [])
+  }
+
+  /// The zones cover `interval` end to end, each starting where the one
+  /// before ends and in a different phase from it.
+  private func assertTiles(_ zones: [Daylight.Zone], _ interval: DateInterval, line: UInt = #line) {
+    XCTAssertEqual(
+      zones.first.map { epochMs($0.interval.start) }, epochMs(interval.start), line: line)
+    XCTAssertEqual(zones.last.map { epochMs($0.interval.end) }, epochMs(interval.end), line: line)
+    for (a, b) in zip(zones, zones.dropFirst()) {
+      XCTAssertEqual(a.interval.end, b.interval.start, line: line)
+      XCTAssertNotEqual(a.phase, b.phase, line: line)
+    }
   }
 }

@@ -20,9 +20,10 @@ relative to `apps/ios/`.
     Its window, which is only what the view scrolls through, reaches further
     up into the night before, to its middle or at least four hours above
     sunrise; that stretch is still the page before's.
-  - `Daylight.swift` reads how light it is from the sun's elevation
-    (suncalc's `getPosition`, as the site's sky does), which the timeline's
-    shading blends through twilight by.
+  - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
+    down to the crossing), twilight (the crossing down to the end of
+    nautical twilight, -12°) and night, at suncalc's own `getTimes`
+    crossings, which the timeline tints each its own colour.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),

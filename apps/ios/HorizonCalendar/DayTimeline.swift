@@ -10,10 +10,10 @@ import SwiftUI
 /// which belongs to the day before and is marked off from this one. Its
 /// gutter reads Horizon Time: the crossings, and between them whole hours
 /// counted from the nearer crossing (`3:00 pastrise`), the same reading the
-/// site gives, with the clock time beneath each. Daytime and nighttime are
-/// shaded apart, blending through twilight by the sun's elevation, and the
-/// timeline stays light in Dark Mode: the shading is a faint tint, and over
-/// a dark background day and night both come out black.
+/// site gives, with the clock time beneath each. Day, golden hour, twilight
+/// and night are each tinted their own colour, and the timeline stays light
+/// in Dark Mode: the tints are faint, and over a dark background they all
+/// come out black.
 struct DayTimeline: View {
   let day: Day
   /// The stretch of time that's this day's, which the view opens at.
@@ -87,24 +87,34 @@ struct DayTimeline: View {
 
   // MARK: Layers
 
-  /// Night's tint and day's, each laid on as far as it's that time of day
-  /// (`Daylight`), so dawn and dusk shade from one into the other over as
-  /// long as twilight really takes there. Each gradient holds its end values
-  /// over the insets above and below the window.
+  /// Day, golden hour, twilight and night (`Daylight`), each a band of its
+  /// own tint, so each crossing has golden hour on its daytime side and
+  /// twilight on its night-time side, each as long as it really is. The
+  /// first and last bands also cover the insets above and below the window.
   private func shading(height: CGFloat) -> some View {
-    let samples = Daylight.samples(over: window, coordinates)
-    func tint(_ color: Color, _ opacity: (Double) -> Double) -> LinearGradient {
-      LinearGradient(
-        stops: samples.map {
-          Gradient.Stop(color: color.opacity(opacity($0.level)), location: y($0.instant) / height)
-        },
-        startPoint: .top, endPoint: .bottom)
+    let zones = Daylight.zones(over: window, coordinates)
+    return ZStack(alignment: .topLeading) {
+      ForEach(zones.indices, id: \.self) { i in
+        let zone = zones[i]
+        let top = i == 0 ? 0 : y(zone.interval.start)
+        let bottom = i == zones.count - 1 ? height : y(zone.interval.end)
+        Rectangle()
+          .fill(Self.tint(zone.phase))
+          .frame(height: bottom - top)
+          .offset(y: top)
+      }
     }
-    return ZStack {
-      tint(.indigo) { 0.10 * (1 - $0) }
-      tint(.orange) { 0.06 * $0 }
-    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .accessibilityHidden(true)
+  }
+
+  private static func tint(_ phase: Daylight.Phase) -> Color {
+    switch phase {
+    case .day: .orange.opacity(0.06)
+    case .goldenHour: .orange.opacity(0.14)
+    case .twilight: .purple.opacity(0.09)
+    case .night: .indigo.opacity(0.12)
+    }
   }
 
   private struct GutterLine: Identifiable {
