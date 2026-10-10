@@ -3,7 +3,8 @@ import HorizonTimeKit
 import SwiftUI
 
 /// One day at a time, sunrise to sunrise, paged sideways with a swipe or
-/// stepped with the arrows.
+/// stepped with the arrows, or from the keyboard and the Mac's Go menu
+/// (`DayCommands`).
 struct DayScreen: View {
   let coordinates: HorizonCoordinates
 
@@ -32,7 +33,7 @@ struct DayScreen: View {
             onSelect: { selection = EventSelection(event: $0) }
           )
           .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .leadingBar) {
               Button("Calendars", systemImage: "tray") { showingCalendars = true }
             }
           }
@@ -153,19 +154,27 @@ private struct DayPager: View {
           if position == old { move(to: new) }
         }
         .navigationTitle(title(shown, calendar: calendar))
-        .navigationBarTitleDisplayMode(.inline)
+        #if os(iOS)
+          .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
-          ToolbarItemGroup(placement: .topBarTrailing) {
+          ToolbarItemGroup(placement: .trailingBar) {
             if shown != today {
-              Button("Today") {
-                move(to: today)
-                withAnimation { proxy.scrollTo(Self.anchorID, anchor: .top) }
-              }
+              Button("Today") { goToToday(proxy) }
             }
-            Button("Previous Day", systemImage: "chevron.left") { move(to: shown.adding(days: -1)) }
-            Button("Next Day", systemImage: "chevron.right") { move(to: shown.adding(days: 1)) }
+            Button("Previous Day", systemImage: "chevron.left") { step(-1) }
+            Button("Next Day", systemImage: "chevron.right") { step(1) }
           }
         }
+        // The same steps for the Go menu and the keyboard, while this
+        // window is the one in front.
+        .focusedSceneValue(
+          \.dayNavigation,
+          DayNavigation(
+            previous: { step(-1) },
+            next: { step(1) },
+            today: shown == today ? nil : { goToToday(proxy) }
+          ))
       }
     }
     // The pinned headers measure how far they've scrolled against this,
@@ -198,6 +207,18 @@ private struct DayPager: View {
       .frame(width: 1, height: 1)
       .id(Self.anchorID)
       .padding(.top, max(0, top))
+  }
+
+  /// Pages a day back or on from whichever day is in view when it's called,
+  /// so a menu command made a render ago still steps from the right one.
+  private func step(_ days: Int) {
+    move(to: (position ?? today).adding(days: days))
+  }
+
+  /// Back to today, scrolled to where the pager opens on it.
+  private func goToToday(_ proxy: ScrollViewProxy) {
+    move(to: today)
+    withAnimation { proxy.scrollTo(Self.anchorID, anchor: .top) }
   }
 
   /// Pages to `target`, sliding it in when it's next to the day in view.
@@ -356,6 +377,28 @@ private struct DayPage: View {
       .padding(.horizontal)
       .padding(.vertical, 8)
     }
+  }
+}
+
+extension ToolbarItemPlacement {
+  /// The top bar's leading end on iPhone and iPad, and the window toolbar's
+  /// on the Mac, which has no top bar.
+  fileprivate static var leadingBar: Self {
+    #if os(iOS)
+      return .topBarLeading
+    #else
+      return .navigation
+    #endif
+  }
+
+  /// The top bar's trailing end on iPhone and iPad, and the window toolbar's
+  /// on the Mac.
+  fileprivate static var trailingBar: Self {
+    #if os(iOS)
+      return .topBarTrailing
+    #else
+      return .primaryAction
+    #endif
   }
 }
 

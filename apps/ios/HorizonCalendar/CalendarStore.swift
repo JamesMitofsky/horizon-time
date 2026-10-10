@@ -114,7 +114,8 @@ extension EKCalendar {
     CalendarKey(id: calendarIdentifier, sourceID: source?.sourceIdentifier ?? "", title: title)
   }
 
-  var color: Color {
+  /// Named apart from the Mac's own `color`, an `NSColor`.
+  var displayColor: Color {
     cgColor.map { Color(cgColor: $0) } ?? .accentColor
   }
 }

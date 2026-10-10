@@ -2,11 +2,20 @@
 # which is not committed (see the root .gitignore), so the project file never
 # carries merge conflicts or per-machine noise. Run it again after adding or
 # removing files.
+#
+# Both targets build for iPhone, iPad and Mac (`supportedDestinations`). The
+# Mac build is native SwiftUI on AppKit, not Mac Catalyst, so it gets the
+# Mac's own windows, toolbar and menus.
 name: HorizonCalendar
 options:
+  # The first to read `supportedDestinations`; an older one fails on it
+  # without saying why.
+  minimumXcodeGenVersion: 2.38.0
   bundleIdPrefix: com.ordinaryshapes
   deploymentTarget:
     iOS: "17.0"
+    # The Mac release with iOS 17's SwiftUI, EventKit and WidgetKit.
+    macOS: "14.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -18,13 +27,30 @@ settings:
     # Swift 6 mode.
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: complete
+# What the Mac build of each target needs and iOS doesn't take, conditioned on
+# the macOS SDK so the iOS build is as it was. Set on the targets, since a
+# target's own setting, as XcodeGen's presets give CODE_SIGN_IDENTITY, would
+# hide the project's.
+settingGroups:
+  mac:
+    # The App Sandbox, which the Mac App Store requires, and the hardened
+    # runtime, which notarization does. Xcode adds the entitlements for these
+    # settings when it signs. iOS sandboxes every app already.
+    "ENABLE_APP_SANDBOX[sdk=macosx*]": YES
+    "ENABLE_HARDENED_RUNTIME[sdk=macosx*]": YES
+    # Inside either, an app reaches location only with it granted here. The
+    # widget takes its own fix where the system lets it, as on iOS.
+    "ENABLE_RESOURCE_ACCESS_LOCATION[sdk=macosx*]": YES
+    # XcodeGen's iOS preset names the iOS identity, which doesn't sign for
+    # the Mac.
+    "CODE_SIGN_IDENTITY[sdk=macosx*]": Apple Development
 packages:
   HorizonTimeKit:
     path: HorizonTimeKit
 targets:
   HorizonCalendar:
     type: application
-    platform: iOS
+    supportedDestinations: [iOS, macOS]
     sources:
       - HorizonCalendar
     dependencies:
@@ -40,19 +66,39 @@ targets:
         com.apple.security.application-groups:
           - group.com.ordinaryshapes.horizoncalendar
     settings:
+      groups: [mac]
       base:
+        # One bundle ID on every platform, so the iPhone, iPad and Mac apps
+        # are one App Store purchase.
         PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizoncalendar
         PRODUCT_NAME: HorizonCalendar
+        # The Mac shows the bundle's file name in Finder, the Dock and the
+        # menu bar, where iOS shows CFBundleDisplayName. The module keeps
+        # one name either way.
+        "PRODUCT_NAME[sdk=macosx*]": Horizon Time & Calendar
+        PRODUCT_MODULE_NAME: HorizonCalendar
         TARGETED_DEVICE_FAMILY: "1,2"
+        # The Mac has its own build, so the iPad app isn't offered on Apple
+        # silicon Macs as well.
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Only the Mac app reads the calendars through the sandbox; the
+        # widget never does.
+        "ENABLE_RESOURCE_ACCESS_CALENDARS[sdk=macosx*]": YES
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]":
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
         # The generated Info.plist covers the bundle boilerplate, and the
         # keys in HorizonCalendar/Info.plist (privacy strings, display name,
-        # reduced-accuracy location) are merged into it.
+        # reduced-accuracy location) are merged into it. The launch screen
+        # and scene manifest are iOS's alone.
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: HorizonCalendar/Info.plist
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        "INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]": YES
+        "INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]": YES
+        "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": YES
+        "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
@@ -61,10 +107,11 @@ targets:
         # device under a different team.
         DEVELOPMENT_TEAM: 4328AG5SK7
         CODE_SIGN_STYLE: Automatic
-  # Horizon Time on the Home Screen, in StandBy and on the Lock Screen.
+  # Horizon Time on the Home Screen, in StandBy and on the Lock Screen, and
+  # on the Mac's desktop and in its Notification Center.
   HorizonTimeWidget:
     type: app-extension
-    platform: iOS
+    supportedDestinations: [iOS, macOS]
     sources:
       - HorizonTimeWidget
       # The site's own sky images, so the widget's sky is drawn from the
@@ -87,10 +134,16 @@ targets:
         com.apple.security.application-groups:
           - group.com.ordinaryshapes.horizoncalendar
     settings:
+      groups: [mac]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizoncalendar.widget
         PRODUCT_NAME: HorizonTimeWidget
         TARGETED_DEVICE_FAMILY: "1,2"
+        # Its own frameworks, then the app's, from Contents/PlugIns.
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]":
+          - "$(inherited)"
+          - "@executable_path/../Frameworks"
+          - "@executable_path/../../../../Frameworks"
         # As the app's: the generated Info.plist with the keys in
         # HorizonTimeWidget/Info.plist (the extension point, and asking for
         # location) merged in.

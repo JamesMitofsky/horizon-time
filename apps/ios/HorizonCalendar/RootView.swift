@@ -15,7 +15,8 @@ struct RootView: View {
       PermissionNeeded(
         title: "Calendar Access Is Off",
         systemImage: "calendar.badge.exclamationmark",
-        message: "Horizon Time & Calendar needs full access to read your calendars. It never changes them."
+        message: "Horizon Time & Calendar needs full access to read your calendars. It never changes them.",
+        settings: .calendars
       )
     case .granted:
       if let coordinates = location.coordinates {
@@ -25,8 +26,11 @@ struct RootView: View {
           title: "Location Is Off",
           systemImage: "location.slash",
           message:
-            "Your days start at sunrise where you are, so Horizon Time & Calendar needs your approximate location."
+            "Your days start at sunrise where you are, so Horizon Time & Calendar needs your approximate location.",
+          settings: .location
         )
+      } else if location.fixFailed {
+        LocationNotFound()
       } else {
         ProgressView("Finding your sunrise…")
           .onAppear {
@@ -80,6 +84,7 @@ private struct PermissionNeeded: View {
   let title: String
   let systemImage: String
   let message: String
+  let settings: SettingsPane
   @Environment(\.openURL) private var openURL
 
   var body: some View {
@@ -88,10 +93,65 @@ private struct PermissionNeeded: View {
     } description: {
       Text(message)
     } actions: {
-      Button("Open Settings") {
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+      Button(SettingsPane.buttonTitle) {
+        if let url = settings.url { openURL(url) }
       }
       .buttonStyle(.borderedProminent)
     }
+  }
+}
+
+/// Where the person turns a permission back on. On iPhone and iPad that's
+/// the app's own page in Settings, which has both switches; on the Mac it's
+/// the matching list under Privacy & Security in System Settings.
+private enum SettingsPane {
+  case calendars
+  case location
+
+  var url: URL? {
+    #if os(macOS)
+      switch self {
+      case .calendars:
+        return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+      case .location:
+        return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
+      }
+    #else
+      return URL(string: UIApplication.openSettingsURLString)
+    #endif
+  }
+
+  static var buttonTitle: String {
+    #if os(macOS)
+      return "Open System Settings"
+    #else
+      return "Open Settings"
+    #endif
+  }
+}
+
+/// Location is allowed but no fix came, and there's no earlier place to use.
+private struct LocationNotFound: View {
+  @Environment(LocationModel.self) private var location
+
+  var body: some View {
+    ContentUnavailableView {
+      Label("Can’t Find Your Location", systemImage: "location.magnifyingglass")
+    } description: {
+      Text(message)
+    } actions: {
+      Button("Try Again") { location.refresh() }
+        .buttonStyle(.borderedProminent)
+    }
+  }
+
+  private var message: String {
+    let reason = "Your days start at sunrise where you are, and your location couldn’t be found."
+    #if os(macOS)
+      // A Mac finds itself from the Wi-Fi networks around it.
+      return reason + " Turning on Wi-Fi lets your Mac find it."
+    #else
+      return reason
+    #endif
   }
 }

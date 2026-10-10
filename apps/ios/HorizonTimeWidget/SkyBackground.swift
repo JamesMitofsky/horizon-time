@@ -1,7 +1,6 @@
 import HorizonTimeKit
 import ImageIO
 import SwiftUI
-import UIKit
 
 /// The site's sky behind the widget (apps/web/src/lib/sky.ts, ported as
 /// HorizonTimeKit's `Sky`), painted as the site paints it: a glow round the
@@ -35,7 +34,7 @@ struct SkyBackground: View {
       ZStack(alignment: .topLeading) {
         ground
         if let paper = SkyImages.image("paper-noise") {
-          Image(uiImage: paper).resizable(resizingMode: .tile)
+          Image(decorative: paper, scale: 1).resizable(resizingMode: .tile)
         }
         if let sky {
           if sky.stars > 0 {
@@ -117,9 +116,9 @@ struct SkyBackground: View {
     // Decoded at the size it's drawn: a widget's view is archived with its
     // images, and the site's full-size clouds are many times too large.
     if let image = SkyImages.image(cloud.image, pixelWidth: Int((width * displayScale).rounded(.up))) {
-      Image(uiImage: image)
+      Image(decorative: image, scale: 1)
         .resizable()
-        .frame(width: width, height: width * image.size.height / image.size.width)
+        .frame(width: width, height: width * CGFloat(image.height) / CGFloat(image.width))
         .offset(x: cloud.start / 100 * size.width, y: cloud.top / 100 * size.height)
     }
   }
@@ -176,16 +175,17 @@ struct SparkleShape: Shape {
 }
 
 /// The site's sky images, decoded from the WebP files in the widget's bundle
-/// and kept for as long as the widget's process is.
+/// and kept for as long as the widget's process is. Kept as `CGImage`, which
+/// SwiftUI draws the same on iOS and the Mac.
 @MainActor
 enum SkyImages {
-  private static var cache: [String: UIImage] = [:]
+  private static var cache: [String: CGImage] = [:]
 
-  /// `name` at one point to each of its pixels, as the site's CSS draws it,
-  /// or, given `pixelWidth`, scaled down to that many pixels across. Images
-  /// wider than they are tall only, as the clouds are: ImageIO bounds the
-  /// longer side.
-  static func image(_ name: String, pixelWidth: Int? = nil) -> UIImage? {
+  /// `name` to be drawn at one point to each of its pixels, as the site's
+  /// CSS draws it, or, given `pixelWidth`, scaled down to that many pixels
+  /// across. Images wider than they are tall only, as the clouds are:
+  /// ImageIO bounds the longer side.
+  static func image(_ name: String, pixelWidth: Int? = nil) -> CGImage? {
     let key = "\(name)@\(pixelWidth ?? 0)"
     if let cached = cache[key] { return cached }
     guard let url = Bundle.main.url(forResource: name, withExtension: "webp"),
@@ -204,9 +204,8 @@ enum SkyImages {
       decoded = CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
     guard let decoded else { return nil }
-    let image = UIImage(cgImage: decoded, scale: 1, orientation: .up)
-    cache[key] = image
-    return image
+    cache[key] = decoded
+    return decoded
   }
 }
 

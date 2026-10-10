@@ -10,8 +10,8 @@ struct HorizonTimeWidgets: WidgetBundle {
 }
 
 /// Horizon Time now, where the person is: over the site's sky on the Home
-/// Screen and in StandBy, and on the Lock Screen in the system's own tint,
-/// which is all a Lock Screen widget is drawn in.
+/// Screen, in StandBy and on the Mac's desktop, and on the Lock Screen in
+/// the system's own tint, which is all a Lock Screen widget is drawn in.
 struct HorizonTimeWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HorizonTime", provider: HorizonProvider()) { entry in
@@ -19,10 +19,20 @@ struct HorizonTimeWidget: Widget {
     }
     .configurationDisplayName("Horizon Time")
     .description("The time since or until sunrise or sunset where you are, over the sky as it stands.")
-    .supportedFamilies([
-      .systemSmall, .systemMedium, .systemLarge,
-      .accessoryInline, .accessoryCircular, .accessoryRectangular,
-    ])
+    .supportedFamilies(Self.families)
+  }
+
+  /// The extra large size is the iPad's and the Mac's; an iPhone doesn't
+  /// offer it. The Mac has no Lock Screen to offer the accessory sizes on.
+  private static var families: [WidgetFamily] {
+    #if os(iOS)
+      return [
+        .systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
+        .accessoryInline, .accessoryCircular, .accessoryRectangular,
+      ]
+    #else
+      return [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge]
+    #endif
   }
 }
 
@@ -32,15 +42,17 @@ struct HorizonTimeView: View {
 
   var body: some View {
     switch family {
-    case .accessoryInline:
-      InlineReading(entry: entry)
-        .containerBackground(for: .widget) { Color.clear }
-    case .accessoryCircular:
-      CircularReading(entry: entry)
-        .containerBackground(for: .widget) { Color.clear }
-    case .accessoryRectangular:
-      RectangularReading(entry: entry)
-        .containerBackground(for: .widget) { Color.clear }
+    #if os(iOS)
+      case .accessoryInline:
+        InlineReading(entry: entry)
+          .containerBackground(for: .widget) { Color.clear }
+      case .accessoryCircular:
+        CircularReading(entry: entry)
+          .containerBackground(for: .widget) { Color.clear }
+      case .accessoryRectangular:
+        RectangularReading(entry: entry)
+          .containerBackground(for: .widget) { Color.clear }
+    #endif
     default:
       SkyReading(entry: entry, family: family)
     }
@@ -62,6 +74,9 @@ private struct SkyReading: View {
     switch family {
     case .systemSmall: CGRect(x: 0, y: 0.4, width: 0.9, height: 0.6)
     case .systemMedium: CGRect(x: 0, y: 0.35, width: 0.85, height: 0.65)
+    // As tall as the large size and twice as wide, so the same reading
+    // takes the same share of its height and less of its width.
+    case .systemExtraLarge: CGRect(x: 0, y: 0.6, width: 0.6, height: 0.4)
     default: CGRect(x: 0, y: 0.6, width: 0.85, height: 0.4)
     }
   }
@@ -90,7 +105,7 @@ private struct SkyReading: View {
   }
 
   private var readingSize: CGFloat {
-    family == .systemLarge ? 60 : 44
+    family == .systemLarge || family == .systemExtraLarge ? 60 : 44
   }
 
   @ViewBuilder private func content(_ colors: TextColors) -> some View {
@@ -202,6 +217,8 @@ private struct TextColors {
 
 // MARK: - Lock Screen
 
+#if os(iOS)
+
 /// `4:30 pastrise`, in the line above the clock.
 private struct InlineReading: View {
   let entry: HorizonEntry
@@ -286,6 +303,8 @@ private struct RectangularReading: View {
   }
 }
 
+#endif
+
 // MARK: - Shared
 
 extension Font {
@@ -350,6 +369,8 @@ private func previewEntry(_ date: Date, minutes: Double) -> HorizonEntry {
   previewEntry(previewCycle.sunset, minutes: 180)
 }
 
+#if os(iOS)
+
 #Preview("Lock Screen", as: .accessoryRectangular) {
   HorizonTimeWidget()
 } timeline: {
@@ -361,3 +382,5 @@ private func previewEntry(_ date: Date, minutes: Double) -> HorizonEntry {
 } timeline: {
   previewEntry(previewCycle.sunset, minutes: 90)
 }
+
+#endif

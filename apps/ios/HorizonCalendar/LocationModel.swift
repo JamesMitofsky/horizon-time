@@ -20,6 +20,11 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
 
   private(set) var coordinates: HorizonCoordinates?
   private(set) var access: Access = .undetermined
+  /// Whether the last request for a fix failed, which matters only while
+  /// there's no place to fall back on: then the app says so, rather than
+  /// waiting for a fix that may never come. A Mac with Wi-Fi off, for one,
+  /// has no way to find itself.
+  private(set) var fixFailed = false
 
   @ObservationIgnored private let manager = CLLocationManager()
   @ObservationIgnored private let defaults: UserDefaults
@@ -49,7 +54,9 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
 
   /// Asks for a fresh fix, e.g. when the app comes to the front.
   func refresh() {
-    if access == .granted { manager.requestLocation() }
+    guard access == .granted else { return }
+    fixFailed = false
+    manager.requestLocation()
   }
 
   private func update(_ status: CLAuthorizationStatus) {
@@ -58,6 +65,7 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
   }
 
   private func update(_ location: CLLocation) {
+    fixFailed = false
     if let coordinates {
       let previous = CLLocation(latitude: coordinates.latitude, longitude: coordinates.longitude)
       guard location.distance(from: previous) >= Self.meaningfulMoveMeters else { return }
@@ -71,9 +79,14 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
 
   private static func access(_ status: CLAuthorizationStatus) -> Access {
     switch status {
-    case .authorizedWhenInUse, .authorizedAlways: .granted
-    case .notDetermined: .undetermined
-    default: .denied
+    // The Mac has no "while using the app": an app it lets use location is
+    // authorized always.
+    #if os(iOS)
+      case .authorizedWhenInUse: return .granted
+    #endif
+    case .authorizedAlways: return .granted
+    case .notDetermined: return .undetermined
+    default: return .denied
     }
   }
 
@@ -95,5 +108,7 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
 
   /// A failed fix keeps the last known place, which is right for sunrise
   /// almost everywhere the person could have got to since.
-  nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+  nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    MainActor.assumeIsolated { fixFailed = true }
+  }
 }
