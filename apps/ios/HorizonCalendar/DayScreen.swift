@@ -33,7 +33,7 @@ struct DayScreen: View {
           )
           .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-              Button("Calendars", systemImage: "calendar") { showingCalendars = true }
+              Button("Calendars", systemImage: "tray") { showingCalendars = true }
             }
           }
         } else {
@@ -84,9 +84,7 @@ private struct DayPager: View {
   /// otherwise it stays put.
   @State private var position: CalendarDate?
   /// Room at the top of every page for its pinned header, the same on each
-  /// so the timelines below stay level. The all-day strip, when there is
-  /// one, overlaps the first of the timeline, which is the end of the day
-  /// before.
+  /// so the timelines below stay level.
   @ScaledMetric(relativeTo: .footnote) private var headerRoom: CGFloat = 34
 
   private static let reach = 3653
@@ -246,15 +244,15 @@ struct EventSelection: Identifiable {
   var id: ObjectIdentifier { ObjectIdentifier(event) }
 }
 
-/// A day's header, all-day events and timeline, with its events and the
-/// span of its timeline worked out again whenever the day, the calendars
-/// shown, or the store change. Early events on this day and the next move
-/// where the timeline starts and ends, so the span depends on them too.
+/// A day's header and timeline, with its events and the span of its
+/// timeline worked out again whenever the day, the calendars shown, or the
+/// store change. Early events on this day and the next move where the
+/// timeline starts and ends, so the span depends on them too.
 /// The timeline lays out the frame every page shares, `extent`, which holds
 /// its span and the ends of the days either side.
 ///
-/// The header and all-day strip stay at the top of what's visible while
-/// the timeline scrolls under them, and page sideways with the rest.
+/// The header stays at the top of what's visible while the timeline
+/// scrolls under it, and pages sideways with the rest.
 private struct DayPage: View {
   let day: Day
   /// The page after this one, whose top is where this one's timeline ends.
@@ -279,9 +277,8 @@ private struct DayPage: View {
   private struct Contents {
     let key: FetchKey
     let span: DateInterval
-    /// All-day events on the day, and timed ones in its extent.
-    let allDay: [EKEvent]
-    let timed: [EKEvent]
+    /// The events in its extent.
+    let events: [EKEvent]
   }
 
   var body: some View {
@@ -293,7 +290,7 @@ private struct DayPage: View {
       day: day,
       span: current?.span ?? day.timeline(next: next, coordinates) { _ in [] },
       extent: extent,
-      events: current?.timed ?? [],
+      events: current?.events ?? [],
       coordinates: coordinates,
       now: now,
       onSelect: onSelect
@@ -306,13 +303,8 @@ private struct DayPage: View {
         // which the horizontal scroll view would otherwise clip it out of.
         let scrolled = -geometry.frame(in: .named(DayPager.viewportSpace)).minY
         VStack(spacing: 0) {
-          VStack(spacing: 0) {
-            header
-            if let allDay = current?.allDay, !allDay.isEmpty {
-              AllDayStrip(events: allDay, onSelect: onSelect)
-            }
-          }
-          .frame(maxWidth: .infinity, minHeight: headerRoom)
+          header
+            .frame(maxWidth: .infinity, minHeight: headerRoom)
           Divider()
         }
         .background(.background)
@@ -326,21 +318,12 @@ private struct DayPage: View {
 
   private func fetch(_ key: FetchKey) -> Contents {
     let span = day.timeline(next: next, coordinates) { store.timedEventStarts(in: $0) }
-    // All-day events still go by the day itself: which dates' they are
-    // doesn't change with the timeline's lead.
-    let hull = DateInterval(
-      start: min(extent.start, day.interval.start), end: max(extent.end, day.interval.end))
-    let events = store.events(in: hull)
-    func overlaps(_ event: EKEvent, _ interval: DateInterval) -> Bool {
-      event.startDate < interval.end && event.endDate > interval.start
-    }
     return Contents(
       key: key,
       span: span,
-      allDay: events.filter { $0.isAllDay && overlaps($0, day.interval) },
       // A zero-length event at the top still belongs here.
-      timed: events.filter {
-        !$0.isAllDay && (overlaps($0, extent) || $0.startDate == extent.start)
+      events: store.events(in: extent).filter {
+        ($0.startDate < extent.end && $0.endDate > extent.start) || $0.startDate == extent.start
       }
     )
   }
@@ -369,36 +352,6 @@ private struct DayPage: View {
       .padding(.horizontal)
       .padding(.vertical, 8)
     }
-  }
-}
-
-private struct AllDayStrip: View {
-  let events: [EKEvent]
-  let onSelect: (EKEvent) -> Void
-
-  var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 6) {
-        ForEach(events, id: \.objectIdentifier) { event in
-          Button {
-            onSelect(event)
-          } label: {
-            Text(event.title ?? "")
-              .font(.caption.weight(.semibold))
-              .lineLimit(1)
-              .padding(.horizontal, 8)
-              .padding(.vertical, 4)
-              .background(event.calendar.color.opacity(0.2), in: .capsule)
-          }
-          .buttonStyle(.plain)
-        }
-      }
-      .padding(.horizontal)
-      .padding(.bottom, 8)
-    }
-    // Events that fit leave the strip with nothing to scroll, so a swipe
-    // across it pages the day instead of rubber-banding the strip.
-    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
   }
 }
 

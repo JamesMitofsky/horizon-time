@@ -11,7 +11,9 @@
     "dev:lan": "astro dev --host",
     "build": "pnpm --workspace-root run check && astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "fixtures": "node scripts/sky-fixtures.ts",
+    "fixtures:check": "node scripts/sky-fixtures.ts --check"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",

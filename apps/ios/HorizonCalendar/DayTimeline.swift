@@ -221,23 +221,17 @@ struct DayTimeline: View {
     }
   }
 
-  /// Where the day called `name` begins: a hairline with its name just above.
+  /// Where the day called `name` begins: a hairline, with the day named
+  /// only to VoiceOver.
   private func boundary(at instant: Date, name: String, width: CGFloat) -> some View {
-    VStack(alignment: .trailing, spacing: 2) {
-      Label(name, systemImage: "chevron.down")
-        .font(.caption2.weight(.medium))
-        .foregroundStyle(.secondary)
-        .padding(.trailing, 6)
-      Rectangle()
-        .fill(Color.secondary.opacity(0.5))
-        .frame(height: 1)
-    }
-    // The hairline at the bottom, on the line.
-    .frame(width: width - gutterWidth, height: 20, alignment: .bottomTrailing)
-    .offset(x: gutterWidth, y: y(instant) - 20)
-    .allowsHitTesting(false)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(name) starts here")
+    Rectangle()
+      .fill(Color.secondary.opacity(0.5))
+      .frame(width: width - gutterWidth, height: 1)
+      // Just above the instant, ending on the line.
+      .offset(x: gutterWidth, y: y(instant) - 1)
+      .allowsHitTesting(false)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(name) starts here")
   }
 
   /// A date's day name in full, e.g. `Saturday`, for the date at noon.

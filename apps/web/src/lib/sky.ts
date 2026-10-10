@@ -4,6 +4,8 @@
  * by night the stars behind them.
  * One source for the page's backdrop (`Sky.svelte`) and the shared moment's
  * link-preview image, so the two always show the same sky for the same moment.
+ * The iOS widget ports it (HorizonTimeKit's `Sky.swift`), held to it by
+ * `fixtures/sky.json`: run `pnpm fixtures` after changing anything here.
  *
  * The colour follows the sun's elevation rather than the clock: blue by day,
  * warm either side of a crossing, rose and then lavender through twilight,

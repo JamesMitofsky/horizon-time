@@ -33,8 +33,25 @@ relative to `apps/ios/`.
     each its own colour.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
+  - `Sky.swift` ports the site's sky, `apps/web/src/lib/sky.ts`, which is
+    its specification, with the sun's position it needs added to
+    `SunCalc.swift`. Change the TypeScript first, run `pnpm fixtures`, and
+    make the Swift pass against `fixtures/sky.json`.
+  - `SavedPlace.swift` keeps the last place in the App Group's defaults
+    (`group.com.ordinaryshapes.horizoncalendar`), where the app and the
+    widget both read it.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
   `LocationModel` (CoreLocation, reduced accuracy), and the views.
+- `HorizonTimeWidget/` — the widget extension: Horizon Time over the site's
+  sky on the Home Screen and in StandBy, and in the system's tint on the
+  Lock Screen. Its timeline has an entry at each change of the reading. It
+  takes its own location fix where the person allows widgets their location
+  (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
+  reloads it when the place moves. The sky's images are the site's, copied
+  in from `apps/web/src/assets/sky` by `project.yml`.
+- `scripts/run-simulator.sh` (`pnpm ios`) — regenerates the project, builds
+  it with `xcodebuild` and replaces the app on a simulator with the new build,
+  so what runs is always this checkout, whole.
 - `scripts/build-ipa.sh` — archives with the team in `project.yml` and, with
   `UPLOAD=1`, uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.

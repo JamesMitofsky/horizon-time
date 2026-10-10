@@ -9,6 +9,13 @@ appear, and remembers.
 It only reads your calendars, and only uses your approximate location, to
 know where the sun rises.
 
+Its widget shows Horizon Time now. On the Home Screen and in StandBy it sits
+over the site's sky as it stands where you are: a glow round the sun's place,
+rising out of the bottom-right corner and setting into the bottom-left, with
+stars by night and clouds that fade into it. On the Lock Screen, where the
+system tints every widget, it's the reading inline, in a ring that fills
+through the day or night, or with the crossing ahead.
+
 ## Building
 
 Needs Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -19,6 +26,22 @@ cd apps/ios
 xcodegen            # writes HorizonCalendar.xcodeproj (not committed)
 open HorizonCalendar.xcodeproj
 ```
+
+Or build and run this checkout's app on a simulator in one step, from the
+repository root:
+
+```bash
+pnpm ios            # regenerate, build, quit the old copy, install, launch
+pnpm ios --clean    # the same, building from nothing
+pnpm ios --reset    # the same, uninstalling first: fresh data and prompts
+```
+
+It goes through `xcodebuild` and `simctl` rather than Xcode's window, so it's
+always this checkout that runs, whatever Xcode has open, and always the whole
+app: every run replaces the copy on the simulator, and it says which branch
+and commit it's running. It uses the simulator named in `SIMULATOR`, or else a
+booted iPhone, or else the first iPhone on the newest iOS, and opens Device Hub
+(Simulator before Xcode 27) to show it.
 
 The team in `project.yml` signs the app. To run on a device under another team,
 choose it under Signing & Capabilities. Run `xcodegen` again after adding or
@@ -44,7 +67,9 @@ swift test
 
 `HorizonTimeKit` is Horizon Time in Swift, ported from
 `packages/horizon-time`, and its tests check it against
-`fixtures/horizon-time.json`, which that package generates. CI runs them on
+`fixtures/horizon-time.json`, which that package generates. The widget's sky
+is ported from the site's (`apps/web/src/lib/sky.ts`) and checked against
+`fixtures/sky.json`, which the site generates. CI runs them on
 Linux for every pull request that touches the app or the fixtures. The macOS
 job, which builds the app too, runs only when started by hand from the Actions
 tab.
