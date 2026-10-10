@@ -17,6 +17,9 @@ relative to `apps/ios/`.
     midnight where the sun doesn't cross the horizon. Its timeline opens an
     hour before sunrise, or an hour before an earlier morning event, and
     ends where the next page's opens, so pages meet without overlapping.
+  - `Daylight.swift` reads how light it is from the sun's elevation
+    (suncalc's `getPosition`, as the site's sky does), which the timeline's
+    shading blends through twilight by.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),

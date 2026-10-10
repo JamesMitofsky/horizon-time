@@ -2,7 +2,8 @@ import Foundation
 
 /// The sunrise-and-sunset part of suncalc 2.0.2's `getTimes`, which the site's
 /// Horizon Time (`packages/horizon-time`) is built on, ported line for line so
-/// the two agree to the millisecond. `fixtures/horizon-time.json` holds the
+/// the two agree to the millisecond; and the elevation from its `getPosition`,
+/// which the site's sky is painted from. `fixtures/horizon-time.json` holds the
 /// JavaScript's own answers, and the tests hold this to them.
 ///
 /// It works the way the JavaScript does, in Unix milliseconds as `Double`s,
@@ -43,6 +44,19 @@ enum SunCalc {
       jrise.isNaN ? nil : fromJulian(jrise + J2000),
       jset.isNaN ? nil : fromJulian(jset + J2000)
     )
+  }
+
+  /// The sun's apparent elevation, in degrees above the horizon, at `instant`
+  /// (Unix milliseconds): suncalc's `getPosition(…).altitude`, refraction
+  /// included, which is what the site's sky is painted from.
+  static func altitude(atMs instant: Double, latitude: Double, longitude: Double) -> Double {
+    let lw = rad * -longitude
+    let phi = rad * latitude
+    let d = toDays(instant)
+    let c = sunCoords(toDaysTT(d))
+    let H = siderealTime(d, lw) - c.ra
+    let h = altitude(H, phi, c.dec)
+    return (h + astroRefraction(h)) / rad
   }
 
   // MARK: - Date conversions
@@ -101,6 +115,13 @@ enum SunCalc {
 
   private static func siderealTime(_ d: Double, _ lw: Double) -> Double {
     rad * (280.46061837 + 360.98564736629 * d) - lw
+  }
+
+  /// Meeus 16.4, in radians, for a true altitude `h` in radians; held at the
+  /// horizon's value below it, where the formula doesn't apply.
+  private static func astroRefraction(_ h: Double) -> Double {
+    let h = max(h, 0)
+    return 0.0002967 / tan(h + 0.00312536 / (h + 0.08901179))
   }
 
   /// The sun's apparent right ascension and declination, Meeus ch. 25.

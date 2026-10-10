@@ -9,9 +9,9 @@ import SwiftUI
 /// gutter reads Horizon Time: the crossings, and between them whole hours
 /// counted from the nearer crossing (`3:00 pastrise`), the same reading the
 /// site gives, with the clock time beneath each. Daytime and nighttime are
-/// shaded apart, and the timeline stays light in Dark Mode: the shading is
-/// a faint tint, and over a dark background day and night both come out
-/// black.
+/// shaded apart, blending through twilight by the sun's elevation, and the
+/// timeline stays light in Dark Mode: the shading is a faint tint, and over
+/// a dark background day and night both come out black.
 struct DayTimeline: View {
   let day: Day
   /// The stretch of time shown, top to bottom.
@@ -40,7 +40,7 @@ struct DayTimeline: View {
         GeometryReader { geometry in
           let eventsWidth = geometry.size.width - gutterWidth - 8
           ZStack(alignment: .topLeading) {
-            shading
+            shading(height: height)
             gutter
             eventLayer(width: eventsWidth)
             nowLine(width: geometry.size.width)
@@ -74,15 +74,24 @@ struct DayTimeline: View {
 
   // MARK: Layers
 
-  @ViewBuilder private var shading: some View {
-    if case .sun(let cycle) = day {
-      let night = Color.indigo.opacity(0.10)
-      VStack(spacing: 0) {
-        night.frame(height: y(cycle.sunrise))
-        Color.orange.opacity(0.06).frame(height: y(cycle.sunset) - y(cycle.sunrise))
-        night
-      }
+  /// Night's tint and day's, each laid on as far as it's that time of day
+  /// (`Daylight`), so dawn and dusk shade from one into the other over as
+  /// long as twilight really takes there. Each gradient holds its end values
+  /// over the insets above and below the span.
+  private func shading(height: CGFloat) -> some View {
+    let samples = Daylight.samples(over: span, coordinates)
+    func tint(_ color: Color, _ opacity: (Double) -> Double) -> LinearGradient {
+      LinearGradient(
+        stops: samples.map {
+          Gradient.Stop(color: color.opacity(opacity($0.level)), location: y($0.instant) / height)
+        },
+        startPoint: .top, endPoint: .bottom)
     }
+    return ZStack {
+      tint(.indigo) { 0.10 * (1 - $0) }
+      tint(.orange) { 0.06 * $0 }
+    }
+    .accessibilityHidden(true)
   }
 
   private struct GutterLine: Identifiable {

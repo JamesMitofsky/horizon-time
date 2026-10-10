@@ -343,3 +343,98 @@ final class HiddenCalendarsTests: XCTestCase {
     XCTAssertEqual(HiddenCalendars.load(from: defaults), HiddenCalendars())
   }
 }
+
+final class DaylightTests: XCTestCase {
+  private let lyon = HorizonCoordinates(latitude: 45.76, longitude: 4.84)
+  private let tromso = HorizonCoordinates(latitude: 69.6492, longitude: 18.9553)
+  private let sydney = HorizonCoordinates(latitude: -33.8688, longitude: 151.2093)
+
+  private func at(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
+
+  /// The same elevations as suncalc 2.0.2's `getPosition(…).altitude`, which
+  /// the site's sky reads; these were taken from it under Node.
+  func testElevationMatchesSuncalc() {
+    let cases: [(Double, HorizonCoordinates, Double)] = [
+      (1_791_600_000_000, lyon, -32.582354158967625),
+      (1_791_600_000_000, tromso, -15.128671044526216),
+      (1_791_600_000_000, sydney, 59.654341965659206),
+      (1_791_633_600_000, lyon, 37.01068190013788),
+      (1_791_633_600_000, tromso, 12.165628150158785),
+      (1_791_633_600_000, sydney, -42.23568294044821),
+      (1_767_225_600_000, tromso, -41.64587289795295),
+    ]
+    for (ms, place, want) in cases {
+      XCTAssertEqual(Daylight.elevation(at: at(ms), place), want, accuracy: 1e-9, "\(place) at \(ms)")
+    }
+  }
+
+  /// Sunrise is taken with the sun's centre 0.833° below the horizon, where
+  /// refraction lifts it to about -0.35°.
+  func testElevationAtSunriseIsTheApparentCrossing() throws {
+    let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 10), lyon))
+    XCTAssertEqual(Daylight.elevation(at: cycle.sunrise, lyon), -0.349, accuracy: 0.01)
+    XCTAssertEqual(Daylight.elevation(at: cycle.sunset, lyon), -0.349, accuracy: 0.01)
+  }
+
+  /// Night an hour before sunrise, day an hour after, and a steady climb
+  /// between rather than a step at the crossing; the reverse around sunset.
+  func testLevelBlendsThroughDawnAndDusk() throws {
+    let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 10), lyon))
+    for (crossing, rising) in [(cycle.sunrise, true), (cycle.sunset, false)] {
+      let levels = stride(from: -60.0, through: 60, by: 1).map {
+        Daylight.level(at: crossing.addingTimeInterval($0 * 60), lyon)
+      }
+      XCTAssertEqual(levels.first, rising ? 0 : 1)
+      XCTAssertEqual(levels.last, rising ? 1 : 0)
+      for (a, b) in zip(levels, levels.dropFirst()) {
+        XCTAssertTrue(rising ? a <= b : a >= b)
+        // A minute's change is never the whole of it.
+        XCTAssertLessThan(abs(b - a), 0.1)
+      }
+      let atCrossing = Daylight.level(at: crossing, lyon)
+      XCTAssertGreaterThan(atCrossing, 0.2)
+      XCTAssertLessThan(atCrossing, 0.8)
+    }
+  }
+
+  /// Where the sun stays near the horizon, it's never quite night or quite
+  /// day: polar night's noon is twilight, and the midnight sun's midnight
+  /// is short of full day.
+  func testPolarTwilightIsPartway() {
+    let polarNoon = Daylight.level(at: ISO8601DateFormatter().date(from: "2026-12-21T10:45:00Z")!, tromso)
+    XCTAssertGreaterThan(polarNoon, 0)
+    XCTAssertLessThan(polarNoon, 1)
+    let midnightSun = Daylight.level(at: ISO8601DateFormatter().date(from: "2026-06-21T22:45:00Z")!, tromso)
+    XCTAssertGreaterThan(midnightSun, 0.5)
+    XCTAssertLessThan(midnightSun, 1)
+  }
+
+  /// The samples span the interval end to end, and joined with straight
+  /// lines they give every five-minute level, though the flat stretches of
+  /// day and night are left to their ends.
+  func testSamplesTraceTheLevelWithoutTheFlatStretches() throws {
+    let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 10), lyon))
+    let span = DateInterval(
+      start: cycle.sunrise.addingTimeInterval(-3600), end: cycle.nextSunrise.addingTimeInterval(-3600))
+    let samples = Daylight.samples(over: span, lyon)
+    XCTAssertEqual(samples.first?.instant, span.start)
+    XCTAssertEqual(samples.last?.instant, span.end)
+    XCTAssertEqual(samples, samples.sorted { $0.instant < $1.instant })
+    // About an hour of each twilight, at one sample per five minutes.
+    XCTAssertLessThan(samples.count, 50)
+
+    for instant in stride(from: 0, to: span.duration, by: 5 * 60).map(span.start.addingTimeInterval) {
+      let next = try XCTUnwrap(samples.firstIndex { $0.instant >= instant })
+      let b = samples[next]
+      let a = next > 0 ? samples[next - 1] : b
+      let t = b.instant == a.instant ? 0 : instant.timeIntervalSince(a.instant) / b.instant.timeIntervalSince(a.instant)
+      XCTAssertEqual(a.level + t * (b.level - a.level), Daylight.level(at: instant, lyon), accuracy: 1e-12)
+    }
+  }
+
+  func testSamplesOfAnEmptyIntervalAreItsOneInstant() {
+    let instant = Date(timeIntervalSince1970: 1_791_600_000)
+    let samples = Daylight.samples(over: DateInterval(start: instant, duration: 0), lyon)
+    XCTAssertEqual(samples.map(\.instant), [instant])
+  }
+}
