@@ -14,14 +14,15 @@ relative to `apps/ios/`.
     port's arithmetic in whole Unix milliseconds and its operation order as
     the JavaScript writes it.
   - `Day.swift` is a page of the calendar: a sun cycle, or midnight to
-    midnight where the sun doesn't cross the horizon. Its timeline opens an
-    hour before sunrise, or an hour before an earlier morning event, and
-    ends where the next page's opens, so pages meet without overlapping.
-    Its window reaches further up into the night before, to its middle or
-    at least four hours above sunrise; that stretch is still the page
-    before's. `DayFrame` is what every page actually lays out: the least
-    span, at a fixed offset from each date's mean solar midnight, that holds
-    a year of windows. Pages' frames are exactly a day apart, so the
+    midnight where the sun doesn't cross the horizon. Its timeline runs
+    from the middle of the night before (where readings turn from pastset
+    to tilrise) to the middle of the next, about 24 hours, so pages meet
+    without overlapping, the calendar turns over in the dark, and no page
+    reaches the next morning's twilight. Keep it that way: a page shows one
+    day, not the start of the next. `DayFrame` is what every page actually
+    lays out: the least span, at a fixed offset from each date's mean solar
+    midnight and to quarter hours, that holds a year of timelines, so little
+    more than a day. Pages' frames are exactly a day apart, so the
     vertical position of a time of day doesn't change as the user pages
     between days (across a daylight-saving change, clock labels shift by
     the hour instead). All pages sit in one vertical scroll view for that
@@ -29,8 +30,9 @@ relative to `apps/ios/`.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
-    `getTimes`' golden-hour and nautical angles, which the timeline tints
-    each its own colour.
+    `getTimes`' golden-hour and nautical angles. The timeline leaves day
+    white, tints golden hour and twilight faintly, and darkens night,
+    turning the text over it light.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
   - `Sky.swift` ports the site's sky, `apps/web/src/lib/sky.ts`, which is
