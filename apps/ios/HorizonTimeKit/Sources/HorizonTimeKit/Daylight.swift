@@ -3,10 +3,10 @@ import Foundation
 /// Day, golden hour, twilight and night, by where the sun is: day while it's
 /// more than 6° above the horizon, golden hour from there down to the
 /// horizon, twilight from there down to the end of nautical twilight, 12°
-/// below it, and night under that. The boundaries are suncalc's own —
-/// `getTimes`' golden hour, sunrise and sunset, and nautical dawn and dusk —
-/// so golden hour gives way to twilight exactly at the crossings the
-/// timeline marks.
+/// below it, and night under that. The boundaries are where `SunCalc` takes
+/// its crossings — Horizon Time's own sunrise and sunset, and `getTimes`'
+/// golden hour and nautical dawn and dusk — so golden hour gives way to
+/// twilight exactly at the crossings the timeline marks.
 ///
 /// The light turns on both sides of a crossing, then, but not evenly: the
 /// sun takes as long as it really does to cover each stretch. In Lyon in

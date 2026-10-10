@@ -17,13 +17,20 @@ relative to `apps/ios/`.
     midnight where the sun doesn't cross the horizon. Its timeline opens an
     hour before sunrise, or an hour before an earlier morning event, and
     ends where the next page's opens, so pages meet without overlapping.
-    Its window, which is only what the view scrolls through, reaches further
-    up into the night before, to its middle or at least four hours above
-    sunrise; that stretch is still the page before's.
+    Its window reaches further up into the night before, to its middle or
+    at least four hours above sunrise; that stretch is still the page
+    before's. `DayFrame` is what every page actually lays out: the least
+    span, at a fixed offset from each date's mean solar midnight, that holds
+    a year of windows. Pages' frames are exactly a day apart, so the
+    vertical position of a time of day doesn't change as the user pages
+    between days (across a daylight-saving change, clock labels shift by
+    the hour instead). All pages sit in one vertical scroll view for that
+    reason, with each page's header pinned over its timeline.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
-    nautical twilight, -12°) and night, at suncalc's own `getTimes`
-    crossings, which the timeline tints each its own colour.
+    nautical twilight, -12°) and night, at Horizon Time's own crossings and
+    `getTimes`' golden-hour and nautical angles, which the timeline tints
+    each its own colour.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),

@@ -12,8 +12,9 @@ import Foundation
 /// to a whole millisecond (`fromJulian`). The order of operations in each
 /// formula is kept as written too, so rounding happens the same way in both.
 ///
-/// The crossings are taken with the sun's centre 0.833° below the horizon
-/// (refraction plus semidiameter), the USNO convention Horizon Time adopts.
+/// The crossings are taken at Horizon Time's `CROSSING_ALTITUDE` rather than
+/// suncalc's rounded -0.833°: the sun's centre 50′ below the horizon, 34′ of
+/// refraction plus 16′ of semidiameter, the USNO convention it adopts.
 enum SunCalc {
   static let dayMs = 86_400_000.0
 
@@ -21,7 +22,7 @@ enum SunCalc {
   private static let J1970 = 2_440_588.0
   private static let J2000 = 2_451_545.0
   private static let J0 = 0.0009
-  static let sunriseAngle = -0.833
+  static let sunriseAngle = -50.0 / 60
   /// The edge of the golden hour, `getTimes`' `goldenHourEnd` and
   /// `goldenHour`.
   static let goldenHourAngle = 6.0
