@@ -22,11 +22,17 @@ permissions:
 jobs:
   # The Swift port of Horizon Time against the TypeScript's fixtures, plus
   # the rest of HorizonTimeKit's tests. Foundation-only, so Linux suffices.
+  # It uses the Swift that GitHub's Ubuntu image comes with rather than a
+  # swift container: anonymous pulls from Docker Hub, and from ECR's mirror
+  # of it, are rate-limited per IP, and the runners' shared addresses keep
+  # hitting the limit before any test runs. Like the macOS job's Xcode, the
+  # version moves with the runner image.
   kit-linux:
     runs-on: ubuntu-latest
-    container: swift:6.1
     steps:
       - uses: actions/checkout@v4
+      - name: Show the Swift version
+        run: swift --version
       - name: Test HorizonTimeKit
         working-directory: apps/ios/HorizonTimeKit
         run: swift test
