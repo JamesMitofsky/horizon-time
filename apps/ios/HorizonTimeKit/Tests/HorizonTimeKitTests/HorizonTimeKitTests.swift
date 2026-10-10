@@ -261,6 +261,84 @@ final class DayTimelineSpanTests: XCTestCase {
     }
   }
 
+  /// Above the timeline, the window shows the rest of the morning's
+  /// half-night, and ends where the timeline does.
+  func testTheWindowReachesTheMiddleOfTheNight() throws {
+    let day = Day.on(october9, lyon, calendar: paris)
+    let next = Day.on(october9.adding(days: 1), lyon, calendar: paris)
+    let window = day.window(next: next, lyon, eventStarts: noEvents)
+    XCTAssertEqual(window.start, day.morning(lyon).start)
+    XCTAssertEqual(window.end, day.timeline(next: next, lyon, eventStarts: noEvents).end)
+  }
+
+  /// Where the middle of the night is less than `reach` above sunrise, the
+  /// window reaches that far anyway, as long as it's still night.
+  func testTheWindowReachesAtLeastFourHoursAboveSunrise() throws {
+    var oslo = Calendar(identifier: .gregorian)
+    oslo.timeZone = TimeZone(identifier: "Europe/Oslo")!
+    func window(_ date: CalendarDate) -> DateInterval {
+      Day.on(date, tromso, calendar: oslo).window(
+        next: Day.on(date.adding(days: 1), tromso, calendar: oslo), tromso, eventStarts: noEvents)
+    }
+
+    // A seven-hour night: its middle is three and a half hours up.
+    let april20 = CalendarDate(year: 2026, month: 4, day: 20)
+    let spring = try sun(april20, tromso)
+    XCTAssertGreaterThan(Day.on(april20, tromso, calendar: oslo).morning(tromso).start, spring.sunrise - Day.reach)
+    XCTAssertEqual(window(april20).start, spring.sunrise - Day.reach)
+
+    // A three-hour night: only back to its sunset.
+    let may12 = CalendarDate(year: 2026, month: 5, day: 12)
+    XCTAssertEqual(window(may12).start, try sun(may12.adding(days: -1), tromso).sunset)
+
+    // The first sunrise after polar night, with no night before to measure.
+    let january15 = CalendarDate(year: 2026, month: 1, day: 15)
+    XCTAssertNil(SunCycle.on(january15.adding(days: -1), tromso))
+    XCTAssertEqual(window(january15).start, try sun(january15, tromso).sunrise - Day.reach)
+  }
+
+  func testAMidnightPagesWindowIsItsTimeline() {
+    var oslo = Calendar(identifier: .gregorian)
+    oslo.timeZone = TimeZone(identifier: "Europe/Oslo")!
+    let date = CalendarDate(year: 2026, month: 12, day: 21)
+    let day = Day.on(date, tromso, calendar: oslo)
+    let next = Day.on(date.adding(days: 1), tromso, calendar: oslo)
+    XCTAssertEqual(
+      day.window(next: next, tromso, eventStarts: noEvents), day.timeline(next: next, tromso, eventStarts: noEvents))
+  }
+
+  /// The window always holds the timeline, ends with it, and above it
+  /// reaches `reach` past sunrise or the last sunset, whichever is nearer,
+  /// but never past either the middle of the night or the last sunset.
+  func testTheWindowHoldsTheTimelineThroughTheYear() throws {
+    var oslo = Calendar(identifier: .gregorian)
+    oslo.timeZone = TimeZone(identifier: "Europe/Oslo")!
+    let start = CalendarDate(year: 2026, month: 1, day: 1)
+    for (place, calendar) in [(lyon, paris), (tromso, oslo)] {
+      let starts = (0..<370).filter { $0.isMultiple(of: 2) }.map {
+        Date(timeIntervalSince1970: Double(start.civilDays + $0) * 86_400 + 4 * 3600)
+      }
+      for eventStarts in [noEvents, events(starts)] {
+        for offset in 0..<366 {
+          let date = start.adding(days: offset)
+          let day = Day.on(date, place, calendar: calendar)
+          let next = Day.on(date.adding(days: 1), place, calendar: calendar)
+          let timeline = day.timeline(next: next, place, eventStarts: eventStarts)
+          let window = day.window(next: next, place, eventStarts: eventStarts)
+          XCTAssertLessThanOrEqual(window.start, timeline.start, "\(date)")
+          XCTAssertEqual(window.end, timeline.end, "\(date)")
+          guard case .sun(let cycle) = day else { continue }
+          let sunset = SunCycle.on(date.adding(days: -1), place)?.sunset
+          if let sunset {
+            XCTAssertGreaterThanOrEqual(window.start, min(sunset, timeline.start), "\(date)")
+          }
+          XCTAssertLessThanOrEqual(
+            window.start, max(cycle.sunrise - Day.reach, sunset ?? .distantPast), "\(date)")
+        }
+      }
+    }
+  }
+
   func testTheCalendarTurnsOverAtTheNextTop() throws {
     let next = try sun(october9.adding(days: 1), lyon)
     func date(at instant: Date, _ eventStarts: (DateInterval) -> [Date]) -> CalendarDate {
