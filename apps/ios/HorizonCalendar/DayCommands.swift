@@ -8,9 +8,9 @@ struct DayCommands: Commands {
 
   var body: some Commands {
     CommandMenu("Go") {
-      Button("Today") { navigation?.today?() }
+      Button("Today") { navigation?.today() }
         .keyboardShortcut("t")
-        .disabled(navigation?.today == nil)
+        .disabled(navigation?.isShowingToday ?? true)
       Divider()
       Button("Previous Day") { navigation?.previous() }
         .keyboardShortcut(.leftArrow)
@@ -23,12 +23,13 @@ struct DayCommands: Commands {
 }
 
 /// What the day screen in front offers the commands: steps either way, and
-/// a way back to today while another day is in view.
+/// the way back to today.
 struct DayNavigation {
   let previous: @MainActor () -> Void
   let next: @MainActor () -> Void
-  /// Nil while today is the day in view.
-  let today: (@MainActor () -> Void)?
+  let today: @MainActor () -> Void
+  /// Whether today is the day in view, so there's nowhere for Today to go.
+  let isShowingToday: Bool
 }
 
 private struct DayNavigationKey: FocusedValueKey {

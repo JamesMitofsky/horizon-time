@@ -168,13 +168,7 @@ private struct DayPager: View {
         }
         // The same steps for the Go menu and the keyboard, while this
         // window is the one in front.
-        .focusedSceneValue(
-          \.dayNavigation,
-          DayNavigation(
-            previous: { step(-1) },
-            next: { step(1) },
-            today: shown == today ? nil : { goToToday(proxy) }
-          ))
+        .focusedSceneValue(\.dayNavigation, navigation(proxy))
       }
     }
     // The pinned headers measure how far they've scrolled against this,
@@ -219,6 +213,18 @@ private struct DayPager: View {
   private func goToToday(_ proxy: ScrollViewProxy) {
     move(to: today)
     withAnimation { proxy.scrollTo(Self.anchorID, anchor: .top) }
+  }
+
+  /// The Go menu's steps for this pager. Made here rather than inline in
+  /// `body`, where the closures' types would be inferred along with the
+  /// whole view.
+  private func navigation(_ proxy: ScrollViewProxy) -> DayNavigation {
+    DayNavigation(
+      previous: { step(-1) },
+      next: { step(1) },
+      today: { goToToday(proxy) },
+      isShowingToday: (position ?? today) == today
+    )
   }
 
   /// Pages to `target`, sliding it in when it's next to the day in view.
