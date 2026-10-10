@@ -73,12 +73,10 @@ struct HorizonProvider: TimelineProvider {
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<HorizonEntry>) -> Void) {
-    // WidgetKit calls the completion once, from whichever thread; it just
-    // isn't annotated as sendable.
-    nonisolated(unsafe) let completion = completion
+    let reply = Reply(send: completion)
     Task {
       let place = await WidgetPlace.find()
-      completion(Self.timeline(from: .now, place: place))
+      reply.send(Self.timeline(from: .now, place: place))
     }
   }
 
@@ -100,6 +98,14 @@ struct HorizonProvider: TimelineProvider {
     }
     return Timeline(entries: entries, policy: .atEnd)
   }
+}
+
+/// A WidgetKit completion handler, to be called once the timeline is found.
+/// WidgetKit takes the call from whichever thread and only once, but doesn't
+/// mark the handler sendable, so the task that finds the timeline couldn't
+/// otherwise take it along.
+private struct Reply<Value>: @unchecked Sendable {
+  let send: (Value) -> Void
 }
 
 /// Where the widget reads the sun: a fresh fix of its own where the person
