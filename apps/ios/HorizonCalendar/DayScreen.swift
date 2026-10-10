@@ -250,17 +250,13 @@ private struct DayPage: View {
         Label(clockTime(cycle.sunrise), systemImage: "sunrise")
         Label(clockTime(cycle.sunset), systemImage: "sunset")
         Spacer()
-        Label(clockTime(cycle.nextSunrise), systemImage: "sunrise")
-          .foregroundStyle(.tertiary)
       }
       .font(.footnote.monospacedDigit())
       .foregroundStyle(.secondary)
       .padding(.horizontal)
       .padding(.vertical, 8)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(
-        "Sunrise \(clockTime(cycle.sunrise)), sunset \(clockTime(cycle.sunset)), next sunrise \(clockTime(cycle.nextSunrise))"
-      )
+      .accessibilityLabel("Sunrise \(clockTime(cycle.sunrise)), sunset \(clockTime(cycle.sunset))")
     case .midnight:
       Label(
         "The sun doesn’t cross the horizon here today, so this day runs midnight to midnight.",
