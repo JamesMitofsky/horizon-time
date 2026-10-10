@@ -27,6 +27,22 @@ xcodegen            # writes HorizonCalendar.xcodeproj (not committed)
 open HorizonCalendar.xcodeproj
 ```
 
+Or build and run this checkout's app on a simulator in one step, from the
+repository root:
+
+```bash
+pnpm ios            # regenerate, build, quit the old copy, install, launch
+pnpm ios --clean    # the same, building from nothing
+pnpm ios --reset    # the same, uninstalling first: fresh data and prompts
+```
+
+It goes through `xcodebuild` and `simctl` rather than Xcode's window, so it's
+always this checkout that runs, whatever Xcode has open, and always the whole
+app: every run replaces the copy on the simulator, and it says which branch
+and commit it's running. It uses the simulator named in `SIMULATOR`, or else a
+booted iPhone, or else the first iPhone on the newest iOS, and opens Device Hub
+(Simulator before Xcode 27) to show it.
+
 The team in `project.yml` signs the app. To run on a device under another team,
 choose it under Signing & Capabilities. Run `xcodegen` again after adding or
 removing files.

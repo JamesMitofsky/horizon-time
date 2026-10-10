@@ -44,6 +44,9 @@ relative to `apps/ios/`.
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
+- `scripts/run-simulator.sh` (`pnpm ios`) — regenerates the project, builds
+  it with `xcodebuild` and replaces the app on a simulator with the new build,
+  so what runs is always this checkout, whole.
 - `scripts/build-ipa.sh` — archives with the team in `project.yml` and, with
   `UPLOAD=1`, uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.

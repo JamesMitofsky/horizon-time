@@ -16,6 +16,7 @@
     "fixtures": "pnpm --filter @horizon-time/core --filter @horizon-time/web fixtures",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "ios": "apps/ios/scripts/run-simulator.sh",
     "prepare": "husky"
   },
   "devDependencies": {
