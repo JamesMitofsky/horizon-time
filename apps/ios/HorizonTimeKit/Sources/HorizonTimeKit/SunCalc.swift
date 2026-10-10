@@ -96,6 +96,35 @@ enum SunCalc {
 
   // MARK: - Position
 
+  /// The sun's place in the sky, as suncalc's `getPosition` gives it, which
+  /// the site's sky (`apps/web/src/lib/sky.ts`) is painted from: its apparent
+  /// altitude, refraction included, and its azimuth clockwise from north, both
+  /// in degrees. `fixtures/sky.json` holds the JavaScript's own answers.
+  static func position(
+    atMs instant: Double, latitude: Double, longitude: Double
+  ) -> (altitude: Double, azimuth: Double) {
+    let lw = rad * -longitude
+    let phi = rad * latitude
+    let d = toDays(instant)
+    // The position series run on Terrestrial Time, sidereal time on UT.
+    let c = sunCoords(toDaysTT(d))
+    let H = siderealTime(d, lw) - c.ra
+    let h = altitude(H, phi, c.dec)
+    return ((h + astroRefraction(h)) / rad, azimuth(H, phi, c.dec))
+  }
+
+  private static func azimuth(_ H: Double, _ phi: Double, _ dec: Double) -> Double {
+    (atan2(sin(H), cos(H) * sin(phi) - tan(dec) * cos(phi)) / rad + 540)
+      .truncatingRemainder(dividingBy: 360)
+  }
+
+  /// Meeus 16.4, in radians, for an altitude in radians; held at the
+  /// horizon's value below it, where the formula isn't valid.
+  private static func astroRefraction(_ altitude: Double) -> Double {
+    let h = altitude < 0 ? 0 : altitude
+    return 0.0002967 / tan(h + 0.00312536 / (h + 0.08901179))
+  }
+
   private static func altitude(_ H: Double, _ phi: Double, _ dec: Double) -> Double {
     asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(H))
   }
@@ -136,7 +165,7 @@ enum SunCalc {
 
   /// JavaScript's `Math.round`: the nearest integer, ties toward +∞. Swift's
   /// `.rounded()` takes ties away from zero, which differs for negative halves.
-  private static func jsRound(_ x: Double) -> Double {
+  static func jsRound(_ x: Double) -> Double {
     let floor = x.rounded(.down)
     return x - floor >= 0.5 ? floor + 1 : floor
   }

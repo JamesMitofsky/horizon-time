@@ -9,6 +9,13 @@ appear, and remembers.
 It only reads your calendars, and only uses your approximate location, to
 know where the sun rises.
 
+Its widget shows Horizon Time now. On the Home Screen and in StandBy it sits
+over the site's sky as it stands where you are: a glow round the sun's place,
+rising out of the bottom-right corner and setting into the bottom-left, with
+stars by night and clouds that fade into it. On the Lock Screen, where the
+system tints every widget, it's the reading inline, in a ring that fills
+through the day or night, or with the crossing ahead.
+
 ## Building
 
 Needs Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -44,7 +51,9 @@ swift test
 
 `HorizonTimeKit` is Horizon Time in Swift, ported from
 `packages/horizon-time`, and its tests check it against
-`fixtures/horizon-time.json`, which that package generates. CI runs them on
+`fixtures/horizon-time.json`, which that package generates. The widget's sky
+is ported from the site's (`apps/web/src/lib/sky.ts`) and checked against
+`fixtures/sky.json`, which the site generates. CI runs them on
 Linux for every pull request that touches the app or the fixtures. The macOS
 job, which builds the app too, runs only when started by hand from the Actions
 tab.

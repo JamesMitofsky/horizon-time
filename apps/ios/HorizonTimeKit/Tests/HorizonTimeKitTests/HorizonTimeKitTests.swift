@@ -463,3 +463,45 @@ final class HiddenCalendarsTests: XCTestCase {
     XCTAssertEqual(HiddenCalendars.load(from: defaults), HiddenCalendars())
   }
 }
+
+final class SavedPlaceTests: XCTestCase {
+  private let lyon = HorizonCoordinates(latitude: 45.76, longitude: 4.84)
+
+  private func withSuites(_ body: (UserDefaults, UserDefaults) throws -> Void) throws {
+    let names = (0..<2).map { "SavedPlaceTests-\($0)-\(UUID().uuidString)" }
+    let suites = try names.map { try XCTUnwrap(UserDefaults(suiteName: $0)) }
+    defer { for name in names { UserDefaults().removePersistentDomain(forName: name) } }
+    try body(suites[0], suites[1])
+  }
+
+  func testSavesAndReads() throws {
+    try withSuites { shared, _ in
+      XCTAssertNil(HorizonCoordinates.saved(in: shared))
+      lyon.save(to: shared)
+      XCTAssertEqual(HorizonCoordinates.saved(in: shared), lyon)
+    }
+  }
+
+  /// A place at 0°, 0° is still a place, not the absence of one.
+  func testTheOriginIsAPlace() throws {
+    try withSuites { shared, _ in
+      let origin = HorizonCoordinates(latitude: 0, longitude: 0)
+      origin.save(to: shared)
+      XCTAssertEqual(HorizonCoordinates.saved(in: shared), origin)
+    }
+  }
+
+  func testMigratesOnceFromTheAppsOwnDefaults() throws {
+    try withSuites { shared, legacy in
+      XCTAssertNil(HorizonCoordinates.migrated(to: shared, from: legacy))
+      lyon.save(to: legacy)
+      XCTAssertEqual(HorizonCoordinates.migrated(to: shared, from: legacy), lyon)
+      XCTAssertEqual(HorizonCoordinates.saved(in: shared), lyon)
+
+      // Once the shared defaults hold a place, theirs is the one read.
+      let tokyo = HorizonCoordinates(latitude: 35.6762, longitude: 139.6503)
+      tokyo.save(to: shared)
+      XCTAssertEqual(HorizonCoordinates.migrated(to: shared, from: legacy), tokyo)
+    }
+  }
+}
