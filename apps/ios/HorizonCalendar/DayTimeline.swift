@@ -30,7 +30,8 @@ struct DayTimeline: View {
   let events: [EKEvent]
   let coordinates: HorizonCoordinates
   let now: Date
-  /// How far the last band of shading runs on below the timeline.
+  /// How far the first and last bands of shading run on above and below the
+  /// timeline.
   let overhang: CGFloat
   let onSelect: (EKEvent) -> Void
 
@@ -52,12 +53,14 @@ struct DayTimeline: View {
         shading(zones)
         gutter
         boundaries(width: geometry.size.width)
+        middays(width: geometry.size.width)
         eventLayer(width: eventsWidth)
         nowLine(width: geometry.size.width)
       }
     }
     .frame(height: Self.height(of: extent))
-    .background(alignment: .bottom) { runOn(zones.last) }
+    .background(alignment: .top) { runOn(zones.first, edge: .top) }
+    .background(alignment: .bottom) { runOn(zones.last, edge: .bottom) }
     .background(.background)
     .environment(\.colorScheme, .light)
   }
@@ -103,7 +106,7 @@ struct DayTimeline: View {
   /// twilight on its night-time side, each as long as it really is. A
   /// midnight page is shaded too: polar night still has twilight at noon.
   /// The first and last bands also cover the insets above and below the
-  /// frame, and the last runs on past it (`runOn`).
+  /// frame, and run on past it (`runOn`).
   private func shading(_ zones: [Daylight.Zone]) -> some View {
     let height = Self.height(of: extent)
     return ZStack(alignment: .topLeading) {
@@ -121,15 +124,16 @@ struct DayTimeline: View {
     .accessibilityHidden(true)
   }
 
-  /// The last band carried on below the timeline, `overhang` deep, so what
-  /// shows under the end of the page, behind the home indicator and when
-  /// it's pulled up past the end, is the tint the frame ends in rather than
-  /// a strip of white. It shows no more time: no lines, labels or events.
-  private func runOn(_ last: Daylight.Zone?) -> some View {
+  /// The band at `edge` carried on past the timeline, `overhang` deep, so
+  /// what shows beyond the page, behind the home indicator and when it's
+  /// pulled past either end, is the tint the frame starts or ends in rather
+  /// than a strip of white. It shows no more time: no lines, labels or
+  /// events.
+  private func runOn(_ zone: Daylight.Zone?, edge: VerticalEdge) -> some View {
     Rectangle()
-      .fill(Self.tint(last?.phase ?? .day))
+      .fill(Self.tint(zone?.phase ?? .day))
       .frame(height: overhang)
-      .offset(y: overhang)
+      .offset(y: edge == .top ? -overhang : overhang)
       .allowsHitTesting(false)
       .accessibilityHidden(true)
   }
@@ -137,11 +141,9 @@ struct DayTimeline: View {
   private static func tint(_ phase: Daylight.Phase) -> Color {
     switch phase {
     case .day: .clear
-    case .goldenHour: .orange.opacity(0.14)
-    case .twilight: .purple.opacity(0.09)
-    // The site's sky at the end of nautical twilight, oklch(0.16 0.04 282)
-    // (`apps/web/src/lib/sky.ts`).
-    case .night: Color(red: 0.043, green: 0.041, blue: 0.117)
+    case .goldenHour: Color(hex: 0xFFE6C2)
+    case .twilight: Color(hex: 0xF3D3DC)
+    case .night: Color(hex: 0x1A2340)
     }
   }
 
@@ -271,6 +273,24 @@ struct DayTimeline: View {
       .accessibilityLabel("\(name) starts here")
   }
 
+  /// Where each day's count switches from `pastrise` to `tilset`: a dotted
+  /// line across the events, so the longer gap between the hour marks
+  /// either side reads as the two counts meeting rather than a missing
+  /// hour. The night's switch is the boundary between days.
+  private func middays(width: CGFloat) -> some View {
+    ForEach(cycles.map(\.midday).filter(isShown), id: \.self) { midday in
+      Path { path in
+        path.move(to: CGPoint(x: gutterWidth, y: y(midday)))
+        path.addLine(to: CGPoint(x: width, y: y(midday)))
+      }
+      .stroke(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+      .environment(\.colorScheme, scheme(at: midday))
+      .allowsHitTesting(false)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Midday, \(clockTime(midday)): from here the count runs to sunset")
+    }
+  }
+
   /// A date's day name in full, e.g. `Saturday`, for the date at noon.
   private func weekday(_ date: CalendarDate) -> String {
     var noon = date.components()
@@ -351,5 +371,16 @@ private struct EventBlock: View {
     .contentShape(.rect)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isButton)
+  }
+}
+
+extension Color {
+  /// An sRGB colour from its hex triplet, e.g. `0xFFE6C2`.
+  fileprivate init(hex: UInt32) {
+    self.init(
+      .sRGB,
+      red: Double(hex >> 16 & 0xFF) / 255,
+      green: Double(hex >> 8 & 0xFF) / 255,
+      blue: Double(hex & 0xFF) / 255)
   }
 }
