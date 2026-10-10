@@ -108,6 +108,34 @@ extension Day {
     return DateInterval(start: top, end: bottom > top ? bottom : interval.end)
   }
 
+  /// How far above its sunrise a sun day's `window` reaches at the least,
+  /// where the night is long enough.
+  public static let reach: TimeInterval = 4 * 60 * 60
+
+  /// The span this page's timeline can be scrolled through: its `timeline`,
+  /// and above that the rest of the night before up to its middle, where
+  /// readings start counting down to this sunrise. The timeline still opens
+  /// the page and decides which page an instant belongs to. What's above it
+  /// is the end of the page before, there for context, and holds nothing
+  /// that starts there but the ends of that page's events, since any event
+  /// that starts in this page's morning pulls its top up to an hour before.
+  ///
+  /// At least `reach` above sunrise, so a short summer night, or the first
+  /// one after polar night with no night before to halve, still leaves room,
+  /// but never above the last sunset, past which it's the day before. A
+  /// midnight page's window is its timeline.
+  public func window(
+    next: Day, _ coordinates: HorizonCoordinates, eventStarts: (DateInterval) -> [Date]
+  ) -> DateInterval {
+    let timeline = timeline(next: next, coordinates, eventStarts: eventStarts)
+    guard case .sun(let cycle) = self else { return timeline }
+    var start = min(morning(coordinates).start, cycle.sunrise.addingTimeInterval(-Self.reach))
+    if let previous = SunCycle.on(cycle.date.adding(days: -1), coordinates), previous.sunset < cycle.sunrise {
+      start = max(start, previous.sunset)
+    }
+    return DateInterval(start: min(start, timeline.start), end: timeline.end)
+  }
+
   /// The date of the page whose `timeline` shows `instant`: the page of its
   /// sun cycle, or the next one once the next one's top has passed, so the
   /// calendar turns over an hour before sunrise, or earlier for an early

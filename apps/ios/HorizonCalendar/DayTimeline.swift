@@ -5,7 +5,9 @@ import SwiftUI
 /// A day's hours, top to bottom, with its timed events laid over them.
 ///
 /// On a sun day the timeline runs from an hour before sunrise, or before an
-/// earlier event, to where the next day's begins (`Day.timeline`). Its
+/// earlier event, to where the next day's begins (`Day.timeline`). It opens
+/// there, but scrolls further up through the night before (`Day.window`),
+/// which belongs to the day before and is marked off from this one. Its
 /// gutter reads Horizon Time: the crossings, and between them whole hours
 /// counted from the nearer crossing (`3:00 pastrise`), the same reading the
 /// site gives, with the clock time beneath each. Daytime and nighttime are
@@ -14,8 +16,11 @@ import SwiftUI
 /// black.
 struct DayTimeline: View {
   let day: Day
-  /// The stretch of time shown, top to bottom.
+  /// The stretch of time that's this day's, which the view opens at.
   let span: DateInterval
+  /// The stretch of time shown, top to bottom: `span` and more of the night
+  /// above it.
+  let window: DateInterval
   let events: [EKEvent]
   let coordinates: HorizonCoordinates
   let now: Date
@@ -33,27 +38,32 @@ struct DayTimeline: View {
 
   var body: some View {
     // y() already includes the inset above the first line.
-    let height = y(span.end) + edgeInset
+    let height = y(window.end) + edgeInset
 
-    ScrollViewReader { proxy in
-      ScrollView {
-        GeometryReader { geometry in
-          let eventsWidth = geometry.size.width - gutterWidth - 8
-          ZStack(alignment: .topLeading) {
-            shading
-            gutter
-            eventLayer(width: eventsWidth)
-            nowLine(width: geometry.size.width)
+    GeometryReader { viewport in
+      ScrollViewReader { proxy in
+        ScrollView {
+          GeometryReader { geometry in
+            let eventsWidth = geometry.size.width - gutterWidth - 8
+            ZStack(alignment: .topLeading) {
+              shading
+              gutter
+              boundary(width: geometry.size.width)
+              eventLayer(width: eventsWidth)
+              nowLine(width: geometry.size.width)
+            }
           }
+          .frame(height: height)
+          .overlay(alignment: .topLeading) { scrollAnchor(viewportHeight: viewport.size.height) }
         }
-        .frame(height: height)
-        .overlay(alignment: .topLeading) { scrollAnchor }
+        // Behind the ScrollView rather than its content, so the overscroll
+        // past either end stays light too.
+        .background(.background)
+        .onAppear { proxy.scrollTo(Self.anchorID, anchor: .top) }
+        // An early event can move where the day begins without moving the
+        // window's top.
+        .onChange(of: [span, window]) { proxy.scrollTo(Self.anchorID, anchor: .top) }
       }
-      // Behind the ScrollView rather than its content, so the overscroll
-      // past either end stays light too.
-      .background(.background)
-      .onAppear { proxy.scrollTo(Self.anchorID, anchor: .center) }
-      .onChange(of: span) { proxy.scrollTo(Self.anchorID, anchor: .center) }
     }
     .environment(\.colorScheme, .light)
   }
@@ -62,15 +72,18 @@ struct DayTimeline: View {
 
   /// The vertical position of an instant, measured from the top of the view.
   private func y(_ instant: Date) -> CGFloat {
-    let clamped = min(max(instant, span.start), span.end)
-    return edgeInset + CGFloat(clamped.timeIntervalSince(span.start) / 3600) * hourHeight
+    let clamped = min(max(instant, window.start), window.end)
+    return edgeInset + CGFloat(clamped.timeIntervalSince(window.start) / 3600) * hourHeight
   }
 
-  /// Whether a gutter line at `instant` is drawn: the span's bottom edge
+  /// Whether a gutter line at `instant` is drawn: the window's bottom edge
   /// included, where the next day's top line is drawn again.
   private func isShown(_ instant: Date) -> Bool {
-    span.start <= instant && instant <= span.end
+    window.start <= instant && instant <= window.end
   }
+
+  /// Whether there's night above this day's own span to scroll up into.
+  private var hasNightBefore: Bool { window.start < span.start }
 
   // MARK: Layers
 
@@ -117,8 +130,8 @@ struct DayTimeline: View {
       }
       lines = (crossings + marks).filter { isShown($0.instant) }.sorted { $0.instant < $1.instant }
     case .midnight:
-      lines = stride(from: 0.0, through: span.duration, by: 3600).map {
-        let instant = span.start.addingTimeInterval($0)
+      lines = stride(from: 0.0, through: window.duration, by: 3600).map {
+        let instant = window.start.addingTimeInterval($0)
         return GutterLine(instant: instant, primary: clockTime(instant), secondary: "", isCrossing: false)
       }
     }
@@ -169,6 +182,36 @@ struct DayTimeline: View {
     }
   }
 
+  /// Where this day begins, across the events, when there's the end of the
+  /// day before above it: a hairline with the day's name just above it.
+  @ViewBuilder private func boundary(width: CGFloat) -> some View {
+    if hasNightBefore {
+      let name = weekday
+      VStack(alignment: .trailing, spacing: 2) {
+        Label(name, systemImage: "chevron.down")
+          .font(.caption2.weight(.medium))
+          .foregroundStyle(.secondary)
+          .padding(.trailing, 6)
+        Rectangle()
+          .fill(Color.secondary.opacity(0.5))
+          .frame(height: 1)
+      }
+      // The hairline at the bottom, on the line.
+      .frame(width: width - gutterWidth, height: 20, alignment: .bottomTrailing)
+      .offset(x: gutterWidth, y: y(span.start) - 20)
+      .allowsHitTesting(false)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(name) starts here")
+    }
+  }
+
+  /// The day's name in full, e.g. `Saturday`, for its date at noon.
+  private var weekday: String {
+    var noon = day.date.components()
+    noon.hour = 12
+    return Calendar.current.date(from: noon)?.formatted(.dateTime.weekday(.wide)) ?? ""
+  }
+
   private func eventLayer(width: CGFloat) -> some View {
     let placements = TimelineLayout.place(
       events.map { TimelineLayout.Item(id: $0.objectIdentifier, start: $0.startDate, end: $0.endDate) },
@@ -184,13 +227,15 @@ struct DayTimeline: View {
         height: bottom - top - 2
       )
       .frame(width: max(0, columnWidth - 2), height: max(0, bottom - top - 2))
+      // Over before this day begins: the end of one of the day before's.
+      .opacity(event.endDate <= span.start ? 0.5 : 1)
       .offset(x: gutterWidth + 4 + CGFloat(placement.column) * columnWidth, y: top + 1)
       .onTapGesture { onSelect(event) }
     }
   }
 
   @ViewBuilder private func nowLine(width: CGFloat) -> some View {
-    if span.start <= now && now < span.end {
+    if window.start <= now && now < window.end {
       HStack(spacing: 0) {
         Circle().fill(.red).frame(width: 8, height: 8)
         Rectangle().fill(.red).frame(height: 1.5)
@@ -204,15 +249,19 @@ struct DayTimeline: View {
 
   private static let anchorID = "timeline-anchor"
 
-  /// An invisible point to scroll to: now when it's on this day, otherwise
-  /// the top. Laid out with padding rather than an offset, which scrolling
-  /// wouldn't see.
-  private var scrollAnchor: some View {
-    let target = span.start <= now && now < span.end ? now : span.start
+  /// An invisible point to bring to the top of the screen: where this day
+  /// begins, or, when now is on it, half a screen above now, but never above
+  /// where the day begins. So the night before comes into view only by
+  /// scrolling to it. Laid out with padding rather than an offset, which
+  /// scrolling wouldn't see.
+  private func scrollAnchor(viewportHeight: CGFloat) -> some View {
+    // Room for the first line's label.
+    let opening = y(span.start) - edgeInset
+    let top = span.start <= now && now < span.end ? max(opening, y(now) - viewportHeight / 2) : opening
     return Color.clear
       .frame(width: 1, height: 1)
       .id(Self.anchorID)
-      .padding(.top, y(target))
+      .padding(.top, top)
   }
 }
 
