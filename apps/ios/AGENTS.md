@@ -72,4 +72,7 @@ relative to `apps/ios/`.
   `UPLOAD=1`, uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.
 - App icons are PNG, which the repository's webp check exempts for asset
-  catalogs only.
+  catalogs only. The app's is drawn from `AppIcon.svg`, the site's favicon
+  mark on a background, by `scripts/render-app-icon.mjs`: edit the SVG, run
+  the script, and commit both, keeping the mark in step with
+  `apps/web/public/favicon.svg`.
