@@ -78,6 +78,9 @@ private struct DayPager: View {
   let onSelect: (EKEvent) -> Void
 
   @Environment(CalendarStore.self) private var store
+  /// The device's appearance, which the navigation bar is drawn in. The
+  /// timeline below keeps its own.
+  @Environment(\.colorScheme) private var colorScheme
   @State private var dates: DateSpan
   /// The day in view. While that's today it moves on with the rollover, and
   /// otherwise it stays put.
@@ -157,14 +160,19 @@ private struct DayPager: View {
         .navigationTitle(title(shown, calendar: calendar))
         .navigationBarTitleDisplayMode(.inline)
         // Solid, so the timeline doesn't show through it as it scrolls up.
+        // Its appearance is named outright, and the title below takes the
+        // same one, so the bar's background and the text over it can't
+        // settle on different ones: left implicit, the title vanished
+        // against the bar in dark mode.
         .toolbarBackground(.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
         .toolbar {
           // Drawn in place of the inline title, larger and bolder than it,
           // over the day's daylight; navigationTitle still names the screen
           // for VoiceOver.
           ToolbarItem(placement: .principal) {
-            VStack(spacing: 3) {
+            VStack(alignment: .leading, spacing: 3) {
               Text(title(shown, calendar: calendar))
                 .font(.title3.weight(.bold))
                 .lineLimit(1)
@@ -172,6 +180,14 @@ private struct DayPager: View {
                 .accessibilityAddTraits(.isHeader)
               DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
             }
+            // All the room between the bar's buttons, from the leading one.
+            // Sized to its text instead, the bar centres it where it fits
+            // between them and pushes it aside where it doesn't, so a long
+            // date, or the Today button showing, moved it from day to day.
+            // Bounded, it also shrinks a long date rather than running under
+            // the buttons.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.colorScheme, colorScheme)
             // Two lines share the bar's fixed height, so they stop growing
             // at sizes past what it holds.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
