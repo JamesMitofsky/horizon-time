@@ -38,12 +38,26 @@ relative to `apps/ios/`.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
   `LocationModel` (CoreLocation, reduced accuracy), and the views.
 - `HorizonTimeWidget/` — the widget extension: Horizon Time over the site's
-  sky on the Home Screen and in StandBy, and in the system's tint on the
-  Lock Screen. Its timeline has an entry at each change of the reading. It
-  takes its own location fix where the person allows widgets their location
+  sky on the Home Screen, and in the system's tint on the Lock Screen.
+  StandBy removes the sky, as it does every widget's background, and draws
+  the rest straight onto black, so wherever `showsWidgetContainerBackground`
+  is false the text takes the system's colours rather than the sky's. Its
+  timeline has an entry at each change of the reading. It takes its own
+  location fix where the person allows widgets their location
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
+  - `HorizonClockWidget.swift` is a second widget, for StandBy: the reading,
+    its label and the clock's time, in the system's colours on its plain
+    background. Its timeline also has an entry on each of the clock's
+    minutes (`tracksClock`), since the reading's minutes are counted from or
+    to a crossing and rarely fall on the clock's.
+  - `HorizonWaveWidget.swift` is a third, also for StandBy: the sun's cycle
+    as one cycle of a sine on black, with a mark on the horizon at the
+    crossing the reading names, always in the middle, and a dot for now.
+    Each half of the cycle takes half the width whatever its length, so the
+    crests are where the reading switches crossings, and the wave turns over
+    there to centre the next one.
 - `scripts/run-simulator.sh` (`pnpm ios`) — regenerates the project, builds
   it with `xcodebuild` and replaces the app on a simulator with the new build,
   so what runs is always this checkout, whole.

@@ -6,12 +6,15 @@ import WidgetKit
 struct HorizonTimeWidgets: WidgetBundle {
   var body: some Widget {
     HorizonTimeWidget()
+    HorizonClockWidget()
+    HorizonWaveWidget()
   }
 }
 
 /// Horizon Time now, where the person is: over the site's sky on the Home
-/// Screen and in StandBy, and on the Lock Screen in the system's own tint,
-/// which is all a Lock Screen widget is drawn in.
+/// Screen, alone in StandBy, which takes every widget's background away, and
+/// on the Lock Screen in the system's own tint, which is all a Lock Screen
+/// widget is drawn in.
 struct HorizonTimeWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "HorizonTime", provider: HorizonProvider()) { entry in
@@ -56,6 +59,7 @@ private struct SkyReading: View {
   let family: WidgetFamily
 
   @Environment(\.widgetRenderingMode) private var renderingMode
+  @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
   /// Where the text sits, as fractions of the widget.
   private var textArea: CGRect {
@@ -74,11 +78,14 @@ private struct SkyReading: View {
 
   var body: some View {
     let sky = self.sky
-    // Full colour draws the sky, and the text its scheme calls for. Tinted
-    // and in StandBy's night mode, the system takes the sky away and colours
-    // the text itself.
+    // Over the sky, the text its scheme calls for. Wherever the system takes
+    // the sky away, the system's colours for what it draws instead: tinted,
+    // in StandBy's night mode, and in StandBy by day, which is still full
+    // colour but draws the widget straight onto black, where the ink a
+    // daytime sky calls for would all but vanish.
     let colors =
-      renderingMode == .fullColor ? TextColors(sky?.scheme ?? .light) : TextColors.system
+      renderingMode == .fullColor && showsBackground
+      ? TextColors(sky?.scheme ?? .light) : TextColors.system
     VStack(alignment: .leading, spacing: 0) {
       Spacer(minLength: 0)
       content(colors)
@@ -322,11 +329,12 @@ extension HorizonTime {
 
 // MARK: - Previews
 
-/// Midsummer in Lyon, from before dawn into the night.
-private let previewCycle = SunCycle.on(
+/// Midsummer in Lyon, from before dawn into the night, for every widget's
+/// previews.
+let previewCycle = SunCycle.on(
   CalendarDate(year: 2026, month: 6, day: 21), HorizonProvider.samplePlace)!
 
-private func previewEntry(_ date: Date, minutes: Double) -> HorizonEntry {
+func previewEntry(_ date: Date, minutes: Double) -> HorizonEntry {
   HorizonEntry(date: date.addingTimeInterval(minutes * 60), place: HorizonProvider.samplePlace)
 }
 
