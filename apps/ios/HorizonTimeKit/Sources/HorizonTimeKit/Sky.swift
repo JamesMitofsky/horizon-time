@@ -294,9 +294,21 @@ public struct SkyStar: Hashable, Sendable {
     return result
   }
 
-  /// `+value.toFixed(2)`.
+  /// `+value.toFixed(2)`, for a value that isn't negative: the nearest
+  /// hundredth to the double's exact value, a tie going up. `printf`'s own
+  /// `%.2f` takes a tie to even instead, and ties are common here, since a
+  /// base-2 Halton coordinate is a sum of halves: 0.03125 is 3.125%. So the
+  /// tie is decided from the exact decimal expansion, which `printf` writes
+  /// out in full given enough places.
   private static func round2(_ value: Double) -> Double {
-    Double(String(format: "%.2f", value))!
+    precondition(value >= 0)
+    let exact = String(format: "%.60f", value).split(separator: ".")
+    let fraction = Array(exact[1])
+    var hundredths = Int(exact[0])! * 100 + Int(String(fraction[0..<2]))!
+    // At or past halfway to the next hundredth.
+    if fraction[2] >= "5" { hundredths += 1 }
+    // Correctly rounded, so the same double as parsing the decimal.
+    return Double(hundredths) / 100
   }
 }
 
