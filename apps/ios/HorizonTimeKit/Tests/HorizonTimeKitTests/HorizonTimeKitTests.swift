@@ -40,6 +40,16 @@ final class HorizonTimeTests: XCTestCase {
     }
   }
 
+  func testMiddayIsWhereTheReadingSwitchesToTilset() throws {
+    for month in 1...12 {
+      let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: month, day: 1), lyon))
+      let before = try XCTUnwrap(HorizonTime.at(cycle.midday.addingTimeInterval(-1), lyon))
+      let after = try XCTUnwrap(HorizonTime.at(cycle.midday.addingTimeInterval(1), lyon))
+      XCTAssertEqual(before.label, .pastrise)
+      XCTAssertEqual(after.label, .tilset)
+    }
+  }
+
   func testContainingFindsTheCycleBracketingAnInstant() throws {
     let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 9), lyon))
     // Just before the next sunrise is still this cycle's night...

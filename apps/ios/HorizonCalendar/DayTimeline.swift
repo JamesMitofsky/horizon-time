@@ -53,6 +53,7 @@ struct DayTimeline: View {
         shading(zones)
         gutter
         boundaries(width: geometry.size.width)
+        middays(width: geometry.size.width)
         eventLayer(width: eventsWidth)
         nowLine(width: geometry.size.width)
       }
@@ -272,6 +273,24 @@ struct DayTimeline: View {
       .allowsHitTesting(false)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("\(name) starts here")
+  }
+
+  /// Where each day's count switches from `pastrise` to `tilset`: a dotted
+  /// line across the events, so the longer gap between the hour marks
+  /// either side reads as the two counts meeting rather than a missing
+  /// hour. The night's switch is the boundary between days.
+  private func middays(width: CGFloat) -> some View {
+    ForEach(cycles.map(\.midday).filter(isShown), id: \.self) { midday in
+      Path { path in
+        path.move(to: CGPoint(x: gutterWidth, y: y(midday)))
+        path.addLine(to: CGPoint(x: width, y: y(midday)))
+      }
+      .stroke(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+      .environment(\.colorScheme, scheme(at: midday))
+      .allowsHitTesting(false)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Midday, \(clockTime(midday)): from here the count runs to sunset")
+    }
   }
 
   /// A date's day name in full, e.g. `Saturday`, for the date at noon.

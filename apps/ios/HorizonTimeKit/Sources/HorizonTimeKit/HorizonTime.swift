@@ -221,6 +221,12 @@ public struct SunCycle: Hashable, Sendable {
 
   public var interval: DateInterval { DateInterval(start: sunrise, end: nextSunrise) }
 
+  /// Halfway from sunrise to sunset, where the reading stops counting up
+  /// from sunrise (`pastrise`) and starts counting down to sunset
+  /// (`tilset`). The night's halfway point is where the calendar's day
+  /// turns over (`Day.top`).
+  public var midday: Date { sunrise.addingTimeInterval(sunset.timeIntervalSince(sunrise) / 2) }
+
   /// Whole-hour marks through the cycle, each labelled as `HorizonTime.at`
   /// would read it: counting up from a phase's opening crossing through its
   /// first half, down to its closing crossing through the second. So marks
