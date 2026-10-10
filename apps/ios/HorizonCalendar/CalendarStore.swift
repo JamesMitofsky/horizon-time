@@ -62,8 +62,9 @@ final class CalendarStore {
     hidden.save(to: defaults)
   }
 
-  /// Events from visible calendars that overlap `interval`, all-day ones
-  /// included.
+  /// Timed events from visible calendars that overlap `interval`. All-day
+  /// events are left out here, so no view can show them: they fall on dates,
+  /// which a day running sunrise to sunrise has no place for.
   func events(in interval: DateInterval) -> [EKEvent] {
     guard access == .granted else { return [] }
     let visible = calendars.filter { isVisible($0) }
@@ -73,14 +74,14 @@ final class CalendarStore {
     guard !visible.isEmpty else { return [] }
     let predicate = eventStore.predicateForEvents(
       withStart: interval.start, end: interval.end, calendars: visible)
-    return eventStore.events(matching: predicate)
+    return eventStore.events(matching: predicate).filter { !$0.isAllDay }
   }
 
   /// When each timed event from a visible calendar that starts in
   /// `interval` starts, for placing the top of a day's timeline.
   func timedEventStarts(in interval: DateInterval) -> [Date] {
     events(in: interval)
-      .filter { !$0.isAllDay && interval.start <= $0.startDate && $0.startDate < interval.end }
+      .filter { interval.start <= $0.startDate && $0.startDate < interval.end }
       .map(\.startDate)
   }
 
