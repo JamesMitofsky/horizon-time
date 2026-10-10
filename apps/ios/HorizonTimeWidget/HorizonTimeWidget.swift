@@ -6,6 +6,7 @@ import WidgetKit
 struct HorizonTimeWidgets: WidgetBundle {
   var body: some Widget {
     HorizonTimeWidget()
+    HorizonClockWidget()
   }
 }
 
@@ -327,11 +328,12 @@ extension HorizonTime {
 
 // MARK: - Previews
 
-/// Midsummer in Lyon, from before dawn into the night.
-private let previewCycle = SunCycle.on(
+/// Midsummer in Lyon, from before dawn into the night, for every widget's
+/// previews.
+let previewCycle = SunCycle.on(
   CalendarDate(year: 2026, month: 6, day: 21), HorizonProvider.samplePlace)!
 
-private func previewEntry(_ date: Date, minutes: Double) -> HorizonEntry {
+func previewEntry(_ date: Date, minutes: Double) -> HorizonEntry {
   HorizonEntry(date: date.addingTimeInterval(minutes * 60), place: HorizonProvider.samplePlace)
 }
 

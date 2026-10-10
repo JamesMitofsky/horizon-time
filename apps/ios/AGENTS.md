@@ -42,11 +42,16 @@ relative to `apps/ios/`.
   StandBy removes the sky, as it does every widget's background, and draws
   the rest straight onto black, so wherever `showsWidgetContainerBackground`
   is false the text takes the system's colours rather than the sky's. Its
-  timeline has an entry at each change of the reading. It
-  takes its own location fix where the person allows widgets their location
+  timeline has an entry at each change of the reading. It takes its own
+  location fix where the person allows widgets their location
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
+  - `HorizonClockWidget.swift` is a second widget, for StandBy: the reading,
+    its label and the clock's time, on no background of its own. Its
+    timeline also has an entry on each of the clock's minutes
+    (`tracksClock`), since the reading's minutes are counted from or to a
+    crossing and rarely fall on the clock's.
 - `scripts/run-simulator.sh` (`pnpm ios`) — regenerates the project, builds
   it with `xcodebuild` and replaces the app on a simulator with the new build,
   so what runs is always this checkout, whole.
