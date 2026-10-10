@@ -37,8 +37,8 @@ jobs:
         working-directory: apps/ios/HorizonTimeKit
         run: swift test
 
-  # The app itself, and the kit again on Apple's libm, which is the one the
-  # app ships with.
+  # The app itself, for iPhone and iPad and for the Mac, and the kit again on
+  # Apple's libm, which is the one the app ships with.
   app-macos:
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
@@ -52,11 +52,19 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen
-      - name: Build the app
+      - name: Build the app for iPhone and iPad
         working-directory: apps/ios
         run: |
           xcodebuild build \
             -project HorizonCalendar.xcodeproj \
             -scheme HorizonCalendar \
             -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Build the app for the Mac
+        working-directory: apps/ios
+        run: |
+          xcodebuild build \
+            -project HorizonCalendar.xcodeproj \
+            -scheme HorizonCalendar \
+            -destination 'generic/platform=macOS' \
             CODE_SIGNING_ALLOWED=NO

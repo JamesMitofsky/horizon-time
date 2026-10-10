@@ -40,12 +40,19 @@ struct CalendarPicker: View {
               } label: {
                 HStack {
                   Image(systemName: visible ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(calendar.color)
+                    .foregroundStyle(calendar.displayColor)
                     .imageScale(.large)
                   Text(calendar.title)
                     .foregroundStyle(.primary)
+                  // The whole row takes a tap or a click.
+                  Spacer(minLength: 0)
                 }
+                .contentShape(.rect)
               }
+              #if os(macOS)
+                // A row, as on iOS, rather than a push button in one.
+                .buttonStyle(.plain)
+              #endif
               .accessibilityAddTraits(visible ? .isSelected : [])
             }
           }
@@ -57,12 +64,19 @@ struct CalendarPicker: View {
         }
       }
       .navigationTitle("Calendars")
-      .navigationBarTitleDisplayMode(.inline)
+      #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
         }
       }
     }
+    #if os(macOS)
+      // A sheet on the Mac is as big as its content asks, and a list asks
+      // for nothing.
+      .frame(minWidth: 320, idealWidth: 360, minHeight: 360, idealHeight: 480)
+    #endif
   }
 }

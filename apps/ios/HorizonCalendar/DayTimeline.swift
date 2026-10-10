@@ -270,7 +270,7 @@ private struct EventBlock: View {
   let height: CGFloat
 
   var body: some View {
-    let color = event.calendar.color
+    let color = event.calendar.displayColor
     HStack(spacing: 0) {
       Rectangle().fill(color).frame(width: 3)
       VStack(alignment: .leading, spacing: 1) {
@@ -292,6 +292,12 @@ private struct EventBlock: View {
     .background(color.opacity(0.18))
     .clipShape(.rect(cornerRadius: 5))
     .contentShape(.rect)
+    #if os(iOS)
+      // An iPad's pointer lights up the event it's over, as it does any
+      // button.
+      .contentShape(.hoverEffect, .rect(cornerRadius: 5))
+      .hoverEffect(.highlight)
+    #endif
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isButton)
   }

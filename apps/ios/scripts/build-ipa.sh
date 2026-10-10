@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #
-# Archive the app for App Store Connect and export an .ipa, or upload it.
+# Archive the app for App Store Connect and export an .ipa, or upload it. With
+# PLATFORM=macOS, the Mac app instead, as an installer .pkg for the Mac App
+# Store.
 #
 # Signing is Xcode "automatic" against DEVELOPMENT_TEAM in project.yml.
 # `-allowProvisioningUpdates` lets xcodebuild use the Apple account signed in to
@@ -10,14 +12,19 @@
 # The .xcodeproj is generated and ignored, so every run regenerates it from
 # project.yml first.
 #
-# Output: build/horizon-calendar-<version>-<build>.ipa, which Transporter can
+# Output: build/horizon-calendar-<version>-<build>.ipa, or for the Mac
+# build/horizon-calendar-mac-<version>-<build>.pkg, which Transporter can
 # upload, or with UPLOAD=1 the archive goes straight to App Store Connect.
 #
 # Usage (from anywhere):
 #   apps/ios/scripts/build-ipa.sh
 #   UPLOAD=1 apps/ios/scripts/build-ipa.sh
+#   PLATFORM=macOS UPLOAD=1 apps/ios/scripts/build-ipa.sh
 #
 # Env:
+#   PLATFORM      iOS (default), for iPhone and iPad, or macOS. Both are builds
+#                 of the one App Store Connect app, since they share a bundle
+#                 ID, and each platform is uploaded and versioned on its own.
 #   BUILD_NUMBER  CFBundleVersion (default: YYYYMMDD.HHMM, always increasing).
 #                 App Store Connect rejects a build number it has already seen.
 #                 The version itself is MARKETING_VERSION in project.yml.
@@ -31,15 +38,31 @@ cd "$(dirname "$0")/.."
 PROJECT="HorizonCalendar.xcodeproj"
 SCHEME="HorizonCalendar"
 BUILD_DIR="build"
-ARCHIVE="$BUILD_DIR/$SCHEME.xcarchive"
 # Strip the leading zero from HHMM so each dot-separated part is a plain integer.
 BUILD_NUMBER="${BUILD_NUMBER:-$(date +%Y%m%d).$((10#$(date +%H%M)))}"
 UPLOAD="${UPLOAD:-0}"
+PLATFORM="${PLATFORM:-iOS}"
 
 fail() {
   echo "error: $*" >&2
   exit 1
 }
+
+# The archive's destination, and what an App Store export of it writes.
+case "$PLATFORM" in
+  iOS)
+    DESTINATION="generic/platform=iOS"
+    PACKAGE="ipa"
+    OUTPUT_NAME="horizon-calendar"
+    ;;
+  macOS)
+    DESTINATION="generic/platform=macOS"
+    PACKAGE="pkg"
+    OUTPUT_NAME="horizon-calendar-mac"
+    ;;
+  *) fail "PLATFORM must be iOS or macOS, not $PLATFORM" ;;
+esac
+ARCHIVE="$BUILD_DIR/$SCHEME-$PLATFORM.xcarchive"
 
 command -v xcodebuild >/dev/null || fail "xcodebuild not found — install Xcode"
 command -v xcodegen >/dev/null || fail "xcodegen not found — brew install xcodegen"
@@ -61,7 +84,7 @@ VERSION="$(build_setting MARKETING_VERSION)"
 [[ -n "$TEAM_ID" ]] || fail "DEVELOPMENT_TEAM is not set in project.yml"
 [[ -n "$VERSION" ]] || fail "MARKETING_VERSION is not set in project.yml"
 
-echo "==> version $VERSION, build $BUILD_NUMBER, team $TEAM_ID"
+echo "==> $PLATFORM: version $VERSION, build $BUILD_NUMBER, team $TEAM_ID"
 
 rm -rf "$ARCHIVE" "$BUILD_DIR/export" "$BUILD_DIR/upload"
 mkdir -p "$BUILD_DIR"
@@ -74,7 +97,7 @@ if ! xcodebuild \
   -project "$PROJECT" \
   -scheme "$SCHEME" \
   -configuration Release \
-  -destination "generic/platform=iOS" \
+  -destination "$DESTINATION" \
   -archivePath "$ARCHIVE" \
   -allowProvisioningUpdates \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
@@ -108,7 +131,7 @@ write_export_options() {
 PLIST
 }
 
-echo "==> exporting .ipa"
+echo "==> exporting .$PACKAGE"
 write_export_options export
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE" \
@@ -116,9 +139,9 @@ xcodebuild -exportArchive \
   -exportOptionsPlist "$BUILD_DIR/ExportOptions-export.plist" \
   -allowProvisioningUpdates
 
-IPA="$BUILD_DIR/horizon-calendar-$VERSION-$BUILD_NUMBER.ipa"
-mv "$(ls "$BUILD_DIR"/export/*.ipa | head -n1)" "$IPA"
-echo "==> built $(pwd)/$IPA"
+OUTPUT="$BUILD_DIR/$OUTPUT_NAME-$VERSION-$BUILD_NUMBER.$PACKAGE"
+mv "$(ls "$BUILD_DIR"/export/*."$PACKAGE" | head -n1)" "$OUTPUT"
+echo "==> built $(pwd)/$OUTPUT"
 
 if [[ "$UPLOAD" == "1" ]]; then
   echo "==> uploading to App Store Connect"
