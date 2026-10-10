@@ -141,11 +141,9 @@ struct DayTimeline: View {
   private static func tint(_ phase: Daylight.Phase) -> Color {
     switch phase {
     case .day: .clear
-    case .goldenHour: .orange.opacity(0.14)
-    case .twilight: .purple.opacity(0.09)
-    // The site's sky at the end of nautical twilight, oklch(0.16 0.04 282)
-    // (`apps/web/src/lib/sky.ts`).
-    case .night: Color(red: 0.043, green: 0.041, blue: 0.117)
+    case .goldenHour: Color(hex: 0xFFE6C2)
+    case .twilight: Color(hex: 0xF3D3DC)
+    case .night: Color(hex: 0x1A2340)
     }
   }
 
@@ -373,5 +371,16 @@ private struct EventBlock: View {
     .contentShape(.rect)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isButton)
+  }
+}
+
+extension Color {
+  /// An sRGB colour from its hex triplet, e.g. `0xFFE6C2`.
+  fileprivate init(hex: UInt32) {
+    self.init(
+      .sRGB,
+      red: Double(hex >> 16 & 0xFF) / 255,
+      green: Double(hex >> 8 & 0xFF) / 255,
+      blue: Double(hex & 0xFF) / 255)
   }
 }
