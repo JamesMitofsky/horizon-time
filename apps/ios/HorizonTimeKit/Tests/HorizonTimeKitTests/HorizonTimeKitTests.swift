@@ -339,6 +339,48 @@ final class DayTimelineSpanTests: XCTestCase {
     }
   }
 
+  /// Each page's frame is a day on from the one before's and as long, across
+  /// the change back from summer time on October 25 too, so a time of day
+  /// sits at the same height on every page.
+  func testFramesAreADayApart() {
+    let frame = DayFrame.around(october9, lyon, calendar: paris)
+    for offset in 0..<30 {
+      let date = october9.adding(days: offset)
+      let today = frame.interval(on: date, lyon)
+      let tomorrow = frame.interval(on: date.adding(days: 1), lyon)
+      XCTAssertEqual(tomorrow.start.timeIntervalSince(today.start), 86_400, accuracy: 0.001, "\(date)")
+      XCTAssertEqual(tomorrow.duration, today.duration)
+    }
+    // Whole hours of solar time.
+    XCTAssertEqual(frame.start.truncatingRemainder(dividingBy: 3600), 0)
+    XCTAssertEqual(frame.duration.truncatingRemainder(dividingBy: 3600), 0)
+  }
+
+  /// The frame holds every page's window through the year, with early events
+  /// and without, through polar night and midnight sun too.
+  func testTheFrameHoldsEveryWindowThroughTheYear() {
+    var oslo = Calendar(identifier: .gregorian)
+    oslo.timeZone = TimeZone(identifier: "Europe/Oslo")!
+    let start = CalendarDate(year: 2026, month: 1, day: 1)
+    for (place, calendar) in [(lyon, paris), (tromso, oslo)] {
+      let frame = DayFrame.around(start.adding(days: 182), place, calendar: calendar)
+      let starts = (0..<370).filter { $0.isMultiple(of: 2) }.map {
+        Date(timeIntervalSince1970: Double(start.civilDays + $0) * 86_400 + 4 * 3600)
+      }
+      for eventStarts in [noEvents, events(starts)] {
+        for offset in 0..<366 {
+          let date = start.adding(days: offset)
+          let day = Day.on(date, place, calendar: calendar)
+          let next = Day.on(date.adding(days: 1), place, calendar: calendar)
+          let window = day.window(next: next, place, eventStarts: eventStarts)
+          let extent = frame.interval(on: date, place)
+          XCTAssertLessThanOrEqual(extent.start, window.start, "\(date)")
+          XCTAssertGreaterThanOrEqual(extent.end, window.end, "\(date)")
+        }
+      }
+    }
+  }
+
   func testTheCalendarTurnsOverAtTheNextTop() throws {
     let next = try sun(october9.adding(days: 1), lyon)
     func date(at instant: Date, _ eventStarts: (DateInterval) -> [Date]) -> CalendarDate {
