@@ -164,7 +164,7 @@ private struct DayPager: View {
           // over the day's daylight; navigationTitle still names the screen
           // for VoiceOver.
           ToolbarItem(placement: .principal) {
-            VStack(spacing: 0) {
+            VStack(spacing: 3) {
               Text(title(shown, calendar: calendar))
                 .font(.title3.weight(.bold))
                 .lineLimit(1)
@@ -327,7 +327,6 @@ private struct DaylightSummary: View {
       case .sun(let cycle):
         let daylight = Duration.seconds(cycle.sunset.timeIntervalSince(cycle.sunrise))
         Text("\(daylight.formatted(.units(allowed: [.hours, .minutes], width: .narrow))) of daylight")
-          .monospacedDigit()
           .accessibilityLabel(
             "\(daylight.formatted(.units(allowed: [.hours, .minutes], width: .wide))) of daylight")
       case .midnight:
