@@ -30,6 +30,8 @@ struct DayTimeline: View {
   let events: [EKEvent]
   let coordinates: HorizonCoordinates
   let now: Date
+  /// How far the last band of shading runs on below the timeline.
+  let overhang: CGFloat
   let onSelect: (EKEvent) -> Void
 
   static let hourHeight: CGFloat = 60
@@ -43,10 +45,11 @@ struct DayTimeline: View {
   private let minimumEventDuration: TimeInterval = 20 * 60
 
   var body: some View {
+    let zones = Daylight.zones(over: extent, coordinates)
     GeometryReader { geometry in
       let eventsWidth = geometry.size.width - gutterWidth - 8
       ZStack(alignment: .topLeading) {
-        shading
+        shading(zones)
         gutter
         boundaries(width: geometry.size.width)
         eventLayer(width: eventsWidth)
@@ -54,6 +57,7 @@ struct DayTimeline: View {
       }
     }
     .frame(height: Self.height(of: extent))
+    .background(alignment: .bottom) { runOn(zones.last) }
     .background(.background)
     .environment(\.colorScheme, .light)
   }
@@ -99,9 +103,8 @@ struct DayTimeline: View {
   /// twilight on its night-time side, each as long as it really is. A
   /// midnight page is shaded too: polar night still has twilight at noon.
   /// The first and last bands also cover the insets above and below the
-  /// frame.
-  private var shading: some View {
-    let zones = Daylight.zones(over: extent, coordinates)
+  /// frame, and the last runs on past it (`runOn`).
+  private func shading(_ zones: [Daylight.Zone]) -> some View {
     let height = Self.height(of: extent)
     return ZStack(alignment: .topLeading) {
       ForEach(zones.indices, id: \.self) { i in
@@ -116,6 +119,19 @@ struct DayTimeline: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .accessibilityHidden(true)
+  }
+
+  /// The last band carried on below the timeline, `overhang` deep, so what
+  /// shows under the end of the page, behind the home indicator and when
+  /// it's pulled up past the end, is the tint the frame ends in rather than
+  /// a strip of white. It shows no more time: no lines, labels or events.
+  private func runOn(_ last: Daylight.Zone?) -> some View {
+    Rectangle()
+      .fill(Self.tint(last?.phase ?? .day))
+      .frame(height: overhang)
+      .offset(y: overhang)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 
   private static func tint(_ phase: Daylight.Phase) -> Color {

@@ -124,6 +124,11 @@ private struct DayPager: View {
                   headerRoom: headerRoom,
                   coordinates: coordinates,
                   now: now,
+                  // Deeper than anything below the last of the timelines
+                  // can be: the bottom safe area, and a pull past the end,
+                  // which never reaches a screen's height.
+                  overhang: viewport.size.height + viewport.safeAreaInsets.top
+                    + viewport.safeAreaInsets.bottom,
                   onSelect: onSelect
                 )
                 .containerRelativeFrame(.horizontal)
@@ -134,12 +139,17 @@ private struct DayPager: View {
           .scrollTargetBehavior(.paging)
           .scrollPosition(id: $position)
           .scrollIndicators(.hidden)
+          // Each page's shading runs on below it, under the home indicator,
+          // which clipping to the pages' height would cut off. Sideways the
+          // pages fill the screen, so nothing else shows.
+          .scrollClipDisabled()
           .frame(height: pageHeight)
           .overlay(alignment: .topLeading) { opening(viewportHeight: viewport.size.height) }
         }
         // Overscroll shows what's behind the scroll view: above the headers,
-        // the screen's own background, and below the timelines, light like
-        // them.
+        // the screen's own background. Below the timelines each page's last
+        // band of shading runs on, so this shows only where that's day,
+        // light like the timeline.
         .background {
           VStack(spacing: 0) {
             Rectangle().fill(.background)
@@ -266,6 +276,8 @@ private struct DayPage: View {
   let headerRoom: CGFloat
   let coordinates: HorizonCoordinates
   let now: Date
+  /// How far the timeline's shading runs on below it.
+  let overhang: CGFloat
   let onSelect: (EKEvent) -> Void
 
   @Environment(CalendarStore.self) private var store
@@ -296,6 +308,7 @@ private struct DayPage: View {
       events: current?.events ?? [],
       coordinates: coordinates,
       now: now,
+      overhang: overhang,
       onSelect: onSelect
     )
     .padding(.top, headerRoom)
