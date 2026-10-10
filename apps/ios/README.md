@@ -24,6 +24,26 @@ The team in `project.yml` signs the app. To run on a device under another team,
 choose it under Signing & Capabilities. Run `xcodegen` again after adding or
 removing files.
 
+Or do all of that and run the app on a simulator in one step:
+
+```bash
+apps/ios/scripts/open-in-xcode.sh            # regenerate, open, run
+apps/ios/scripts/open-in-xcode.sh --no-run   # regenerate and open only
+```
+
+It uses a simulator that's already booted, or else the first iPhone one, or
+the one named in `SIMULATOR`. The first time, macOS asks to let your terminal
+control Xcode.
+
+## Previews
+
+`RootView.swift` previews the whole app, and `DayTimeline.swift` a single
+day's timeline at dawn and at dusk. Open either and show the canvas with ⌥⌘↩:
+it redraws a moment after each change. They run on a sample week in Lyon
+(`SampleData.swift`), so they need no calendar or location access. The app
+preview is live, so you can page between days, open the calendar picker and
+tap events.
+
 ## Releasing
 
 ```bash

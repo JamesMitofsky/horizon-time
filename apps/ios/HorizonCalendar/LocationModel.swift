@@ -19,7 +19,8 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
   private(set) var coordinates: HorizonCoordinates?
   private(set) var access: Access = .undetermined
 
-  @ObservationIgnored private let manager = CLLocationManager()
+  /// None for a model pinned to one place (`init(fixed:)`).
+  @ObservationIgnored private let manager: CLLocationManager?
   @ObservationIgnored private let defaults: UserDefaults
 
   /// Closer than this, a new fix isn't worth recomputing the day for.
@@ -34,6 +35,8 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
         latitude: defaults.double(forKey: Self.latitudeKey),
         longitude: defaults.double(forKey: Self.longitudeKey))
     }
+    let manager = CLLocationManager()
+    self.manager = manager
     super.init()
     // Read after super.init, since it's a property of self. Setting the
     // delegate also reports the status, but not necessarily before the first
@@ -43,13 +46,26 @@ final class LocationModel: NSObject, CLLocationManagerDelegate {
     manager.delegate = self
   }
 
+  #if DEBUG
+    /// Pinned to `coordinates` with no location manager, so a preview needs
+    /// no location access and never moves.
+    init(fixed coordinates: HorizonCoordinates) {
+      // Never written to: only a fix from the manager is saved.
+      defaults = .standard
+      manager = nil
+      self.coordinates = coordinates
+      access = .granted
+      super.init()
+    }
+  #endif
+
   func requestAccess() {
-    if access == .undetermined { manager.requestWhenInUseAuthorization() }
+    if access == .undetermined { manager?.requestWhenInUseAuthorization() }
   }
 
   /// Asks for a fresh fix, e.g. when the app comes to the front.
   func refresh() {
-    if access == .granted { manager.requestLocation() }
+    if access == .granted { manager?.requestLocation() }
   }
 
   private func update(_ status: CLAuthorizationStatus) {

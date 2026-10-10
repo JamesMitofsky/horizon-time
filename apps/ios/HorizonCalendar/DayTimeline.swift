@@ -297,3 +297,40 @@ private struct EventBlock: View {
     .accessibilityAddTraits(.isButton)
   }
 }
+
+// MARK: - Previews
+
+#if DEBUG
+  /// One page's timeline on its own, Saturday 10 October 2026 in the sample
+  /// week (`SampleData`), with now held at `hour:minute`. Built the way
+  /// `DayPage` builds it, so the span and window answer to the sample events
+  /// as they would to real ones.
+  @MainActor private func sampleTimeline(at hour: Int, _ minute: Int) -> some View {
+    SampleData.useLyonTime()
+    let store = SampleData.store()
+    let coordinates = SampleData.coordinates
+    let date = CalendarDate(year: 2026, month: 10, day: 10)
+    let day = Day.on(date, coordinates, calendar: SampleData.calendar)
+    let next = Day.on(date.adding(days: 1), coordinates, calendar: SampleData.calendar)
+    let window = day.window(next: next, coordinates) { store.timedEventStarts(in: $0) }
+    return DayTimeline(
+      day: day,
+      span: day.timeline(next: next, coordinates) { store.timedEventStarts(in: $0) },
+      window: window,
+      events: store.events(in: window).filter { !$0.isAllDay },
+      coordinates: coordinates,
+      now: SampleData.instant(date, hour, minute),
+      onSelect: { _ in }
+    )
+  }
+
+  // Each opens where the app would with now at that time: dawn at the top of
+  // the day, dusk half a screen above now.
+  #Preview("Dawn") {
+    sampleTimeline(at: 7, 30)
+  }
+
+  #Preview("Dusk") {
+    sampleTimeline(at: 19, 30)
+  }
+#endif
