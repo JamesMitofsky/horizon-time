@@ -34,6 +34,11 @@ targets:
     # The App Group the app shares the last place with the widget through.
     entitlements:
       path: HorizonCalendar/HorizonCalendar.entitlements
+      # XcodeGen writes the file from these on every run, so they're the
+      # source of truth: without them it would empty the file.
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ordinaryshapes.horizoncalendar
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizoncalendar
@@ -76,6 +81,11 @@ targets:
       - sdk: SwiftUI.framework
     entitlements:
       path: HorizonTimeWidget/HorizonTimeWidget.entitlements
+      # XcodeGen writes the file from these on every run, so they're the
+      # source of truth: without them it would empty the file.
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ordinaryshapes.horizoncalendar
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizoncalendar.widget
