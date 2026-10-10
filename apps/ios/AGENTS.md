@@ -26,7 +26,7 @@ relative to `apps/ios/`.
     vertical position of a time of day doesn't change as the user pages
     between days (across a daylight-saving change, clock labels shift by
     the hour instead). All pages sit in one vertical scroll view for that
-    reason, with each page's header pinned over its timeline.
+    reason, under a navigation bar naming the day in view and its daylight.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and

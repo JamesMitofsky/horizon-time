@@ -61,7 +61,8 @@ struct DayScreen: View {
 /// before's (`DayFrame`), and all of them sit in one vertical scroll view.
 /// So a time of day stays at the same height while the days page past it,
 /// during the swipe as well as after, and only the sun's crossings and the
-/// shading between them move. Each page's header stays pinned to the top.
+/// shading between them move. The day in view is named, with its daylight,
+/// in the navigation bar, which stays put while the timeline scrolls.
 ///
 /// The pages run ten years either side of the day the screen opened on
 /// rather than without end. A lazy stack builds only the pages near the one
@@ -81,9 +82,6 @@ private struct DayPager: View {
   /// The day in view. While that's today it moves on with the rollover, and
   /// otherwise it stays put.
   @State private var position: CalendarDate?
-  /// Room at the top of every page for its pinned header, the same on each
-  /// so the timelines below stay level.
-  @ScaledMetric(relativeTo: .footnote) private var headerRoom: CGFloat = 34
 
   private static let reach = 3653
   private static let anchorID = "pager-opening"
@@ -109,7 +107,7 @@ private struct DayPager: View {
   var body: some View {
     let calendar = Calendar.current
     let shown = position ?? today
-    let pageHeight = headerRoom + DayTimeline.height(of: pageFrame.interval(on: today, coordinates))
+    let pageHeight = DayTimeline.height(of: pageFrame.interval(on: today, coordinates))
 
     GeometryReader { viewport in
       ScrollViewReader { proxy in
@@ -121,12 +119,11 @@ private struct DayPager: View {
                   day: Day.on(date, coordinates, calendar: calendar),
                   next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
                   extent: pageFrame.interval(on: date, coordinates),
-                  headerRoom: headerRoom,
                   coordinates: coordinates,
                   now: now,
-                  // Deeper than anything below the last of the timelines
-                  // can be: the bottom safe area, and a pull past the end,
-                  // which never reaches a screen's height.
+                  // Deeper than anything beyond either end of the
+                  // timelines can be: the safe areas, and a pull past the
+                  // end, which never reaches a screen's height.
                   overhang: viewport.size.height + viewport.safeAreaInsets.top
                     + viewport.safeAreaInsets.bottom,
                   onSelect: onSelect
@@ -139,22 +136,19 @@ private struct DayPager: View {
           .scrollTargetBehavior(.paging)
           .scrollPosition(id: $position)
           .scrollIndicators(.hidden)
-          // Each page's shading runs on below it, under the home indicator,
-          // which clipping to the pages' height would cut off. Sideways the
-          // pages fill the screen, so nothing else shows.
+          // Each page's shading runs on above and below it, under the
+          // home indicator and into a pull past either end, which clipping
+          // to the pages' height would cut off. Sideways the pages fill the
+          // screen, so nothing else shows.
           .scrollClipDisabled()
           .frame(height: pageHeight)
           .overlay(alignment: .topLeading) { opening(viewportHeight: viewport.size.height) }
         }
-        // Overscroll shows what's behind the scroll view: above the headers,
-        // the screen's own background. Below the timelines each page's last
-        // band of shading runs on, so this shows only where that's day,
-        // light like the timeline.
+        // Overscroll at either end shows each page's first or last band of
+        // shading running on, so what's behind the scroll view shows only
+        // where that band is day: light, like the timeline.
         .background {
-          VStack(spacing: 0) {
-            Rectangle().fill(.background)
-            Rectangle().fill(.background).environment(\.colorScheme, .light)
-          }
+          Rectangle().fill(.background).environment(\.colorScheme, .light)
         }
         .onAppear { proxy.scrollTo(Self.anchorID, anchor: .top) }
         .onChange(of: today) { old, new in
@@ -166,14 +160,21 @@ private struct DayPager: View {
         .toolbarBackground(.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbar {
-          // Drawn in place of the inline title, larger and bolder than it;
-          // navigationTitle still names the screen for VoiceOver.
+          // Drawn in place of the inline title, larger and bolder than it,
+          // over the day's daylight; navigationTitle still names the screen
+          // for VoiceOver.
           ToolbarItem(placement: .principal) {
-            Text(title(shown, calendar: calendar))
-              .font(.title3.weight(.bold))
-              .lineLimit(1)
-              .minimumScaleFactor(0.8)
-              .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+              Text(title(shown, calendar: calendar))
+                .font(.title3.weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
+              DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
+            }
+            // Two lines share the bar's fixed height, so they stop growing
+            // at sizes past what it holds.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           }
           ToolbarItemGroup(placement: .topBarTrailing) {
             if shown != today {
@@ -186,13 +187,7 @@ private struct DayPager: View {
         }
       }
     }
-    // The pinned headers measure how far they've scrolled against this,
-    // whose top is the top of what's visible: inside the safe area, below
-    // the navigation bar, as the reader is laid out.
-    .coordinateSpace(.named(Self.viewportSpace))
   }
-
-  static let viewportSpace = "pager-viewport"
 
   /// An invisible point to bring to the top of the screen when the pager
   /// opens or goes back to today: where today begins, or half a screen above
@@ -204,13 +199,11 @@ private struct DayPager: View {
     let extent = pageFrame.interval(on: today, coordinates)
     let span = Day.on(today, coordinates, calendar: .current).timeline(
       next: Day.on(today.adding(days: 1), coordinates, calendar: .current), coordinates)
-    // The header covers the room above the timeline, so a point that far
-    // down the page lands just under it. Less the inset left for the first
-    // line's label.
+    // Less the inset left for the first line's label.
     let start = DayTimeline.y(span.start, in: extent) - DayTimeline.edgeInset
     let top =
       span.start <= now && now < span.end
-      ? max(start, headerRoom + DayTimeline.y(now, in: extent) - viewportHeight / 2) : start
+      ? max(start, DayTimeline.y(now, in: extent) - viewportHeight / 2) : start
     return Color.clear
       .frame(width: 1, height: 1)
       .id(Self.anchorID)
@@ -261,19 +254,15 @@ struct EventSelection: Identifiable {
   var id: ObjectIdentifier { ObjectIdentifier(event) }
 }
 
-/// A day's header and timeline, with its events worked out again whenever
-/// the day, the calendars shown, or the store change. The timeline lays out
-/// the frame every page shares, `extent`, which holds its span and the ends
-/// of the days either side.
-///
-/// The header stays at the top of what's visible while the timeline
-/// scrolls under it, and pages sideways with the rest.
+/// A day's timeline, with its events worked out again whenever the day, the
+/// calendars shown, or the store change. The timeline lays out the frame
+/// every page shares, `extent`, which holds its span and the ends of the
+/// days either side.
 private struct DayPage: View {
   let day: Day
   /// The page after this one, whose top is where this one's timeline ends.
   let next: Day
   let extent: DateInterval
-  let headerRoom: CGFloat
   let coordinates: HorizonCoordinates
   let now: Date
   /// How far the timeline's shading runs on below it.
@@ -311,22 +300,6 @@ private struct DayPage: View {
       overhang: overhang,
       onSelect: onSelect
     )
-    .padding(.top, headerRoom)
-    .overlay(alignment: .top) {
-      GeometryReader { geometry in
-        // Held at the top of what's visible however far the page has
-        // scrolled down. Pulled down past the top, it comes with the page,
-        // which the horizontal scroll view would otherwise clip it out of.
-        let scrolled = -geometry.frame(in: .named(DayPager.viewportSpace)).minY
-        VStack(spacing: 0) {
-          header
-            .frame(maxWidth: .infinity, minHeight: headerRoom)
-          Divider()
-        }
-        .background(.background)
-        .offset(y: max(0, scrolled))
-      }
-    }
     .onChange(of: key, initial: true) { _, key in
       contents = fetch(key)
     }
@@ -341,31 +314,32 @@ private struct DayPage: View {
       }
     )
   }
+}
 
-  @ViewBuilder private var header: some View {
-    switch day {
-    case .sun(let cycle):
-      HStack(spacing: 16) {
-        Label(clockTime(cycle.sunrise), systemImage: "sunrise")
-        Label(clockTime(cycle.sunset), systemImage: "sunset")
-        Spacer()
+/// How long the sun is up on `day`, from its sunrise to its sunset, e.g.
+/// `11h 32m of daylight`. The crossings themselves are on the timeline.
+private struct DaylightSummary: View {
+  let day: Day
+
+  var body: some View {
+    Group {
+      switch day {
+      case .sun(let cycle):
+        let daylight = Duration.seconds(cycle.sunset.timeIntervalSince(cycle.sunrise))
+        Text("\(daylight.formatted(.units(allowed: [.hours, .minutes], width: .narrow))) of daylight")
+          .monospacedDigit()
+          .accessibilityLabel(
+            "\(daylight.formatted(.units(allowed: [.hours, .minutes], width: .wide))) of daylight")
+      case .midnight:
+        Text("No sunrise or sunset")
+          .accessibilityLabel(
+            "The sun doesn’t cross the horizon here today, so this day runs midnight to midnight.")
       }
-      .font(.footnote.monospacedDigit())
-      .foregroundStyle(.secondary)
-      .padding(.horizontal)
-      .padding(.vertical, 8)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Sunrise \(clockTime(cycle.sunrise)), sunset \(clockTime(cycle.sunset))")
-    case .midnight:
-      Label(
-        "The sun doesn’t cross the horizon here today, so this day runs midnight to midnight.",
-        systemImage: "sun.horizon"
-      )
-      .font(.footnote)
-      .foregroundStyle(.secondary)
-      .padding(.horizontal)
-      .padding(.vertical, 8)
     }
+    .font(.footnote)
+    .foregroundStyle(.secondary)
+    .lineLimit(1)
+    .minimumScaleFactor(0.8)
   }
 }
 

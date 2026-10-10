@@ -30,7 +30,8 @@ struct DayTimeline: View {
   let events: [EKEvent]
   let coordinates: HorizonCoordinates
   let now: Date
-  /// How far the last band of shading runs on below the timeline.
+  /// How far the first and last bands of shading run on above and below the
+  /// timeline.
   let overhang: CGFloat
   let onSelect: (EKEvent) -> Void
 
@@ -57,7 +58,8 @@ struct DayTimeline: View {
       }
     }
     .frame(height: Self.height(of: extent))
-    .background(alignment: .bottom) { runOn(zones.last) }
+    .background(alignment: .top) { runOn(zones.first, edge: .top) }
+    .background(alignment: .bottom) { runOn(zones.last, edge: .bottom) }
     .background(.background)
     .environment(\.colorScheme, .light)
   }
@@ -103,7 +105,7 @@ struct DayTimeline: View {
   /// twilight on its night-time side, each as long as it really is. A
   /// midnight page is shaded too: polar night still has twilight at noon.
   /// The first and last bands also cover the insets above and below the
-  /// frame, and the last runs on past it (`runOn`).
+  /// frame, and run on past it (`runOn`).
   private func shading(_ zones: [Daylight.Zone]) -> some View {
     let height = Self.height(of: extent)
     return ZStack(alignment: .topLeading) {
@@ -121,15 +123,16 @@ struct DayTimeline: View {
     .accessibilityHidden(true)
   }
 
-  /// The last band carried on below the timeline, `overhang` deep, so what
-  /// shows under the end of the page, behind the home indicator and when
-  /// it's pulled up past the end, is the tint the frame ends in rather than
-  /// a strip of white. It shows no more time: no lines, labels or events.
-  private func runOn(_ last: Daylight.Zone?) -> some View {
+  /// The band at `edge` carried on past the timeline, `overhang` deep, so
+  /// what shows beyond the page, behind the home indicator and when it's
+  /// pulled past either end, is the tint the frame starts or ends in rather
+  /// than a strip of white. It shows no more time: no lines, labels or
+  /// events.
+  private func runOn(_ zone: Daylight.Zone?, edge: VerticalEdge) -> some View {
     Rectangle()
-      .fill(Self.tint(last?.phase ?? .day))
+      .fill(Self.tint(zone?.phase ?? .day))
       .frame(height: overhang)
-      .offset(y: overhang)
+      .offset(y: edge == .top ? -overhang : overhang)
       .allowsHitTesting(false)
       .accessibilityHidden(true)
   }
