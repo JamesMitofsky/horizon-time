@@ -48,10 +48,16 @@ relative to `apps/ios/`.
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
   - `HorizonClockWidget.swift` is a second widget, for StandBy: the reading,
-    its label and the clock's time, on no background of its own. Its
-    timeline also has an entry on each of the clock's minutes
-    (`tracksClock`), since the reading's minutes are counted from or to a
-    crossing and rarely fall on the clock's.
+    its label and the clock's time, in the system's colours on its plain
+    background. Its timeline also has an entry on each of the clock's
+    minutes (`tracksClock`), since the reading's minutes are counted from or
+    to a crossing and rarely fall on the clock's.
+  - `HorizonWaveWidget.swift` is a third, also for StandBy: the sun's cycle
+    as one cycle of a sine on black, with a mark on the horizon at the
+    crossing the reading names, always in the middle, and a dot for now.
+    Each half of the cycle takes half the width whatever its length, so the
+    crests are where the reading switches crossings, and the wave turns over
+    there to centre the next one.
 - `scripts/run-simulator.sh` (`pnpm ios`) — regenerates the project, builds
   it with `xcodebuild` and replaces the app on a simulator with the new build,
   so what runs is always this checkout, whole.

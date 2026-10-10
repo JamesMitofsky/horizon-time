@@ -17,9 +17,10 @@ so there it's the reading alone. On the Lock Screen, where the system tints
 every widget, it's the reading inline, in a ring that fills through the day or
 night, or with the crossing ahead.
 
-A second widget, Horizon Time & Clock, is made for StandBy: the reading in
-large type, its label beneath, and the time on the clock, with nothing behind
-them.
+Two more widgets are made for StandBy. Horizon Time & Clock is the reading in
+large type, its label beneath, and the time on the clock. Horizon Wave draws
+the day and night as a wave through the horizon, with a mark where the sun
+crosses it and a dot for now.
 
 ## Building
 
