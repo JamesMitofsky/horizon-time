@@ -20,8 +20,20 @@ xcodegen            # writes HorizonCalendar.xcodeproj (not committed)
 open HorizonCalendar.xcodeproj
 ```
 
-Choose your team under Signing & Capabilities, then run. Run `xcodegen` again
-after adding or removing files.
+The team in `project.yml` signs the app. To run on a device under another team,
+choose it under Signing & Capabilities. Run `xcodegen` again after adding or
+removing files.
+
+## Releasing
+
+```bash
+UPLOAD=1 apps/ios/scripts/build-ipa.sh
+```
+
+Archives the app and uploads it to App Store Connect for TestFlight, signed with
+the Apple account in Xcode → Settings → Accounts. Without `UPLOAD=1` it only
+writes an `.ipa` to `apps/ios/build/`. Each run takes a new build number from
+the date and time; the version is `MARKETING_VERSION` in `project.yml`.
 
 ## Testing
 
