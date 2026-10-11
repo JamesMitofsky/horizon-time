@@ -255,12 +255,13 @@ private struct CircularReading: View {
   }
 }
 
-/// Laid out as the small family is: the display over its label at half the
-/// size, with the flipside beneath, and nothing else: no crossing's clock
-/// time, which is the app's, and no bar through the phase, which the
-/// circular family's ring is for. Two lines are what let the digits be
-/// large here: the family's width holds `10:45 pastrise` on one line only
-/// at 22pt. Three lines of serif at these sizes fit its 72pt height.
+/// Laid out as StandBy lays out the small family: the display with its label
+/// beside it at half the size, the flipside beneath, and nothing else: no
+/// crossing's clock time, which is the app's, and no bar through the phase,
+/// which the circular family's ring is for. The label at half the digits'
+/// size is what lets the family's width, about the small family's, hold
+/// `10:45 pastrise` on one line with the digits at 26pt; at one size for
+/// both, the line held only 22pt.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
@@ -268,12 +269,11 @@ private struct RectangularReading: View {
     VStack(alignment: .leading, spacing: 4) {
       if let reading = entry.reading {
         VStack(alignment: .leading, spacing: 0) {
-          Text(reading.display)
-            .font(.reading(size: 26))
-            .widgetAccentable()
-          Text(reading.label.rawValue)
-            .font(.reading(size: 13))
-            .foregroundStyle(.secondary)
+          Text(
+            "\(Text(reading.display)) \(Text(reading.label.rawValue).font(.reading(size: 13)).foregroundStyle(.secondary))"
+          )
+          .font(.reading(size: 26))
+          .widgetAccentable()
           if let flipside = entry.flipside {
             Text(flipside.text)
               .font(.reading(size: 13))

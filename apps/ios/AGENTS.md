@@ -63,7 +63,8 @@ relative to `apps/ios/`.
   is false the text takes the system's colours rather than the sky's, and
   the small family puts the label beside the digits at half their size,
   since StandBy scales the tile up but lays it out at the family's own
-  width. Each widget shows the reading with its flipside beneath in smaller
+  width. The Lock Screen's rectangular family, about as wide, does the
+  same. Each widget shows the reading with its flipside beneath in smaller
   type, where a line fits beneath. Its timeline has an entry at each change
   of either
   reading, since the flipside's minutes tick from the other crossing. It
@@ -71,8 +72,9 @@ relative to `apps/ios/`.
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
-  - `HorizonWaveWidget.swift` is a second widget, for StandBy: the sun's cycle
-    as one cycle of a sine on black, with a mark on the horizon at the
+  - `HorizonWaveWidget.swift` is a second widget, for StandBy and, in the
+    rectangular family, the Lock Screen: the sun's cycle as one cycle of a
+    sine, on black in StandBy, with a mark on the horizon at the
     crossing the reading names, always in the middle, and a dot for now.
     Each half of the cycle takes half the width whatever its length, so the
     crests are where the reading switches crossings, and the wave turns over
