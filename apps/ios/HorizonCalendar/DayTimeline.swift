@@ -33,16 +33,23 @@ struct DayTimeline: View {
   /// How far the first and last bands of shading run on above and below the
   /// timeline.
   let overhang: CGFloat
+  /// How tall an hour is, which pinching the pages changes.
+  let hourHeight: CGFloat
   let onSelect: (EKEvent) -> Void
 
-  static let hourHeight: CGFloat = 60
+  /// An hour's height before the person has pinched to change it.
+  static let defaultHourHeight: CGFloat = 60
   private let gutterWidth: CGFloat = 96
   /// Room above the first line and below the last for their labels.
   static let edgeInset: CGFloat = 24
   /// Gutter labels closer than this to the one above are left out. Marks
   /// near a phase's midpoint can be minutes apart, where the count switches
   /// from one crossing to the other.
-  private let minimumLabelSpacing: CGFloat = 30
+  private static let minimumLabelSpacing: CGFloat = 30
+  /// The least an hour can be drawn, a little over the labels' spacing so
+  /// rounding never brings two whole hours closer than it: however far the
+  /// pages are pinched, every hour keeps its label.
+  static let leastHourHeight: CGFloat = minimumLabelSpacing + 1
   private let minimumEventDuration: TimeInterval = 20 * 60
 
   var body: some View {
@@ -58,7 +65,7 @@ struct DayTimeline: View {
         nowLine(width: geometry.size.width)
       }
     }
-    .frame(height: Self.height(of: extent))
+    .frame(height: Self.height(of: extent, hourHeight: hourHeight))
     .background(alignment: .top) { runOn(zones.first, edge: .top) }
     .background(alignment: .bottom) { runOn(zones.last, edge: .bottom) }
     .background(.background)
@@ -69,19 +76,19 @@ struct DayTimeline: View {
 
   /// The height of a timeline laying out `extent`, which is the same for
   /// every page, since every page's frame is as long.
-  static func height(of extent: DateInterval) -> CGFloat {
+  static func height(of extent: DateInterval, hourHeight: CGFloat) -> CGFloat {
     // y() already includes the inset above the first line.
-    y(extent.end, in: extent) + edgeInset
+    y(extent.end, in: extent, hourHeight: hourHeight) + edgeInset
   }
 
   /// The vertical position of an instant in a timeline laying out `extent`,
   /// measured from its top.
-  static func y(_ instant: Date, in extent: DateInterval) -> CGFloat {
+  static func y(_ instant: Date, in extent: DateInterval, hourHeight: CGFloat) -> CGFloat {
     let clamped = min(max(instant, extent.start), extent.end)
     return edgeInset + CGFloat(clamped.timeIntervalSince(extent.start) / 3600) * hourHeight
   }
 
-  private func y(_ instant: Date) -> CGFloat { Self.y(instant, in: extent) }
+  private func y(_ instant: Date) -> CGFloat { Self.y(instant, in: extent, hourHeight: hourHeight) }
 
   /// Whether a gutter line at `instant` is drawn: the frame's bottom edge
   /// included, where the next page's top line is drawn again.
@@ -108,7 +115,7 @@ struct DayTimeline: View {
   /// The first and last bands also cover the insets above and below the
   /// frame, and run on past it (`runOn`).
   private func shading(_ zones: [Daylight.Zone]) -> some View {
-    let height = Self.height(of: extent)
+    let height = Self.height(of: extent, hourHeight: hourHeight)
     return ZStack(alignment: .topLeading) {
       ForEach(zones.indices, id: \.self) { i in
         let zone = zones[i]
@@ -151,7 +158,7 @@ struct DayTimeline: View {
   /// it: dark over night, so its text and hairlines turn light, and light
   /// everywhere else.
   private func scheme(at instant: Date, shiftedBy points: CGFloat = 0) -> ColorScheme {
-    let shifted = instant.addingTimeInterval(Double(points / Self.hourHeight) * 3600)
+    let shifted = instant.addingTimeInterval(Double(points / hourHeight) * 3600)
     return Daylight.phase(at: shifted, coordinates) == .night ? .dark : .light
   }
 
@@ -199,11 +206,11 @@ struct DayTimeline: View {
     // Crossings always stay; an hour mark gives way to anything too close.
     var kept: [GutterLine] = []
     for line in lines {
-      if !line.isCrossing, let last = kept.last, y(line.instant) - y(last.instant) < minimumLabelSpacing {
+      if !line.isCrossing, let last = kept.last, y(line.instant) - y(last.instant) < Self.minimumLabelSpacing {
         continue
       }
       if line.isCrossing, let last = kept.last, !last.isCrossing,
-        y(line.instant) - y(last.instant) < minimumLabelSpacing
+        y(line.instant) - y(last.instant) < Self.minimumLabelSpacing
       {
         kept.removeLast()
       }
@@ -213,7 +220,7 @@ struct DayTimeline: View {
     return kept.enumerated().filter { index, line in
       guard !line.isCrossing, index + 1 < kept.count else { return true }
       let next = kept[index + 1]
-      return !(next.isCrossing && y(next.instant) - y(line.instant) < minimumLabelSpacing)
+      return !(next.isCrossing && y(next.instant) - y(line.instant) < Self.minimumLabelSpacing)
     }.map(\.element)
   }
 
@@ -306,7 +313,7 @@ struct DayTimeline: View {
       let placement = placements[event.objectIdentifier] ?? .init(column: 0, columns: 1)
       let columnWidth = width / CGFloat(placement.columns)
       let top = y(event.startDate)
-      let bottom = max(y(event.endDate), top + CGFloat(minimumEventDuration / 3600) * Self.hourHeight)
+      let bottom = max(y(event.endDate), top + CGFloat(minimumEventDuration / 3600) * hourHeight)
       EventBlock(
         event: event,
         reading: HorizonTime.at(event.startDate, coordinates)?.text,

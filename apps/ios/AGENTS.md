@@ -27,6 +27,10 @@ relative to `apps/ios/`.
     between days (across a daylight-saving change, clock labels shift by
     the hour instead). All pages sit in one vertical scroll view for that
     reason, under a navigation bar naming the day in view and its daylight.
+    Pinching that scroll view changes how tall an hour is, about the time
+    under the fingers, from the least that keeps every hour's label (or the
+    whole frame on screen, where that's taller) to a few points a minute;
+    the app's own defaults keep the height between launches.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
