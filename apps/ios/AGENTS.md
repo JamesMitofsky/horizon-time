@@ -62,8 +62,7 @@ relative to `apps/ios/`.
   the rest straight onto black, so wherever `showsWidgetContainerBackground`
   is false the text takes the system's colours rather than the sky's. Each
   widget shows the reading with its flipside beneath in smaller type, where
-  a line fits beneath; the rectangular Lock Screen family is laid out as
-  the medium one is. Its timeline has an entry at each change of either
+  a line fits beneath. Its timeline has an entry at each change of either
   reading, since the flipside's minutes tick from the other crossing. It
   takes its own location fix where the person allows widgets their location
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app

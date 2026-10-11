@@ -242,35 +242,36 @@ private struct CircularReading: View {
   }
 }
 
-/// Laid out as the Home Screen's medium family is: the reading and its label
-/// on one line, the label in the secondary colour, with the flipside beneath
-/// at half the size, and nothing else: no crossing's clock time, which is
-/// the app's, and no bar through the phase, which the circular family's
-/// ring is for. The line is set at 28pt and shrinks to fit the family's
-/// width, which the widest reading, `10:45 pastrise`, needs at anything
-/// over 22pt.
+/// Laid out as the small family is: the display over its label at half the
+/// size, with the flipside beneath, and nothing else: no crossing's clock
+/// time, which is the app's, and no bar through the phase, which the
+/// circular family's ring is for. Two lines are what let the digits be
+/// large here: the family's width holds `10:45 pastrise` on one line only
+/// at 22pt. Three lines of serif at these sizes fit its 72pt height.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       if let reading = entry.reading {
-        Text(
-          "\(Text(reading.display)) \(Text(reading.label.rawValue).foregroundStyle(.secondary))"
-        )
-        .font(.reading(size: 28))
+        VStack(alignment: .leading, spacing: 0) {
+          Text(reading.display)
+            .font(.reading(size: 26))
+            .widgetAccentable()
+          Text(reading.label.rawValue)
+            .font(.reading(size: 13))
+            .foregroundStyle(.secondary)
+          if let flipside = entry.flipside {
+            Text(flipside.text)
+              .font(.reading(size: 13))
+              .foregroundStyle(.secondary)
+              .padding(.top, 2)
+          }
+        }
         .lineLimit(1)
         .minimumScaleFactor(0.6)
-        .widgetAccentable()
+        .accessibilityElement(children: .combine)
         .accessibilityLabel(entry.spoken ?? reading.spoken)
-        if let flipside = entry.flipside {
-          Text(flipside.text)
-            .font(.reading(size: 14))
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .accessibilityHidden(true)
-        }
       } else if entry.place != nil {
         Text("Horizon Time")
           .font(.headline)
