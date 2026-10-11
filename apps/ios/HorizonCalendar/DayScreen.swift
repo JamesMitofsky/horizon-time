@@ -8,7 +8,6 @@ struct DayScreen: View {
   let coordinates: HorizonCoordinates
 
   @Environment(CalendarStore.self) private var store
-  @State private var showingCalendars = false
   @State private var selection: EventSelection?
   /// The stretch of time every page lays out. Worked out when the place
   /// changes rather than with the pager, which is made anew every minute.
@@ -29,11 +28,6 @@ struct DayScreen: View {
             now: now,
             onSelect: { selection = EventSelection(event: $0) }
           )
-          .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-              Button("Calendars", systemImage: "tray") { showingCalendars = true }
-            }
-          }
         } else {
           // Something that appears, so the change below runs on it.
           Color.clear
@@ -43,9 +37,6 @@ struct DayScreen: View {
         let today = Day.date(containing: .now, coordinates, calendar: .current)
         pageFrame = DayFrame.around(today, coordinates, calendar: .current)
       }
-    }
-    .sheet(isPresented: $showingCalendars) {
-      CalendarPicker()
     }
     .sheet(item: $selection) { selection in
       EventDetail(event: selection.event)
@@ -152,12 +143,12 @@ private struct DayPager: View {
             .accessibilityAddTraits(.isHeader)
           DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
         }
-        // All the room between the bar's buttons, from the leading one.
-        // Sized to its text instead, the bar centres it where it fits
-        // between them and pushes it aside where it doesn't, so a long
-        // date, or the Today button showing, moved it from day to day.
-        // Bounded, it also shrinks a long date rather than running under
-        // the buttons.
+        // All the room from the bar's leading edge, where there's no
+        // button, to the buttons at its trailing one. Sized to its text
+        // instead, the bar centres it where it fits and pushes it aside
+        // where it doesn't, so a long date, or the Today button showing,
+        // moved it from day to day. Bounded, it also shrinks a long date
+        // rather than running under the buttons.
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.colorScheme, colorScheme)
         // Two lines share the bar's fixed height, so they stop growing
@@ -170,6 +161,13 @@ private struct DayPager: View {
             move(to: today)
             openingRequests += 1
           }
+        }
+        // Last, so it keeps the bar's trailing corner whether or not
+        // Today shows beside it.
+        NavigationLink {
+          SettingsView()
+        } label: {
+          Label("Settings", systemImage: "gearshape")
         }
       }
     }
