@@ -1,10 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Horizon Time's mark: a circle in three layers of equal height, the
+       parts of the day the iOS timeline shades, golden hour over twilight
+       over night. A gap of 2 units, one pixel at the smallest favicon size,
+       separates the layers and shows whatever is behind the icon. Kept in
+       step with apps/ios/AppIcon.svg. -->
   <style>
-    .horizon { stroke: #121212; }
+    .night { fill: #1a2340; }
+    /* Lifted so the circle keeps its lower edge on a dark tab bar. */
     @media (prefers-color-scheme: dark) {
-      .horizon { stroke: #fafafa; }
+      .night { fill: #33427a; }
     }
   </style>
-  <path d="M7 21a9 9 0 0 1 18 0z" fill="#f59e0b" />
-  <path class="horizon" d="M3 21h26" stroke-width="2.5" stroke-linecap="round" />
+  <path d="M2.403 9.667A15 15 0 0 1 29.597 9.667Z" fill="#f7b267" />
+  <path
+    d="M1.64 11.667H30.36A15 15 0 0 1 30.36 20.333H1.64A15 15 0 0 1 1.64 11.667Z"
+    fill="#e88fa8"
+  />
+  <path class="night" d="M29.597 22.333A15 15 0 0 1 2.403 22.333Z" />
 </svg>
