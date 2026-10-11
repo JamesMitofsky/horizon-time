@@ -16,7 +16,11 @@
  *
  * A port's floating point won't match V8's to the bit, so ports compare
  * numbers within a small tolerance and each colour's channels within one
- * step of 255.
+ * step of 255. Nor does V8 match itself across platforms: `sin` and friends
+ * come from the platform's libm, and differ by an ulp or so between macOS
+ * and Linux, which can move a value's last printed digit. So `--check` holds
+ * the file to its values within that rounding (`TOLERANCE`), rather than to
+ * its text, and the file is regenerated only when the spec changes.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -121,17 +125,77 @@ function serialize(): string {
 `;
 }
 
+/* ── Checking ────────────────────────────────────────────────────────────── */
+
+/** How far a number in the file may sit from the one computed here, as a
+    fraction of it (or of 1, for values near zero), and still count as the
+    same. Sized to what platform libms disagree by, a few ulps, which is
+    about 1e-15 of a value here with the margin of a thousand for the odd
+    chain of `atan2` and division that amplifies one; not to what the ports
+    tolerate (1e-7, in the Swift tests), which would let a spec change too
+    small to see slip past. Colours, which are rounded to steps of 255, are
+    compared exactly: an ulp lands on the edge of a step so rarely that the
+    one time it does is the time to regenerate the file. */
+const TOLERANCE = 1e-12;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Where `file` differs from `fresh`, as `path: in the file, now` lines:
+    structure and strings exactly, numbers within `TOLERANCE`. */
+function differences(file: unknown, fresh: unknown, path: string): string[] {
+  if (typeof file === "number" && typeof fresh === "number") {
+    const scale = Math.max(1, Math.abs(file), Math.abs(fresh));
+    return Math.abs(file - fresh) <= TOLERANCE * scale
+      ? []
+      : [`${path}: ${file} in the file, ${fresh} now`];
+  }
+  if (Array.isArray(file) && Array.isArray(fresh)) {
+    if (file.length !== fresh.length) {
+      return [`${path}: ${file.length} items in the file, ${fresh.length} now`];
+    }
+    return file.flatMap((item, i) =>
+      differences(item, fresh[i], `${path}[${i}]`),
+    );
+  }
+  if (isRecord(file) && isRecord(fresh)) {
+    const keys = new Set([...Object.keys(file), ...Object.keys(fresh)]);
+    return [...keys].flatMap((key) => {
+      const at = path ? `${path}.${key}` : key;
+      if (!(key in file)) return [`${at}: missing from the file`];
+      if (!(key in fresh))
+        return [`${at}: in the file, but no longer generated`];
+      return differences(file[key], fresh[key], at);
+    });
+  }
+  return Object.is(file, fresh)
+    ? []
+    : [
+        `${path}: ${JSON.stringify(file)} in the file, ${JSON.stringify(fresh)} now`,
+      ];
+}
+
 const expected = serialize();
 if (process.argv.includes("--check")) {
-  let current = "";
+  let current: unknown;
   try {
-    current = readFileSync(OUT, "utf8");
-  } catch {}
-  if (current !== expected) {
+    current = JSON.parse(readFileSync(OUT, "utf8"));
+  } catch {
+    current = undefined;
+  }
+  const found = isRecord(current)
+    ? differences(current, JSON.parse(expected), "")
+    : ["fixtures/sky.json is missing or not a JSON object"];
+  if (found.length > 0) {
     console.error(
       "fixtures/sky.json is out of date with apps/web/src/lib/sky.ts.\n" +
         "Run `pnpm fixtures` and commit the result — then make the Swift port\n" +
-        "(apps/ios/HorizonTimeKit/Sources/HorizonTimeKit/Sky.swift) pass against it.",
+        "(apps/ios/HorizonTimeKit/Sources/HorizonTimeKit/Sky.swift) pass against it.\n" +
+        `${found.length} difference${found.length === 1 ? "" : "s"}; first:\n` +
+        found
+          .slice(0, 10)
+          .map((line) => `  ${line}`)
+          .join("\n"),
     );
     process.exit(1);
   }
