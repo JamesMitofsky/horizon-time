@@ -243,22 +243,26 @@ private struct CircularReading: View {
 
 /// The reading with its flipside beneath in smaller type, and nothing else:
 /// no crossing's clock time, which is the app's, and no bar through the
-/// phase, which the circular family's ring is for.
+/// phase, which the circular family's ring is for. The display is set
+/// larger than its label, as the Home Screen's one-line families set it,
+/// which is what lets the digits be this big: the widest reading,
+/// `10:45 pastrise`, only just fits the family's width at 22pt throughout.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       if let reading = entry.reading {
-        Text(reading.text)
-          .font(.reading(size: 22))
-          .lineLimit(1)
-          .minimumScaleFactor(0.6)
-          .widgetAccentable()
-          .accessibilityLabel(entry.spoken ?? reading.spoken)
+        Text(
+          "\(Text(reading.display).font(.reading(size: 28))) \(Text(reading.label.rawValue).font(.reading(size: 18)))"
+        )
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .widgetAccentable()
+        .accessibilityLabel(entry.spoken ?? reading.spoken)
         if let flipside = entry.flipside {
           Text(flipside.text)
-            .font(.reading(size: 13))
+            .font(.reading(size: 15))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
