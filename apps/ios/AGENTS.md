@@ -63,7 +63,8 @@ relative to `apps/ios/`.
   is false the text takes the system's colours rather than the sky's, and
   the small family puts the label beside the digits at half their size,
   since StandBy scales the tile up but lays it out at the family's own
-  width. Each widget shows the reading with its flipside beneath in smaller
+  width. The Lock Screen's rectangular family, about as wide, does the
+  same. Each widget shows the reading with its flipside beneath in smaller
   type, where a line fits beneath. Its timeline has an entry at each change
   of either
   reading, since the flipside's minutes tick from the other crossing. It
