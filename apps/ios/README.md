@@ -17,8 +17,8 @@ into the bottom-left, with stars by night and clouds that fade into it.
 StandBy takes every widget's background away, so there it's the readings
 alone. On the Lock Screen, where the system tints every widget, it's the
 reading inline, in a ring that fills through the day or night, or with its
-flipside over a bar that does the same. No widget shows a sunrise's or
-sunset's clock time: those are the app's.
+flipside beneath. No widget shows a sunrise's or sunset's clock time: those
+are the app's.
 
 Two more widgets are made for StandBy. Horizon Time & Clock is the reading in
 large type, its label and flipside beneath, and the time on the clock. Horizon

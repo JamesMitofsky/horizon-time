@@ -241,9 +241,9 @@ private struct CircularReading: View {
   }
 }
 
-/// The reading, its flipside beneath in smaller type, and a bar that fills
-/// through the daytime or nighttime, as the circular family's ring does. No
-/// crossing's clock time: those are the app's.
+/// The reading with its flipside beneath in smaller type, and nothing else:
+/// no crossing's clock time, which is the app's, and no bar through the
+/// phase, which the circular family's ring is for.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
@@ -262,10 +262,6 @@ private struct RectangularReading: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .accessibilityHidden(true)
-        }
-        if let phase = entry.phase {
-          ProgressView(value: phase.progress(at: entry.date))
             .accessibilityHidden(true)
         }
       } else if entry.place != nil {
