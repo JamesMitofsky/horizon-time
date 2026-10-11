@@ -1,6 +1,6 @@
 # AGENTS.md — the iOS app
 
-SwiftUI, iOS 17+, bundle ID `com.ordinaryshapes.horizoncalendar`. Paths below are
+SwiftUI, iOS 18+, bundle ID `com.ordinaryshapes.horizoncalendar`. Paths below are
 relative to `apps/ios/`.
 
 - `project.yml` — XcodeGen spec. The `.xcodeproj` is generated and ignored,
@@ -30,7 +30,12 @@ relative to `apps/ios/`.
     Pinching that scroll view changes how tall an hour is, about the time
     under the fingers, from the least that keeps every hour's label (or the
     whole frame on screen, where that's taller) to a few points a minute;
-    the app's own defaults keep the height between launches.
+    the app's own defaults keep the height between launches. A pinch lays
+    every page out again each frame, so the timeline draws from a model
+    (`DayTimeline.Model`) built once per day, place and set of events, and
+    nothing on that path runs solar maths, formats a date, or reads from
+    EventKit: keep it that way. The scroll view is placed by offset
+    (`ScrollPosition`), never by scrolling to an anchor view.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
