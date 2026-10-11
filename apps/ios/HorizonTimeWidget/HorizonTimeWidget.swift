@@ -53,8 +53,8 @@ struct HorizonTimeView: View {
 // MARK: - Home Screen
 
 /// The reading over its sky: large, in the bottom corner, and nothing else.
-/// The crossings' clock times are the app's and the Lock Screen's; here the
-/// sky says what the day is doing, and the reading is all the widget shows.
+/// The crossings' clock times are the app's; here the sky says what the day
+/// is doing, and the reading is all the widget shows.
 private struct SkyReading: View {
   let entry: HorizonEntry
   let family: WidgetFamily
@@ -147,25 +147,6 @@ private struct SkyReading: View {
   }
 }
 
-/// A crossing and its clock time, e.g. `☀︎ 7:52 PM`, for the Lock Screen.
-private struct CrossingTime: View {
-  let crossing: HorizonCrossing
-  let at: Date
-
-  var body: some View {
-    Label {
-      Text(at, style: .time)
-    } icon: {
-      Image(systemName: crossing.symbol)
-    }
-    .font(.footnote.weight(.bold))
-    .monospacedDigit()
-    .lineLimit(1)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("\(crossing.rawValue) \(Text(at, style: .time))"))
-  }
-}
-
 /// The text's colours over the sky, from the site's preview image: its
 /// foreground for the reading, the site's thinned ink for the label beside
 /// it, and a grey for a note in the reading's place, secondary but read at a
@@ -249,12 +230,14 @@ private struct CircularReading: View {
   }
 }
 
-/// The reading, the crossing ahead, and how far through to it.
+/// The reading over a bar that fills through the daytime or nighttime, as
+/// the circular family's ring does. No crossing's clock time: those are the
+/// app's.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 4) {
       if let reading = entry.reading {
         Text(reading.text)
           .font(.reading(size: 22))
@@ -263,7 +246,6 @@ private struct RectangularReading: View {
           .widgetAccentable()
           .accessibilityLabel(reading.spoken)
         if let phase = entry.phase {
-          CrossingTime(crossing: phase.endCrossing, at: phase.end)
           ProgressView(value: phase.progress(at: entry.date))
             .accessibilityHidden(true)
         }
