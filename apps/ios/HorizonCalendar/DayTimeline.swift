@@ -13,7 +13,7 @@ import SwiftUI
 /// after, marked off from this one. Its gutter reads Horizon Time: the crossings, and between them
 /// whole hours counted from the nearer crossing (`3:00 pastrise`), the same
 /// reading the site gives, with the clock time beneath each. Day is left
-/// white, golden hour and twilight are faintly tinted, and night is dark,
+/// white, golden hour is gold, twilight pink, and night is dark,
 /// with whatever's written over it in light text. The timeline looks the
 /// same in Dark Mode: it's laid out light throughout, and only night turns
 /// its text.
@@ -138,10 +138,13 @@ struct DayTimeline: View {
       .accessibilityHidden(true)
   }
 
+  /// Golden hour is a saturated gold, oklch(0.92 0.09 88), so it reads as a
+  /// band of its own beside twilight's pink rather than a shade of it, and a
+  /// touch lighter than the pink so the bands still darken toward night.
   private static func tint(_ phase: Daylight.Phase) -> Color {
     switch phase {
     case .day: .clear
-    case .goldenHour: Color(hex: 0xFFE6C2)
+    case .goldenHour: Color(hex: 0xFEE29F)
     case .twilight: Color(hex: 0xF3D3DC)
     case .night: Color(hex: 0x1A2340)
     }

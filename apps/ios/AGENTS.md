@@ -31,7 +31,7 @@ relative to `apps/ios/`.
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
     `getTimes`' golden-hour and nautical angles. The timeline leaves day
-    white, tints golden hour and twilight faintly, and darkens night,
+    white, tints golden hour gold and twilight pink, and darkens night,
     turning the text over it light.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
