@@ -8,6 +8,7 @@ import PageSky from "@/components/islands/PageSky.svelte";
 import { siteDescription, siteName } from "@/constants";
 import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
 import { STAND_IN_SKY, type PageSkySource } from "@/lib/page-sky.svelte";
+import skyGuess from "@/lib/sky-guess-inline?inline-script";
 import { APPROXIMATE_LOCATION_PATH, NOW_IMAGE_PATH } from "@/lib/routes";
 import { skyAt, type SkyScheme } from "@/lib/sky";
 import paperNoise from "@/assets/sky/paper-noise.webp";
@@ -55,8 +56,8 @@ const {
 } = Astro.props;
 
 /* A live page is drawn under the stand-in sky until it knows its own
-   (PageSky.svelte), so it opens in that sky's scheme — the same value its
-   sky would set on the client, which therefore changes nothing on hydration. */
+   (PageSky.svelte), so it opens in that sky's scheme — what the page is in
+   where the guess below never runs, and what the guess then overrides. */
 const scheme =
   Astro.props.scheme ??
   (sky === "live"
@@ -90,6 +91,16 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {
+      /* A live page's first paint is a guess at the reader's sky from their
+         clock and zone (lib/sky-guess), made here, before the body and the
+         stand-in sky in it are parsed; the sky found for real then eases in
+         over it. Inline and blocking by design: a script fetched or deferred
+         would run after the paint it is meant to shape. Bundled with the sky
+         it draws, so the guess is the same sky as the page's, not a second
+         reading of it. */
+      sky === "live" && <script is:inline set:html={skyGuess} />
+    }
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonical} />
 

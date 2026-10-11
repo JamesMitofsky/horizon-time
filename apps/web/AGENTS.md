@@ -17,9 +17,12 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
   sky stays up across pages. Each page names its sky to `SitePage` (`sky`): a
   moment known on the server, or `"live"`, where its island hands the moment
   over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). A live page opens
-  under a stand-in day sky, rendered on the server, which its own sky eases
-  in over once the place is known. The swap that keeps the sky in place is
-  `src/lib/page-swap.ts`.
+  under a stand-in sky, rendered on the server as plain day and repainted
+  before the first paint as a guess from the reader's clock and zone
+  (`src/lib/sky-guess.ts`, run inline from the head by way of the
+  `?inline-script` Vite plugin in `src/integrations/inline-script.mjs`);
+  the page's own sky eases in over it once the place is known. The swap
+  that keeps the sky in place is `src/lib/page-swap.ts`.
 - A live page's island is `client:only`, since its moment is the viewer's; its
   shape is rendered on the server as the island's `fallback` slot, so the
   page is laid out before any script and nothing moves when the island mounts.
