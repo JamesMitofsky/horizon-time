@@ -138,20 +138,21 @@ struct DayTimeline: View {
       .accessibilityHidden(true)
   }
 
-  /// A phase's band, in the device's appearance. Each phase is an even step
-  /// darker than the one before it, in OKLCH lightness, from day to night:
-  /// golden hour a warm cream, twilight a rose-peach and night a blue. Light
-  /// Mode keeps every band light enough for dark text, night included, and
-  /// Dark Mode every band dark enough for light text, day included, so no
-  /// text has to change colour from one band to the next. In the dark,
-  /// golden hour is an ember rather than a gold, since a dark yellow reads
-  /// as brown.
+  /// A phase's band, in the device's appearance. Each phase is a step darker
+  /// than the one before it, in OKLCH lightness, from day to night, so the
+  /// shading reads as the light going in both appearances. In Light Mode
+  /// golden hour is a warm cream, twilight a rose-peach and night a pale
+  /// blue, every band light enough for dark text, night included. In Dark
+  /// Mode day is the lightest band, a grey-blue, then a dark amber, a
+  /// dark rose and a near-black night, every band dark enough for light
+  /// text, day included. So no text has to change colour from one band to
+  /// the next.
   static func tint(_ phase: Daylight.Phase) -> Color {
     switch phase {
-    case .day: Color(light: 0xFFFFFF, dark: 0x2A313B)
-    case .goldenHour: Color(light: 0xFFEED2, dark: 0x432610)
-    case .twilight: Color(light: 0xFBD8D4, dark: 0x2F1412)
-    case .night: Color(light: 0xC7D1E9, dark: 0x0B1121)
+    case .day: Color(light: 0xFFFFFF, dark: 0x454E58)
+    case .goldenHour: Color(light: 0xFFEED2, dark: 0x4E381F)
+    case .twilight: Color(light: 0xFBD8D4, dark: 0x3F2220)
+    case .night: Color(light: 0xC7D1E9, dark: 0x0B111F)
     }
   }
 
