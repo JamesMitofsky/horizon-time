@@ -68,12 +68,7 @@ relative to `apps/ios/`.
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
-  - `HorizonClockWidget.swift` is a second widget, for StandBy: the reading,
-    its label and the clock's time, in the system's colours on its plain
-    background. Its timeline also has an entry on each of the clock's
-    minutes (`tracksClock`), since the reading's minutes are counted from or
-    to a crossing and rarely fall on the clock's.
-  - `HorizonWaveWidget.swift` is a third, also for StandBy: the sun's cycle
+  - `HorizonWaveWidget.swift` is a second widget, for StandBy: the sun's cycle
     as one cycle of a sine on black, with a mark on the horizon at the
     crossing the reading names, always in the middle, and a dot for now.
     Each half of the cycle takes half the width whatever its length, so the

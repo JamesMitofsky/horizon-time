@@ -6,7 +6,6 @@ import WidgetKit
 struct HorizonTimeWidgets: WidgetBundle {
   var body: some Widget {
     HorizonTimeWidget()
-    HorizonClockWidget()
     HorizonWaveWidget()
   }
 }

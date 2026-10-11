@@ -20,10 +20,9 @@ reading inline, in a ring that fills through the day or night, or with its
 flipside beneath. No widget shows a sunrise's or sunset's clock time: those
 are the app's.
 
-Two more widgets are made for StandBy. Horizon Time & Clock is the reading in
-large type, its label and flipside beneath, and the time on the clock. Horizon
-Wave draws the day and night as a wave through the horizon, with a mark where
-the sun crosses it and a dot for now.
+A second widget, Horizon Wave, is made for StandBy: it draws the day and night
+as a wave through the horizon, with a mark where the sun crosses it and a dot
+for now.
 
 ## Building
 

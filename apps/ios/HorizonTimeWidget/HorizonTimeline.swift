@@ -79,12 +79,6 @@ struct HorizonProvider: TimelineProvider {
   /// as soon as it finds one.
   private static let placeRetry: TimeInterval = 60 * 60
 
-  /// Whether each timeline also takes an entry on every minute of the clock,
-  /// for a widget that shows the clock's time beside the reading: the
-  /// reading's own minutes fall wherever the crossing it counts from or to
-  /// does, rarely on the clock's.
-  var tracksClock = false
-
   func placeholder(in context: Context) -> HorizonEntry {
     HorizonEntry(date: .now, place: HorizonCoordinates.saved(in: .horizonShared) ?? Self.samplePlace)
   }
@@ -97,20 +91,16 @@ struct HorizonProvider: TimelineProvider {
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<HorizonEntry>) -> Void) {
     let reply = Reply(send: completion)
-    let tracksClock = self.tracksClock
     Task {
       let place = await WidgetPlace.find()
-      reply.send(Self.timeline(from: .now, place: place, tracksClock: tracksClock))
+      reply.send(Self.timeline(from: .now, place: place))
     }
   }
 
   /// An entry at every instant either reading changes, which is its own
   /// minute tick, not the clock's: counted from or to the crossing it names,
-  /// and the flipside's from or to the other one. With `tracksClock`, an
-  /// entry on each of the clock's minutes as well.
-  static func timeline(
-    from start: Date, place: HorizonCoordinates?, tracksClock: Bool = false
-  ) -> Timeline<HorizonEntry> {
+  /// and the flipside's from or to the other one.
+  static func timeline(from start: Date, place: HorizonCoordinates?) -> Timeline<HorizonEntry> {
     // Without a place nothing moves but the clock, until the widget looks
     // for a place again.
     let end = start.addingTimeInterval(place == nil ? placeRetry : span)
@@ -119,18 +109,9 @@ struct HorizonProvider: TimelineProvider {
     while date < end {
       let entry = HorizonEntry(date: date, place: place)
       entries.append(entry)
-      var next = place == nil ? end : (entry.changesAt ?? date.addingTimeInterval(skyStep))
-      if tracksClock { next = min(next, nextClockMinute(after: date)) }
-      date = next
+      date = place == nil ? end : (entry.changesAt ?? date.addingTimeInterval(skyStep))
     }
     return Timeline(entries: entries, policy: place == nil ? .after(end) : .atEnd)
-  }
-
-  /// The first whole minute on the clock after `date`. Every time zone in
-  /// use is a whole number of minutes from UTC, so the clock's minutes are
-  /// Unix time's.
-  private static func nextClockMinute(after date: Date) -> Date {
-    Date(timeIntervalSince1970: ((date.timeIntervalSince1970 / 60).rounded(.down) + 1) * 60)
   }
 }
 
