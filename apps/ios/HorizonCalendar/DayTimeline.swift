@@ -1,6 +1,7 @@
 import EventKit
 import HorizonTimeKit
 import SwiftUI
+import UIKit
 
 /// A day's hours, top to bottom, with its timed events laid over them.
 ///
@@ -12,11 +13,11 @@ import SwiftUI
 /// the few minutes of night either side that belong to the days before and
 /// after, marked off from this one. Its gutter reads Horizon Time: the crossings, and between them
 /// whole hours counted from the nearer crossing (`3:00 pastrise`), the same
-/// reading the site gives, with the clock time beneath each. Day is left
-/// white, golden hour and twilight are faintly tinted, and night is dark,
-/// with whatever's written over it in light text. The timeline looks the
-/// same in Dark Mode: it's laid out light throughout, and only night turns
-/// its text.
+/// reading the site gives, with the clock time beneath each. Each part of
+/// the day is a band of its own colour, a step darker than the one before
+/// from day to night, in the device's appearance: light bands with dark text
+/// in Light Mode, dark bands with light text in Dark Mode (`tint`). So the
+/// text and hairlines take the system's colours over every band.
 ///
 /// It doesn't scroll itself: every page sits in one vertical scroll view,
 /// so paging sideways keeps the clock where it was.
@@ -68,8 +69,7 @@ struct DayTimeline: View {
     .frame(height: Self.height(of: extent, hourHeight: hourHeight))
     .background(alignment: .top) { runOn(zones.first, edge: .top) }
     .background(alignment: .bottom) { runOn(zones.last, edge: .bottom) }
-    .background(.background)
-    .environment(\.colorScheme, .light)
+    .background(Self.tint(.day))
   }
 
   // MARK: Geometry
@@ -108,8 +108,8 @@ struct DayTimeline: View {
 
   // MARK: Layers
 
-  /// Golden hour, twilight and night (`Daylight`), each a band of its own
-  /// tint, with day left white, so each crossing has golden hour on its daytime side and
+  /// Day, golden hour, twilight and night (`Daylight`), each a band of its
+  /// own tint, so each crossing has golden hour on its daytime side and
   /// twilight on its night-time side, each as long as it really is. A
   /// midnight page is shaded too: polar night still has twilight at noon.
   /// The first and last bands also cover the insets above and below the
@@ -145,26 +145,23 @@ struct DayTimeline: View {
       .accessibilityHidden(true)
   }
 
-  private static func tint(_ phase: Daylight.Phase) -> Color {
+  /// A phase's band, in the device's appearance. Each phase is a step darker
+  /// than the one before it, in OKLCH lightness, from day to night, so the
+  /// shading reads as the light going in both appearances. In Light Mode
+  /// golden hour is a warm cream, twilight a rose-peach and night a pale
+  /// blue, every band light enough for dark text, night included. In Dark
+  /// Mode day is the lightest band, a grey-blue, then a dark amber, a
+  /// dark rose and a near-black night, every band dark enough for light
+  /// text, day included. So no text has to change colour from one band to
+  /// the next.
+  static func tint(_ phase: Daylight.Phase) -> Color {
     switch phase {
-    case .day: .clear
-    case .goldenHour: Color(hex: 0xFFE6C2)
-    case .twilight: Color(hex: 0xF3D3DC)
-    case .night: Color(hex: 0x1A2340)
+    case .day: Color(light: 0xFFFFFF, dark: 0x454E58)
+    case .goldenHour: Color(light: 0xFFEED2, dark: 0x4E381F)
+    case .twilight: Color(light: 0xFBD8D4, dark: 0x3F2220)
+    case .night: Color(light: 0xC7D1E9, dark: 0x0B111F)
     }
   }
-
-  /// The colour scheme for what's written at `instant`, or `points` below
-  /// it: dark over night, so its text and hairlines turn light, and light
-  /// everywhere else.
-  private func scheme(at instant: Date, shiftedBy points: CGFloat = 0) -> ColorScheme {
-    let shifted = instant.addingTimeInterval(Double(points / hourHeight) * 3600)
-    return Daylight.phase(at: shifted, coordinates) == .night ? .dark : .light
-  }
-
-  /// How far a gutter label's two lines sit above and below its line, which
-  /// may be either side of where night begins.
-  private let labelLineOffset: CGFloat = 7
 
   private struct GutterLine: Identifiable {
     let instant: Date
@@ -231,14 +228,10 @@ struct DayTimeline: View {
           Text(line.primary)
             .font(line.isCrossing ? .caption.weight(.semibold) : .caption2.monospacedDigit())
             .foregroundStyle(line.isCrossing ? .primary : .secondary)
-            .environment(
-              \.colorScheme,
-              scheme(at: line.instant, shiftedBy: line.secondary.isEmpty ? 0 : -labelLineOffset))
           if !line.secondary.isEmpty {
             Text(line.secondary)
               .font(.caption2.monospacedDigit())
               .foregroundStyle(.tertiary)
-              .environment(\.colorScheme, scheme(at: line.instant, shiftedBy: labelLineOffset))
           }
         }
         .lineLimit(1)
@@ -247,7 +240,6 @@ struct DayTimeline: View {
         Rectangle()
           .fill(line.isCrossing ? Color.orange.opacity(0.6) : Color.secondary.opacity(0.25))
           .frame(height: line.isCrossing ? 1 : 0.5)
-          .environment(\.colorScheme, scheme(at: line.instant))
       }
       .frame(height: 28)
       .offset(y: y(line.instant) - 14)
@@ -272,7 +264,6 @@ struct DayTimeline: View {
     Rectangle()
       .fill(Color.secondary.opacity(0.5))
       .frame(width: width - gutterWidth, height: 1)
-      .environment(\.colorScheme, scheme(at: instant))
       // Just above the instant, ending on the line.
       .offset(x: gutterWidth, y: y(instant) - 1)
       .allowsHitTesting(false)
@@ -291,7 +282,6 @@ struct DayTimeline: View {
         path.addLine(to: CGPoint(x: width, y: y(midday)))
       }
       .stroke(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-      .environment(\.colorScheme, scheme(at: midday))
       .allowsHitTesting(false)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("Midday, \(clockTime(midday)): from here the count runs to sunset")
@@ -320,8 +310,6 @@ struct DayTimeline: View {
         height: bottom - top - 2
       )
       .frame(width: max(0, columnWidth - 2), height: max(0, bottom - top - 2))
-      // Read where its title is, at the top of what's shown of it.
-      .environment(\.colorScheme, scheme(at: max(event.startDate, extent.start)))
       // Over before this day begins, or starting once the next has: one of
       // theirs. A zero-length event at the top is still this day's.
       .opacity(isOutsideSpan(event) ? 0.5 : 1)
@@ -382,12 +370,23 @@ private struct EventBlock: View {
 }
 
 extension Color {
-  /// An sRGB colour from its hex triplet, e.g. `0xFFE6C2`.
-  fileprivate init(hex: UInt32) {
+  /// A colour that follows the device's appearance: `light` in Light Mode,
+  /// `dark` in Dark Mode, each an sRGB hex triplet, e.g. `0xFFEED2`.
+  fileprivate init(light: UInt32, dark: UInt32) {
     self.init(
-      .sRGB,
-      red: Double(hex >> 16 & 0xFF) / 255,
-      green: Double(hex >> 8 & 0xFF) / 255,
-      blue: Double(hex & 0xFF) / 255)
+      uiColor: UIColor { traits in
+        UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
+      })
+  }
+}
+
+extension UIColor {
+  /// An sRGB colour from its hex triplet, e.g. `0xFFEED2`.
+  fileprivate convenience init(hex: UInt32) {
+    self.init(
+      red: CGFloat(hex >> 16 & 0xFF) / 255,
+      green: CGFloat(hex >> 8 & 0xFF) / 255,
+      blue: CGFloat(hex & 0xFF) / 255,
+      alpha: 1)
   }
 }

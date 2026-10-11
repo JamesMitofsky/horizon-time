@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The source of HorizonCalendar's AppIcon.png, which
+       scripts/render-app-icon.mjs draws from it. It lives outside
+       HorizonCalendar/ because everything in there is bundled into the app.
+
+       The mark is the site's favicon (apps/web/public/favicon.svg) at this
+       size: a circle in three layers of equal height, golden hour over
+       twilight over night, the middle one whole beneath the other two so no
+       seam shows the background through. iOS rounds the corners itself, so
+       the background runs to the edges. -->
+  <rect width="1024" height="1024" fill="#ffffff" />
+  <circle cx="512" cy="512" r="320" fill="#e59b94" />
+  <path d="M210.301 405.333A320 320 0 0 1 813.699 405.333Z" fill="#fad18a" />
+  <path d="M813.699 618.667A320 320 0 0 1 210.301 618.667Z" fill="#6778aa" />
+</svg>
