@@ -99,22 +99,35 @@ private struct SkyReading: View {
     }
   }
 
+  /// Whether the small family is being shown without its sky: StandBy, which
+  /// takes every widget's background away and shows the tile at about twice
+  /// its size, but lays it out at the family's own width first.
+  private var isStandBy: Bool { family == .systemSmall && !showsBackground }
+
   private var readingSize: CGFloat {
-    family == .systemLarge ? 60 : 44
+    if isStandBy { return 26 }
+    return family == .systemLarge ? 60 : 44
   }
 
   /// The flipside's, beneath: small against the reading, still read at a
-  /// glance.
-  private var flipsideSize: CGFloat { readingSize * 0.4 }
+  /// glance. In StandBy it matches the label, which is already half.
+  private var flipsideSize: CGFloat { isStandBy ? readingSize / 2 : readingSize * 0.4 }
 
   @ViewBuilder private func content(_ colors: TextColors) -> some View {
     if let reading = entry.reading {
       VStack(alignment: .leading, spacing: 0) {
-        if family == .systemSmall {
+        if isStandBy {
+          // One line, as the medium family has it, but with the label at
+          // half the digits' size: that is what lets the line hold
+          // `10:45 pastrise` at the family's width with the digits at
+          // 26pt, which StandBy's scaling takes to about twice that.
+          Text(
+            "\(Text(reading.display).foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
+          )
+          .font(.reading(size: readingSize))
+        } else if family == .systemSmall {
           // Two lines, since a small widget can't hold `10:45 pastrise`
-          // in one at a size that reads at a glance. StandBy shows this
-          // family at about twice its size, but at its own width, so one
-          // line would cap the digits at half this size there too.
+          // in one at a size that reads at a glance.
           Text(reading.display)
             .font(.reading(size: readingSize))
             .foregroundStyle(colors.primary)

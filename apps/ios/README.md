@@ -15,7 +15,7 @@ On the Home Screen it sits over the site's sky as it stands where you are: a
 glow round the sun's place, rising out of the bottom-right corner and setting
 into the bottom-left, with stars by night and clouds that fade into it.
 StandBy takes every widget's background away, so there it's the readings
-alone. On the Lock Screen, where the system tints every widget, it's the
+alone, the label beside the digits. On the Lock Screen, where the system tints every widget, it's the
 reading inline, in a ring that fills through the day or night, or over its
 label with its flipside beneath. No widget shows a sunrise's or sunset's
 clock time: those are the app's.
