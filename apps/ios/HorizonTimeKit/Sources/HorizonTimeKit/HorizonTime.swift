@@ -84,17 +84,18 @@ public struct HorizonTime: Hashable, Sendable {
     let distanceMs = isElapsed ? sincePrevious : untilNext
     let seconds = max(0, Int((distanceMs / 1000).rounded(.down)))
 
-    // An elapsed count ticks on the minute measured from its crossing, a
-    // countdown on the minute measured to it.
+    // An elapsed count changes on the minute measured from its crossing, a
+    // countdown on the minute measured to it. Seconds are floored, so a
+    // count up changes as it reaches the next whole minute, and a count down
+    // the millisecond after it leaves one.
     let minuteRemainder = distanceMs.truncatingRemainder(dividingBy: minuteMs)
-    let untilMinuteTick =
-      isElapsed
-      ? minuteMs - (minuteRemainder == 0 ? minuteMs : minuteRemainder)
-      : (minuteRemainder == 0 ? minuteMs : minuteRemainder)
+    let untilMinuteTick = isElapsed ? minuteMs - minuteRemainder : minuteRemainder + 1
 
-    // Counting up, the display also changes at the phase midpoint.
+    // The display also changes hands at the first whole millisecond past the
+    // phase midpoint, where the next crossing becomes the closer one (a tie
+    // at the midpoint itself still reads as elapsed), and at that crossing.
     let untilSwitch =
-      isElapsed ? (previous.at + next.at) / 2 - now : Double.infinity
+      isElapsed ? ((previous.at + next.at) / 2).rounded(.down) + 1 - now : untilNext
 
     let totalMinutes = seconds / 60
     let hours = totalMinutes / 60
