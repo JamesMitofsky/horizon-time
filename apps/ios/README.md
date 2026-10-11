@@ -56,7 +56,7 @@ removing files.
 ## Releasing
 
 ```bash
-UPLOAD=1 apps/ios/scripts/build-ipa.sh
+pnpm ios-upload    # UPLOAD=1 apps/ios/scripts/build-ipa.sh
 ```
 
 Archives the app and uploads it to App Store Connect for TestFlight, signed with

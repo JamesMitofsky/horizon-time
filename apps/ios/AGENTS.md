@@ -83,7 +83,7 @@ relative to `apps/ios/`.
   `project.yml`, then installs over the copy on the connected iPhone (or the
   device named in `DEVICE`) and launches it.
 - `scripts/build-ipa.sh` — archives with the team in `project.yml` and, with
-  `UPLOAD=1`, uploads to App Store Connect. `Info.plist` declares no
+  `UPLOAD=1` (`pnpm ios-upload`), uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.
 - App icons are PNG, which the repository's webp check exempts for asset
   catalogs only. The app's is drawn from `AppIcon.svg`, the site's favicon

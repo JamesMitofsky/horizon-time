@@ -18,6 +18,7 @@
     "format:check": "prettier --check .",
     "ios": "apps/ios/scripts/run-simulator.sh",
     "ios-perso-device": "apps/ios/scripts/run-device.sh",
+    "ios-upload": "UPLOAD=1 apps/ios/scripts/build-ipa.sh",
     "prepare": "husky"
   },
   "devDependencies": {
