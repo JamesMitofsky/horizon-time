@@ -52,8 +52,9 @@ struct HorizonTimeView: View {
 
 // MARK: - Home Screen
 
-/// The reading over its sky: large, in the bottom corner, with the day's or
-/// night's crossings beneath it.
+/// The reading over its sky: large, in the bottom corner, and nothing else.
+/// The crossings' clock times are the app's and the Lock Screen's; here the
+/// sky says what the day is doing, and the reading is all the widget shows.
 private struct SkyReading: View {
   let entry: HorizonEntry
   let family: WidgetFamily
@@ -61,12 +62,14 @@ private struct SkyReading: View {
   @Environment(\.widgetRenderingMode) private var renderingMode
   @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
-  /// Where the text sits, as fractions of the widget.
+  /// Where the text sits, as fractions of the widget: the reading's lines,
+  /// at `readingSize`, over the container's padding at the bottom, with some
+  /// room above.
   private var textArea: CGRect {
     switch family {
-    case .systemSmall: CGRect(x: 0, y: 0.4, width: 0.9, height: 0.6)
-    case .systemMedium: CGRect(x: 0, y: 0.35, width: 0.85, height: 0.65)
-    default: CGRect(x: 0, y: 0.6, width: 0.85, height: 0.4)
+    case .systemSmall: CGRect(x: 0, y: 0.45, width: 0.9, height: 0.55)
+    case .systemMedium: CGRect(x: 0, y: 0.5, width: 0.85, height: 0.5)
+    default: CGRect(x: 0, y: 0.7, width: 0.85, height: 0.3)
     }
   }
 
@@ -124,18 +127,6 @@ private struct SkyReading: View {
       .widgetAccentable()
       .accessibilityElement(children: .combine)
       .accessibilityLabel(reading.spoken)
-
-      if let phase = entry.phase {
-        HStack(spacing: 14) {
-          // A small widget names only the crossing ahead.
-          if family != .systemSmall {
-            CrossingTime(crossing: phase.startCrossing, at: phase.start)
-          }
-          CrossingTime(crossing: phase.endCrossing, at: phase.end)
-        }
-        .foregroundStyle(colors.secondary)
-        .padding(.top, 8)
-      }
     } else if entry.place != nil {
       Text("—")
         .font(.reading(size: readingSize))
@@ -156,7 +147,7 @@ private struct SkyReading: View {
   }
 }
 
-/// A crossing and its clock time, e.g. `☀︎ 7:52 PM`.
+/// A crossing and its clock time, e.g. `☀︎ 7:52 PM`, for the Lock Screen.
 private struct CrossingTime: View {
   let crossing: HorizonCrossing
   let at: Date
@@ -177,7 +168,8 @@ private struct CrossingTime: View {
 
 /// The text's colours over the sky, from the site's preview image: its
 /// foreground for the reading, the site's thinned ink for the label beside
-/// it, and a grey for the crossings, secondary but read at a glance too.
+/// it, and a grey for a note in the reading's place, secondary but read at a
+/// glance too.
 private struct TextColors {
   let primary: Color
   let label: Color

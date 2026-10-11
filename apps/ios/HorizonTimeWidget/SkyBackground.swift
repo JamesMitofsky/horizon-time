@@ -12,7 +12,8 @@ import UIKit
 /// has it when the sky appears, each star at the peak of its twinkle.
 ///
 /// The images are the site's own (`apps/web/src/assets/sky`), copied into the
-/// widget's bundle by `project.yml`, so the two never drift apart.
+/// widget's bundle by `project.yml`, so the two never drift apart. The clouds
+/// are drawn from them differently, though: see `cloudShape`.
 struct SkyBackground: View {
   /// Nil until there's a place, where the site keeps its plain ground.
   let sky: Sky?
@@ -26,6 +27,18 @@ struct SkyBackground: View {
   /// site shows on a phone, which at the site's own density would leave it
   /// one or two.
   static let starArea = 2_400.0
+
+  /// How much more of each cloud's opacity the widget shows than the site.
+  ///
+  /// The site's clouds are a pale blue-white, a few steps off the midday sky
+  /// (`#c5eafb`), at half opacity over the whole screen: a wash, there to be
+  /// felt more than seen. The widget is a tenth of that screen, so each cloud
+  /// is a few dozen points across, and a wash that size reads as nothing. So
+  /// the widget draws each cloud's shape in white (`cloudShape`), which is
+  /// clear of every sky the keyframes paint, and nearer to opaque, which
+  /// keeps the sky's colour out of it. The site's own opacities still set
+  /// the clouds' order, and `Sky.clouds` still fades them into the night.
+  static let cloudGain = 1.8
 
   @Environment(\.displayScale) private var displayScale
 
@@ -92,7 +105,7 @@ struct SkyBackground: View {
     ZStack(alignment: .topLeading) {
       Rectangle()
       ForEach(SkyCloud.all, id: \.self) { cloud in
-        cloudImage(cloud, in: size)
+        cloudShape(cloud, in: size)
           .blendMode(.destinationOut)
       }
     }
@@ -101,25 +114,30 @@ struct SkyBackground: View {
 
   // MARK: Clouds
 
-  /// Each at its own opacity, dimmed by how dark the sky is.
+  /// Each at its own opacity, raised for the widget (`cloudGain`) and
+  /// dimmed by how dark the sky is.
   private func clouds(_ sky: Sky, in size: CGSize) -> some View {
     ZStack(alignment: .topLeading) {
       ForEach(SkyCloud.all, id: \.self) { cloud in
-        cloudImage(cloud, in: size)
-          .opacity(cloud.opacity * sky.clouds)
+        cloudShape(cloud, in: size)
+          .opacity(min(cloud.opacity * Self.cloudGain, 1) * sky.clouds)
       }
     }
     .frame(width: size.width, height: size.height, alignment: .topLeading)
   }
 
-  @ViewBuilder private func cloudImage(_ cloud: SkyCloud, in size: CGSize) -> some View {
+  /// The cloud's shape in white: the site's image is the mask, so the edge
+  /// is the art's, but the body is white rather than the image's pale blue,
+  /// which the midday sky would swallow at the widget's size (see
+  /// `cloudGain`).
+  @ViewBuilder private func cloudShape(_ cloud: SkyCloud, in size: CGSize) -> some View {
     let width = cloud.width / 100 * size.width
     // Decoded at the size it's drawn: a widget's view is archived with its
     // images, and the site's full-size clouds are many times too large.
     if let image = SkyImages.image(cloud.image, pixelWidth: Int((width * displayScale).rounded(.up))) {
-      Image(uiImage: image)
-        .resizable()
+      Color.white
         .frame(width: width, height: width * image.size.height / image.size.width)
+        .mask { Image(uiImage: image).resizable() }
         .offset(x: cloud.start / 100 * size.width, y: cloud.top / 100 * size.height)
     }
   }
