@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "ios": "apps/ios/scripts/run-simulator.sh",
+    "ios-perso-device": "apps/ios/scripts/run-device.sh",
     "prepare": "husky"
   },
   "devDependencies": {

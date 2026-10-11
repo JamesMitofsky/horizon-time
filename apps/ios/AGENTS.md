@@ -72,6 +72,10 @@ relative to `apps/ios/`.
 - `scripts/run-simulator.sh` (`pnpm ios`) — regenerates the project, builds
   it with `xcodebuild` and replaces the app on a simulator with the new build,
   so what runs is always this checkout, whole.
+- `scripts/run-device.sh` (`pnpm ios-perso-device`) — the same for a personal
+  device, by cable or over the network: builds signed with the team in
+  `project.yml`, then installs over the copy on the connected iPhone (or the
+  device named in `DEVICE`) and launches it.
 - `scripts/build-ipa.sh` — archives with the team in `project.yml` and, with
   `UPLOAD=1`, uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.
