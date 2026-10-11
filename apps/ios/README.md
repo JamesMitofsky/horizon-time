@@ -15,14 +15,14 @@ On the Home Screen it sits over the site's sky as it stands where you are: a
 glow round the sun's place, rising out of the bottom-right corner and setting
 into the bottom-left, with stars by night and clouds that fade into it.
 StandBy takes every widget's background away, so there it's the readings
-alone, the label beside the digits. On the Lock Screen, where the system tints every widget, it's the
-reading inline, in a ring that fills through the day or night, or over its
-label with its flipside beneath. No widget shows a sunrise's or sunset's
-clock time: those are the app's.
+alone, the label beside the digits. On the Lock Screen, where the system tints
+every widget, it's the reading inline, in a ring that fills through the day or
+night, or with its label beside the digits and its flipside beneath. No widget
+shows a sunrise's or sunset's clock time: those are the app's.
 
-A second widget, Horizon Wave, is made for StandBy: it draws the day and night
-as a wave through the horizon, with a mark where the sun crosses it and a dot
-for now.
+A second widget, Horizon Wave, is made for StandBy and the Lock Screen, where
+it's two blocks wide: it draws the day and night as a wave through the horizon,
+with a mark where the sun crosses it and a dot for now.
 
 ## Building
 
