@@ -23,6 +23,41 @@ export interface Place {
 /** The zone the browser itself is set to. */
 const BROWSER_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+/* The reader's own say that the site may use their device's location, kept
+   as the last place it gave. The browser's grant can't stand for it alone:
+   Safari's, for one, lapses after a day unless the reader has set the site
+   to Allow in its settings, and the reader would be asked all over again for
+   something they already said yes to. So the site keeps the answer itself,
+   in this browser only, as the rounded coordinates the readings are taken at
+   anyway — never sent anywhere. Storage can be missing or refuse (a private
+   window, blocked site data), and then the site simply asks as before. */
+const DEVICE_PLACE_KEY = "horizon-time:device-place";
+
+function rememberedDevicePlace(): Place | null {
+  try {
+    const stored = localStorage.getItem(DEVICE_PLACE_KEY);
+    if (!stored) return null;
+    const { latitude, longitude } = JSON.parse(stored);
+    return Number.isFinite(latitude) &&
+      Math.abs(latitude) <= 90 &&
+      Number.isFinite(longitude) &&
+      Math.abs(longitude) <= 180
+      ? { latitude, longitude }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberDevicePlace(place: Place | null) {
+  try {
+    if (place) localStorage.setItem(DEVICE_PLACE_KEY, JSON.stringify(place));
+    else localStorage.removeItem(DEVICE_PLACE_KEY);
+  } catch {
+    /* Nothing kept; the reader is asked again next time, as before. */
+  }
+}
+
 interface Options {
   /** The place a shared moment was read at, and the zone it was sent in, to
       open on instead. */
@@ -82,24 +117,24 @@ export class ViewerLocation {
     };
     this.source = source;
     this.timeZone = timeZoneAt(latitude, longitude) ?? BROWSER_TIME_ZONE;
+    if (source === "device") rememberDevicePlace(this.place);
     this.#onchange();
   }
 
-  /* Whether the reader has already let this site use the device's location.
-     The browser keeps that grant itself — across pages and sessions, for as
-     long as the reader leaves it — so it is read back from there rather than
-     remembered here, and withdrawing it in the browser's settings is all it
-     takes to stop. Reading it never prompts. False wherever the Permissions
-     API can't say: an older runtime has no `navigator.permissions`, and some
-     reject the `geolocation` name. */
-  async #deviceAllowed() {
+  /* What the browser says of this site's use of the device's location:
+     `granted` while its grant stands, `denied` once the reader has refused
+     or withdrawn it, and `prompt` where asking would prompt — never asked,
+     or a grant that has lapsed. Reading it never prompts. Null wherever the
+     Permissions API can't say: an older runtime has no
+     `navigator.permissions`, and some reject the `geolocation` name. */
+  async #devicePermission(): Promise<PermissionState | null> {
     try {
       const status = await navigator.permissions.query({
         name: "geolocation",
       });
-      return status.state === "granted";
+      return status.state;
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -128,12 +163,12 @@ export class ViewerLocation {
   };
 
   /** Opens on the reader's own sky without asking them anything: the
-      device's location where they have already allowed it, and otherwise
-      their IP's — fetched rather than asked for with the geolocation API,
-      which would prompt before the reader has done anything. Any failure
-      (local dev, an unplaceable address, a network error) leaves the place
-      unknown, for the reader to supply with `locate`. A shared link already
-      says whose sky to use. Call from `onMount`; returns its cleanup. */
+      device's location where they have already allowed it, on this visit or
+      any before, and otherwise their IP's — fetched rather than asked for
+      with the geolocation API, which would prompt before the reader has done
+      anything. Any failure (local dev, an unplaceable address, a network
+      error) leaves the place unknown, for the reader to supply with
+      `locate`. A shared link already says whose sky to use. Call from `onMount`; returns its cleanup. */
   find(): () => void {
     if (this.source !== "unknown") return () => {};
     const controller = new AbortController();
@@ -143,10 +178,24 @@ export class ViewerLocation {
   }
 
   async #find(signal: AbortSignal) {
-    /* A device that was allowed but can't place itself now (no fix, a
-       timeout) falls through to the IP guess, as if never allowed: that
+    const permission = await this.#devicePermission();
+    if (signal.aborted) return;
+    /* A place the reader's device gave on an earlier visit is theirs to open
+       on, unless they have refused the site the device's location since:
+       then they have taken their say back, and the site lets go of it too. */
+    if (permission === "denied") rememberDevicePlace(null);
+    else {
+      const remembered = rememberedDevicePlace();
+      if (remembered)
+        this.#set(remembered.latitude, remembered.longitude, "device");
+    }
+    /* A fresh fix where it can be had without prompting. Where it can't — a
+       lapsed grant, or a browser that won't say — the remembered place
+       stands rather than the reader being asked again, and with no place
+       remembered the IP's guess is next. A device that was allowed but can't
+       place itself now (no fix, a timeout) is treated the same way: that
        failure wasn't asked for, so it isn't reported as `locateFailed`. */
-    if (await this.#deviceAllowed()) {
+    if (permission === "granted") {
       this.locating = true;
       const coords = await this.#devicePosition();
       this.locating = false;
@@ -156,6 +205,7 @@ export class ViewerLocation {
         return;
       }
     }
+    if (this.source !== "unknown") return;
     const guess: {
       latitude: number;
       longitude: number;
