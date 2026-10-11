@@ -5,14 +5,11 @@
 
        The mark is the site's favicon (apps/web/public/favicon.svg) at this
        size: a circle in three layers of equal height, golden hour over
-       twilight over night, with the background showing through the gaps
-       between them, scaled with the circle. iOS rounds the corners itself,
-       so the background runs to the edges. -->
+       twilight over night, the middle one whole beneath the other two so no
+       seam shows the background through. iOS rounds the corners itself, so
+       the background runs to the edges. -->
   <rect width="1024" height="1024" fill="#fff6ea" />
-  <path d="M221.922 376.889A320 320 0 0 1 802.078 376.889Z" fill="#f7b267" />
-  <path
-    d="M205.644 419.556H818.356A320 320 0 0 1 818.356 604.444H205.644A320 320 0 0 1 205.644 419.556Z"
-    fill="#e88fa8"
-  />
-  <path d="M802.078 647.111A320 320 0 0 1 221.922 647.111Z" fill="#1a2340" />
+  <circle cx="512" cy="512" r="320" fill="#e88fa8" />
+  <path d="M210.301 405.333A320 320 0 0 1 813.699 405.333Z" fill="#f7b267" />
+  <path d="M813.699 618.667A320 320 0 0 1 210.301 618.667Z" fill="#1a2340" />
 </svg>
