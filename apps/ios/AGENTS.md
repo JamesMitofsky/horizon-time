@@ -30,9 +30,10 @@ relative to `apps/ios/`.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
-    `getTimes`' golden-hour and nautical angles. The timeline leaves day
-    white, tints golden hour and twilight faintly, and darkens night,
-    turning the text over it light.
+    `getTimes`' golden-hour and nautical angles. The timeline gives each
+    phase a band an even step darker than the one before, from day to
+    night, in the device's appearance (`DayTimeline.tint`): all light under
+    dark text in Light Mode, all dark under light text in Dark Mode.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
   - `Sky.swift` ports the site's sky, `apps/web/src/lib/sky.ts`, which is

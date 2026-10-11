@@ -78,8 +78,8 @@ private struct DayPager: View {
   let onSelect: (EKEvent) -> Void
 
   @Environment(CalendarStore.self) private var store
-  /// The device's appearance, which the navigation bar is drawn in. The
-  /// timeline below keeps its own.
+  /// The device's appearance, which the navigation bar and the timeline
+  /// below are both drawn in.
   @Environment(\.colorScheme) private var colorScheme
   @State private var dates: DateSpan
   /// The day in view. While that's today it moves on with the rollover, and
@@ -149,9 +149,9 @@ private struct DayPager: View {
         }
         // Overscroll at either end shows each page's first or last band of
         // shading running on, so what's behind the scroll view shows only
-        // where that band is day: light, like the timeline.
+        // where that band is day: day's own colour, like the timeline.
         .background {
-          Rectangle().fill(.background).environment(\.colorScheme, .light)
+          Rectangle().fill(DayTimeline.tint(.day))
         }
         .onAppear { proxy.scrollTo(Self.anchorID, anchor: .top) }
         .onChange(of: today) { old, new in
