@@ -99,18 +99,27 @@ private struct SkyReading: View {
     }
   }
 
+  /// Whether the small family is being shown without its sky: StandBy, which
+  /// takes every widget's background away and shows the widget at about
+  /// twice its size. There it's laid out as the medium family is.
+  private var isStandBy: Bool { family == .systemSmall && !showsBackground }
+
+  /// The reading's size. In StandBy the line holds `10:45 pastrise` whole,
+  /// at the family's own width, and the system's scaling does the rest.
   private var readingSize: CGFloat {
-    family == .systemLarge ? 60 : 44
+    if isStandBy { return 24 }
+    return family == .systemLarge ? 60 : 44
   }
 
   /// The flipside's, beneath: small against the reading, still read at a
-  /// glance.
-  private var flipsideSize: CGFloat { readingSize * 0.4 }
+  /// glance. Half the reading in StandBy, where two fifths would be too
+  /// small to read even scaled.
+  private var flipsideSize: CGFloat { isStandBy ? readingSize / 2 : readingSize * 0.4 }
 
   @ViewBuilder private func content(_ colors: TextColors) -> some View {
     if let reading = entry.reading {
       VStack(alignment: .leading, spacing: 0) {
-        if family == .systemSmall {
+        if family == .systemSmall && !isStandBy {
           // Two lines, since a small widget can't hold `10:45 pastrise`
           // in one at a size that reads at a glance.
           Text(reading.display)
@@ -240,12 +249,13 @@ private struct CircularReading: View {
   }
 }
 
-/// The reading with its flipside beneath in smaller type, and nothing else:
-/// no crossing's clock time, which is the app's, and no bar through the
-/// phase, which the circular family's ring is for. The display is set
-/// larger than its label, as the Home Screen's one-line families set it,
-/// which is what lets the digits be this big: the widest reading,
-/// `10:45 pastrise`, only just fits the family's width at 22pt throughout.
+/// Laid out as the Home Screen's medium family is: the reading and its label
+/// on one line, the label in the secondary colour, with the flipside beneath
+/// at half the size, and nothing else: no crossing's clock time, which is
+/// the app's, and no bar through the phase, which the circular family's
+/// ring is for. The line is set at 28pt and shrinks to fit the family's
+/// width, which the widest reading, `10:45 pastrise`, needs at anything
+/// over 22pt.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
@@ -253,15 +263,16 @@ private struct RectangularReading: View {
     VStack(alignment: .leading, spacing: 4) {
       if let reading = entry.reading {
         Text(
-          "\(Text(reading.display).font(.reading(size: 28))) \(Text(reading.label.rawValue).font(.reading(size: 18)))"
+          "\(Text(reading.display)) \(Text(reading.label.rawValue).foregroundStyle(.secondary))"
         )
+        .font(.reading(size: 28))
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .widgetAccentable()
         .accessibilityLabel(entry.spoken ?? reading.spoken)
         if let flipside = entry.flipside {
           Text(flipside.text)
-            .font(.reading(size: 15))
+            .font(.reading(size: 14))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
