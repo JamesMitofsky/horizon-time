@@ -20,9 +20,9 @@ every widget, it's the reading inline, in a ring that fills through the day or
 night, or with its label beside the digits and its flipside beneath. No widget
 shows a sunrise's or sunset's clock time: those are the app's.
 
-A second widget, Horizon Wave, is made for StandBy: it draws the day and night
-as a wave through the horizon, with a mark where the sun crosses it and a dot
-for now.
+A second widget, Horizon Wave, is made for StandBy and the Lock Screen, where
+it's two blocks wide: it draws the day and night as a wave through the horizon,
+with a mark where the sun crosses it and a dot for now.
 
 ## Building
 

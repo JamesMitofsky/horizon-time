@@ -72,8 +72,9 @@ relative to `apps/ios/`.
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
-  - `HorizonWaveWidget.swift` is a second widget, for StandBy: the sun's cycle
-    as one cycle of a sine on black, with a mark on the horizon at the
+  - `HorizonWaveWidget.swift` is a second widget, for StandBy and, in the
+    rectangular family, the Lock Screen: the sun's cycle as one cycle of a
+    sine, on black in StandBy, with a mark on the horizon at the
     crossing the reading names, always in the middle, and a dot for now.
     Each half of the cycle takes half the width whatever its length, so the
     crests are where the reading switches crossings, and the wave turns over
