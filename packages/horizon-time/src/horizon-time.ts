@@ -196,17 +196,23 @@ export function horizonTime(
 
   /* An elapsed count changes on the minute measured *from* its crossing, a
      countdown on the minute measured *to* it — neither is the wall-clock
-     minute, and the two land at different offsets within it. */
+     minute, and the two land at different offsets within it. Seconds are
+     floored, so a count up changes as it reaches the next whole minute, and
+     a count down the millisecond after it leaves one: on a whole minute it
+     still shows that minute. */
   const untilMinuteTick = isElapsed
-    ? MINUTE_MS - (distanceMs % MINUTE_MS || MINUTE_MS)
-    : distanceMs % MINUTE_MS || MINUTE_MS;
+    ? MINUTE_MS - (distanceMs % MINUTE_MS)
+    : (distanceMs % MINUTE_MS) + 1;
 
-  /* While counting up, the display also changes at the phase midpoint, where
-     the next crossing becomes the closer one. Counting down needs no such
-     guard: that half ends at the crossing, which is a minute tick anyway. */
+  /* The display also changes hands at the first whole millisecond past the
+     phase midpoint, where the next crossing becomes the closer one (a tie at
+     the midpoint itself still reads as elapsed), and at that crossing, where
+     the count down ends and the next phase's count up begins. */
   const untilSwitch = isElapsed
-    ? (previous.at.getTime() + next.at.getTime()) / 2 - now.getTime()
-    : Number.POSITIVE_INFINITY;
+    ? Math.floor((previous.at.getTime() + next.at.getTime()) / 2) +
+      1 -
+      now.getTime()
+    : untilNext;
 
   return {
     label: LABELS[direction][kind],

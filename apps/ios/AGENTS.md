@@ -12,7 +12,9 @@ relative to `apps/ios/`.
     Change the TypeScript first, run `pnpm fixtures`, then make the Swift
     follow until its tests pass against `fixtures/horizon-time.json`. Keep the
     port's arithmetic in whole Unix milliseconds and its operation order as
-    the JavaScript writes it.
+    the JavaScript writes it. `HorizonTime.flipside` is the one reading the
+    TypeScript lacks: the standard's other half of the pair, which the
+    widgets show beneath the reading, built from the same arithmetic.
   - `Day.swift` is a page of the calendar: a sun cycle, or midnight to
     midnight where the sun doesn't cross the horizon. Its timeline runs
     from the middle of the night before (where readings turn from pastset
@@ -58,18 +60,18 @@ relative to `apps/ios/`.
   sky on the Home Screen, and in the system's tint on the Lock Screen.
   StandBy removes the sky, as it does every widget's background, and draws
   the rest straight onto black, so wherever `showsWidgetContainerBackground`
-  is false the text takes the system's colours rather than the sky's. Its
-  timeline has an entry at each change of the reading. It takes its own
-  location fix where the person allows widgets their location
+  is false the text takes the system's colours rather than the sky's, and
+  the small family puts the label beside the digits at half their size,
+  since StandBy scales the tile up but lays it out at the family's own
+  width. Each widget shows the reading with its flipside beneath in smaller
+  type, where a line fits beneath. Its timeline has an entry at each change
+  of either
+  reading, since the flipside's minutes tick from the other crossing. It
+  takes its own location fix where the person allows widgets their location
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
-  - `HorizonClockWidget.swift` is a second widget, for StandBy: the reading,
-    its label and the clock's time, in the system's colours on its plain
-    background. Its timeline also has an entry on each of the clock's
-    minutes (`tracksClock`), since the reading's minutes are counted from or
-    to a crossing and rarely fall on the clock's.
-  - `HorizonWaveWidget.swift` is a third, also for StandBy: the sun's cycle
+  - `HorizonWaveWidget.swift` is a second widget, for StandBy: the sun's cycle
     as one cycle of a sine on black, with a mark on the horizon at the
     crossing the reading names, always in the middle, and a dot for now.
     Each half of the cycle takes half the width whatever its length, so the

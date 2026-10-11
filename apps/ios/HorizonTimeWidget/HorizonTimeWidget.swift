@@ -6,7 +6,6 @@ import WidgetKit
 struct HorizonTimeWidgets: WidgetBundle {
   var body: some Widget {
     HorizonTimeWidget()
-    HorizonClockWidget()
     HorizonWaveWidget()
   }
 }
@@ -52,9 +51,10 @@ struct HorizonTimeView: View {
 
 // MARK: - Home Screen
 
-/// The reading over its sky: large, in the bottom corner, and nothing else.
-/// The crossings' clock times are the app's and the Lock Screen's; here the
-/// sky says what the day is doing, and the reading is all the widget shows.
+/// The reading over its sky: large, in the bottom corner, with its flipside
+/// beneath in smaller type, and nothing else. The crossings' clock times are
+/// the app's; here the sky says what the day is doing, and the two readings
+/// are all the widget shows.
 private struct SkyReading: View {
   let entry: HorizonEntry
   let family: WidgetFamily
@@ -63,13 +63,13 @@ private struct SkyReading: View {
   @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
   /// Where the text sits, as fractions of the widget: the reading's lines,
-  /// at `readingSize`, over the container's padding at the bottom, with some
-  /// room above.
+  /// at `readingSize`, and the flipside's at `flipsideSize`, over the
+  /// container's padding at the bottom, with some room above.
   private var textArea: CGRect {
     switch family {
-    case .systemSmall: CGRect(x: 0, y: 0.45, width: 0.9, height: 0.55)
-    case .systemMedium: CGRect(x: 0, y: 0.5, width: 0.85, height: 0.5)
-    default: CGRect(x: 0, y: 0.7, width: 0.85, height: 0.3)
+    case .systemSmall: CGRect(x: 0, y: 0.3, width: 0.9, height: 0.7)
+    case .systemMedium: CGRect(x: 0, y: 0.35, width: 0.85, height: 0.65)
+    default: CGRect(x: 0, y: 0.6, width: 0.85, height: 0.4)
     }
   }
 
@@ -99,14 +99,33 @@ private struct SkyReading: View {
     }
   }
 
+  /// Whether the small family is being shown without its sky: StandBy, which
+  /// takes every widget's background away and shows the tile at about twice
+  /// its size, but lays it out at the family's own width first.
+  private var isStandBy: Bool { family == .systemSmall && !showsBackground }
+
   private var readingSize: CGFloat {
-    family == .systemLarge ? 60 : 44
+    if isStandBy { return 26 }
+    return family == .systemLarge ? 60 : 44
   }
+
+  /// The flipside's, beneath: small against the reading, still read at a
+  /// glance. In StandBy it matches the label, which is already half.
+  private var flipsideSize: CGFloat { isStandBy ? readingSize / 2 : readingSize * 0.4 }
 
   @ViewBuilder private func content(_ colors: TextColors) -> some View {
     if let reading = entry.reading {
       VStack(alignment: .leading, spacing: 0) {
-        if family == .systemSmall {
+        if isStandBy {
+          // One line, as the medium family has it, but with the label at
+          // half the digits' size: that is what lets the line hold
+          // `10:45 pastrise` at the family's width with the digits at
+          // 26pt, which StandBy's scaling takes to about twice that.
+          Text(
+            "\(Text(reading.display).foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
+          )
+          .font(.reading(size: readingSize))
+        } else if family == .systemSmall {
           // Two lines, since a small widget can't hold `10:45 pastrise`
           // in one at a size that reads at a glance.
           Text(reading.display)
@@ -121,12 +140,18 @@ private struct SkyReading: View {
           )
           .font(.reading(size: readingSize))
         }
+        if let flipside = entry.flipside {
+          Text(flipside.text)
+            .font(.reading(size: flipsideSize))
+            .foregroundStyle(colors.label)
+            .padding(.top, 2)
+        }
       }
       .lineLimit(1)
       .minimumScaleFactor(0.5)
       .widgetAccentable()
       .accessibilityElement(children: .combine)
-      .accessibilityLabel(reading.spoken)
+      .accessibilityLabel(entry.spoken ?? reading.spoken)
     } else if entry.place != nil {
       Text("—")
         .font(.reading(size: readingSize))
@@ -144,25 +169,6 @@ private struct SkyReading: View {
         .foregroundStyle(colors.secondary)
         .padding(.top, 4)
     }
-  }
-}
-
-/// A crossing and its clock time, e.g. `☀︎ 7:52 PM`, for the Lock Screen.
-private struct CrossingTime: View {
-  let crossing: HorizonCrossing
-  let at: Date
-
-  var body: some View {
-    Label {
-      Text(at, style: .time)
-    } icon: {
-      Image(systemName: crossing.symbol)
-    }
-    .font(.footnote.weight(.bold))
-    .monospacedDigit()
-    .lineLimit(1)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("\(crossing.rawValue) \(Text(at, style: .time))"))
   }
 }
 
@@ -249,24 +255,36 @@ private struct CircularReading: View {
   }
 }
 
-/// The reading, the crossing ahead, and how far through to it.
+/// Laid out as the small family is: the display over its label at half the
+/// size, with the flipside beneath, and nothing else: no crossing's clock
+/// time, which is the app's, and no bar through the phase, which the
+/// circular family's ring is for. Two lines are what let the digits be
+/// large here: the family's width holds `10:45 pastrise` on one line only
+/// at 22pt. Three lines of serif at these sizes fit its 72pt height.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 4) {
       if let reading = entry.reading {
-        Text(reading.text)
-          .font(.reading(size: 22))
-          .lineLimit(1)
-          .minimumScaleFactor(0.6)
-          .widgetAccentable()
-          .accessibilityLabel(reading.spoken)
-        if let phase = entry.phase {
-          CrossingTime(crossing: phase.endCrossing, at: phase.end)
-          ProgressView(value: phase.progress(at: entry.date))
-            .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 0) {
+          Text(reading.display)
+            .font(.reading(size: 26))
+            .widgetAccentable()
+          Text(reading.label.rawValue)
+            .font(.reading(size: 13))
+            .foregroundStyle(.secondary)
+          if let flipside = entry.flipside {
+            Text(flipside.text)
+              .font(.reading(size: 13))
+              .foregroundStyle(.secondary)
+              .padding(.top, 2)
+          }
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(entry.spoken ?? reading.spoken)
       } else if entry.place != nil {
         Text("Horizon Time")
           .font(.headline)
