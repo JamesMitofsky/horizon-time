@@ -65,6 +65,88 @@ final class HorizonTimeTests: XCTestCase {
   func testPolarNightHasNoCycle() {
     XCTAssertNil(SunCycle.on(CalendarDate(year: 2026, month: 12, day: 21), tromso))
     XCTAssertNil(HorizonTime.at(Date(timeIntervalSince1970: 1_798_200_000), tromso))
+    XCTAssertNil(HorizonTime.flipside(at: Date(timeIntervalSince1970: 1_798_200_000), tromso))
+  }
+
+  /// `5:18 pastset` has `tilrise` for its flipside, counted to the night's
+  /// other end, so the two run to the whole night.
+  func testFlipsideCountsToTheOtherEndOfThePhase() throws {
+    let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 9), lyon))
+    let moment = cycle.sunset.addingTimeInterval(5 * 3600 + 18 * 60 + 0.5)
+    let reading = try XCTUnwrap(HorizonTime.at(moment, lyon))
+    let flipside = try XCTUnwrap(HorizonTime.flipside(at: moment, lyon))
+    XCTAssertEqual(reading.text, "5:18 pastset")
+    XCTAssertEqual(flipside.label, .tilrise)
+    XCTAssertEqual(flipside.direction, .countdown)
+    XCTAssertEqual(flipside.crossingKind, .sunrise)
+    XCTAssertEqual(flipside.crossing, cycle.nextSunrise)
+    let untilSunrise = Int(cycle.nextSunrise.timeIntervalSince(moment).rounded(.down))
+    XCTAssertEqual(flipside.seconds, untilSunrise)
+    let minutes = untilSunrise / 60 % 60
+    XCTAssertEqual(flipside.display, "\(untilSunrise / 3600):\(minutes < 10 ? "0" : "")\(minutes)")
+  }
+
+  /// Through both phases all year, the flipside is the other crossing of the
+  /// reading's phase, counted the other way, and the two add up to the phase.
+  func testFlipsideIsTheOtherHalfOfThePair() throws {
+    for month in 1...12 {
+      let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: month, day: 1), lyon))
+      for (start, end) in [(cycle.sunrise, cycle.sunset), (cycle.sunset, cycle.nextSunrise)] {
+        let length = end.timeIntervalSince(start)
+        for fraction in stride(from: 0.0, to: 1.0, by: 1.0 / 16) {
+          let moment = start.addingTimeInterval(fraction * length + 0.5)
+          let reading = try XCTUnwrap(HorizonTime.at(moment, lyon))
+          let flipside = try XCTUnwrap(HorizonTime.flipside(at: moment, lyon))
+          XCTAssertNotEqual(flipside.direction, reading.direction, "\(moment)")
+          XCTAssertNotEqual(flipside.crossingKind, reading.crossingKind, "\(moment)")
+          XCTAssertEqual(reading.crossing, reading.direction == .elapsed ? start : end, "\(moment)")
+          XCTAssertEqual(flipside.crossing, reading.direction == .elapsed ? end : start, "\(moment)")
+          // Each floors its own seconds, so together they can fall one short.
+          let whole = Int(length.rounded(.down))
+          XCTAssertTrue(
+            (whole - 1...whole).contains(reading.seconds + flipside.seconds),
+            "\(reading.text) + \(flipside.text) at \(moment) is not \(whole)s")
+        }
+      }
+    }
+  }
+
+  /// Both readings hold their text up to `changesAt` and change there: on
+  /// their own minute ticks, past the phase's midpoint, and at the crossings.
+  func testBothReadingsChangeExactlyAtChangesAt() throws {
+    let cycle = try XCTUnwrap(SunCycle.on(CalendarDate(year: 2026, month: 10, day: 9), lyon))
+    let length = cycle.nextSunrise.timeIntervalSince(cycle.sunrise)
+    var moments: [Date] = []
+    for fraction in stride(from: 0.0, to: 1.0, by: 1.0 / 32) {
+      for offset in [0.0, 0.5, 17.3, 59.999] {
+        moments.append(cycle.sunrise.addingTimeInterval(fraction * length + offset))
+      }
+    }
+    // The midpoints themselves, where ties are decided, and just before.
+    for (start, end) in [(cycle.sunrise, cycle.sunset), (cycle.sunset, cycle.nextSunrise)] {
+      let midpoint = start.addingTimeInterval(end.timeIntervalSince(start) / 2)
+      moments += [midpoint, midpoint.addingTimeInterval(-0.001), midpoint.addingTimeInterval(-10)]
+    }
+    // Whole minutes before each crossing, where a count down leaves a minute
+    // at the same instant the flipside's count up reaches one, and the last
+    // millisecond before, where only the crossing itself changes either.
+    for crossing in [cycle.sunset, cycle.nextSunrise] {
+      moments += [crossing.addingTimeInterval(-120), crossing.addingTimeInterval(-0.001)]
+    }
+
+    let readers: [(Date, HorizonCoordinates) -> HorizonTime?] = [
+      HorizonTime.at(_:_:), HorizonTime.flipside(at:_:),
+    ]
+    for moment in moments {
+      for read in readers {
+        let now = try XCTUnwrap(read(moment, lyon))
+        XCTAssertGreaterThan(now.changesAt, moment)
+        let held = try XCTUnwrap(read(now.changesAt.addingTimeInterval(-0.001), lyon))
+        XCTAssertEqual(held.text, now.text, "\(moment)")
+        let then = try XCTUnwrap(read(now.changesAt, lyon))
+        XCTAssertNotEqual(then.text, now.text, "\(moment)")
+      }
+    }
   }
 }
 

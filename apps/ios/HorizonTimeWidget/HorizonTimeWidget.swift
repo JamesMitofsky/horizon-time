@@ -52,9 +52,10 @@ struct HorizonTimeView: View {
 
 // MARK: - Home Screen
 
-/// The reading over its sky: large, in the bottom corner, and nothing else.
-/// The crossings' clock times are the app's; here the sky says what the day
-/// is doing, and the reading is all the widget shows.
+/// The reading over its sky: large, in the bottom corner, with its flipside
+/// beneath in smaller type, and nothing else. The crossings' clock times are
+/// the app's; here the sky says what the day is doing, and the two readings
+/// are all the widget shows.
 private struct SkyReading: View {
   let entry: HorizonEntry
   let family: WidgetFamily
@@ -63,13 +64,13 @@ private struct SkyReading: View {
   @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
   /// Where the text sits, as fractions of the widget: the reading's lines,
-  /// at `readingSize`, over the container's padding at the bottom, with some
-  /// room above.
+  /// at `readingSize`, and the flipside's at `flipsideSize`, over the
+  /// container's padding at the bottom, with some room above.
   private var textArea: CGRect {
     switch family {
-    case .systemSmall: CGRect(x: 0, y: 0.45, width: 0.9, height: 0.55)
-    case .systemMedium: CGRect(x: 0, y: 0.5, width: 0.85, height: 0.5)
-    default: CGRect(x: 0, y: 0.7, width: 0.85, height: 0.3)
+    case .systemSmall: CGRect(x: 0, y: 0.3, width: 0.9, height: 0.7)
+    case .systemMedium: CGRect(x: 0, y: 0.35, width: 0.85, height: 0.65)
+    default: CGRect(x: 0, y: 0.6, width: 0.85, height: 0.4)
     }
   }
 
@@ -103,6 +104,10 @@ private struct SkyReading: View {
     family == .systemLarge ? 60 : 44
   }
 
+  /// The flipside's, beneath: small against the reading, still read at a
+  /// glance.
+  private var flipsideSize: CGFloat { readingSize * 0.4 }
+
   @ViewBuilder private func content(_ colors: TextColors) -> some View {
     if let reading = entry.reading {
       VStack(alignment: .leading, spacing: 0) {
@@ -121,12 +126,18 @@ private struct SkyReading: View {
           )
           .font(.reading(size: readingSize))
         }
+        if let flipside = entry.flipside {
+          Text(flipside.text)
+            .font(.reading(size: flipsideSize))
+            .foregroundStyle(colors.label)
+            .padding(.top, 2)
+        }
       }
       .lineLimit(1)
       .minimumScaleFactor(0.5)
       .widgetAccentable()
       .accessibilityElement(children: .combine)
-      .accessibilityLabel(reading.spoken)
+      .accessibilityLabel(entry.spoken ?? reading.spoken)
     } else if entry.place != nil {
       Text("—")
         .font(.reading(size: readingSize))
@@ -230,9 +241,9 @@ private struct CircularReading: View {
   }
 }
 
-/// The reading over a bar that fills through the daytime or nighttime, as
-/// the circular family's ring does. No crossing's clock time: those are the
-/// app's.
+/// The reading, its flipside beneath in smaller type, and a bar that fills
+/// through the daytime or nighttime, as the circular family's ring does. No
+/// crossing's clock time: those are the app's.
 private struct RectangularReading: View {
   let entry: HorizonEntry
 
@@ -244,7 +255,15 @@ private struct RectangularReading: View {
           .lineLimit(1)
           .minimumScaleFactor(0.6)
           .widgetAccentable()
-          .accessibilityLabel(reading.spoken)
+          .accessibilityLabel(entry.spoken ?? reading.spoken)
+        if let flipside = entry.flipside {
+          Text(flipside.text)
+            .font(.reading(size: 13))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityHidden(true)
+        }
         if let phase = entry.phase {
           ProgressView(value: phase.progress(at: entry.date))
             .accessibilityHidden(true)

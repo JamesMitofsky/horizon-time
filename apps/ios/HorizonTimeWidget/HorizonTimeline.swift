@@ -11,6 +11,9 @@ struct HorizonEntry: TimelineEntry {
   /// Nil without a place, or where the sun doesn't cross the horizon
   /// around `date`.
   let reading: HorizonTime?
+  /// The reading's other half: the same instant counted the other way, to
+  /// or from the phase's other crossing. Nil wherever `reading` is.
+  let flipside: HorizonTime?
   /// The daytime or nighttime `date` falls in.
   let phase: SunPhase?
 
@@ -18,7 +21,21 @@ struct HorizonEntry: TimelineEntry {
     self.date = date
     self.place = place
     reading = place.flatMap { HorizonTime.at(date, $0) }
+    flipside = place.flatMap { HorizonTime.flipside(at: date, $0) }
     phase = place.flatMap { SunCycle.containing(date, $0) }.map { SunPhase($0, at: date) }
+  }
+
+  /// When either reading's text next changes: each ticks on its own minute,
+  /// counted from or to its own crossing. Nil without a reading.
+  var changesAt: Date? {
+    [reading, flipside].compactMap { $0?.changesAt }.min()
+  }
+
+  /// Both readings for VoiceOver, e.g. `5 hours, 18 minutes past sunset,
+  /// 7 hours, 11 minutes until sunrise`. Nil without a reading.
+  var spoken: String? {
+    guard let reading else { return nil }
+    return [reading.spoken, flipside?.spoken].compactMap { $0 }.joined(separator: ", ")
   }
 }
 
@@ -87,9 +104,10 @@ struct HorizonProvider: TimelineProvider {
     }
   }
 
-  /// An entry at every instant the reading changes, which is its own minute
-  /// tick, not the clock's: counted from or to the crossing it names. With
-  /// `tracksClock`, an entry on each of the clock's minutes as well.
+  /// An entry at every instant either reading changes, which is its own
+  /// minute tick, not the clock's: counted from or to the crossing it names,
+  /// and the flipside's from or to the other one. With `tracksClock`, an
+  /// entry on each of the clock's minutes as well.
   static func timeline(
     from start: Date, place: HorizonCoordinates?, tracksClock: Bool = false
   ) -> Timeline<HorizonEntry> {
@@ -101,7 +119,7 @@ struct HorizonProvider: TimelineProvider {
     while date < end {
       let entry = HorizonEntry(date: date, place: place)
       entries.append(entry)
-      var next = place == nil ? end : (entry.reading?.changesAt ?? date.addingTimeInterval(skyStep))
+      var next = place == nil ? end : (entry.changesAt ?? date.addingTimeInterval(skyStep))
       if tracksClock { next = min(next, nextClockMinute(after: date)) }
       date = next
     }

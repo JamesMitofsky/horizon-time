@@ -3,7 +3,8 @@ import SwiftUI
 import WidgetKit
 
 /// Horizon Time and the clock's time, and nothing else: the reading in large
-/// type, its label beneath at half the size, then the time. It's made for
+/// type, its label beneath at half the size, its flipside beneath that at a
+/// third, then the time. It's made for
 /// StandBy, which draws it straight onto black and, in a dark room, in red,
 /// so it has no sky to lose there; on the Home Screen it sits on the
 /// system's plain background.
@@ -25,9 +26,10 @@ private struct HorizonClockView: View {
   let entry: HorizonEntry
 
   /// Large enough to read across a room, small enough that the reading, its
-  /// label and the time fit a small widget's height inside the Home Screen's
-  /// margins. A wide reading like `10:45` scales down to fit across.
-  private static let readingSize: CGFloat = 52
+  /// label, its flipside and the time fit a small widget's height inside the
+  /// Home Screen's margins. A wide reading like `10:45` scales down to fit
+  /// across.
+  private static let readingSize: CGFloat = 46
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -56,12 +58,18 @@ private struct HorizonClockView: View {
         Text(reading.label.rawValue)
           .font(.reading(size: Self.readingSize / 2))
           .foregroundStyle(.secondary)
+        if let flipside = entry.flipside {
+          Text(flipside.text)
+            .font(.reading(size: Self.readingSize / 3))
+            .foregroundStyle(.secondary)
+            .padding(.top, 2)
+        }
       }
       .lineLimit(1)
       .minimumScaleFactor(0.5)
       .widgetAccentable()
       .accessibilityElement(children: .combine)
-      .accessibilityLabel(reading.spoken)
+      .accessibilityLabel(entry.spoken ?? reading.spoken)
     } else if entry.place != nil {
       Text("—")
         .font(.reading(size: Self.readingSize))

@@ -68,17 +68,50 @@ public struct HorizonTime: Hashable, Sendable {
   /// often enough to bracket the instant.
   public static func at(_ moment: Date, _ coordinates: HorizonCoordinates) -> HorizonTime? {
     let now = epochMs(moment)
-    let crossings = crossingsAround(now, coordinates)
+    guard let ends = bracket(now, coordinates) else { return nil }
+    // Ties hold on the elapsed half, so a crossing reads as 0:00 past it.
+    let isElapsed = now - ends.previous.at <= ends.next.at - now
+    return HorizonTime(now: now, between: ends, isElapsed: isElapsed)
+  }
+}
 
+// Beyond the port: what `at` is built from, and the pair's other half.
+extension HorizonTime {
+  /// The other half of the standard's pair, which the TypeScript doesn't
+  /// return: the same instant counted the other way, to or from the farther
+  /// crossing. Beside `5:18 pastset` it reads `7:11 tilrise`, and the two
+  /// together are the phase's length. Nil wherever `at` is.
+  ///
+  /// It changes hands when the reading does: at the phase's midpoint the
+  /// reading turns from counting up to counting down and this the other way,
+  /// and at the next crossing both start over on the next phase.
+  public static func flipside(at moment: Date, _ coordinates: HorizonCoordinates) -> HorizonTime? {
+    let now = epochMs(moment)
+    guard let ends = bracket(now, coordinates) else { return nil }
+    // The reading's own half, chosen as `at` chooses it; this takes the other.
+    let readingIsElapsed = now - ends.previous.at <= ends.next.at - now
+    return HorizonTime(now: now, between: ends, isElapsed: !readingIsElapsed)
+  }
+
+  /// The crossings either side of `now`: the last at or before it and the
+  /// first after, or nil where the sun doesn't make both.
+  private static func bracket(_ now: Double, _ coordinates: HorizonCoordinates)
+    -> (previous: Crossing, next: Crossing)?
+  {
+    let crossings = crossingsAround(now, coordinates)
     guard let previous = crossings.last(where: { $0.at <= now }),
       let next = crossings.first(where: { $0.at > now })
     else { return nil }
+    return (previous, next)
+  }
 
+  /// A count from the previous crossing or down to the next, in the
+  /// TypeScript's order of operations.
+  private init(now: Double, between ends: (previous: Crossing, next: Crossing), isElapsed: Bool) {
+    let (previous, next) = ends
     let sincePrevious = now - previous.at
     let untilNext = next.at - now
 
-    // Ties hold on the elapsed half, so a crossing reads as 0:00 past it.
-    let isElapsed = sincePrevious <= untilNext
     let direction: HorizonDirection = isElapsed ? .elapsed : .countdown
     let chosen = isElapsed ? previous : next
     let distanceMs = isElapsed ? sincePrevious : untilNext
@@ -94,14 +127,19 @@ public struct HorizonTime: Hashable, Sendable {
     // The display also changes hands at the first whole millisecond past the
     // phase midpoint, where the next crossing becomes the closer one (a tie
     // at the midpoint itself still reads as elapsed), and at that crossing.
+    // The TypeScript tests `isElapsed` here, which for the reading it
+    // returns is the same thing; the flipside is in the same half, counting
+    // the other way.
     let untilSwitch =
-      isElapsed ? ((previous.at + next.at) / 2).rounded(.down) + 1 - now : untilNext
+      sincePrevious <= untilNext
+      ? ((previous.at + next.at) / 2).rounded(.down) + 1 - now
+      : untilNext
 
     let totalMinutes = seconds / 60
     let hours = totalMinutes / 60
     let minutes = totalMinutes % 60
 
-    return HorizonTime(
+    self.init(
       label: HorizonLabel(direction: direction, crossing: chosen.kind),
       direction: direction,
       crossing: instant(ms: chosen.at),
@@ -295,17 +333,18 @@ func instant(ms: Double) -> Date {
   Date(timeIntervalSince1970: ms.rounded(.towardZero) / 1000)
 }
 
+/// A crossing in whole Unix milliseconds, as the arithmetic holds it.
+private typealias Crossing = (at: Double, kind: HorizonCrossing)
+
 /// Every crossing in the three days around `now`, in order. Three because the
 /// pair bracketing a moment can straddle a calendar boundary either way.
-private func crossingsAround(_ now: Double, _ coordinates: HorizonCoordinates)
-  -> [(at: Double, kind: HorizonCrossing)]
-{
+private func crossingsAround(_ now: Double, _ coordinates: HorizonCoordinates) -> [Crossing] {
   [-1.0, 0, 1]
-    .flatMap { offsetDays -> [(at: Double, kind: HorizonCrossing)] in
+    .flatMap { offsetDays -> [Crossing] in
       let times = SunCalc.sunriseSunset(
         atMs: now + offsetDays * SunCalc.dayMs, latitude: coordinates.latitude,
         longitude: coordinates.longitude)
-      var found: [(at: Double, kind: HorizonCrossing)] = []
+      var found: [Crossing] = []
       if let sunrise = times.sunrise { found.append((sunrise, .sunrise)) }
       if let sunset = times.sunset { found.append((sunset, .sunset)) }
       return found
