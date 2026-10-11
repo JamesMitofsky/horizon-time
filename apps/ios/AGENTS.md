@@ -60,12 +60,10 @@ relative to `apps/ios/`.
   sky on the Home Screen, and in the system's tint on the Lock Screen.
   StandBy removes the sky, as it does every widget's background, and draws
   the rest straight onto black, so wherever `showsWidgetContainerBackground`
-  is false the text takes the system's colours rather than the sky's, and
-  the small family lays out as the medium one does, since StandBy shows it
-  at about twice its size. Each widget shows the reading with its flipside
-  beneath in smaller type, where a line fits beneath; the rectangular Lock
-  Screen family is laid out as the medium one too. Its timeline has an
-  entry at each change of either
+  is false the text takes the system's colours rather than the sky's. Each
+  widget shows the reading with its flipside beneath in smaller type, where
+  a line fits beneath; the rectangular Lock Screen family is laid out as
+  the medium one is. Its timeline has an entry at each change of either
   reading, since the flipside's minutes tick from the other crossing. It
   takes its own location fix where the person allows widgets their location
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app

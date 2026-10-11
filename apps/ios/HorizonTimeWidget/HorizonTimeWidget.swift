@@ -99,29 +99,22 @@ private struct SkyReading: View {
     }
   }
 
-  /// Whether the small family is being shown without its sky: StandBy, which
-  /// takes every widget's background away and shows the widget at about
-  /// twice its size. There it's laid out as the medium family is.
-  private var isStandBy: Bool { family == .systemSmall && !showsBackground }
-
-  /// The reading's size. In StandBy the line holds `10:45 pastrise` whole,
-  /// at the family's own width, and the system's scaling does the rest.
   private var readingSize: CGFloat {
-    if isStandBy { return 24 }
-    return family == .systemLarge ? 60 : 44
+    family == .systemLarge ? 60 : 44
   }
 
   /// The flipside's, beneath: small against the reading, still read at a
-  /// glance. Half the reading in StandBy, where two fifths would be too
-  /// small to read even scaled.
-  private var flipsideSize: CGFloat { isStandBy ? readingSize / 2 : readingSize * 0.4 }
+  /// glance.
+  private var flipsideSize: CGFloat { readingSize * 0.4 }
 
   @ViewBuilder private func content(_ colors: TextColors) -> some View {
     if let reading = entry.reading {
       VStack(alignment: .leading, spacing: 0) {
-        if family == .systemSmall && !isStandBy {
+        if family == .systemSmall {
           // Two lines, since a small widget can't hold `10:45 pastrise`
-          // in one at a size that reads at a glance.
+          // in one at a size that reads at a glance. StandBy shows this
+          // family at about twice its size, but at its own width, so one
+          // line would cap the digits at half this size there too.
           Text(reading.display)
             .font(.reading(size: readingSize))
             .foregroundStyle(colors.primary)
