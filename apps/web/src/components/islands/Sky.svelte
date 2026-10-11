@@ -55,9 +55,10 @@
   /**
    * The page's backdrop: the sky over `place` at `at`, pinned behind
    * everything — the moment the page is about, not the viewer's clock, so the
-   * planner's sky moves with the time being planned. Until both are known the
-   * page keeps its plain ground and shows no clouds, rather than guessing a
-   * sky that would then jump.
+   * planner's sky moves with the time being planned. With neither, the page
+   * keeps its plain ground and shows no clouds; a page that will have a sky
+   * but doesn't know its moment yet is handed a stand-in to draw instead
+   * (PageSky.svelte), which its own sky then eases in over.
    */
   let { at, place }: { at: Date | null; place: HorizonCoordinates | null } =
     $props();

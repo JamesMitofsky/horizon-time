@@ -1,6 +1,7 @@
 <script lang="ts">
   import Sky from "@/components/islands/Sky.svelte";
   import {
+    STAND_IN_SKY,
     liveSky,
     type PageSkySource,
     type SkyMoment,
@@ -24,6 +25,12 @@
     if (asked !== undefined) last = asked;
     return last;
   });
+
+  /* A live page with no sky to show yet — opened cold, or its place never
+     found — is drawn under the stand-in (lib/page-sky) rather than on the
+     plain ground: a sky from the first paint, which the page's own eases in
+     over. A page with no sky at all stays on the plain ground. */
+  const drawn = $derived(shown ?? (source === "live" ? STAND_IN_SKY : null));
 </script>
 
-<Sky at={shown?.at ?? null} place={shown?.place ?? null} />
+<Sky at={drawn?.at ?? null} place={drawn?.place ?? null} />

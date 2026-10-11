@@ -20,3 +20,7 @@ export const SHARED_PATH = "/shared";
 export const SHARED_IMAGE_PATH = `${SHARED_PATH}.png`;
 /** That moment as a calendar file. */
 export const SHARED_CALENDAR_PATH = `${SHARED_PATH}.ics`;
+/** The reader's rough place, from their IP (pages/api/approximate-location).
+    Fetched by every live page's island, and preloaded from its head
+    (Base.astro) so the lookup is out before the island's script is. */
+export const APPROXIMATE_LOCATION_PATH = "/api/approximate-location";

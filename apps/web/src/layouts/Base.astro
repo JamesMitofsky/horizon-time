@@ -7,9 +7,12 @@ import { ClientRouter } from "astro:transitions";
 import PageSky from "@/components/islands/PageSky.svelte";
 import { siteDescription, siteName } from "@/constants";
 import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
-import type { PageSkySource } from "@/lib/page-sky.svelte";
-import { NOW_IMAGE_PATH } from "@/lib/routes";
-import type { SkyScheme } from "@/lib/sky";
+import { STAND_IN_SKY, type PageSkySource } from "@/lib/page-sky.svelte";
+import { APPROXIMATE_LOCATION_PATH, NOW_IMAGE_PATH } from "@/lib/routes";
+import { skyAt, type SkyScheme } from "@/lib/sky";
+import paperNoise from "@/assets/sky/paper-noise.webp";
+import bitterLatin from "@fontsource-variable/bitter/files/bitter-latin-wght-normal.woff2?url";
+import mulishLatin from "@fontsource-variable/mulish/files/mulish-latin-wght-normal.woff2?url";
 
 interface Props {
   title?: string;
@@ -34,8 +37,9 @@ interface Props {
   /** Set true on pages that should not be indexed (e.g. the 404). */
   noindex?: boolean;
   /** The scheme of the sky the page is drawn under, where that is known on
-      the server, so the page is in it before any script runs. Otherwise the
-      page's sky sets it once there is one (Sky.svelte). */
+      the server, so the page is in it before any script runs. A live page
+      opens in the stand-in sky's (lib/page-sky); a page with no sky carries
+      none, and its sky sets one once there is one (Sky.svelte). */
   scheme?: SkyScheme;
   /** What the page's sky is drawn for (lib/page-sky): a moment known here,
       `"live"` where the page's island works its moment out in the browser,
@@ -47,9 +51,24 @@ const {
   title,
   description = siteDescription,
   noindex = false,
-  scheme,
   sky,
 } = Astro.props;
+
+/* A live page is drawn under the stand-in sky until it knows its own
+   (PageSky.svelte), so it opens in that sky's scheme — the same value its
+   sky would set on the client, which therefore changes nothing on hydration. */
+const scheme =
+  Astro.props.scheme ??
+  (sky === "live"
+    ? skyAt(STAND_IN_SKY.at, STAND_IN_SKY.place).scheme
+    : undefined);
+
+/* The page's fonts, which the stylesheet names but the browser only asks for
+   once it has laid out text that needs them: asked for here, so they come down
+   with the page rather than after it. The Latin cuts, which every page uses;
+   the other scripts' are fetched as the stylesheet calls for them. The same
+   files the stylesheet names, since both resolve to the one built asset. */
+const fonts = [mulishLatin, bitterLatin];
 
 /* A page with no image of its own previews as Horizon Time now. A page's own
    image never inherits the default's size, which would misstate its own. */
@@ -97,6 +116,43 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="sitemap" href="/sitemap-index.xml" />
+    {
+      fonts.map((href) => (
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href={href}
+          crossorigin="anonymous"
+        />
+      ))
+    }
+    {
+      /* The paper's grain over the sky (Sky.svelte), named in a style
+         attribute, which the browser's preload scanner doesn't read: without
+         this it is fetched only once the sky is laid out, and the sky paints
+         plain for a moment before the grain lands on it. */
+      sky && <link rel="preload" as="image" href={paperNoise.src} />
+    }
+    {
+      /* A live page's island looks the reader's rough place up by their IP
+         before it can show a reading (lib/viewer-location). Started here, the
+         lookup is out before the island's script has even been fetched, and
+         is waiting for it by the time it asks. One request, not two: the
+         browser hands a preloaded response to the first fetch that matches
+         it, which this does, `crossorigin` and all — `fetch()` sends a
+         same-origin request as CORS, and a preload without `crossorigin`
+         would not be one. A reader whose device the site may already locate
+         doesn't use it, which costs one small request. */
+      sky === "live" && (
+        <link
+          rel="preload"
+          as="fetch"
+          href={APPROXIMATE_LOCATION_PATH}
+          crossorigin="anonymous"
+        />
+      )
+    }
     <ClientRouter />
   </head>
   <body class="font-mulish antialiased">

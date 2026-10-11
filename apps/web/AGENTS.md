@@ -16,8 +16,17 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
 - Navigation is client-side (Astro's `ClientRouter`, in `Base.astro`), so the
   sky stays up across pages. Each page names its sky to `SitePage` (`sky`): a
   moment known on the server, or `"live"`, where its island hands the moment
-  over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). The swap that keeps
-  the sky in place is `src/lib/page-swap.ts`.
+  over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). A live page opens
+  under a stand-in day sky, rendered on the server, which its own sky eases
+  in over once the place is known. The swap that keeps the sky in place is
+  `src/lib/page-swap.ts`.
+- A live page's island is `client:only`, since its moment is the viewer's; its
+  shape is rendered on the server as the island's `fallback` slot, so the
+  page is laid out before any script and nothing moves when the island mounts.
+  A page's head preloads what its first paint needs (fonts, the sky's grain,
+  the location lookup); the zone lookup's map (`time-zone-at.ts`) is loaded
+  on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
+  that read links, so neither gates a live page's first reading.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location

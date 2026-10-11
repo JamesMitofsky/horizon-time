@@ -4,7 +4,7 @@
  * server, for a reading taken where a request came from.
  */
 import tzLookup from "@photostructure/tz-lookup";
-import { isTimeZone } from "@/lib/horizon-moment";
+import { isTimeZone } from "@/lib/zoned-time";
 
 /** The zone at a place, or null for a name this runtime's `Intl` doesn't
     know, which an older one may not. */

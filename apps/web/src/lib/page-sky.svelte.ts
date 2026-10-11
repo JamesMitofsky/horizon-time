@@ -16,9 +16,23 @@ export interface SkyMoment {
 
 export type PageSkySource = SkyMoment | "live";
 
-/** A live island's say over the sky: a moment, null for no sky, or undefined
-    while it can't yet tell — still looking for the place — and the sky
-    already up should stay. */
+/** The sky a live page opens under before it knows its moment, and keeps
+    where it never finds one: plain day — high noon on the equator, at the
+    equinox, where the sun stands near the zenith and the sky is its daytime
+    blue, with no glow to say which way the sun is. Drawn on the server, so
+    the page is in a sky from its first paint rather than on a plain ground
+    that the real sky then lands on; the real sky, once known, eases in from
+    it as any change of sky does (Sky.svelte). A fixed moment, so the server
+    and the browser draw the same stand-in and hydration changes nothing. */
+export const STAND_IN_SKY: SkyMoment = {
+  at: new Date("2000-03-20T12:00:00Z"),
+  place: { latitude: 0, longitude: 0 },
+};
+
+/** A live island's say over the sky: a moment, null for none — no place to
+    read one at, which leaves the stand-in up — or undefined while it can't
+    yet tell — still looking for the place — and the sky already up should
+    stay. */
 interface Claim {
   moment: SkyMoment | null | undefined;
 }
@@ -37,8 +51,9 @@ export const liveSky = {
 
 /** Draws the sky of a live page at `moment` for as long as the calling
     component is mounted. Call while it initialises. Returning undefined keeps
-    whatever sky is up — the one the reader came from — rather than blanking
-    it for the moment it takes this page to find its own. */
+    whatever sky is up — the one the reader came from — rather than dropping
+    to the stand-in for the moment it takes this page to find its own; null
+    says there is no moment to draw, and the stand-in is what's drawn. */
 export function drawLiveSky(moment: () => SkyMoment | null | undefined) {
   const claim = $state<Claim>({ moment: undefined });
   $effect(() => {

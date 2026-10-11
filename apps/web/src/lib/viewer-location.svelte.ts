@@ -10,8 +10,8 @@
  * clock beside a reading is the one on the wall where the sky is — not
  * wherever the reader's device happens to be set to.
  */
-import { formatCoordinates, roundForSharing } from "@/lib/horizon-moment";
-import { timeZoneAt } from "@/lib/time-zone-at";
+import { formatCoordinates, roundForSharing } from "@/lib/coordinates";
+import { APPROXIMATE_LOCATION_PATH } from "@/lib/routes";
 
 export type LocationSource = "unknown" | "approximate" | "device" | "shared";
 
@@ -22,6 +22,15 @@ export interface Place {
 
 /** The zone the browser itself is set to. */
 const BROWSER_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/* The lookup from a place to its zone carries a map of every zone's shape,
+   the better part of the script a live page would otherwise have to download
+   before it could show anything. Loaded on its own instead, and only once a
+   look for the place is under way, so it comes down alongside the lookup of
+   the place rather than ahead of the page's first reading. Started once and
+   kept, as a module is. */
+let zones: Promise<typeof import("@/lib/time-zone-at")> | null = null;
+const timeZones = () => (zones ??= import("@/lib/time-zone-at"));
 
 interface Options {
   /** The place a shared moment was read at, and the zone it was sent in, to
@@ -74,8 +83,13 @@ export class ViewerLocation {
 
   /* No range check on what is set: the coordinates only ever come from the
      device's geolocation, or the location route and a shared link's moment,
-     both of which validate what they hand over. */
-  #set(latitude: number, longitude: number, source: LocationSource) {
+     both of which validate what they hand over. The place and its zone land
+     together, once the zone can be looked up, so no reading is ever taken in
+     a place under the browser's zone. */
+  async #set(latitude: number, longitude: number, source: LocationSource) {
+    const { timeZoneAt } = await timeZones();
+    /* The reader may have used `locate` while the zone was being fetched. */
+    if (source === "approximate" && this.source !== "unknown") return;
     this.place = {
       latitude: roundForSharing(latitude),
       longitude: roundForSharing(longitude),
@@ -121,9 +135,10 @@ export class ViewerLocation {
   locate = async () => {
     this.locating = true;
     this.locateFailed = false;
+    void timeZones();
     const coords = await this.#devicePosition();
     this.locating = false;
-    if (coords) this.#set(coords.latitude, coords.longitude, "device");
+    if (coords) await this.#set(coords.latitude, coords.longitude, "device");
     else this.locateFailed = true;
   };
 
@@ -138,6 +153,7 @@ export class ViewerLocation {
     if (this.source !== "unknown") return () => {};
     const controller = new AbortController();
     this.finding = true;
+    void timeZones();
     this.#find(controller.signal).finally(() => (this.finding = false));
     return () => controller.abort();
   }
@@ -152,7 +168,7 @@ export class ViewerLocation {
       this.locating = false;
       if (signal.aborted) return;
       if (coords) {
-        this.#set(coords.latitude, coords.longitude, "device");
+        await this.#set(coords.latitude, coords.longitude, "device");
         return;
       }
     }
@@ -160,12 +176,12 @@ export class ViewerLocation {
       latitude: number;
       longitude: number;
       city: string | null;
-    } | null = await fetch("/api/approximate-location", { signal })
+    } | null = await fetch(APPROXIMATE_LOCATION_PATH, { signal })
       .then((response) => (response.status === 200 ? response.json() : null))
       .catch(() => null);
     /* The reader may have used `locate` while the guess was out. */
     if (!guess || this.source !== "unknown") return;
     this.#approximateCity = guess.city;
-    this.#set(guess.latitude, guess.longitude, "approximate");
+    await this.#set(guess.latitude, guess.longitude, "approximate");
   }
 }

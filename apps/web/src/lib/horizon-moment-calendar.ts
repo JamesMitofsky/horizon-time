@@ -7,11 +7,8 @@
  * Both are built from one `MomentEvent`, so the two can't describe the moment
  * differently.
  */
-import {
-  formatCoordinates,
-  momentReadings,
-  type HorizonMoment,
-} from "./horizon-moment";
+import { formatCoordinates } from "./coordinates";
+import { momentReadings, type HorizonMoment } from "./horizon-moment";
 
 /** A moment is an instant, but a calendar event needs a span to be drawn as
     more than a sliver, so it is given the length a calendar app picks for an
