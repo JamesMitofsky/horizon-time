@@ -1,6 +1,6 @@
 # AGENTS.md — the iOS app
 
-SwiftUI, iOS 17+, bundle ID `com.ordinaryshapes.horizoncalendar`. Paths below are
+SwiftUI, iOS 18+, bundle ID `com.ordinaryshapes.horizoncalendar`. Paths below are
 relative to `apps/ios/`.
 
 - `project.yml` — XcodeGen spec. The `.xcodeproj` is generated and ignored,
@@ -27,6 +27,15 @@ relative to `apps/ios/`.
     between days (across a daylight-saving change, clock labels shift by
     the hour instead). All pages sit in one vertical scroll view for that
     reason, under a navigation bar naming the day in view and its daylight.
+    Pinching that scroll view changes how tall an hour is, about the time
+    under the fingers, from the least that keeps every hour's label (or the
+    whole frame on screen, where that's taller) to a few points a minute;
+    the app's own defaults keep the height between launches. A pinch lays
+    every page out again each frame, so the timeline draws from a model
+    (`DayTimeline.Model`) built once per day, place and set of events, and
+    nothing on that path runs solar maths, formats a date, or reads from
+    EventKit: keep it that way. The scroll view is placed by offset
+    (`ScrollPosition`), never by scrolling to an anchor view.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
@@ -69,6 +78,10 @@ relative to `apps/ios/`.
 - `scripts/run-simulator.sh` (`pnpm ios`) — regenerates the project, builds
   it with `xcodebuild` and replaces the app on a simulator with the new build,
   so what runs is always this checkout, whole.
+- `scripts/run-device.sh` (`pnpm ios-perso-device`) — the same for a personal
+  device, by cable or over the network: builds signed with the team in
+  `project.yml`, then installs over the copy on the connected iPhone (or the
+  device named in `DEVICE`) and launches it.
 - `scripts/build-ipa.sh` — archives with the team in `project.yml` and, with
   `UPLOAD=1`, uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.
