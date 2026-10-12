@@ -1,8 +1,8 @@
 import HorizonTimeKit
 import SwiftUI
 
-/// The app's settings, pushed from the bar's menu, each a page of its
-/// own or a control in place.
+/// The app's settings, pushed from the bar's menu, each a page of its own
+/// or a control in place, with the site's credit at the foot of the screen.
 struct SettingsView: View {
   @AppStorage(DayAlignment.defaultsKey) private var alignment: DayAlignment = .utc
 
@@ -26,9 +26,16 @@ struct SettingsView: View {
       } footer: {
         Text(
           alignment == .utc
-            ? "Swiping between days keeps each clock time at the same height, and sunrise and sunset move."
-            : "Swiping between days keeps sunrise at the same height, and the clock times and sunset move.")
+            ? "When swiping, UTC is vertically fixed"
+            : "When swiping, Horizon Time is vertically fixed")
       }
+    }
+    // Held to the foot of the screen rather than the end of the list.
+    .safeAreaInset(edge: .bottom) {
+      ParagondayCredit()
+        .padding([.horizontal, .top])
+        .padding(.bottom, 32)
+        .background(Color(uiColor: .systemGroupedBackground))
     }
     .navigationTitle("Settings")
     .navigationBarTitleDisplayMode(.inline)
