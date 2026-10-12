@@ -26,4 +26,12 @@
   });
 </script>
 
-<Sky at={shown?.at ?? null} place={shown?.place ?? null} />
+<!-- A live page with no sky to show yet — opened cold, or its place never
+     found — is drawn under the stand-in rather than on the plain ground: a
+     sky from the first paint, which the page's own eases in over. A page
+     with no sky at all stays on the plain ground. -->
+<Sky
+  at={shown?.at ?? null}
+  place={shown?.place ?? null}
+  standIn={source === "live"}
+/>

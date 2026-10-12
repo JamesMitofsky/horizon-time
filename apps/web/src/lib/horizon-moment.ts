@@ -16,29 +16,17 @@ import { z } from "zod";
 // Relative rather than `@/`, because astro.config.mjs imports this module too,
 // and the config is loaded before the alias exists.
 import { horizonTime } from "@horizon-time/core";
-import { zonedDaysBetween, zonedFields, zonedNextMidnight } from "./zoned-time";
+import {
+  isTimeZone,
+  zonedDaysBetween,
+  zonedFields,
+  zonedNextMidnight,
+} from "./zoned-time";
 
 /** A link-preview card's size — a shared moment's, and the current reading's
     that previews every other page: what Open Graph consumers crop to without
     cutting anything off. */
 export const MOMENT_IMAGE_SIZE = { width: 1200, height: 630 } as const;
-
-/** A located position is held at two decimal places, about a kilometre, since
-    whatever the converter holds ends up in its link: a link is made to be
-    passed around, and a device fix to four places would hand out the sender's
-    street. The sun crosses a kilometre of longitude in about four seconds, so
-    the reading barely moves. */
-const SHARED_COORDINATE_DECIMALS = 2;
-
-/** Whether this runtime's `Intl` knows `value` as a time zone. */
-export const isTimeZone = (value: string) => {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 const coordinate = (limit: number) => z.coerce.number().min(-limit).max(limit);
 
@@ -86,17 +74,6 @@ export function horizonMomentSearch({
     tz: timeZone,
   }).toString();
 }
-
-/** A located coordinate as the converter holds it; see
-    `SHARED_COORDINATE_DECIMALS`. */
-export const roundForSharing = (value: number) =>
-  +value.toFixed(SHARED_COORDINATE_DECIMALS);
-
-/** A place as a shared moment names it: by its coordinates rather than by a
-    name the link carries, since a link is anyone's to write, and a name in it
-    would put their words on this site — `38.91°N, 77.04°W`. */
-export const formatCoordinates = (latitude: number, longitude: number) =>
-  `${Math.abs(latitude)}°${latitude < 0 ? "S" : "N"}, ${Math.abs(longitude)}°${longitude < 0 ? "W" : "E"}`;
 
 /** The two readings a moment is shown as, worked out from the moment itself:
     its Horizon Time at its place, and its wall-clock time in its zone. The

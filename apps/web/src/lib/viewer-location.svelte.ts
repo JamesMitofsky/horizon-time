@@ -10,8 +10,13 @@
  * clock beside a reading is the one on the wall where the sky is — not
  * wherever the reader's device happens to be set to.
  */
-import { formatCoordinates, roundForSharing } from "@/lib/horizon-moment";
-import { timeZoneAt } from "@/lib/time-zone-at";
+import { formatCoordinates, roundForSharing } from "@/lib/coordinates";
+import {
+  forgetPlace,
+  rememberPlace,
+  rememberedDevicePlace,
+} from "@/lib/remembered-place";
+import { APPROXIMATE_LOCATION_PATH } from "@/lib/routes";
 
 export type LocationSource = "unknown" | "approximate" | "device" | "shared";
 
@@ -23,40 +28,14 @@ export interface Place {
 /** The zone the browser itself is set to. */
 const BROWSER_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/* The reader's own say that the site may use their device's location, kept
-   as the last place it gave. The browser's grant can't stand for it alone:
-   Safari's, for one, lapses after a day unless the reader has set the site
-   to Allow in its settings, and the reader would be asked all over again for
-   something they already said yes to. So the site keeps the answer itself,
-   in this browser only, as the rounded coordinates the readings are taken at
-   anyway — never sent anywhere. Storage can be missing or refuse (a private
-   window, blocked site data), and then the site simply asks as before. */
-const DEVICE_PLACE_KEY = "horizon-time:device-place";
-
-function rememberedDevicePlace(): Place | null {
-  try {
-    const stored = localStorage.getItem(DEVICE_PLACE_KEY);
-    if (!stored) return null;
-    const { latitude, longitude } = JSON.parse(stored);
-    return Number.isFinite(latitude) &&
-      Math.abs(latitude) <= 90 &&
-      Number.isFinite(longitude) &&
-      Math.abs(longitude) <= 180
-      ? { latitude, longitude }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function rememberDevicePlace(place: Place | null) {
-  try {
-    if (place) localStorage.setItem(DEVICE_PLACE_KEY, JSON.stringify(place));
-    else localStorage.removeItem(DEVICE_PLACE_KEY);
-  } catch {
-    /* Nothing kept; the reader is asked again next time, as before. */
-  }
-}
+/* The lookup from a place to its zone carries a map of every zone's shape,
+   the better part of the script a live page would otherwise have to download
+   before it could show anything. Loaded on its own instead, and only once a
+   look for the place is under way, so it comes down alongside the lookup of
+   the place rather than ahead of the page's first reading. Started once and
+   kept, as a module is. */
+let zones: Promise<typeof import("@/lib/time-zone-at")> | null = null;
+const timeZones = () => (zones ??= import("@/lib/time-zone-at"));
 
 interface Options {
   /** The place a shared moment was read at, and the zone it was sent in, to
@@ -79,7 +58,9 @@ export class ViewerLocation {
       moment's, and the browser's until there is a place. */
   timeZone = $state(BROWSER_TIME_ZONE);
   /** Whether the quiet look for the place that `find` starts is still out —
-      while it is, an unknown place is not yet worth remarking on. */
+      while it is, an unknown place is not yet worth remarking on. True from
+      the start wherever the look is to come (see the constructor), so a page
+      is never, even for a frame, drawn as having looked and found nothing. */
   finding = $state(false);
   locating = $state(false);
   locateFailed = $state(false);
@@ -93,6 +74,8 @@ export class ViewerLocation {
       this.source = "shared";
       this.timeZone = shared.timeZone;
     }
+    /* Every page that opens on an unknown place calls `find` as it mounts. */
+    this.finding = this.source === "unknown";
   }
 
   /** Names the place the readings are for, or null while there is none. A
@@ -109,15 +92,24 @@ export class ViewerLocation {
 
   /* No range check on what is set: the coordinates only ever come from the
      device's geolocation, or the location route and a shared link's moment,
-     both of which validate what they hand over. */
-  #set(latitude: number, longitude: number, source: LocationSource) {
+     both of which validate what they hand over. The place and its zone land
+     together, once the zone can be looked up, so no reading is ever taken in
+     a place under the browser's zone. */
+  async #set(latitude: number, longitude: number, source: LocationSource) {
+    const { timeZoneAt } = await timeZones();
+    /* The reader may have used `locate` while the zone was being fetched. */
+    if (source === "approximate" && this.source !== "unknown") return;
     this.place = {
       latitude: roundForSharing(latitude),
       longitude: roundForSharing(longitude),
     };
     this.source = source;
     this.timeZone = timeZoneAt(latitude, longitude) ?? BROWSER_TIME_ZONE;
-    if (source === "device") rememberDevicePlace(this.place);
+    /* The reader's own place is kept on the device (lib/remembered-place):
+       for the next visit's first paint, and, where it is the device's own,
+       to open on again. A shared link's is the sender's. */
+    if (source === "device" || source === "approximate")
+      rememberPlace(this.place, source);
     this.#onchange();
   }
 
@@ -156,9 +148,10 @@ export class ViewerLocation {
   locate = async () => {
     this.locating = true;
     this.locateFailed = false;
+    void timeZones();
     const coords = await this.#devicePosition();
     this.locating = false;
-    if (coords) this.#set(coords.latitude, coords.longitude, "device");
+    if (coords) await this.#set(coords.latitude, coords.longitude, "device");
     else this.locateFailed = true;
   };
 
@@ -173,6 +166,7 @@ export class ViewerLocation {
     if (this.source !== "unknown") return () => {};
     const controller = new AbortController();
     this.finding = true;
+    void timeZones();
     this.#find(controller.signal).finally(() => (this.finding = false));
     return () => controller.abort();
   }
@@ -183,11 +177,11 @@ export class ViewerLocation {
     /* A place the reader's device gave on an earlier visit is theirs to open
        on, unless they have refused the site the device's location since:
        then they have taken their say back, and the site lets go of it too. */
-    if (permission === "denied") rememberDevicePlace(null);
+    if (permission === "denied") forgetPlace();
     else {
       const remembered = rememberedDevicePlace();
       if (remembered)
-        this.#set(remembered.latitude, remembered.longitude, "device");
+        await this.#set(remembered.latitude, remembered.longitude, "device");
     }
     /* A fresh fix where it can be had without prompting. Where it can't — a
        lapsed grant, or a browser that won't say — the remembered place
@@ -201,7 +195,7 @@ export class ViewerLocation {
       this.locating = false;
       if (signal.aborted) return;
       if (coords) {
-        this.#set(coords.latitude, coords.longitude, "device");
+        await this.#set(coords.latitude, coords.longitude, "device");
         return;
       }
     }
@@ -210,12 +204,12 @@ export class ViewerLocation {
       latitude: number;
       longitude: number;
       city: string | null;
-    } | null = await fetch("/api/approximate-location", { signal })
+    } | null = await fetch(APPROXIMATE_LOCATION_PATH, { signal })
       .then((response) => (response.status === 200 ? response.json() : null))
       .catch(() => null);
     /* The reader may have used `locate` while the guess was out. */
     if (!guess || this.source !== "unknown") return;
     this.#approximateCity = guess.city;
-    this.#set(guess.latitude, guess.longitude, "approximate");
+    await this.#set(guess.latitude, guess.longitude, "approximate");
   }
 }

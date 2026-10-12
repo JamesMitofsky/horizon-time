@@ -48,6 +48,8 @@
     starCount,
     type CloudImage,
   } from "@/lib/sky";
+  import { GUESS_PROPERTIES } from "@/lib/sky-guess";
+  import { STAND_IN_SKY } from "@/lib/page-sky.svelte";
   import cloud1 from "@/assets/sky/cloud-1.webp";
   import cloud3 from "@/assets/sky/cloud-3.webp";
   import paperNoise from "@/assets/sky/paper-noise.webp";
@@ -55,20 +57,45 @@
   /**
    * The page's backdrop: the sky over `place` at `at`, pinned behind
    * everything — the moment the page is about, not the viewer's clock, so the
-   * planner's sky moves with the time being planned. Until both are known the
-   * page keeps its plain ground and shows no clouds, rather than guessing a
-   * sky that would then jump.
+   * planner's sky moves with the time being planned. With neither, the page
+   * keeps its plain ground and shows no clouds — unless `standIn` says the
+   * page will have a sky once it knows its moment, and the stand-in is drawn
+   * until then (lib/page-sky), as a sky from the first paint that the page's
+   * own then eases in over.
+   *
+   * The stand-in is drawn through the guess's custom properties (lib/sky-guess)
+   * with its own values as their fallbacks: a live page's head guesses the
+   * reader's sky from their clock and zone before the body is parsed, and
+   * sets those on `<html>`, so the first paint is the guess, and the plain
+   * day stand-in only where the guess never ran. The real sky's values are
+   * written outright, so the ground transitions from whichever was drawn.
    */
-  let { at, place }: { at: Date | null; place: HorizonCoordinates | null } =
-    $props();
+  let {
+    at,
+    place,
+    standIn = false,
+  }: {
+    at: Date | null;
+    place: HorizonCoordinates | null;
+    standIn?: boolean;
+  } = $props();
 
   const IMAGES: Record<CloudImage, string> = {
     "cloud-1": cloud1.src,
     "cloud-3": cloud3.src,
   };
 
-  const sky = $derived(at && place ? skyAt(at, place) : null);
+  const STAND_IN = skyAt(STAND_IN_SKY.at, STAND_IN_SKY.place);
+  const guessing = $derived(!(at && place) && standIn);
+  const sky = $derived(
+    at && place ? skyAt(at, place) : guessing ? STAND_IN : null,
+  );
   const scheme = $derived(sky?.scheme ?? null);
+
+  /** A value as the stand-in's ground reads it: the guess's, where the head
+      made one, else the stand-in's own. */
+  const guessed = (property: string, fallback: string | number) =>
+    guessing ? `var(${property}, ${fallback})` : String(fallback);
 
   /* The sky sets the page's scheme, so the text is always the kind its sky
      calls for (see global.css). Read by itself, so a sky that only changes
@@ -81,12 +108,22 @@
      `data-scheme-turning` lends the page's colours a transition (global.css)
      until every one it started has run, so the text eases over in step with
      the sky beneath it. The sky's first scheme lands outright, as its colour
-     does. */
+     does.
+
+     The stand-in's scheme is the guess's, set by the page's head before the
+     first paint (lib/sky-guess-inline), or the server's where the guess
+     never ran; left as found, so hydrating never turns the page from the
+     guess to plain day. Set only where there is none — the sky having come
+     from a page with no sky, which cleared it. */
   let turns = 0;
   $effect(() => {
     const root = document.documentElement;
     if (!scheme) {
       delete root.dataset.scheme;
+      return;
+    }
+    if (guessing) {
+      root.dataset.scheme ??= scheme;
       return;
     }
     const previous = root.dataset.scheme;
@@ -138,11 +175,15 @@
       return `background-color: ${GROUND}; background-image: url(${paperNoise.src})`;
     const centre = glowPercents(sky.glowCentre);
     return [
-      `background-color: ${sky.color}`,
+      `background-color: ${guessed(GUESS_PROPERTIES.color, sky.color)}`,
       `background-image: ${GROUND_IMAGE}`,
-      ...sky.glow.map((stop, i) => `${GLOW_STOP_PROPERTIES[i]}: ${stop}`),
+      ...sky.glow.map(
+        (stop, i) =>
+          `${GLOW_STOP_PROPERTIES[i]}: ${guessed(GUESS_PROPERTIES.glow(i), stop)}`,
+      ),
       ...GLOW_CENTRE_KEYS.map(
-        (key) => `${GLOW_CENTRE_PROPERTIES[key]}: ${centre[key]}`,
+        (key) =>
+          `${GLOW_CENTRE_PROPERTIES[key]}: ${guessed(GUESS_PROPERTIES[key], centre[key])}`,
       ),
       `transition-property: background-color, ${GLOW_PROPERTIES.join(", ")}`,
     ].join("; ");
@@ -175,8 +216,8 @@
 <div
   class="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
   aria-hidden="true"
-  style:--clouds={sky?.clouds ?? 0}
-  style:--stars={sky?.stars ?? 0}
+  style:--clouds={sky ? guessed(GUESS_PROPERTIES.clouds, sky.clouds) : 0}
+  style:--stars={sky ? guessed(GUESS_PROPERTIES.stars, sky.stars) : 0}
   style:--drift-from="{DRIFT_FROM}vw"
   style:--drift-to="{DRIFT_TO}vw"
 >

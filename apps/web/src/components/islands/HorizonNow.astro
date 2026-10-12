@@ -1,10 +1,43 @@
 ---
+import { LocateFixed } from "@lucide/svelte";
 import HorizonNow from "@/components/islands/HorizonNow.svelte";
+import ReadingPending from "@/components/islands/ReadingPending.svelte";
 ---
 
 {
   /* client:only — "now" is the viewer's moment, in the viewer's time zone,
     neither of which exists at build time. Rendered on the server, it would
-    show the build's clock and then jump on hydration. */
+    show the build's clock and then jump on hydration. Its shape is rendered
+    here instead, as the fallback the island replaces once it mounts: the
+    reading's shape, a blank line where the clock will be, and the place
+    line's control, hidden in place as the island hides it until the place is
+    found, so the page is laid out from its first paint and nothing moves
+    when the island takes over. Kept to the island's own markup
+    (HorizonNow.svelte, PlaceLine.svelte), or the swap shows. */
 }
-<HorizonNow client:only="svelte" />
+<HorizonNow client:only="svelte">
+  <div slot="fallback" class="flex flex-col gap-6">
+    <div class="flex flex-col gap-2">
+      <p
+        class="grid font-bitter text-5xl font-semibold tracking-tight text-gray-900 tabular-nums md:text-6xl dark:text-gray-100"
+      >
+        <span class="col-start-1 row-start-1"><ReadingPending /></span>
+        <span class="sr-only">Reading…</span>
+      </p>
+    </div>
+    <div class="flex items-baseline gap-2">
+      <span class="text-lg font-bold tabular-nums">&nbsp;</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span class="invisible opacity-0">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5 text-xs text-faint dark:border-gray-800"
+        >
+          <LocateFixed size={12} aria-hidden="true" />
+          Use your location
+        </button>
+      </span>
+    </div>
+  </div>
+</HorizonNow>

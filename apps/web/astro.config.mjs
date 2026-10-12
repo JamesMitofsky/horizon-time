@@ -5,6 +5,7 @@ import sitemap from "@astrojs/sitemap";
 import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 import devTools from "./src/integrations/dev-tools.mjs";
+import inlineScript from "./src/integrations/inline-script.mjs";
 import { createRequire } from "node:module";
 import { SHARED_PATH } from "./src/lib/routes.ts";
 
@@ -29,6 +30,13 @@ const productionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 const site = productionDomain
   ? `https://${productionDomain}`
   : "http://localhost:4321";
+
+// The browsers the site is built for, naming the floor its CSS is minified
+// to (see `cssTarget` below for why one is needed at all) and the one its
+// inline scripts are compiled to. Safari 15 is the binding one: it only
+// learned unprefixed `backdrop-filter` in 18, so it is what keeps
+// `-webkit-backdrop-filter` in the bundle.
+const browsers = ["chrome110", "firefox115", "safari15", "edge110"];
 
 // https://astro.build/config
 export default defineConfig({
@@ -70,7 +78,6 @@ export default defineConfig({
     inlineStylesheets: "always",
   },
   vite: {
-    plugins: [tailwindcss()],
     build: {
       // Without a stated floor, esbuild reads a vendor-prefixed property and its
       // standard twin as one property and keeps only whichever it sees last —
@@ -81,11 +88,8 @@ export default defineConfig({
       // Tailwind's own `backdrop-blur-*` / `select-*` / `mask-*` output, where
       // the standard property comes last and the `-webkit-` half would
       // otherwise be stripped.
-      //
-      // Safari 15 is the binding one: it only learned unprefixed
-      // `backdrop-filter` in 18, so it is what keeps `-webkit-backdrop-filter`
-      // in the bundle.
-      cssTarget: ["chrome110", "firefox115", "safari15", "edge110"],
+      cssTarget: browsers,
     },
+    plugins: [tailwindcss(), inlineScript({ target: browsers })],
   },
 });
