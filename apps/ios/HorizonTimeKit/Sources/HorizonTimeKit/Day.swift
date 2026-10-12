@@ -122,9 +122,6 @@ public enum DayAlignment: String, CaseIterable, Sendable {
   /// readings counted from it hold still, and the clock and sunset move.
   case horizonTime
 
-  /// Where the app keeps the person's choice.
-  public static let defaultsKey = "dayAlignment"
-
   /// What `day`'s frame is laid out from.
   ///
   /// Aligned by Horizon Time, a midnight page has no sunrise, so it takes

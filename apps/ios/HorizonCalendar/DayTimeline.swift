@@ -14,8 +14,8 @@ import UIKit
 /// middle of the next (`Day.timeline`). Above and below it the frame shows
 /// the few minutes of night either side that belong to the days before and
 /// after, marked off from this one. Its gutter reads Horizon Time: the crossings, and between them
-/// whole hours counted from the nearer crossing (`3:00 pastrise`), the same
-/// reading the site gives, with the clock time beneath each. Each part of
+/// whole hours counted from the nearer crossing (`3:00 PR`, for pastrise), the same
+/// reading the site gives in whole hours, with the clock time beneath each. Each part of
 /// the day is a band of its own colour, a step from the one before, in the
 /// device's appearance: light bands darkening from day to night under dark
 /// text in Light Mode, dark bands lightening from day to night under light
@@ -43,37 +43,54 @@ struct DayTimeline: View {
 
   /// An hour's height before the person has pinched to change it.
   static let defaultHourHeight: CGFloat = 60
-  private static let gutterWidth: CGFloat = 96
+  /// The room a gutter label keeps either side: from the screen's edge, and
+  /// from the timeline.
+  static let gutterMargin: CGFloat = 6
+  /// The widest reading, `10:00 PR` in medium footnote at about 58
+  /// points. Anything wider, a midnight page's clock hours among them,
+  /// shrinks to fit.
+  static let gutterLabelWidth: CGFloat = 58
+  /// A day's gutter and a week's alike: a label between its two margins.
+  static let gutterWidth: CGFloat = gutterMargin + gutterLabelWidth + gutterMargin
   /// Room above the first line and below the last for their labels.
   static let edgeInset: CGFloat = 24
   /// Gutter labels closer than this to the one above are left out. Marks
   /// near a phase's midpoint can be minutes apart, where the count switches
   /// from one crossing to the other.
-  private static let minimumLabelSpacing: CGFloat = 30
-  /// The least an hour can be drawn, a little over the labels' spacing so
-  /// rounding never brings two whole hours closer than it: however far the
-  /// pages are pinched, every hour keeps its label.
-  static let leastHourHeight: CGFloat = minimumLabelSpacing + 1
-  /// The height of a gutter label, which its line runs through the middle of.
-  private static let labelHeight: CGFloat = 28
+  /// A label's height and a little more, so neighbours never touch.
+  private static let minimumLabelSpacing: CGFloat = 34
+  /// The least an hour can be drawn: three quarters of its height before
+  /// any pinch, so the pages never draw so tight that their events are too
+  /// short to read. However far they're pinched, it stays a little over the
+  /// labels' spacing, so rounding never brings two whole hours closer than
+  /// it and every hour keeps its label.
+  static let leastHourHeight: CGFloat = max(defaultHourHeight * 0.75, minimumLabelSpacing + 1)
+  /// The height of a gutter label, which its line runs through the middle of:
+  /// a line of footnote over one of caption2.
+  static let labelHeight: CGFloat = 32
 
   var body: some View {
-    let lines = gutterLines
-    GeometryReader { geometry in
-      let eventsWidth = geometry.size.width - Self.gutterWidth - 8
+    let lines = Self.shownLines(of: model, hourHeight: hourHeight, displayScale: displayScale)
+    TimelineColumn(
+      model: model, lines: lines, now: now,
+      // The line for now runs on into the days either side, wherever the
+      // page shows any of them.
+      nowSpan: model.extent,
+      overhang: overhang, hourHeight: hourHeight, leading: Self.gutterWidth, isCompact: false,
+      onSelect: onSelect
+    )
+    .overlay(alignment: .topLeading) {
       ZStack(alignment: .topLeading) {
-        shading
-        gutter(lines)
-        boundaries(width: geometry.size.width)
-        middays(width: geometry.size.width)
-        eventLayer(width: eventsWidth)
-        nowLine(width: geometry.size.width)
+        ForEach(lines) { line in
+          GutterLabel(line: line)
+            .frame(width: Self.gutterLabelWidth, height: Self.labelHeight, alignment: .trailing)
+            .offset(
+              x: Self.gutterMargin,
+              y: Self.y(line.instant, in: model.extent, hourHeight: hourHeight, displayScale: displayScale)
+                - Self.labelHeight / 2)
+        }
       }
     }
-    .frame(height: Self.height(of: model.extent, hourHeight: hourHeight))
-    .background(alignment: .top) { runOn(model.zones.first, edge: .top) }
-    .background(alignment: .bottom) { runOn(model.zones.last, edge: .bottom) }
-    .background(Self.tint(.day))
   }
 
   // MARK: Geometry
@@ -100,24 +117,34 @@ struct DayTimeline: View {
   /// `y` on the pixel grid, so hairlines and text land on whole pixels at
   /// every hour height a pinch passes through rather than shimmering between
   /// them.
-  private func y(_ instant: Date) -> CGFloat {
-    (Self.y(instant, in: model.extent, hourHeight: hourHeight) * displayScale).rounded() / displayScale
+  static func y(
+    _ instant: Date, in extent: DateInterval, hourHeight: CGFloat, displayScale: CGFloat
+  ) -> CGFloat {
+    (y(instant, in: extent, hourHeight: hourHeight) * displayScale).rounded() / displayScale
   }
 
-  // MARK: Layers
-
-  /// The band at `edge` carried on past the timeline, `overhang` deep, so
-  /// what shows beyond the page, behind the home indicator and when it's
-  /// pulled past either end, is the tint the frame starts or ends in rather
-  /// than a strip of white. It shows no more time: no lines, labels or
-  /// events.
-  private func runOn(_ zone: Daylight.Zone?, edge: VerticalEdge) -> some View {
-    Rectangle()
-      .fill(Self.tint(zone?.phase ?? .day))
-      .frame(height: overhang)
-      .offset(y: edge == .top ? -overhang : overhang)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+  /// The model's gutter lines with those too close to the one above left
+  /// out: crossings always stay, and an hour mark gives way to anything
+  /// within `minimumLabelSpacing` of it, above or below.
+  static func shownLines(of model: Model, hourHeight: CGFloat, displayScale: CGFloat) -> [Model.GutterLine] {
+    func y(_ line: Model.GutterLine) -> CGFloat {
+      Self.y(line.instant, in: model.extent, hourHeight: hourHeight, displayScale: displayScale)
+    }
+    var kept: [Model.GutterLine] = []
+    for line in model.gutterLines {
+      if !line.isCrossing, let last = kept.last, y(line) - y(last) < minimumLabelSpacing {
+        continue
+      }
+      if line.isCrossing, let last = kept.last, !last.isCrossing, y(line) - y(last) < minimumLabelSpacing {
+        kept.removeLast()
+      }
+      kept.append(line)
+    }
+    return kept.enumerated().filter { index, line in
+      guard !line.isCrossing, index + 1 < kept.count else { return true }
+      let next = kept[index + 1]
+      return !(next.isCrossing && y(next) - y(line) < minimumLabelSpacing)
+    }.map(\.element)
   }
 
   /// A phase's band, in the device's appearance. Each phase is a step on
@@ -140,28 +167,151 @@ struct DayTimeline: View {
     case .night: Color(light: 0xC7D1E9, dark: 0x454E58)
     }
   }
+}
 
-  /// The model's gutter lines with those too close to the one above left
-  /// out: crossings always stay, and an hour mark gives way to anything
-  /// within `minimumLabelSpacing` of it, above or below.
-  private var gutterLines: [Model.GutterLine] {
-    var kept: [Model.GutterLine] = []
-    for line in model.gutterLines {
-      if !line.isCrossing, let last = kept.last, y(line.instant) - y(last.instant) < Self.minimumLabelSpacing {
-        continue
+/// A gutter line's text: the reading, or the crossing's symbol, with the
+/// clock time beneath, right-aligned to the line it labels.
+struct GutterLabel: View {
+  let line: DayTimeline.Model.GutterLine
+  /// How far the text shrinks before it's cut short.
+  var minimumScaleFactor: CGFloat = 0.8
+
+  var body: some View {
+    VStack(alignment: .trailing, spacing: 0) {
+      Group {
+        if let crossing = line.crossing {
+          // A size up from the readings, since a symbol reads smaller than
+          // text set as large, and lifted a touch off the time beneath it.
+          Text(Image(systemName: crossing.symbolName))
+            .font(.subheadline.weight(.medium))
+            .accessibilityLabel(line.primary)
+            .offset(y: -1)
+        } else {
+          if let label = line.label {
+            // The count and its label as one line, as heavy as the crossings'
+            // symbols, so the readings carry as much as the crossings between
+            // them, and the label spelled out for VoiceOver.
+            Text("\(line.primary) \(label.abbreviation)")
+              .accessibilityLabel("\(line.primary) \(label.rawValue)")
+          } else {
+            Text(line.primary)
+          }
+        }
       }
-      if line.isCrossing, let last = kept.last, !last.isCrossing,
-        y(line.instant) - y(last.instant) < Self.minimumLabelSpacing
-      {
-        kept.removeLast()
+      .font(.footnote.weight(.medium).monospacedDigit())
+      .foregroundStyle(.secondary)
+      if !line.secondary.isEmpty {
+        Text(line.secondary)
+          .font(.caption2.monospacedDigit())
+          .foregroundStyle(.tertiary)
       }
-      kept.append(line)
     }
-    return kept.enumerated().filter { index, line in
-      guard !line.isCrossing, index + 1 < kept.count else { return true }
-      let next = kept[index + 1]
-      return !(next.isCrossing && y(next.instant) - y(line.instant) < Self.minimumLabelSpacing)
-    }.map(\.element)
+    .lineLimit(1)
+    .minimumScaleFactor(minimumScaleFactor)
+    // Text shrinks only to fit the gutter's width. A crossing's symbol stands
+    // taller than a reading, and fitted to the label's height it would shrink
+    // the clock time beneath it below every other line's.
+    .fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+extension HorizonCrossing {
+  /// What the crossing's called, for VoiceOver.
+  var name: String {
+    switch self {
+    case .sunrise: "Sunrise"
+    case .sunset: "Sunset"
+    }
+  }
+
+  /// The SF Symbol that stands for the crossing in the gutter.
+  var symbolName: String {
+    switch self {
+    case .sunrise: "sunrise"
+    case .sunset: "sunset"
+    }
+  }
+}
+
+extension HorizonLabel {
+  /// The label's initials, for the gutter's narrow readings: `PR`, `TS`,
+  /// `PS`, `TR`.
+  var abbreviation: String {
+    switch self {
+    case .pastrise: "PR"
+    case .tilset: "TS"
+    case .pastset: "PS"
+    case .tilrise: "TR"
+    }
+  }
+}
+
+/// A day's stretch of time as a timeline draws it, all but the gutter's
+/// labels: the shading, the gutter's lines run across, where the days either
+/// side begin, the middays, the events, and now. The day's page draws one
+/// beside its gutter, and the week's page seven, beside one gutter for all
+/// of them.
+///
+/// Laid out at any hour height from the model alone, as `DayTimeline` is.
+struct TimelineColumn: View {
+  let model: DayTimeline.Model
+  /// The gutter's lines that are shown, whose rules run across.
+  let lines: [DayTimeline.Model.GutterLine]
+  let now: Date
+  /// Where the line for now is drawn, when now is in it.
+  let nowSpan: DateInterval
+  /// How far the first and last bands of shading run on above and below the
+  /// timeline.
+  let overhang: CGFloat
+  let hourHeight: CGFloat
+  /// Where the rules, events and the rest begin: past the gutter, where
+  /// there is one beside the column. The shading runs under it too.
+  let leading: CGFloat
+  /// Narrow, as a week's columns are: events take less room either side
+  /// and show only their titles.
+  let isCompact: Bool
+  let onSelect: (EKEvent) -> Void
+
+  @Environment(\.displayScale) private var displayScale
+
+  /// The room either side of the events.
+  private var eventInset: CGFloat { isCompact ? 1 : 4 }
+
+  var body: some View {
+    GeometryReader { geometry in
+      let width = geometry.size.width
+      ZStack(alignment: .topLeading) {
+        shading
+        rules(width: width)
+        boundaries(width: width)
+        middays(width: width)
+        eventLayer(width: width - leading - 2 * eventInset)
+        nowLine(width: width)
+      }
+    }
+    .frame(height: DayTimeline.height(of: model.extent, hourHeight: hourHeight))
+    .background(alignment: .top) { runOn(model.zones.first, edge: .top) }
+    .background(alignment: .bottom) { runOn(model.zones.last, edge: .bottom) }
+    .background(DayTimeline.tint(.day))
+  }
+
+  private func y(_ instant: Date) -> CGFloat {
+    DayTimeline.y(instant, in: model.extent, hourHeight: hourHeight, displayScale: displayScale)
+  }
+
+  /// The band at `edge` carried on past the timeline, `overhang` deep, so
+  /// what shows beyond the page, behind the home indicator and when it's
+  /// pulled past either end, is the tint the frame starts or ends in rather
+  /// than a strip of white. It shows no more time: no lines, labels or
+  /// events.
+  private func runOn(_ zone: Daylight.Zone?, edge: VerticalEdge) -> some View {
+    Rectangle()
+      .fill(DayTimeline.tint(zone?.phase ?? .day))
+      .frame(height: overhang)
+      .offset(y: edge == .top ? -overhang : overhang)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 
   /// Day, golden hour, twilight and night (`Daylight`), each a band of its
@@ -176,13 +326,13 @@ struct DayTimeline: View {
   /// passes what the GPU will draw and went blank, and would be drawn
   /// again, whole, on every frame of a pinch.
   private var shading: some View {
-    let height = Self.height(of: model.extent, hourHeight: hourHeight)
+    let height = DayTimeline.height(of: model.extent, hourHeight: hourHeight)
     return ForEach(model.zones.indices, id: \.self) { i in
       let zone = model.zones[i]
       let top = i == 0 ? 0 : y(zone.interval.start)
       let bottom = i == model.zones.count - 1 ? height : y(zone.interval.end)
       Rectangle()
-        .fill(Self.tint(zone.phase))
+        .fill(DayTimeline.tint(zone.phase))
         .frame(height: bottom - top)
         .offset(y: top)
     }
@@ -190,29 +340,18 @@ struct DayTimeline: View {
     .accessibilityHidden(true)
   }
 
-  private func gutter(_ lines: [Model.GutterLine]) -> some View {
+  /// Each gutter line run across, from the gutter's edge: the crossings in
+  /// orange, the hours fainter.
+  private func rules(width: CGFloat) -> some View {
     ForEach(lines) { line in
-      HStack(alignment: .center, spacing: 6) {
-        VStack(alignment: .trailing, spacing: 0) {
-          Text(line.primary)
-            .font(line.isCrossing ? .caption.weight(.semibold) : .caption2.monospacedDigit())
-            .foregroundStyle(line.isCrossing ? .primary : .secondary)
-          if !line.secondary.isEmpty {
-            Text(line.secondary)
-              .font(.caption2.monospacedDigit())
-              .foregroundStyle(.tertiary)
-          }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .frame(width: Self.gutterWidth - 6, alignment: .trailing)
-        Rectangle()
-          .fill(line.isCrossing ? Color.orange.opacity(0.6) : Color.secondary.opacity(0.25))
-          .frame(height: line.isCrossing ? 1 : 0.5)
-      }
-      .frame(height: Self.labelHeight)
-      .offset(y: y(line.instant) - Self.labelHeight / 2)
-      .accessibilityElement(children: .combine)
+      Rectangle()
+        .fill(line.isCrossing ? Color.orange.opacity(0.6) : Color.secondary.opacity(0.25))
+        .frame(width: max(0, width - leading), height: line.isCrossing ? 1 : 0.5)
+        // Centred on the instant, as it was when it ran through the middle
+        // of its label.
+        .offset(x: leading, y: y(line.instant) - (line.isCrossing ? 0.5 : 0.25))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
   }
 
@@ -223,9 +362,9 @@ struct DayTimeline: View {
     ForEach(model.boundaries) { boundary in
       Rectangle()
         .fill(Color.secondary.opacity(0.5))
-        .frame(width: width - Self.gutterWidth, height: 1)
+        .frame(width: max(0, width - leading), height: 1)
         // Just above the instant, ending on the line.
-        .offset(x: Self.gutterWidth, y: y(boundary.instant) - 1)
+        .offset(x: leading, y: y(boundary.instant) - 1)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(boundary.name) starts here")
@@ -239,7 +378,7 @@ struct DayTimeline: View {
   private func middays(width: CGFloat) -> some View {
     ForEach(model.middays) { midday in
       Path { path in
-        path.move(to: CGPoint(x: Self.gutterWidth, y: y(midday.instant)))
+        path.move(to: CGPoint(x: leading, y: y(midday.instant)))
         path.addLine(to: CGPoint(x: width, y: y(midday.instant)))
       }
       .stroke(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
@@ -254,27 +393,30 @@ struct DayTimeline: View {
       let placement = model.placements[item.id] ?? .init(column: 0, columns: 1)
       let columnWidth = width / CGFloat(placement.columns)
       let top = y(item.start)
-      let bottom = max(y(item.end), top + CGFloat(Model.minimumEventDuration / 3600) * hourHeight)
-      EventBlock(item: item, height: bottom - top - 2)
+      let bottom = max(y(item.end), top + CGFloat(DayTimeline.Model.minimumEventDuration / 3600) * hourHeight)
+      EventBlock(item: item, height: bottom - top - 2, isCompact: isCompact)
         .frame(width: max(0, columnWidth - 2), height: max(0, bottom - top - 2))
         // Over before this day begins, or starting once the next has: one of
         // theirs. A zero-length event at the top is still this day's.
         .opacity(item.isOutsideSpan ? 0.5 : 1)
-        .offset(x: Self.gutterWidth + 4 + CGFloat(placement.column) * columnWidth, y: top + 1)
+        .offset(x: leading + eventInset + CGFloat(placement.column) * columnWidth, y: top + 1)
         .onTapGesture { onSelect(item.event) }
     }
   }
 
   @ViewBuilder private func nowLine(width: CGFloat) -> some View {
-    if model.extent.start <= now && now < model.extent.end {
-      HStack(spacing: 0) {
-        Circle().fill(.red).frame(width: 8, height: 8)
-        Rectangle().fill(.red).frame(height: 1.5)
-      }
-      .frame(width: width - Self.gutterWidth)
-      .offset(x: Self.gutterWidth - 4, y: y(now) - 4)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+    if nowSpan.start <= now && now < nowSpan.end {
+      // The line spans exactly from `leading` to the far edge, the dot
+      // centred on its start and overhanging it, so neither end falls short.
+      Rectangle()
+        .fill(.red)
+        .frame(width: max(0, width - leading), height: 1.5)
+        .overlay(alignment: .leading) {
+          Circle().fill(.red).frame(width: 8, height: 8).offset(x: -4)
+        }
+        .offset(x: leading, y: y(now) - 0.75)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
   }
 }
@@ -310,10 +452,16 @@ extension DayTimeline {
 
     struct GutterLine: Identifiable {
       let instant: Date
+      /// The reading's count, e.g. `3:00`, or the crossing's name, which its
+      /// symbol stands in for on screen and VoiceOver reads.
       let primary: String
+      /// The reading's label after its count, shown abbreviated, e.g. `TR`.
+      var label: HorizonLabel? = nil
       let secondary: String
-      let isCrossing: Bool
+      /// The horizon crossing this line marks, if it marks one.
+      var crossing: HorizonCrossing? = nil
       var id: Date { instant }
+      var isCrossing: Bool { crossing != nil }
     }
 
     /// A midday, with its clock time for VoiceOver.
@@ -368,18 +516,17 @@ extension DayTimeline {
 
       switch day {
       case .sun:
-        func crossing(_ instant: Date, _ name: String) -> GutterLine {
-          GutterLine(instant: instant, primary: name, secondary: clockTime(instant), isCrossing: true)
+        func crossing(_ instant: Date, _ crossing: HorizonCrossing) -> GutterLine {
+          GutterLine(instant: instant, primary: crossing.name, secondary: clockTime(instant), crossing: crossing)
         }
         // Above sunrise is the night before, read against its own sunset, and
         // below the next sunrise is the next day, read against that. One
         // cycle's next sunrise is the next one's sunrise, so it's drawn once.
-        var crossings = cycles.flatMap { [crossing($0.sunrise, "Sunrise"), crossing($0.sunset, "Sunset")] }
-        if let last = cycles.last { crossings.append(crossing(last.nextSunrise, "Sunrise")) }
+        var crossings = cycles.flatMap { [crossing($0.sunrise, .sunrise), crossing($0.sunset, .sunset)] }
+        if let last = cycles.last { crossings.append(crossing(last.nextSunrise, .sunrise)) }
         let marks = cycles.flatMap(\.hourMarks).map {
           GutterLine(
-            instant: $0.instant, primary: "\($0.display) \($0.label.rawValue)", secondary: clockTime($0.instant),
-            isCrossing: false)
+            instant: $0.instant, primary: $0.display, label: $0.label, secondary: clockTime($0.instant))
         }
         gutterLines = (crossings + marks).filter { isShown($0.instant) }.sorted { $0.instant < $1.instant }
       case .midnight(_, let interval):
@@ -389,7 +536,7 @@ extension DayTimeline {
         let last = (extent.end.timeIntervalSince(interval.start) / 3600).rounded(.down)
         gutterLines = stride(from: first, through: last, by: 1).map {
           let instant = interval.start.addingTimeInterval($0 * 3600)
-          return GutterLine(instant: instant, primary: clockTime(instant), secondary: "", isCrossing: false)
+          return GutterLine(instant: instant, primary: clockTime(instant), secondary: "")
         }
       }
 
@@ -435,31 +582,42 @@ extension DayTimeline {
 private struct EventBlock: View {
   let item: DayTimeline.Model.EventItem
   let height: CGFloat
+  /// In a week's narrow column: the title alone, in smaller type, on as
+  /// many lines as the block has room for, with its reading and clock time
+  /// left to VoiceOver.
+  let isCompact: Bool
 
   var body: some View {
     HStack(spacing: 0) {
-      Rectangle().fill(item.color).frame(width: 3)
+      Rectangle().fill(item.color).frame(width: isCompact ? 2 : 3)
       VStack(alignment: .leading, spacing: 1) {
         Text(item.title)
-          .font(.caption.weight(.semibold))
-          .lineLimit(height < 40 ? 1 : 2)
-        if height >= 40 {
+          .font(isCompact ? .caption2.weight(.semibold) : .caption.weight(.semibold))
+          .lineLimit(titleLines)
+        if !isCompact && height >= 40 {
           Text(item.subtitle)
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.secondary)
             .lineLimit(1)
         }
       }
-      .padding(.horizontal, 5)
-      .padding(.vertical, 3)
+      .padding(.horizontal, isCompact ? 2 : 5)
+      .padding(.vertical, isCompact ? 2 : 3)
       Spacer(minLength: 0)
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .background(item.color.opacity(0.18))
-    .clipShape(.rect(cornerRadius: 5))
+    .clipShape(.rect(cornerRadius: isCompact ? 3 : 5))
     .contentShape(.rect)
     .accessibilityElement(children: .combine)
+    .accessibilityValue(isCompact ? item.subtitle : "")
     .accessibilityAddTraits(.isButton)
+  }
+
+  private var titleLines: Int {
+    guard isCompact else { return height < 40 ? 1 : 2 }
+    // About a line of caption2 for every 13 points, past the padding.
+    return max(1, Int((height - 4) / 13))
   }
 }
 

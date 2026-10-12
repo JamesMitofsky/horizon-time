@@ -1,9 +1,10 @@
 # Horizon Time & Calendar
 
-Your Apple Calendar, one day at a time, where a day runs from one sunrise to
-the next instead of midnight to midnight. The gutter reads Horizon Time
-(`3:00 pastrise`, `1:00 tilset`, …) with the clock time beneath, and each
-event shows its start both ways. A calendar picker, in Settings, chooses
+Your Apple Calendar, one day or one week at a time, where a day runs from one
+sunrise to the next instead of midnight to midnight. The gutter reads Horizon
+Time (`3:00 pastrise`, `1:00 tilset`, …) with the clock time beneath, and each
+event shows its start both ways. A week lays its seven days side by side,
+each shaded by its own daylight. A calendar picker, in Settings, chooses
 which calendars appear, and remembers.
 
 It only reads your calendars, and only uses your approximate location, to
