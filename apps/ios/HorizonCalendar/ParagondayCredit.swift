@@ -2,30 +2,42 @@ import SwiftUI
 
 /// The credit at the foot of every page of the site
 /// (`apps/web/src/components/ParagondayCredit.svelte`), in the same words,
-/// with the name drawn the way the site draws it: italic, serif, in the
-/// primary colour, underlined faintly and followed by an arrow. The site's
-/// face is a commercial one licensed for the web, so the name is set in the
-/// system serif instead.
+/// with the name drawn the way the site draws it: italic, serif, underlined
+/// faintly and followed by an arrow. As on the site, the name alone is the
+/// link, in teal, on a line of its own beneath the rest and a point larger.
+/// The site's face is a commercial one licensed for the web, so the name is
+/// set in the system serif instead.
 struct ParagondayCredit: View {
   private static let url = URL(string: "https://paragonday.systems/")!
+  /// #008080.
+  private static let linkColor = Color(.sRGB, red: 0, green: 128 / 255, blue: 128 / 255)
+
+  /// A point above the body text around it, scaled with it by Dynamic Type.
+  @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 18
+
+  // A no-break space and a word joiner keep the name and its arrow on one
+  // line, as the site's whitespace-nowrap does.
+  private var name: Text {
+    var name = AttributedString("Paragonday\u{00A0}Systems")
+    name[AttributeScopes.FoundationAttributes.LinkAttribute.self] = Self.url
+    return Text(name)
+      .font(.system(size: nameSize, design: .serif).italic())
+      .underline(color: Color(uiColor: .tertiaryLabel))
+  }
 
   var body: some View {
-    // A no-break space and a word joiner keep the name and its arrow on one
-    // line, as the site's whitespace-nowrap does.
-    let name = Text("Paragonday\u{00A0}Systems")
-      .font(.system(.footnote, design: .serif).italic())
-      .foregroundStyle(.primary)
-      .underline(color: Color(uiColor: .tertiaryLabel))
     let arrow = Text(Image(systemName: "arrow.up.right"))
-      .font(.caption2)
       .foregroundStyle(.tertiary)
-    // The whole line is the link, a larger target than the name alone.
-    Link(destination: Self.url) {
-      Text("An artifact in dialogue with \(name)\u{2060}\(arrow)")
-        .foregroundStyle(.secondary)
-    }
-    .multilineTextAlignment(.center)
-    .frame(maxWidth: .infinity)
-    .accessibilityLabel("An artifact in dialogue with Paragonday Systems")
+    Text("An artifact in dialogue with\n\(name)\u{2060}\(arrow)")
+      .font(.body)
+      .lineSpacing(8)
+      // Between the label colour and the secondary grey (the label at 60%).
+      // Built from the label colour itself rather than the hierarchical
+      // .primary, which a list footer would resolve to its own grey.
+      .foregroundStyle(Color.primary.opacity(0.72))
+      // Text draws its links in the tint.
+      .tint(Self.linkColor)
+      .multilineTextAlignment(.center)
+      .frame(maxWidth: .infinity)
   }
 }
