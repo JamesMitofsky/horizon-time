@@ -1,6 +1,7 @@
 ---
 import { LocateFixed } from "@lucide/svelte";
 import HorizonNow from "@/components/islands/HorizonNow.svelte";
+import ReadingPending from "@/components/islands/ReadingPending.svelte";
 ---
 
 {
@@ -8,7 +9,7 @@ import HorizonNow from "@/components/islands/HorizonNow.svelte";
     neither of which exists at build time. Rendered on the server, it would
     show the build's clock and then jump on hydration. Its shape is rendered
     here instead, as the fallback the island replaces once it mounts: the
-    reading's dash, a blank line where the clock will be, and the one control
+    reading's shape, a blank line where the clock will be, and the one control
     the place line opens with, so the page is laid out from its first paint
     and nothing moves when the island takes over. Kept to the island's own
     markup (HorizonNow.svelte, PlaceLine.svelte), or the swap shows. */
@@ -17,9 +18,10 @@ import HorizonNow from "@/components/islands/HorizonNow.svelte";
   <div slot="fallback" class="flex flex-col gap-6">
     <div class="flex flex-col gap-2">
       <p
-        class="font-bitter text-5xl font-semibold tracking-tight text-gray-900 tabular-nums md:text-6xl dark:text-gray-100"
+        class="grid font-bitter text-5xl font-semibold tracking-tight text-gray-900 tabular-nums md:text-6xl dark:text-gray-100"
       >
-        —
+        <span class="col-start-1 row-start-1"><ReadingPending /></span>
+        <span class="sr-only">Reading…</span>
       </p>
     </div>
     <div class="flex items-baseline gap-2">

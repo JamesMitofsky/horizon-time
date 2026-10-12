@@ -92,7 +92,9 @@ const shown = moment && {
             {shown.time ? (
               <>
                 <time datetime={shown.time.duration}>{shown.time.display}</time>{" "}
-                <span class="text-muted">{shown.time.label}</span>
+                <span class="block text-muted sm:inline">
+                  {shown.time.label}
+                </span>
               </>
             ) : (
               "—"

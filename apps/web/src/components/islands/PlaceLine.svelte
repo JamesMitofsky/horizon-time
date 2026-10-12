@@ -19,7 +19,9 @@
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
   {#if location.label}
     <span
-      class={isCoordinates ? "text-xs text-faint" : "text-sm text-muted"}
+      class="appear {isCoordinates
+        ? 'text-xs text-faint'
+        : 'text-sm text-muted'}"
       title={location.source === "approximate"
         ? "Approximated from your IP address"
         : location.source === "device"

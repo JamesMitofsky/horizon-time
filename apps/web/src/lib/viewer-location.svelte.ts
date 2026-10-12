@@ -53,7 +53,9 @@ export class ViewerLocation {
       moment's, and the browser's until there is a place. */
   timeZone = $state(BROWSER_TIME_ZONE);
   /** Whether the quiet look for the place that `find` starts is still out —
-      while it is, an unknown place is not yet worth remarking on. */
+      while it is, an unknown place is not yet worth remarking on. True from
+      the start wherever the look is to come (see the constructor), so a page
+      is never, even for a frame, drawn as having looked and found nothing. */
   finding = $state(false);
   locating = $state(false);
   locateFailed = $state(false);
@@ -67,6 +69,8 @@ export class ViewerLocation {
       this.source = "shared";
       this.timeZone = shared.timeZone;
     }
+    /* Every page that opens on an unknown place calls `find` as it mounts. */
+    this.finding = this.source === "unknown";
   }
 
   /** Names the place the readings are for, or null while there is none. A

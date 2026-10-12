@@ -137,6 +137,22 @@
   @apply button-surface w-9 justify-center rounded-full;
 }
 
+/* What arrives once the page is up — a reading found, a clock read, a place
+   named — fades in rather than landing: `@starting-style` gives an element
+   its first frame, so the transition runs from it as the element appears.
+   Only on what appears after the first paint. On an element the page's
+   server-drawn fallback already shows, the island mounting would fade it in
+   a second time. */
+@utility appear {
+  transition: opacity 500ms ease-out;
+  @starting-style {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 /* The box a form field is drawn in — border, fill, type and focus ring —
    shared by native inputs and the composite fields drawn to match them. The
    ring is on `focus-within`, so a composite rings while any of its parts holds
