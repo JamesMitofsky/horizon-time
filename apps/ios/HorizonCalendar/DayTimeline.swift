@@ -169,7 +169,7 @@ struct DayTimeline: View {
   }
 }
 
-/// A gutter line's text: the reading, or the crossing's symbol, with the
+/// A gutter line's text: the reading, or the crossing's name, with the
 /// clock time beneath, right-aligned to the line it labels.
 struct GutterLabel: View {
   let line: DayTimeline.Model.GutterLine
@@ -179,23 +179,13 @@ struct GutterLabel: View {
   var body: some View {
     VStack(alignment: .trailing, spacing: 0) {
       Group {
-        if let crossing = line.crossing {
-          // A size up from the readings, since a symbol reads smaller than
-          // text set as large, and lifted a touch off the time beneath it.
-          Text(Image(systemName: crossing.symbolName))
-            .font(.subheadline.weight(.medium))
-            .accessibilityLabel(line.primary)
-            .offset(y: -1)
+        if let label = line.label {
+          // The count and its label as one line, and the label spelled out
+          // for VoiceOver.
+          Text("\(line.primary) \(label.abbreviation)")
+            .accessibilityLabel("\(line.primary) \(label.rawValue)")
         } else {
-          if let label = line.label {
-            // The count and its label as one line, as heavy as the crossings'
-            // symbols, so the readings carry as much as the crossings between
-            // them, and the label spelled out for VoiceOver.
-            Text("\(line.primary) \(label.abbreviation)")
-              .accessibilityLabel("\(line.primary) \(label.rawValue)")
-          } else {
-            Text(line.primary)
-          }
+          Text(line.primary)
         }
       }
       .font(.footnote.weight(.medium).monospacedDigit())
@@ -208,28 +198,19 @@ struct GutterLabel: View {
     }
     .lineLimit(1)
     .minimumScaleFactor(minimumScaleFactor)
-    // Text shrinks only to fit the gutter's width. A crossing's symbol stands
-    // taller than a reading, and fitted to the label's height it would shrink
-    // the clock time beneath it below every other line's.
+    // Text shrinks only to fit the gutter's width, never the label's height,
+    // so the clock time beneath stays the size of every other line's.
     .fixedSize(horizontal: false, vertical: true)
     .accessibilityElement(children: .combine)
   }
 }
 
 extension HorizonCrossing {
-  /// What the crossing's called, for VoiceOver.
+  /// What the crossing's called, in the gutter and to VoiceOver.
   var name: String {
     switch self {
     case .sunrise: "Sunrise"
     case .sunset: "Sunset"
-    }
-  }
-
-  /// The SF Symbol that stands for the crossing in the gutter.
-  var symbolName: String {
-    switch self {
-    case .sunrise: "sunrise"
-    case .sunset: "sunset"
     }
   }
 }
@@ -455,8 +436,7 @@ extension DayTimeline {
 
     struct GutterLine: Identifiable {
       let instant: Date
-      /// The reading's count, e.g. `3:00`, or the crossing's name, which its
-      /// symbol stands in for on screen and VoiceOver reads.
+      /// The reading's count, e.g. `3:00`, or the crossing's name.
       let primary: String
       /// The reading's label after its count, shown abbreviated, e.g. `TR`.
       var label: HorizonLabel? = nil
