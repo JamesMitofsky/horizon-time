@@ -356,36 +356,39 @@ struct TimelineColumn: View {
   }
 
   /// Where this day begins and where the next one does, across the events,
-  /// wherever the frame shows more than this day's own span: a hairline,
-  /// with the day named only to VoiceOver.
+  /// wherever the frame shows more than this day's own span, with the day
+  /// named only to VoiceOver. On a sun cycle's page each is where the count
+  /// switches from `pastset` to `tilrise`, so it's drawn as midday's switch
+  /// is.
   private func boundaries(width: CGFloat) -> some View {
     ForEach(model.boundaries) { boundary in
-      Rectangle()
-        .fill(Color.secondary.opacity(0.5))
-        .frame(width: max(0, width - leading), height: 1)
-        // Just above the instant, ending on the line.
-        .offset(x: leading, y: y(boundary.instant) - 1)
-        .allowsHitTesting(false)
-        .accessibilityElement(children: .ignore)
+      switchLine(at: boundary.instant, width: width)
         .accessibilityLabel("\(boundary.name) starts here")
     }
   }
 
-  /// Where each day's count switches from `pastrise` to `tilset`: a dotted
-  /// line across the events, so the longer gap between the hour marks
-  /// either side reads as the two counts meeting rather than a missing
-  /// hour. The night's switch is the boundary between days.
+  /// Where each day's count switches from `pastrise` to `tilset`, so the
+  /// longer gap between the hour marks either side reads as the two counts
+  /// meeting rather than a missing hour.
   private func middays(width: CGFloat) -> some View {
     ForEach(model.middays) { midday in
-      Path { path in
-        path.move(to: CGPoint(x: leading, y: y(midday.instant)))
-        path.addLine(to: CGPoint(x: width, y: y(midday.instant)))
-      }
-      .stroke(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-      .allowsHitTesting(false)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Midday, \(midday.clock): from here the count runs to sunset")
+      switchLine(at: midday.instant, width: width)
+        .accessibilityLabel("Midday, \(midday.clock): from here the count runs to sunset")
     }
+  }
+
+  /// A dotted line across the events, centred on `instant`, where one count
+  /// gives way to the next: at midday, and at the night's switch that
+  /// begins each day. Every switch is drawn alike, so none reads as more of
+  /// a break than another.
+  private func switchLine(at instant: Date, width: CGFloat) -> some View {
+    Path { path in
+      path.move(to: CGPoint(x: leading, y: y(instant)))
+      path.addLine(to: CGPoint(x: width, y: y(instant)))
+    }
+    .stroke(Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .ignore)
   }
 
   private func eventLayer(width: CGFloat) -> some View {
