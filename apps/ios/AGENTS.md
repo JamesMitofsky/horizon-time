@@ -42,9 +42,10 @@ relative to `apps/ios/`.
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
     `getTimes`' golden-hour and nautical angles. The timeline gives each
-    phase a band an even step darker than the one before, from day to
-    night, in the device's appearance (`DayTimeline.tint`): all light under
-    dark text in Light Mode, all dark under light text in Dark Mode.
+    phase a band a step in lightness from the one before, in the device's
+    appearance (`DayTimeline.tint`): all light under dark text in Light
+    Mode, darkening from day to night, and all dark under light text in
+    Dark Mode, lightening from a near-black day to a grey-blue night.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
   - `Sky.swift` ports the site's sky, `apps/web/src/lib/sky.ts`, which is
