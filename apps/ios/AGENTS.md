@@ -54,6 +54,10 @@ relative to `apps/ios/`.
     nothing on that path runs solar maths, formats a date, or reads from
     EventKit: keep it that way. The scroll view is placed by offset
     (`ScrollPosition`), never by scrolling to an anchor view.
+    Going back to today slides a single page however far away it is, so
+    today seems always to sit beside the page in view: the page beside
+    stands in for it while it slides in, and the pager is then set down on
+    today's own page, which looks the same (`PagerPosition`).
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
