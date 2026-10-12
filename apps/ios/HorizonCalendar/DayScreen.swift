@@ -8,10 +8,12 @@ struct DayScreen: View {
   let coordinates: HorizonCoordinates
 
   @Environment(CalendarStore.self) private var store
-  @State private var showingCalendars = false
   @State private var selection: EventSelection?
-  /// The stretch of time every page lays out. Worked out when the place
-  /// changes rather than with the pager, which is made anew every minute.
+  /// What holds still as the days page past, which Settings changes.
+  @AppStorage(DayAlignment.defaultsKey) private var alignment: DayAlignment = .utc
+  /// The stretch of time every page lays out. Worked out when the place or
+  /// the alignment changes rather than with the pager, which is made anew
+  /// every minute.
   @State private var pageFrame: DayFrame?
 
   var body: some View {
@@ -29,39 +31,36 @@ struct DayScreen: View {
             now: now,
             onSelect: { selection = EventSelection(event: $0) }
           )
-          .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-              Button("Calendars", systemImage: "tray") { showingCalendars = true }
-            }
-          }
         } else {
           // Something that appears, so the change below runs on it.
           Color.clear
         }
       }
-      .onChange(of: coordinates, initial: true) { _, coordinates in
-        let today = Day.date(containing: .now, coordinates, calendar: .current)
-        pageFrame = DayFrame.around(today, coordinates, calendar: .current)
-      }
-    }
-    .sheet(isPresented: $showingCalendars) {
-      CalendarPicker()
+      .onChange(of: coordinates, initial: true) { updatePageFrame() }
+      .onChange(of: alignment) { updatePageFrame() }
     }
     .sheet(item: $selection) { selection in
       EventDetail(event: selection.event)
         .ignoresSafeArea()
     }
   }
+
+  private func updatePageFrame() {
+    let today = Day.date(containing: .now, coordinates, calendar: .current)
+    pageFrame = DayFrame.around(today, coordinates, calendar: .current, alignment: alignment)
+  }
 }
 
 /// The days side by side in a paging scroll view, so a swipe drags the next
 /// day in under the finger and lets it settle, and the rollover slides it in.
 ///
-/// Every page lays out the same frame of time, a day on from the one
-/// before's (`DayFrame`), and all of them sit in one vertical scroll view.
-/// So a time of day stays at the same height while the days page past it,
-/// during the swipe as well as after, and only the sun's crossings and the
-/// shading between them move. The day in view is named, with its daylight,
+/// Every page lays out the same length of time, at the same offset from its
+/// anchor (`DayFrame`), and all of them sit in one vertical scroll view.
+/// Aligned by UTC, each frame is a day on from the one before's, so a time
+/// of day stays at the same height while the days page past it, during the
+/// swipe as well as after, and only the sun's crossings and the shading
+/// between them move. Aligned by Horizon Time, sunrise stays put instead,
+/// and the clock moves. The day in view is named, with its daylight,
 /// in the navigation bar, which stays put while the timeline scrolls.
 ///
 /// The pages run ten years either side of the day the screen opened on
@@ -131,6 +130,8 @@ private struct DayPager: View {
     }
     .navigationTitle(title(shown, calendar: calendar))
     .navigationBarTitleDisplayMode(.inline)
+    // The title below takes its place, so the bar doesn't also draw it.
+    .toolbar(removing: .title)
     // Solid, so the timeline doesn't show through it as it scrolls up.
     // Its appearance is named outright, and the title below takes the
     // same one, so the bar's background and the text over it can't
@@ -143,33 +144,44 @@ private struct DayPager: View {
       // Drawn in place of the inline title, larger and bolder than it,
       // over the day's daylight; navigationTitle still names the screen
       // for VoiceOver.
-      ToolbarItem(placement: .principal) {
+      //
+      // At the bar's leading edge rather than as its principal item. The
+      // bar sizes a principal item to its content however wide a frame it
+      // asks for, and centres it where it fits, so it sat centred on today
+      // and was pushed to the leading edge only on days the Today button
+      // showed.
+      ToolbarItem(placement: .topBarLeading) {
         VStack(alignment: .leading, spacing: 3) {
           Text(title(shown, calendar: calendar))
-            .font(.title3.weight(.bold))
+            .font(.title2.weight(.bold))
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
             .accessibilityAddTraits(.isHeader)
           DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
         }
-        // All the room between the bar's buttons, from the leading one.
-        // Sized to its text instead, the bar centres it where it fits
-        // between them and pushes it aside where it doesn't, so a long
-        // date, or the Today button showing, moved it from day to day.
-        // Bounded, it also shrinks a long date rather than running under
-        // the buttons.
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // At its own width. Each line will shrink to fit, so left to the
+        // bar, which offers a leading item as little room as it takes,
+        // both were cut down to a few letters.
+        .fixedSize(horizontal: true, vertical: false)
         .environment(\.colorScheme, colorScheme)
         // Two lines share the bar's fixed height, so they stop growing
         // at sizes past what it holds.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       }
+      // Text on the bar, not a button, so no glass behind it.
+      .sharedBackgroundHiddenWherePossible()
       ToolbarItemGroup(placement: .topBarTrailing) {
         if shown != today {
           Button("Today") {
             move(to: today)
             openingRequests += 1
           }
+        }
+        // Last, so it keeps the bar's trailing corner whether or not
+        // Today shows beside it.
+        NavigationLink {
+          SettingsView()
+        } label: {
+          Label("Settings", systemImage: "gearshape")
         }
       }
     }
@@ -266,15 +278,16 @@ private struct TimelinePages: View {
     GeometryReader { viewport in
       let hourHeights = hourHeights(fitting: viewport.size.height)
       let hourHeight = clamped(pinch?.hourHeight ?? CGFloat(savedHourHeight), to: hourHeights)
-      let pageHeight = DayTimeline.height(of: pageFrame.interval(on: today, coordinates), hourHeight: hourHeight)
+      let pageHeight = DayTimeline.height(spanning: pageFrame.duration, hourHeight: hourHeight)
       ScrollView(.vertical) {
         ScrollView(.horizontal) {
           LazyHStack(spacing: 0) {
             ForEach(dates, id: \.self) { date in
+              let day = Day.on(date, coordinates, calendar: calendar)
               DayPage(
-                day: Day.on(date, coordinates, calendar: calendar),
+                day: day,
                 next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
-                extent: pageFrame.interval(on: date, coordinates),
+                extent: pageFrame.interval(of: day, coordinates),
                 coordinates: coordinates,
                 now: now,
                 // Deeper than anything beyond either end of the
@@ -333,6 +346,11 @@ private struct TimelinePages: View {
           vertical.scrollTo(y: opening(viewportHeight: viewport.size.height, hourHeight: hourHeight))
         }
       }
+      // A new alignment moves every time on the pages, so the place they
+      // were scrolled to no longer shows what it did: open them afresh.
+      .onChange(of: pageFrame) {
+        vertical.scrollTo(y: opening(viewportHeight: viewport.size.height, hourHeight: hourHeight))
+      }
     }
   }
 
@@ -342,9 +360,9 @@ private struct TimelinePages: View {
   /// by scrolling to it, and paging to other days leaves the clock where
   /// this put it.
   private func opening(viewportHeight: CGFloat, hourHeight: CGFloat) -> CGFloat {
-    let extent = pageFrame.interval(on: today, coordinates)
-    let span = Day.on(today, coordinates, calendar: .current).timeline(
-      next: Day.on(today.adding(days: 1), coordinates, calendar: .current), coordinates)
+    let day = Day.on(today, coordinates, calendar: .current)
+    let extent = pageFrame.interval(of: day, coordinates)
+    let span = day.timeline(next: Day.on(today.adding(days: 1), coordinates, calendar: .current), coordinates)
     // Less the inset left for the first line's label.
     let start = DayTimeline.y(span.start, in: extent, hourHeight: hourHeight) - DayTimeline.edgeInset
     let top =
@@ -498,10 +516,9 @@ private struct DaylightSummary: View {
             "The sun doesn’t cross the horizon here today, so this day runs midnight to midnight.")
       }
     }
-    .font(.footnote)
+    .font(.subheadline)
     .foregroundStyle(.secondary)
     .lineLimit(1)
-    .minimumScaleFactor(0.8)
   }
 }
 
@@ -512,4 +529,17 @@ func clockTime(_ date: Date) -> String {
 
 extension EKEvent {
   var objectIdentifier: ObjectIdentifier { ObjectIdentifier(self) }
+}
+
+extension ToolbarContent {
+  /// Without the glass that iOS 26 puts behind a bar's items, which reads as
+  /// a button. Earlier versions draw none.
+  @ToolbarContentBuilder
+  func sharedBackgroundHiddenWherePossible() -> some ToolbarContent {
+    if #available(iOS 26, *) {
+      sharedBackgroundVisibility(.hidden)
+    } else {
+      self
+    }
+  }
 }

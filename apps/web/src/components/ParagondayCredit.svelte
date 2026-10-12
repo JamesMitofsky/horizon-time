@@ -2,8 +2,8 @@
   /* Rendered on the server only, with no client directive: a line of text and
      a link, with nothing to hydrate. A Svelte component rather than an Astro
      one for its icon, which is the Svelte build of Lucide the islands use.
-     The iOS app repeats this line at the foot of its Calendars sheet
-     (`apps/ios/HorizonCalendar/CalendarPicker.swift`): keep the two in step. */
+     The iOS app repeats this line at the foot of its Settings
+     (`apps/ios/HorizonCalendar/ParagondayCredit.swift`): keep the two in step. */
   import { ArrowUpRight } from "@lucide/svelte";
 
   const HORIZON_TIME_HREF = "https://paragonday.systems/";

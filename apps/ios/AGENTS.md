@@ -22,12 +22,16 @@ relative to `apps/ios/`.
     without overlapping, the calendar turns over in the dark, and no page
     reaches the next morning's twilight. Keep it that way: a page shows one
     day, not the start of the next. `DayFrame` is what every page actually
-    lays out: the least span, at a fixed offset from each date's mean solar
-    midnight and to quarter hours, that holds a year of timelines, so little
-    more than a day. Pages' frames are exactly a day apart, so the
-    vertical position of a time of day doesn't change as the user pages
+    lays out: the least span, at a fixed offset from each page's anchor and
+    to quarter hours, that holds a year of timelines. Settings' "Align days
+    by" (`DayAlignment`, kept in the app's own defaults) picks the anchor.
+    By UTC, the default, it's each date's mean solar midnight, so the frame
+    is little more than a day and pages' frames are exactly a day apart:
+    the vertical position of a time of day doesn't change as the user pages
     between days (across a daylight-saving change, clock labels shift by
-    the hour instead). All pages sit in one vertical scroll view for that
+    the hour instead). By Horizon Time it's each page's sunrise, so sunrise
+    holds still and the clock moves, and the frame is longer by however far
+    sunrise moves through the year. All pages sit in one vertical scroll view for that
     reason, under a navigation bar naming the day in view and its daylight.
     Pinching that scroll view changes how tall an hour is, about the time
     under the fingers, from the least that keeps every hour's label (or the
@@ -42,9 +46,10 @@ relative to `apps/ios/`.
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
     `getTimes`' golden-hour and nautical angles. The timeline gives each
-    phase a band an even step darker than the one before, from day to
-    night, in the device's appearance (`DayTimeline.tint`): all light under
-    dark text in Light Mode, all dark under light text in Dark Mode.
+    phase a band a step in lightness from the one before, in the device's
+    appearance (`DayTimeline.tint`): all light under dark text in Light
+    Mode, darkening from day to night, and all dark under light text in
+    Dark Mode, lightening from a near-black day to a grey-blue night.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
   - `Sky.swift` ports the site's sky, `apps/web/src/lib/sky.ts`, which is

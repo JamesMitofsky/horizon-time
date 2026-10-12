@@ -334,11 +334,11 @@ final class DayTimelineSpanTests: XCTestCase {
   /// morning's twilight.
   func testNoPageShowsTheNextMorningsTwilight() {
     for (place, calendar) in [(lyon, paris), (sydney, Self.calendar("Australia/Sydney"))] {
-      let frame = DayFrame.around(january1.adding(days: 182), place, calendar: calendar)
+      let frame = DayFrame.around(january1.adding(days: 182), place, calendar: calendar, alignment: .utc)
       for offset in 0..<366 {
         let date = january1.adding(days: offset)
         let span = timeline(date, place, calendar)
-        let extent = frame.interval(on: date, place)
+        let extent = frame.interval(of: Day.on(date, place, calendar: calendar), place)
         // The sun is lowest around the middle of the night, so night at
         // both ends means night all the way between.
         XCTAssertEqual(Daylight.phase(at: span.end, place), .night, "\(date)")
@@ -351,11 +351,11 @@ final class DayTimelineSpanTests: XCTestCase {
   /// the change back from summer time on October 25 too, so a time of day
   /// sits at the same height on every page.
   func testFramesAreADayApart() {
-    let frame = DayFrame.around(october9, lyon, calendar: paris)
+    let frame = DayFrame.around(october9, lyon, calendar: paris, alignment: .utc)
     for offset in 0..<30 {
       let date = october9.adding(days: offset)
-      let today = frame.interval(on: date, lyon)
-      let tomorrow = frame.interval(on: date.adding(days: 1), lyon)
+      let today = frame.interval(of: Day.on(date, lyon, calendar: paris), lyon)
+      let tomorrow = frame.interval(of: Day.on(date.adding(days: 1), lyon, calendar: paris), lyon)
       XCTAssertEqual(tomorrow.start.timeIntervalSince(today.start), 86_400, accuracy: 0.001, "\(date)")
       XCTAssertEqual(tomorrow.duration, today.duration)
     }
@@ -364,21 +364,40 @@ final class DayTimelineSpanTests: XCTestCase {
     XCTAssertEqual(frame.duration.truncatingRemainder(dividingBy: 900), 0)
   }
 
+  /// Aligned by Horizon Time, each page's frame is as far from its own
+  /// sunrise, so sunrise sits at the same height on every page, across the
+  /// change back from summer time on October 25 too, while the frames are
+  /// as long as each other.
+  func testAlignedByHorizonTimeSunriseHoldsStill() throws {
+    let frame = DayFrame.around(october9, lyon, calendar: paris, alignment: .horizonTime)
+    for offset in 0..<30 {
+      let date = october9.adding(days: offset)
+      let extent = frame.interval(of: Day.on(date, lyon, calendar: paris), lyon)
+      XCTAssertEqual(try sun(date, lyon).sunrise.timeIntervalSince(extent.start), -frame.start, "\(date)")
+      XCTAssertEqual(extent.duration, frame.duration)
+    }
+    XCTAssertEqual(frame.start.truncatingRemainder(dividingBy: 900), 0)
+    XCTAssertEqual(frame.duration.truncatingRemainder(dividingBy: 900), 0)
+  }
+
   /// The frame holds every page's timeline through the year, through polar
-  /// night and midnight sun too, and where the sun crosses every day it's
-  /// little more than a day.
+  /// night and midnight sun too. Aligned by UTC, where the sun crosses every
+  /// day it's little more than a day; aligned by Horizon Time, longer by
+  /// however far sunrise moves through the year.
   func testTheFrameHoldsEveryTimelineThroughTheYear() {
-    for (place, calendar) in places {
-      let frame = DayFrame.around(january1.adding(days: 182), place, calendar: calendar)
-      if place != tromso {
-        XCTAssertLessThanOrEqual(frame.duration, 25 * 3600)
-      }
-      for offset in 0..<366 {
-        let date = january1.adding(days: offset)
-        let span = timeline(date, place, calendar)
-        let extent = frame.interval(on: date, place)
-        XCTAssertLessThanOrEqual(extent.start, span.start, "\(date)")
-        XCTAssertGreaterThanOrEqual(extent.end, span.end, "\(date)")
+    for alignment in DayAlignment.allCases {
+      for (place, calendar) in places {
+        let frame = DayFrame.around(january1.adding(days: 182), place, calendar: calendar, alignment: alignment)
+        if place != tromso {
+          XCTAssertLessThanOrEqual(frame.duration, (alignment == .utc ? 25 : 29) * 3600, "\(alignment)")
+        }
+        for offset in 0..<366 {
+          let date = january1.adding(days: offset)
+          let span = timeline(date, place, calendar)
+          let extent = frame.interval(of: Day.on(date, place, calendar: calendar), place)
+          XCTAssertLessThanOrEqual(extent.start, span.start, "\(alignment) \(date)")
+          XCTAssertGreaterThanOrEqual(extent.end, span.end, "\(alignment) \(date)")
+        }
       }
     }
   }

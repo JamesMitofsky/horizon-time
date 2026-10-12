@@ -6,6 +6,16 @@
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** Whether this runtime's `Intl` knows `value` as a time zone. */
+export const isTimeZone = (value: string) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /** The wall-clock fields of an instant in a zone. `date` is `YYYY-MM-DD` and
     `time` is `HH:MM`; `asUtc` is those same fields read as if they were UTC,
     which is what makes two of them comparable by plain subtraction. */

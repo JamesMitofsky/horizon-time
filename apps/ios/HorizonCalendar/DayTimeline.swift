@@ -5,19 +5,22 @@ import UIKit
 
 /// A day's hours, top to bottom, with its timed events laid over them.
 ///
-/// It lays out the frame every page shares (`DayFrame`), a day on from the
-/// page before's, so a time of day is at the same height on every page and
-/// only the sun's crossings move from one to the next. On a sun day the
+/// It lays out the frame every page shares (`DayFrame`), at the same offset
+/// from each page's anchor: a day on from the page before's, so a time of
+/// day is at the same height on every page and only the sun's crossings
+/// move from one to the next, or as far from each page's sunrise, so
+/// sunrise holds still and the clock moves. On a sun day the
 /// day's own timeline runs from the middle of the night before to the
 /// middle of the next (`Day.timeline`). Above and below it the frame shows
 /// the few minutes of night either side that belong to the days before and
 /// after, marked off from this one. Its gutter reads Horizon Time: the crossings, and between them
 /// whole hours counted from the nearer crossing (`3:00 pastrise`), the same
 /// reading the site gives, with the clock time beneath each. Each part of
-/// the day is a band of its own colour, a step darker than the one before
-/// from day to night, in the device's appearance: light bands with dark text
-/// in Light Mode, dark bands with light text in Dark Mode (`tint`). So the
-/// text and hairlines take the system's colours over every band.
+/// the day is a band of its own colour, a step from the one before, in the
+/// device's appearance: light bands darkening from day to night under dark
+/// text in Light Mode, dark bands lightening from day to night under light
+/// text in Dark Mode (`tint`). So the text and hairlines take the system's
+/// colours over every band.
 ///
 /// It doesn't scroll itself: every page sits in one vertical scroll view,
 /// so paging sideways keeps the clock where it was.
@@ -75,11 +78,16 @@ struct DayTimeline: View {
 
   // MARK: Geometry
 
-  /// The height of a timeline laying out `extent`, which is the same for
-  /// every page, since every page's frame is as long.
+  /// The height of a timeline laying out `extent`.
   static func height(of extent: DateInterval, hourHeight: CGFloat) -> CGFloat {
-    // y() already includes the inset above the first line.
-    y(extent.end, in: extent, hourHeight: hourHeight) + edgeInset
+    height(spanning: extent.duration, hourHeight: hourHeight)
+  }
+
+  /// The height of a timeline laying out `duration`, which is the same for
+  /// every page, since every page's frame is as long.
+  static func height(spanning duration: TimeInterval, hourHeight: CGFloat) -> CGFloat {
+    // The insets above the first line and below the last.
+    2 * edgeInset + CGFloat(duration / 3600) * hourHeight
   }
 
   /// The vertical position of an instant in a timeline laying out `extent`,
@@ -112,21 +120,24 @@ struct DayTimeline: View {
       .accessibilityHidden(true)
   }
 
-  /// A phase's band, in the device's appearance. Each phase is a step darker
-  /// than the one before it, in OKLCH lightness, from day to night, so the
+  /// A phase's band, in the device's appearance. Each phase is a step on
+  /// from the one before in OKLCH lightness, from day to night, so the
   /// shading reads as the light going in both appearances. In Light Mode
-  /// golden hour is a warm cream, twilight a rose-peach and night a pale
-  /// blue, every band light enough for dark text, night included. In Dark
-  /// Mode day is the lightest band, a grey-blue, then a dark amber, a
-  /// dark rose and a near-black night, every band dark enough for light
-  /// text, day included. So no text has to change colour from one band to
-  /// the next.
+  /// day is the lightest band, white, then golden hour a warm cream,
+  /// twilight a rose-peach and night a pale blue, every band light enough
+  /// for dark text, night included. Dark Mode runs the other way: day is
+  /// the darkest band, a near-black blue that sits with the system's own
+  /// background, then a dark amber, a dark rose and a grey-blue night, the
+  /// lightest, every band dark enough for light text, night included.
+  /// Golden hour and twilight keep their hues in both appearances and
+  /// trade only lightness. So no text has to change colour from one band
+  /// to the next.
   static func tint(_ phase: Daylight.Phase) -> Color {
     switch phase {
-    case .day: Color(light: 0xFFFFFF, dark: 0x454E58)
-    case .goldenHour: Color(light: 0xFFEED2, dark: 0x4E381F)
-    case .twilight: Color(light: 0xFBD8D4, dark: 0x3F2220)
-    case .night: Color(light: 0xC7D1E9, dark: 0x0B111F)
+    case .day: Color(light: 0xFFFFFF, dark: 0x0B111F)
+    case .goldenHour: Color(light: 0xFFEED2, dark: 0x3B260D)
+    case .twilight: Color(light: 0xFBD8D4, dark: 0x523431)
+    case .night: Color(light: 0xC7D1E9, dark: 0x454E58)
     }
   }
 
