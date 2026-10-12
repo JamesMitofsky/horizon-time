@@ -129,7 +129,7 @@ private struct DayPager: View {
   @State private var dates: DateSpan
   /// The day in view. While that's today it moves on with the rollover, and
   /// otherwise it stays put.
-  @State private var position: CalendarDate?
+  @State private var position: PagerPosition
   /// How many times the Today button has asked the pages to scroll back to
   /// where they opened. The pages act on each change.
   @State private var openingRequests = 0
@@ -154,12 +154,12 @@ private struct DayPager: View {
     // frame isn't the far end of the span.
     _dates = State(
       initialValue: DateSpan(start: opening.adding(days: -Self.reach), count: 2 * Self.reach + 1, step: 1))
-    _position = State(initialValue: opening)
+    _position = State(initialValue: PagerPosition(opening))
   }
 
   var body: some View {
     let calendar = Calendar.current
-    let shown = position ?? today
+    let shown = position.date ?? today
 
     TimelinePages(
       today: today,
@@ -183,9 +183,9 @@ private struct DayPager: View {
       )
     }
     .onChange(of: today) { old, new in
-      if position == old { move(to: new) }
+      if position.date == old { $position.move(to: new, from: old, within: dates) }
     }
-    .onChange(of: position) { _, new in
+    .onChange(of: position.date) { _, new in
       if let new { onShow(new) }
     }
     .calendarBar(
@@ -193,24 +193,11 @@ private struct DayPager: View {
       heading: heading(shown, calendar: calendar),
       isAwayFromToday: shown != today,
       onToday: {
-        move(to: today)
+        $position.move(to: today, from: shown, within: dates)
         openingRequests += 1
       }
     ) {
       DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
-    }
-  }
-
-  /// Pages to `target`, sliding it in when it's next to the day in view.
-  /// Further away it's shown at once: animating there would build and slide
-  /// past every page between.
-  private func move(to target: CalendarDate) {
-    guard dates.contains(target) else { return }
-    let current = position ?? today
-    if target == current.adding(days: 1) || target == current.adding(days: -1) {
-      withAnimation { position = target }
-    } else {
-      position = target
     }
   }
 
@@ -372,7 +359,8 @@ struct TimelinePages<Page: View>: View {
   let coordinates: HorizonCoordinates
   let now: Date
   let pages: DateSpan
-  @Binding var position: CalendarDate?
+  /// The page in view, and which date each page shows.
+  @Binding var position: PagerPosition
   /// Scrolls back to where the pages opened on each change.
   let openingRequests: Int
   /// How tall the header each page pins above its timeline is: none for a
@@ -399,7 +387,7 @@ struct TimelinePages<Page: View>: View {
 
   init(
     today: CalendarDate, pageFrame: DayFrame, coordinates: HorizonCoordinates, now: Date, pages: DateSpan,
-    position: Binding<CalendarDate?>, openingRequests: Int, headerHeight: CGFloat = 0,
+    position: Binding<PagerPosition>, openingRequests: Int, headerHeight: CGFloat = 0,
     @ViewBuilder page: @escaping (CalendarDate, PageMetrics) -> Page
   ) {
     self.today = today
@@ -450,14 +438,14 @@ struct TimelinePages<Page: View>: View {
         ScrollView(.horizontal) {
           LazyHStack(spacing: 0) {
             ForEach(pages, id: \.self) { date in
-              page(date, metrics)
+              page(position.date(at: date), metrics)
                 .containerRelativeFrame(.horizontal)
             }
           }
           .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $position)
+        .scrollPosition(id: $position.page)
         .scrollIndicators(.hidden)
         // Each page's shading runs on above and below it, under the
         // home indicator and into a pull past either end, which clipping
@@ -605,6 +593,86 @@ struct DateSpan: RandomAccessCollection {
   func contains(_ date: CalendarDate) -> Bool {
     let days = date.days(since: start)
     return days >= 0 && days < count * step && days % step == 0
+  }
+}
+
+/// Which page of a pager is in view, and the date each page shows: its own,
+/// except for one standing in for another while a move slides it in.
+///
+/// A move goes a page at a time, as a swipe does, however far it's going, so
+/// the date it goes to seems to sit beside whichever one is in view. Paging
+/// the scroll view there outright would slide past, and build, every page
+/// between, so the page beside the one in view, on the side the date lies,
+/// shows that date instead of its own for as long as the slide takes. Once
+/// it's in, the scroll view is set down on the date's own page, which looks
+/// the same, so a swipe from there finds its real neighbours.
+struct PagerPosition {
+  /// A page showing another page's date.
+  struct StandIn: Equatable {
+    let page: CalendarDate
+    let date: CalendarDate
+  }
+
+  /// The page the scroll view is on, nil while it's between pages.
+  var page: CalendarDate?
+  fileprivate(set) var standIn: StandIn?
+
+  init(_ page: CalendarDate) {
+    self.page = page
+  }
+
+  /// The date in view.
+  var date: CalendarDate? { page.map(date(at:)) }
+
+  /// The date `page` shows.
+  func date(at page: CalendarDate) -> CalendarDate {
+    if let standIn, standIn.page == page { return standIn.date }
+    return page
+  }
+}
+
+extension Binding where Value == PagerPosition {
+  /// Slides from `current`, the date in view, to `target`, one of `pages`,
+  /// as though it were the next page: in from the trailing side if it's
+  /// later, the leading side if it's earlier.
+  @MainActor
+  func move(to target: CalendarDate, from current: CalendarDate, within pages: DateSpan) {
+    guard pages.contains(target), target != current else { return }
+    // Already sliding, as when the day rolls over partway through, the
+    // scroll view is between pages: set it down where it's going.
+    guard wrappedValue.standIn == nil else {
+      wrappedValue = PagerPosition(target)
+      return
+    }
+    let beside = current.adding(days: target > current ? pages.step : -pages.step)
+    // At either end of the pages, there's no page beside to slide.
+    guard pages.contains(beside) else {
+      wrappedValue.page = target
+      return
+    }
+    guard beside != target else {
+      withAnimation { wrappedValue.page = target }
+      return
+    }
+    let standIn = PagerPosition.StandIn(page: beside, date: target)
+    // Offscreen until the slide brings it in, so it changes without
+    // animating.
+    wrappedValue.standIn = standIn
+    withAnimation {
+      wrappedValue.page = beside
+    } completion: {
+      // A later move has already set the pages down.
+      guard wrappedValue.standIn == standIn else { return }
+      // The same change sets the scroll view on the date's own page and
+      // gives the stand-in back its own date, so neither shows: the one
+      // looks just like the page left, and the other is now offscreen.
+      // Where a swipe took over the slide and left it elsewhere, there's
+      // only the stand-in to undo.
+      var settled = wrappedValue
+      if settled.page == beside { settled.page = target }
+      settled.standIn = nil
+      wrappedValue = settled
+    }
   }
 }
 

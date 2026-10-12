@@ -33,7 +33,7 @@ struct WeekPager: View {
   @State private var weeks: DateSpan
   /// The first day of the week in view. While that's this week it moves on
   /// with the rollover into the next, and otherwise it stays put.
-  @State private var position: CalendarDate?
+  @State private var position: PagerPosition
   /// How many times the Today button has asked the pages to scroll back to
   /// where they opened. The pages act on each change.
   @State private var openingRequests = 0
@@ -59,13 +59,13 @@ struct WeekPager: View {
     let first = opening.startOfWeek(firstWeekday: Calendar.current.firstWeekday)
     _weeks = State(
       initialValue: DateSpan(start: first.adding(days: -7 * Self.reach), count: 2 * Self.reach + 1, step: 7))
-    _position = State(initialValue: first)
+    _position = State(initialValue: PagerPosition(first))
   }
 
   var body: some View {
     let calendar = Calendar.current
     let thisWeek = week(holding: today)
-    let shown = position ?? thisWeek
+    let shown = position.date ?? thisWeek
 
     TimelinePages(
       today: today,
@@ -89,16 +89,16 @@ struct WeekPager: View {
       )
     }
     .onChange(of: thisWeek) { old, new in
-      if position == old { move(to: new) }
+      if position.date == old { $position.move(to: new, from: old, within: weeks) }
     }
-    .onChange(of: position) { _, new in
+    .onChange(of: position.date) { _, new in
       if let new { onShow(new) }
     }
     .calendarBar(
       title: title(shown, calendar: calendar),
       isAwayFromToday: shown != thisWeek,
       onToday: {
-        move(to: thisWeek)
+        $position.move(to: thisWeek, from: shown, within: weeks)
         openingRequests += 1
       }
     ) {
@@ -112,18 +112,6 @@ struct WeekPager: View {
   private func week(holding date: CalendarDate) -> CalendarDate {
     let days = date.days(since: weeks.start)
     return date.adding(days: -((days % 7 + 7) % 7))
-  }
-
-  /// Pages to the week beginning `target`, sliding it in when it's next to
-  /// the week in view. Further away it's shown at once, as the days are.
-  private func move(to target: CalendarDate) {
-    guard weeks.contains(target) else { return }
-    let current = position ?? week(holding: today)
-    if target == current.adding(days: 7) || target == current.adding(days: -7) {
-      withAnimation { position = target }
-    } else {
-      position = target
-    }
   }
 
   /// The month the week falls in, e.g. `October 2026`, or the months either
