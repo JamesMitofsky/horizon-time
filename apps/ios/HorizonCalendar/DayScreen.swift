@@ -122,6 +122,8 @@ private struct DayPager: View {
     }
     .navigationTitle(title(shown, calendar: calendar))
     .navigationBarTitleDisplayMode(.inline)
+    // The title below takes its place, so the bar doesn't also draw it.
+    .toolbar(removing: .title)
     // Solid, so the timeline doesn't show through it as it scrolls up.
     // Its appearance is named outright, and the title below takes the
     // same one, so the bar's background and the text over it can't
@@ -134,27 +136,31 @@ private struct DayPager: View {
       // Drawn in place of the inline title, larger and bolder than it,
       // over the day's daylight; navigationTitle still names the screen
       // for VoiceOver.
-      ToolbarItem(placement: .principal) {
+      //
+      // At the bar's leading edge rather than as its principal item. The
+      // bar sizes a principal item to its content however wide a frame it
+      // asks for, and centres it where it fits, so it sat centred on today
+      // and was pushed to the leading edge only on days the Today button
+      // showed.
+      ToolbarItem(placement: .topBarLeading) {
         VStack(alignment: .leading, spacing: 3) {
           Text(title(shown, calendar: calendar))
-            .font(.title3.weight(.bold))
+            .font(.title2.weight(.bold))
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
             .accessibilityAddTraits(.isHeader)
           DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
         }
-        // All the room from the bar's leading edge, where there's no
-        // button, to the buttons at its trailing one. Sized to its text
-        // instead, the bar centres it where it fits and pushes it aside
-        // where it doesn't, so a long date, or the Today button showing,
-        // moved it from day to day. Bounded, it also shrinks a long date
-        // rather than running under the buttons.
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // At its own width. Each line will shrink to fit, so left to the
+        // bar, which offers a leading item as little room as it takes,
+        // both were cut down to a few letters.
+        .fixedSize(horizontal: true, vertical: false)
         .environment(\.colorScheme, colorScheme)
         // Two lines share the bar's fixed height, so they stop growing
         // at sizes past what it holds.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       }
+      // Text on the bar, not a button, so no glass behind it.
+      .sharedBackgroundHiddenWherePossible()
       ToolbarItemGroup(placement: .topBarTrailing) {
         if shown != today {
           Button("Today") {
@@ -496,10 +502,9 @@ private struct DaylightSummary: View {
             "The sun doesn’t cross the horizon here today, so this day runs midnight to midnight.")
       }
     }
-    .font(.footnote)
+    .font(.subheadline)
     .foregroundStyle(.secondary)
     .lineLimit(1)
-    .minimumScaleFactor(0.8)
   }
 }
 
@@ -510,4 +515,17 @@ func clockTime(_ date: Date) -> String {
 
 extension EKEvent {
   var objectIdentifier: ObjectIdentifier { ObjectIdentifier(self) }
+}
+
+extension ToolbarContent {
+  /// Without the glass that iOS 26 puts behind a bar's items, which reads as
+  /// a button. Earlier versions draw none.
+  @ToolbarContentBuilder
+  func sharedBackgroundHiddenWherePossible() -> some ToolbarContent {
+    if #available(iOS 26, *) {
+      sharedBackgroundVisibility(.hidden)
+    } else {
+      self
+    }
+  }
 }

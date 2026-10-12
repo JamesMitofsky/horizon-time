@@ -8,7 +8,7 @@ struct SettingsView: View {
       NavigationLink {
         CalendarPicker()
       } label: {
-        Label("Calendars", systemImage: "tray")
+        Label("Calendars", systemImage: "calendar")
       }
     }
     .navigationTitle("Settings")
