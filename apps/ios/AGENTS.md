@@ -32,7 +32,9 @@ relative to `apps/ios/`.
     the hour instead). By Horizon Time it's each page's sunrise, so sunrise
     holds still and the clock moves, and the frame is longer by however far
     sunrise moves through the year. All pages sit in one vertical scroll view for that
-    reason, under a navigation bar naming the day in view and its daylight.
+    reason, under a bar naming the day in view and its daylight. The screen
+    draws that bar itself (`CalendarBar`) in place of the navigation bar,
+    whose fixed height can't hold a large name with a line beneath.
     A week (`WeekPager.swift`, chosen from the bar's menu with Day, as
     `CalendarSpan`) is the same pager with a page of seven columns, from the
     calendar's first weekday (`Week.swift`): each column is a day's

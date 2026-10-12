@@ -195,16 +195,13 @@ private struct DayPager: View {
     }
     .calendarBar(
       title: title(shown, calendar: calendar),
+      heading: heading(shown, calendar: calendar),
       isAwayFromToday: shown != today,
       onToday: {
         move(to: today)
         openingRequests += 1
       }
     ) {
-      Text(title(shown, calendar: calendar))
-        .font(.title2.weight(.bold))
-        .lineLimit(1)
-        .accessibilityAddTraits(.isHeader)
       DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
     }
   }
@@ -222,104 +219,132 @@ private struct DayPager: View {
     }
   }
 
+  /// The day's name in full, e.g. `Sunday, October 11`, which VoiceOver
+  /// reads for the screen and its heading.
   private func title(_ date: CalendarDate, calendar: Calendar) -> String {
     noon(of: date, calendar: calendar)?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? ""
+  }
+
+  /// The day's date alone, e.g. `October 11`, which the bar shows: without
+  /// its weekday, the longest fits the bar beside Today in a larger size.
+  private func heading(_ date: CalendarDate, calendar: Calendar) -> String {
+    noon(of: date, calendar: calendar)?.formatted(.dateTime.month(.wide).day()) ?? ""
   }
 }
 
 /// The bar over the pages, a day's or a week's: the one in view named at the
-/// leading edge with a line beneath, and at the trailing edge Today, where
-/// the pages are away from it, then a menu of the spans and Settings.
-struct CalendarBar<Heading: View>: ViewModifier {
-  /// What the screen is called, for VoiceOver: the heading draws it.
+/// leading edge, large, with a summary beneath, and level with the name at
+/// the trailing edge Today, where the pages are away from it, then a menu of
+/// the spans and Settings.
+///
+/// Drawn by the screen rather than the navigation bar, which keeps a fixed
+/// height whatever its items ask for: a large name with a line beneath ran
+/// out of it over the timeline. Here the bar is as tall as its contents, the
+/// name shrinks to fit beside the buttons rather than running under them,
+/// and the buttons sit level with the name rather than the pair.
+struct CalendarBar<Summary: View>: ViewModifier {
+  /// What the screen is called, for VoiceOver, which reads it for the
+  /// heading too.
   let title: String
+  /// The name the bar shows, which can be shorter than `title`.
+  let heading: String
   let isAwayFromToday: Bool
   let onToday: () -> Void
-  let heading: Heading
+  /// The line beneath the heading.
+  let summary: Summary
 
-  /// The device's appearance, which the navigation bar and the timeline
-  /// below are both drawn in.
-  @Environment(\.colorScheme) private var colorScheme
   @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
   @State private var showsSettings = false
 
   func body(content: Content) -> some View {
     content
+      // Names the screen to Settings' back button.
       .navigationTitle(title)
-      .navigationBarTitleDisplayMode(.inline)
-      // The title below takes its place, so the bar doesn't also draw it.
-      .toolbar(removing: .title)
-      // Solid, so the timeline doesn't show through it as it scrolls up.
-      // Its appearance is named outright, and the title below takes the
-      // same one, so the bar's background and the text over it can't
-      // settle on different ones: left implicit, the title vanished
-      // against the bar in dark mode.
-      .toolbarBackground(.background, for: .navigationBar)
-      .toolbarBackground(.visible, for: .navigationBar)
-      .toolbarColorScheme(colorScheme, for: .navigationBar)
-      .toolbar {
-        // Drawn in place of the inline title, larger and bolder than it;
-        // navigationTitle still names the screen for VoiceOver.
-        //
-        // At the bar's leading edge rather than as its principal item. The
-        // bar sizes a principal item to its content however wide a frame it
-        // asks for, and centres it where it fits, so it sat centred on today
-        // and was pushed to the leading edge only on days the Today button
-        // showed.
-        ToolbarItem(placement: .topBarLeading) {
-          VStack(alignment: .leading, spacing: 3) {
-            heading
+      .toolbar(.hidden, for: .navigationBar)
+      .safeAreaInset(edge: .top, spacing: 0) {
+        VStack(alignment: .leading, spacing: 3) {
+          HStack(spacing: 12) {
+            Text(heading)
+              .font(.largeTitle.weight(.bold))
+              .lineLimit(1)
+              .minimumScaleFactor(0.6)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .accessibilityLabel(title)
+              .accessibilityAddTraits(.isHeader)
+            controls
+              .fixedSize()
           }
-          // At its own width. Each line will shrink to fit, so left to the
-          // bar, which offers a leading item as little room as it takes,
-          // both were cut down to a few letters.
-          .fixedSize(horizontal: true, vertical: false)
-          .environment(\.colorScheme, colorScheme)
-          // Two lines share the bar's fixed height, so they stop growing
-          // at sizes past what it holds.
-          .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+          summary
         }
-        // Text on the bar, not a button, so no glass behind it.
-        .sharedBackgroundHiddenWherePossible()
-        ToolbarItemGroup(placement: .topBarTrailing) {
-          if isAwayFromToday {
-            Button("Today", action: onToday)
-          }
-          // Last, so it keeps the bar's trailing corner whether or not
-          // Today shows beside it. One menu for the spans and Settings
-          // rather than a button each: a long day's name and Today
-          // already fill a phone's bar.
-          Menu {
-            Picker("View", selection: $span) {
-              Label("Day", systemImage: "calendar.day.timeline.left").tag(CalendarSpan.day)
-              Label("Week", systemImage: "calendar").tag(CalendarSpan.week)
-            }
-            .pickerStyle(.inline)
-            Button {
-              showsSettings = true
-            } label: {
-              Label("Settings", systemImage: "gearshape")
-            }
-          } label: {
-            Label("More", systemImage: "ellipsis.circle")
-          }
-        }
+        .padding(.horizontal)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        // A fixed height's worth of text, so at the largest sizes the bar
+        // doesn't take over the screen.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        // Solid, so the timeline doesn't show through it as it scrolls up,
+        // and up under the status bar.
+        .background(.background)
       }
       .navigationDestination(isPresented: $showsSettings) {
         SettingsView()
       }
   }
+
+  /// A single day's page, from iOS 27, which first has it; before, a day's
+  /// timeline.
+  private static var daySymbol: String {
+    if #available(iOS 27, *) { "calendar.day" } else { "calendar.day.timeline.left" }
+  }
+
+  /// Today, then the menu, in one capsule as a navigation bar groups them.
+  private var controls: some View {
+    HStack(spacing: 0) {
+      if isAwayFromToday {
+        Button("Today", action: onToday)
+          .padding(.leading, 16)
+          .padding(.trailing, 4)
+      }
+      // Last, so it keeps the trailing corner whether or not Today shows
+      // beside it. One menu for the spans and Settings rather than a button
+      // each, so the name keeps the room.
+      Menu {
+        Picker("View", selection: $span) {
+          Label("Day", systemImage: Self.daySymbol).tag(CalendarSpan.day)
+          Label("Week", systemImage: "rectangle.split.3x1").tag(CalendarSpan.week)
+        }
+        .pickerStyle(.inline)
+        Button {
+          showsSettings = true
+        } label: {
+          Label("Settings", systemImage: "gearshape")
+        }
+      } label: {
+        Label("More", systemImage: "ellipsis")
+          .labelStyle(.iconOnly)
+          .font(.title3.weight(.medium))
+          .frame(width: 44, height: 44)
+          .contentShape(.rect)
+      }
+    }
+    .font(.body.weight(.medium))
+    .foregroundStyle(.primary)
+    .frame(minHeight: 44)
+    .barCapsule()
+  }
 }
 
 extension View {
-  /// The bar over the pages (`CalendarBar`), with `heading` drawn at its
-  /// leading edge.
-  func calendarBar<Heading: View>(
-    title: String, isAwayFromToday: Bool, onToday: @escaping () -> Void,
-    @ViewBuilder heading: () -> Heading
+  /// The bar over the pages (`CalendarBar`), headed by `heading`, or
+  /// `title` where they're the same, with `summary` beneath.
+  func calendarBar<Summary: View>(
+    title: String, heading: String? = nil, isAwayFromToday: Bool, onToday: @escaping () -> Void,
+    @ViewBuilder summary: () -> Summary
   ) -> some View {
     modifier(
-      CalendarBar(title: title, isAwayFromToday: isAwayFromToday, onToday: onToday, heading: heading()))
+      CalendarBar(
+        title: title, heading: heading ?? title, isAwayFromToday: isAwayFromToday, onToday: onToday,
+        summary: summary()))
   }
 }
 
@@ -708,15 +733,15 @@ extension EKEvent {
   var objectIdentifier: ObjectIdentifier { ObjectIdentifier(self) }
 }
 
-extension ToolbarContent {
-  /// Without the glass that iOS 26 puts behind a bar's items, which reads as
-  /// a button. Earlier versions draw none.
-  @ToolbarContentBuilder
-  func sharedBackgroundHiddenWherePossible() -> some ToolbarContent {
+extension View {
+  /// Behind the bar's buttons: the glass iOS 26 puts behind a navigation
+  /// bar's, or on earlier versions a faint fill.
+  @ViewBuilder
+  func barCapsule() -> some View {
     if #available(iOS 26, *) {
-      sharedBackgroundVisibility(.hidden)
+      glassEffect(.regular.interactive(), in: .capsule)
     } else {
-      self
+      background(.fill.tertiary, in: .capsule)
     }
   }
 }

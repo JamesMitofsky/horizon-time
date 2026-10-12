@@ -102,10 +102,6 @@ struct WeekPager: View {
         openingRequests += 1
       }
     ) {
-      Text(title(shown, calendar: calendar))
-        .font(.title2.weight(.bold))
-        .lineLimit(1)
-        .accessibilityAddTraits(.isHeader)
       WeekDaylightSummary(
         first: Day.on(shown, coordinates, calendar: calendar),
         last: Day.on(shown.adding(days: 6), coordinates, calendar: calendar))
@@ -374,39 +370,23 @@ private struct WeekColumn: View {
 }
 
 /// How the daylight changes over the week, from its first day's to its
-/// last's after a sun, then by how many minutes, e.g.
-/// `☀ 10:41 ➡ 10:21 (−20m)`.
+/// last's: by how many minutes, after a sun, e.g. `☀ −20m`.
 private struct WeekDaylightSummary: View {
   let first: Day
   let last: Day
-
-  /// The line's own size, the subheadline's at the default Dynamic Type,
-  /// and the arrow's, well below it; both scale with Dynamic Type.
-  @ScaledMetric(relativeTo: .subheadline) private var lineSize: CGFloat = 15
-  @ScaledMetric(relativeTo: .subheadline) private var arrowSize: CGFloat = 9
-
-  /// Raises the arrow to the middle of the figures: a symbol in text centres
-  /// on its own font's cap height, about 0.7 of its size, so a smaller one
-  /// sits low by half the difference in theirs.
-  private var arrowLift: CGFloat { (lineSize - arrowSize) * 0.35 }
 
   var body: some View {
     Group {
       switch (first, last) {
       case (.sun(let a), .sun(let b)):
-        // Each to the minute shown, so the change is the difference between
-        // the figures on screen rather than one a minute off from it.
+        // Each to the minute, so the change matches the day view's figures
+        // for the first and last days rather than one a minute off from them.
         let from = Self.minutes(a.sunset.timeIntervalSince(a.sunrise))
         let to = Self.minutes(b.sunset.timeIntervalSince(b.sunrise))
         // In whole minutes, however many there are: near the poles a week
         // can change by more than an hour.
         let change = Int((to - from) / .seconds(60))
-        // The arrow's set in the text, in its own proportions, smaller than
-        // the figures either side and growing with them.
-        let arrow = Text(Image(systemName: "arrowshape.right.fill"))
-          .font(.system(size: arrowSize))
-          .baselineOffset(arrowLift)
-        Text("\(daylightSymbol) \(Self.clock(from)) \(arrow) \(Self.clock(to)) (\(Self.signed(change)))")
+        Text("\(daylightSymbol) \(Self.signed(change))")
           .accessibilityLabel(Self.spoken(from: from, to: to, change: change))
       case (.midnight, .midnight):
         Text("No sunrise or sunset")
@@ -441,10 +421,6 @@ private struct WeekDaylightSummary: View {
   /// A length in seconds, to the nearest minute.
   private static func minutes(_ seconds: TimeInterval) -> Duration {
     .seconds((seconds / 60).rounded() * 60)
-  }
-
-  private static func clock(_ duration: Duration) -> String {
-    duration.formatted(.time(pattern: .hourMinute))
   }
 
   private static func wide(_ duration: Duration) -> String {
