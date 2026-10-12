@@ -33,12 +33,21 @@ relative to `apps/ios/`.
     holds still and the clock moves, and the frame is longer by however far
     sunrise moves through the year. All pages sit in one vertical scroll view for that
     reason, under a navigation bar naming the day in view and its daylight.
+    A week (`WeekPager.swift`, chosen from the bar's menu with Day, as
+    `CalendarSpan`) is the same pager with a page of seven columns, from the
+    calendar's first weekday (`Week.swift`): each column is a day's
+    timeline over that day's own frame, so the alignment holds across them,
+    beside one gutter that reads today, or the week's first day. Its header
+    naming the days stays pinned by a visual effect, not by state, so
+    scrolling lays nothing out again. `TimelinePages` holds both pagers'
+    scroll views and pinch, and `TimelineColumn` draws a timeline for both.
     Pinching that scroll view changes how tall an hour is, about the time
     under the fingers, from the least that keeps every hour's label (or the
     whole frame on screen, where that's taller) to a few points a minute;
     the app's own defaults keep the height between launches. A pinch lays
     every page out again each frame, so the timeline draws from a model
-    (`DayTimeline.Model`) built once per day, place and set of events, and
+    (`DayTimeline.Model`) built once per day, place and set of events
+    (`TimelineModelCache`), and
     nothing on that path runs solar maths, formats a date, or reads from
     EventKit: keep it that way. The scroll view is placed by offset
     (`ScrollPosition`), never by scrolling to an anchor view.

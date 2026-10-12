@@ -195,6 +195,46 @@ final class CalendarDateTests: XCTestCase {
       CalendarDate(year: 2026, month: 2, day: 28))
   }
 
+  /// Agrees with Foundation's Gregorian calendar, before 1970 as well as
+  /// after it, where the count of days is negative.
+  func testWeekdayMatchesFoundation() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let epoch = Date(timeIntervalSince1970: 0)
+    for days in stride(from: -40_000, through: 40_000, by: 37) {
+      let date = calendar.date(byAdding: .day, value: days, to: epoch)!
+      XCTAssertEqual(CalendarDate(civilDays: days).weekday, calendar.component(.weekday, from: date), "\(days)")
+    }
+  }
+
+  /// Weeks begin on the first weekday asked for, the week a first weekday
+  /// begins is its own, and the week can begin in the year before.
+  func testStartOfWeek() {
+    // A Monday and a Sunday.
+    let monday = CalendarDate(year: 2026, month: 10, day: 12)
+    let sunday = CalendarDate(year: 2026, month: 10, day: 11)
+    XCTAssertEqual(monday.weekday, 2)
+    XCTAssertEqual(sunday.weekday, 1)
+    for offset in 0..<7 {
+      XCTAssertEqual(monday.adding(days: offset).startOfWeek(firstWeekday: 2), monday)
+      XCTAssertEqual(sunday.adding(days: offset).startOfWeek(firstWeekday: 1), sunday)
+    }
+    XCTAssertEqual(sunday.startOfWeek(firstWeekday: 2), monday.adding(days: -7))
+    // Friday 2027-01-01 is in the week that began on Monday 2026-12-28, or
+    // on Saturday 2026-12-26 where weeks begin on Saturdays.
+    let newYear = CalendarDate(year: 2027, month: 1, day: 1)
+    XCTAssertEqual(newYear.startOfWeek(firstWeekday: 2), CalendarDate(year: 2026, month: 12, day: 28))
+    XCTAssertEqual(newYear.startOfWeek(firstWeekday: 7), CalendarDate(year: 2026, month: 12, day: 26))
+    XCTAssertEqual(newYear.startOfWeek(firstWeekday: 6), newYear)
+  }
+
+  func testDaysSince() {
+    let date = CalendarDate(year: 2026, month: 10, day: 12)
+    XCTAssertEqual(date.days(since: date), 0)
+    XCTAssertEqual(date.adding(days: 400).days(since: date), 400)
+    XCTAssertEqual(date.adding(days: -9).days(since: date), -9)
+  }
+
   func testSolarDateUsesThePlacesOwnLongitude() {
     // 2026-10-09T20:00Z is the 10th in Tokyo's solar time, the 9th in DC's.
     let instant = Date(timeIntervalSince1970: 1_791_576_000)

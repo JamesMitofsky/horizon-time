@@ -1,7 +1,7 @@
 import HorizonTimeKit
 import SwiftUI
 
-/// The app's settings, pushed from the day screen's cog, each a page of its
+/// The app's settings, pushed from the bar's menu, each a page of its
 /// own or a control in place.
 struct SettingsView: View {
   @AppStorage(DayAlignment.defaultsKey) private var alignment: DayAlignment = .utc

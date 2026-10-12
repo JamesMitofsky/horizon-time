@@ -2,8 +2,9 @@ import EventKit
 import HorizonTimeKit
 import SwiftUI
 
-/// One day at a time, from the middle of one night to the middle of the
-/// next, paged sideways with a swipe.
+/// The calendar, a day at a time or a week at a time, each running from the
+/// middle of one night to the middle of the next, paged sideways with a
+/// swipe.
 struct DayScreen: View {
   let coordinates: HorizonCoordinates
 
@@ -11,6 +12,12 @@ struct DayScreen: View {
   @State private var selection: EventSelection?
   /// What holds still as the days page past, which Settings changes.
   @AppStorage(DayAlignment.defaultsKey) private var alignment: DayAlignment = .utc
+  /// A day at a time or a week, which the bar's menu changes.
+  @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
+  /// The date paged to, carried from one span to the other so switching
+  /// keeps the person's place: nil while that's today, so a screen left
+  /// open overnight comes back to the new one.
+  @State private var focus: CalendarDate?
   /// The stretch of time every page lays out. Worked out when the place or
   /// the alignment changes rather than with the pager, which is made anew
   /// every minute.
@@ -24,13 +31,32 @@ struct DayScreen: View {
         // rather than at midnight.
         let today = Day.date(onTimelineAt: now, coordinates, calendar: .current)
         if let pageFrame {
-          DayPager(
-            today: today,
-            pageFrame: pageFrame,
-            coordinates: coordinates,
-            now: now,
-            onSelect: { selection = EventSelection(event: $0) }
-          )
+          switch span {
+          case .day:
+            DayPager(
+              today: today,
+              opening: focus ?? today,
+              pageFrame: pageFrame,
+              coordinates: coordinates,
+              now: now,
+              onShow: { focus = $0 == today ? nil : $0 },
+              onSelect: { selection = EventSelection(event: $0) }
+            )
+          case .week:
+            WeekPager(
+              today: today,
+              opening: focus ?? today,
+              pageFrame: pageFrame,
+              coordinates: coordinates,
+              now: now,
+              onShow: { show(weekFrom: $0, today: today) },
+              onOpen: { date in
+                focus = date == today ? nil : date
+                span = .day
+              },
+              onSelect: { selection = EventSelection(event: $0) }
+            )
+          }
         } else {
           // Something that appears, so the change below runs on it.
           Color.clear
@@ -49,6 +75,29 @@ struct DayScreen: View {
     let today = Day.date(containing: .now, coordinates, calendar: .current)
     pageFrame = DayFrame.around(today, coordinates, calendar: .current, alignment: alignment)
   }
+
+  /// Keeps the day paged to while its week is in view, so going from a day
+  /// to its week and back returns to it; otherwise today, where the week
+  /// holds it, or the week's first day.
+  private func show(weekFrom start: CalendarDate, today: CalendarDate) {
+    let week = start..<start.adding(days: 7)
+    if week.contains(today) {
+      focus = nil
+    } else if let focus, week.contains(focus) {
+      return
+    } else {
+      focus = start
+    }
+  }
+}
+
+/// How much of the calendar a page shows.
+enum CalendarSpan: String, CaseIterable {
+  case day
+  case week
+
+  /// Where the app keeps the person's choice.
+  static let defaultsKey = "calendarSpan"
 }
 
 /// The days side by side in a paging scroll view, so a swipe drags the next
@@ -78,11 +127,10 @@ private struct DayPager: View {
   let pageFrame: DayFrame
   let coordinates: HorizonCoordinates
   let now: Date
+  /// Told the day in view whenever it changes.
+  let onShow: (CalendarDate) -> Void
   let onSelect: (EKEvent) -> Void
 
-  /// The device's appearance, which the navigation bar and the timeline
-  /// below are both drawn in.
-  @Environment(\.colorScheme) private var colorScheme
   @State private var dates: DateSpan
   /// The day in view. While that's today it moves on with the rollover, and
   /// otherwise it stays put.
@@ -93,22 +141,25 @@ private struct DayPager: View {
 
   private static let reach = 3653
 
+  /// Opens on `opening`, which is today unless the person was looking at
+  /// another day before switching from a week.
   init(
-    today: CalendarDate, pageFrame: DayFrame, coordinates: HorizonCoordinates, now: Date,
-    onSelect: @escaping (EKEvent) -> Void
+    today: CalendarDate, opening: CalendarDate, pageFrame: DayFrame, coordinates: HorizonCoordinates,
+    now: Date, onShow: @escaping (CalendarDate) -> Void, onSelect: @escaping (EKEvent) -> Void
   ) {
     self.today = today
     self.pageFrame = pageFrame
     self.coordinates = coordinates
     self.now = now
+    self.onShow = onShow
     self.onSelect = onSelect
     // Only read when the pager is first made: SwiftUI keeps the state from
     // then on, and a later `today` moves `position` instead. Starting on a
     // page, rather than setting it once the pager appears, means the first
     // frame isn't the far end of the span.
     _dates = State(
-      initialValue: DateSpan(start: today.adding(days: -Self.reach), count: 2 * Self.reach + 1))
-    _position = State(initialValue: today)
+      initialValue: DateSpan(start: opening.adding(days: -Self.reach), count: 2 * Self.reach + 1, step: 1))
+    _position = State(initialValue: opening)
   }
 
   var body: some View {
@@ -120,70 +171,41 @@ private struct DayPager: View {
       pageFrame: pageFrame,
       coordinates: coordinates,
       now: now,
-      dates: dates,
+      pages: dates,
       position: $position,
-      openingRequests: openingRequests,
-      onSelect: onSelect
-    )
+      openingRequests: openingRequests
+    ) { date, metrics in
+      let day = Day.on(date, coordinates, calendar: calendar)
+      DayPage(
+        day: day,
+        next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
+        extent: pageFrame.interval(of: day, coordinates),
+        coordinates: coordinates,
+        now: now,
+        overhang: metrics.overhang,
+        hourHeight: metrics.hourHeight,
+        onSelect: onSelect
+      )
+    }
     .onChange(of: today) { old, new in
       if position == old { move(to: new) }
     }
-    .navigationTitle(title(shown, calendar: calendar))
-    .navigationBarTitleDisplayMode(.inline)
-    // The title below takes its place, so the bar doesn't also draw it.
-    .toolbar(removing: .title)
-    // Solid, so the timeline doesn't show through it as it scrolls up.
-    // Its appearance is named outright, and the title below takes the
-    // same one, so the bar's background and the text over it can't
-    // settle on different ones: left implicit, the title vanished
-    // against the bar in dark mode.
-    .toolbarBackground(.background, for: .navigationBar)
-    .toolbarBackground(.visible, for: .navigationBar)
-    .toolbarColorScheme(colorScheme, for: .navigationBar)
-    .toolbar {
-      // Drawn in place of the inline title, larger and bolder than it,
-      // over the day's daylight; navigationTitle still names the screen
-      // for VoiceOver.
-      //
-      // At the bar's leading edge rather than as its principal item. The
-      // bar sizes a principal item to its content however wide a frame it
-      // asks for, and centres it where it fits, so it sat centred on today
-      // and was pushed to the leading edge only on days the Today button
-      // showed.
-      ToolbarItem(placement: .topBarLeading) {
-        VStack(alignment: .leading, spacing: 3) {
-          Text(title(shown, calendar: calendar))
-            .font(.title2.weight(.bold))
-            .lineLimit(1)
-            .accessibilityAddTraits(.isHeader)
-          DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
-        }
-        // At its own width. Each line will shrink to fit, so left to the
-        // bar, which offers a leading item as little room as it takes,
-        // both were cut down to a few letters.
-        .fixedSize(horizontal: true, vertical: false)
-        .environment(\.colorScheme, colorScheme)
-        // Two lines share the bar's fixed height, so they stop growing
-        // at sizes past what it holds.
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    .onChange(of: position) { _, new in
+      if let new { onShow(new) }
+    }
+    .calendarBar(
+      title: title(shown, calendar: calendar),
+      isAwayFromToday: shown != today,
+      onToday: {
+        move(to: today)
+        openingRequests += 1
       }
-      // Text on the bar, not a button, so no glass behind it.
-      .sharedBackgroundHiddenWherePossible()
-      ToolbarItemGroup(placement: .topBarTrailing) {
-        if shown != today {
-          Button("Today") {
-            move(to: today)
-            openingRequests += 1
-          }
-        }
-        // Last, so it keeps the bar's trailing corner whether or not
-        // Today shows beside it.
-        NavigationLink {
-          SettingsView()
-        } label: {
-          Label("Settings", systemImage: "gearshape")
-        }
-      }
+    ) {
+      Text(title(shown, calendar: calendar))
+        .font(.title2.weight(.bold))
+        .lineLimit(1)
+        .accessibilityAddTraits(.isHeader)
+      DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
     }
   }
 
@@ -201,15 +223,122 @@ private struct DayPager: View {
   }
 
   private func title(_ date: CalendarDate, calendar: Calendar) -> String {
-    var noon = date.components()
-    noon.hour = 12
-    guard let day = calendar.date(from: noon) else { return "" }
-    return day.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    noon(of: date, calendar: calendar)?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? ""
   }
 }
 
+/// The bar over the pages, a day's or a week's: the one in view named at the
+/// leading edge with a line beneath, and at the trailing edge Today, where
+/// the pages are away from it, then a menu of the spans and Settings.
+struct CalendarBar<Heading: View>: ViewModifier {
+  /// What the screen is called, for VoiceOver: the heading draws it.
+  let title: String
+  let isAwayFromToday: Bool
+  let onToday: () -> Void
+  let heading: Heading
+
+  /// The device's appearance, which the navigation bar and the timeline
+  /// below are both drawn in.
+  @Environment(\.colorScheme) private var colorScheme
+  @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
+  @State private var showsSettings = false
+
+  func body(content: Content) -> some View {
+    content
+      .navigationTitle(title)
+      .navigationBarTitleDisplayMode(.inline)
+      // The title below takes its place, so the bar doesn't also draw it.
+      .toolbar(removing: .title)
+      // Solid, so the timeline doesn't show through it as it scrolls up.
+      // Its appearance is named outright, and the title below takes the
+      // same one, so the bar's background and the text over it can't
+      // settle on different ones: left implicit, the title vanished
+      // against the bar in dark mode.
+      .toolbarBackground(.background, for: .navigationBar)
+      .toolbarBackground(.visible, for: .navigationBar)
+      .toolbarColorScheme(colorScheme, for: .navigationBar)
+      .toolbar {
+        // Drawn in place of the inline title, larger and bolder than it;
+        // navigationTitle still names the screen for VoiceOver.
+        //
+        // At the bar's leading edge rather than as its principal item. The
+        // bar sizes a principal item to its content however wide a frame it
+        // asks for, and centres it where it fits, so it sat centred on today
+        // and was pushed to the leading edge only on days the Today button
+        // showed.
+        ToolbarItem(placement: .topBarLeading) {
+          VStack(alignment: .leading, spacing: 3) {
+            heading
+          }
+          // At its own width. Each line will shrink to fit, so left to the
+          // bar, which offers a leading item as little room as it takes,
+          // both were cut down to a few letters.
+          .fixedSize(horizontal: true, vertical: false)
+          .environment(\.colorScheme, colorScheme)
+          // Two lines share the bar's fixed height, so they stop growing
+          // at sizes past what it holds.
+          .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+        // Text on the bar, not a button, so no glass behind it.
+        .sharedBackgroundHiddenWherePossible()
+        ToolbarItemGroup(placement: .topBarTrailing) {
+          if isAwayFromToday {
+            Button("Today", action: onToday)
+          }
+          // Last, so it keeps the bar's trailing corner whether or not
+          // Today shows beside it. One menu for the spans and Settings
+          // rather than a button each: a long day's name and Today
+          // already fill a phone's bar.
+          Menu {
+            Picker("View", selection: $span) {
+              Label("Day", systemImage: "calendar.day.timeline.left").tag(CalendarSpan.day)
+              Label("Week", systemImage: "calendar").tag(CalendarSpan.week)
+            }
+            .pickerStyle(.inline)
+            Button {
+              showsSettings = true
+            } label: {
+              Label("Settings", systemImage: "gearshape")
+            }
+          } label: {
+            Label("More", systemImage: "ellipsis.circle")
+          }
+        }
+      }
+      .navigationDestination(isPresented: $showsSettings) {
+        SettingsView()
+      }
+  }
+}
+
+extension View {
+  /// The bar over the pages (`CalendarBar`), with `heading` drawn at its
+  /// leading edge.
+  func calendarBar<Heading: View>(
+    title: String, isAwayFromToday: Bool, onToday: @escaping () -> Void,
+    @ViewBuilder heading: () -> Heading
+  ) -> some View {
+    modifier(
+      CalendarBar(title: title, isAwayFromToday: isAwayFromToday, onToday: onToday, heading: heading()))
+  }
+}
+
+/// `date` at noon in `calendar`, the instant to format it from: well clear of
+/// any midnight a change of zone offset could skip.
+func noon(of date: CalendarDate, calendar: Calendar) -> Date? {
+  var noon = date.components()
+  noon.hour = 12
+  return calendar.date(from: noon)
+}
+
 /// The pager's scroll views: the pages side by side, paging sideways, in one
-/// vertical scroll view that a pinch zooms.
+/// vertical scroll view that a pinch zooms. Each page is a day's or a
+/// week's, laying out the same frame (`DayFrame`) at the same height, built
+/// by `page` for its date: the day, or the week's first.
+///
+/// A page can carry a header of `headerHeight` above its timeline, which it
+/// keeps pinned to the top of the screen as the timeline scrolls under it,
+/// so where the timeline is on screen begins below that.
 ///
 /// Pinching spreads the hours apart or draws them together, about the time
 /// under the fingers, which stays where it is on screen. Drawn together as
@@ -223,18 +352,21 @@ private struct DayPager: View {
 /// The position is the one the pinch began at plus however far the time
 /// under the fingers has moved down the page since: its hours from the
 /// top, times the change in an hour's height.
-private struct TimelinePages: View {
+struct TimelinePages<Page: View>: View {
   let today: CalendarDate
   let pageFrame: DayFrame
   let coordinates: HorizonCoordinates
   let now: Date
-  let dates: DateSpan
+  let pages: DateSpan
   @Binding var position: CalendarDate?
   /// Scrolls back to where the pages opened on each change.
   let openingRequests: Int
-  let onSelect: (EKEvent) -> Void
+  /// How tall the header each page pins above its timeline is: none for a
+  /// day's.
+  let headerHeight: CGFloat
+  /// The page for a date, laid out at the given metrics.
+  let page: (CalendarDate, PageMetrics) -> Page
 
-  @Environment(CalendarStore.self) private var store
   /// How tall an hour is, as the last pinch left it.
   @AppStorage("timelineHourHeight") private var savedHourHeight = Double(DayTimeline.defaultHourHeight)
   /// The pinch under way, if there is one, which is saved when it ends.
@@ -246,9 +378,30 @@ private struct TimelinePages: View {
   /// go back there, and on every frame of a pinch.
   @State private var vertical = ScrollPosition()
   @State private var scrollMetrics = ScrollMetrics()
+  /// How far below the top of the vertical scroll view its content begins,
+  /// under the navigation bar: where a page's header pins. It changes only
+  /// with the bar, so unlike the scroll position it can be state.
+  @State private var topInset: CGFloat = 0
 
-  /// A few points a minute: the most an hour spreads to.
-  private static let greatestHourHeight: CGFloat = 240
+  /// A few points a minute: the most an hour spreads to. Computed, since a
+  /// generic type can't store a static.
+  private static var greatestHourHeight: CGFloat { 240 }
+
+  init(
+    today: CalendarDate, pageFrame: DayFrame, coordinates: HorizonCoordinates, now: Date, pages: DateSpan,
+    position: Binding<CalendarDate?>, openingRequests: Int, headerHeight: CGFloat = 0,
+    @ViewBuilder page: @escaping (CalendarDate, PageMetrics) -> Page
+  ) {
+    self.today = today
+    self.pageFrame = pageFrame
+    self.coordinates = coordinates
+    self.now = now
+    self.pages = pages
+    _position = position
+    self.openingRequests = openingRequests
+    self.headerHeight = headerHeight
+    self.page = page
+  }
 
   /// A pinch under way: how tall an hour was when it began and is now, the
   /// time it zooms about, the time under the fingers when it began, in
@@ -273,32 +426,23 @@ private struct TimelinePages: View {
   }
 
   var body: some View {
-    let calendar = Calendar.current
-
     GeometryReader { viewport in
       let hourHeights = hourHeights(fitting: viewport.size.height)
       let hourHeight = clamped(pinch?.hourHeight ?? CGFloat(savedHourHeight), to: hourHeights)
-      let pageHeight = DayTimeline.height(spanning: pageFrame.duration, hourHeight: hourHeight)
+      let pageHeight = headerHeight + DayTimeline.height(spanning: pageFrame.duration, hourHeight: hourHeight)
+      let metrics = PageMetrics(
+        hourHeight: hourHeight,
+        // Deeper than anything beyond either end of the timelines can be:
+        // the safe areas, and a pull past the end, which never reaches a
+        // screen's height.
+        overhang: viewport.size.height + viewport.safeAreaInsets.top + viewport.safeAreaInsets.bottom,
+        topInset: topInset)
       ScrollView(.vertical) {
         ScrollView(.horizontal) {
           LazyHStack(spacing: 0) {
-            ForEach(dates, id: \.self) { date in
-              let day = Day.on(date, coordinates, calendar: calendar)
-              DayPage(
-                day: day,
-                next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
-                extent: pageFrame.interval(of: day, coordinates),
-                coordinates: coordinates,
-                now: now,
-                // Deeper than anything beyond either end of the
-                // timelines can be: the safe areas, and a pull past the
-                // end, which never reaches a screen's height.
-                overhang: viewport.size.height + viewport.safeAreaInsets.top
-                  + viewport.safeAreaInsets.bottom,
-                hourHeight: hourHeight,
-                onSelect: onSelect
-              )
-              .containerRelativeFrame(.horizontal)
+            ForEach(pages, id: \.self) { date in
+              page(date, metrics)
+                .containerRelativeFrame(.horizontal)
             }
           }
           .scrollTargetLayout()
@@ -317,6 +461,9 @@ private struct TimelinePages: View {
       .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, top in
         scrollMetrics.visibleTop = top
       }
+      .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in
+        topInset = inset
+      }
       // While a pinch keeps its time under the fingers, the fingers don't
       // also drag the pages.
       .scrollDisabled(pinch != nil)
@@ -330,7 +477,8 @@ private struct TimelinePages: View {
       }
       .accessibilityZoomAction { action in
         let factor: CGFloat = action.direction == .zoomIn ? 1.5 : 1 / 1.5
-        zoom(to: clamped(hourHeight * factor, to: hourHeights), from: hourHeight, about: 0)
+        // About the top of the timeline on screen, just below any header.
+        zoom(to: clamped(hourHeight * factor, to: hourHeights), from: hourHeight, about: headerHeight)
       }
       // Overscroll at either end shows each page's first or last band of
       // shading running on, so what's behind the scroll view shows only
@@ -359,15 +507,20 @@ private struct TimelinePages: View {
   /// where today begins. So the end of the day before comes into view only
   /// by scrolling to it, and paging to other days leaves the clock where
   /// this put it.
+  ///
+  /// A page's header sits above its timeline in the content and pinned over
+  /// the top of the screen, so the two offset each other: the same position
+  /// puts the same time just below it.
   private func opening(viewportHeight: CGFloat, hourHeight: CGFloat) -> CGFloat {
     let day = Day.on(today, coordinates, calendar: .current)
     let extent = pageFrame.interval(of: day, coordinates)
     let span = day.timeline(next: Day.on(today.adding(days: 1), coordinates, calendar: .current), coordinates)
     // Less the inset left for the first line's label.
     let start = DayTimeline.y(span.start, in: extent, hourHeight: hourHeight) - DayTimeline.edgeInset
+    let visibleHeight = viewportHeight - headerHeight
     let top =
       span.start <= now && now < span.end
-      ? max(start, DayTimeline.y(now, in: extent, hourHeight: hourHeight) - viewportHeight / 2) : start
+      ? max(start, DayTimeline.y(now, in: extent, hourHeight: hourHeight) - visibleHeight / 2) : start
     return max(0, top)
   }
 
@@ -382,7 +535,7 @@ private struct TimelinePages: View {
           pinch
           ?? Pinch(
             startingHourHeight: hourHeight,
-            hours: (scrollMetrics.visibleTop + value.startLocation.y - DayTimeline.edgeInset) / hourHeight,
+            hours: hours(below: value.startLocation.y, hourHeight: hourHeight),
             startingTop: scrollMetrics.visibleTop,
             hourHeight: hourHeight)
         current.hourHeight = clamped(current.startingHourHeight * value.magnification, to: hourHeights)
@@ -395,16 +548,23 @@ private struct TimelinePages: View {
   /// Sets an hour's height to `hourHeight` from `from`, keeping the time
   /// `depth` points below the top of the screen where it is.
   private func zoom(to hourHeight: CGFloat, from: CGFloat, about depth: CGFloat) {
-    let hours = (scrollMetrics.visibleTop + depth - DayTimeline.edgeInset) / from
+    let hours = hours(below: depth, hourHeight: from)
     savedHourHeight = Double(hourHeight)
     vertical.scrollTo(y: scrollMetrics.visibleTop + hours * (hourHeight - from))
+  }
+
+  /// The time `depth` points below the top of the screen, in hours from the
+  /// top of the frame: past the header above the timeline, and the inset
+  /// above its first line.
+  private func hours(below depth: CGFloat, hourHeight: CGFloat) -> CGFloat {
+    (scrollMetrics.visibleTop + depth - headerHeight - DayTimeline.edgeInset) / hourHeight
   }
 
   /// From an hour each label has room for, or the whole frame on screen at
   /// once in a viewport `height` tall where that's taller, as on an iPad, to
   /// a few points a minute.
   private func hourHeights(fitting height: CGFloat) -> ClosedRange<CGFloat> {
-    let fitting = (height - 2 * DayTimeline.edgeInset) / CGFloat(pageFrame.duration / 3600)
+    let fitting = (height - headerHeight - 2 * DayTimeline.edgeInset) / CGFloat(pageFrame.duration / 3600)
     return min(max(fitting, DayTimeline.leastHourHeight), Self.greatestHourHeight)...Self.greatestHourHeight
   }
 
@@ -413,21 +573,36 @@ private struct TimelinePages: View {
   }
 }
 
-/// Consecutive dates, each worked out when it's asked for, so a span of
-/// years costs nothing to make.
-private struct DateSpan: RandomAccessCollection {
+/// What a page is laid out at, which a pinch changes every frame.
+struct PageMetrics {
+  /// How tall an hour is.
+  let hourHeight: CGFloat
+  /// How far the shading runs on above and below the timeline.
+  let overhang: CGFloat
+  /// How far below the top of the vertical scroll view its content begins,
+  /// under the navigation bar, measured in the scroll view's own coordinate
+  /// space (`.scrollView(axis: .vertical)`): where a pinned header sits.
+  let topInset: CGFloat
+}
+
+/// Dates a fixed number of days apart, a day or a week, each worked out
+/// when it's asked for, so a span of years costs nothing to make.
+struct DateSpan: RandomAccessCollection {
   let start: CalendarDate
   let count: Int
+  /// Days from each date to the next.
+  let step: Int
 
   var startIndex: Int { 0 }
   var endIndex: Int { count }
 
   subscript(offset: Int) -> CalendarDate {
-    start.adding(days: offset)
+    start.adding(days: offset * step)
   }
 
   func contains(_ date: CalendarDate) -> Bool {
-    start <= date && date < start.adding(days: count)
+    let days = date.days(since: start)
+    return days >= 0 && days < count * step && days % step == 0
   }
 }
 
@@ -454,46 +629,56 @@ private struct DayPage: View {
   let onSelect: (EKEvent) -> Void
 
   @Environment(CalendarStore.self) private var store
-  @State private var models = ModelCache()
+  @State private var models = TimelineModelCache()
 
-  private struct ModelKey: Hashable {
+  var body: some View {
+    let model = models.model(day: day, next: next, extent: extent, coordinates: coordinates, store: store)
+    DayTimeline(model: model, now: now, overhang: overhang, hourHeight: hourHeight, onSelect: onSelect)
+  }
+}
+
+/// The timeline model for the last day, place, calendars shown and store
+/// revision it was asked for, so each layout at a new hour height takes the
+/// one already built, and the first layout for a new key builds it there and
+/// then rather than a frame later, which would show the page blank for that
+/// frame as it slides in. A plain object, which SwiftUI doesn't watch, so
+/// filling it isn't a change of state during layout. A day's page keeps
+/// one, and so does each of a week's columns.
+final class TimelineModelCache {
+  private struct Key: Hashable {
     let day: Day
     let extent: DateInterval
     let coordinates: HorizonCoordinates
     let revision: Int
     let hidden: HiddenCalendars
+    let readsEvents: Bool
   }
 
-  /// The model for the last key, so each layout at a new hour height takes
-  /// the one already built, and the first layout for a new key builds it
-  /// there and then rather than a frame later, which would show the page
-  /// blank for that frame as it slides in. A plain object, which SwiftUI
-  /// doesn't watch, so filling it isn't a change of state during layout.
-  private final class ModelCache {
-    private var key: ModelKey?
-    private var model: DayTimeline.Model?
+  private var key: Key?
+  private var model: DayTimeline.Model?
 
-    func model(for key: ModelKey, build: () -> DayTimeline.Model) -> DayTimeline.Model {
-      if let model, self.key == key { return model }
-      let built = build()
-      self.key = key
-      model = built
-      return built
-    }
-  }
-
-  var body: some View {
-    let key = ModelKey(
-      day: day, extent: extent, coordinates: coordinates, revision: store.revision, hidden: store.hidden)
-    let model = models.model(for: key) {
-      DayTimeline.Model(
-        day: day, next: next, extent: extent, coordinates: coordinates,
-        // A zero-length event at the top still belongs here.
-        events: store.events(in: extent).filter {
+  /// `day`'s model over `extent`, with the events the store has there, or
+  /// none where `readsEvents` is false, which only a gutter wants.
+  @MainActor
+  func model(
+    day: Day, next: Day, extent: DateInterval, coordinates: HorizonCoordinates, store: CalendarStore,
+    readsEvents: Bool = true
+  ) -> DayTimeline.Model {
+    // Without events, nothing the store changes reaches the model.
+    let key = Key(
+      day: day, extent: extent, coordinates: coordinates, revision: readsEvents ? store.revision : 0,
+      hidden: readsEvents ? store.hidden : HiddenCalendars(), readsEvents: readsEvents)
+    if let model, self.key == key { return model }
+    let built = DayTimeline.Model(
+      day: day, next: next, extent: extent, coordinates: coordinates,
+      // A zero-length event at the top still belongs here.
+      events: readsEvents
+        ? store.events(in: extent).filter {
           ($0.startDate < extent.end && $0.endDate > extent.start) || $0.startDate == extent.start
-        })
-    }
-    DayTimeline(model: model, now: now, overhang: overhang, hourHeight: hourHeight, onSelect: onSelect)
+        } : [])
+    self.key = key
+    model = built
+    return built
   }
 }
 
