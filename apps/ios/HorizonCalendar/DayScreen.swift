@@ -10,17 +10,15 @@ struct DayScreen: View {
 
   @Environment(CalendarStore.self) private var store
   @State private var selection: EventSelection?
-  /// What holds still as the days page past, which Settings changes.
-  @AppStorage(DayAlignment.defaultsKey) private var alignment: DayAlignment = .utc
   /// A day at a time or a week, which the bar's menu changes.
   @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
   /// The date paged to, carried from one span to the other so switching
   /// keeps the person's place: nil while that's today, so a screen left
   /// open overnight comes back to the new one.
   @State private var focus: CalendarDate?
-  /// The stretch of time every page lays out. Worked out when the place or
-  /// the alignment changes rather than with the pager, which is made anew
-  /// every minute.
+  /// The stretch of time every page lays out, aligned by UTC so a time of
+  /// day holds still as the days page past. Worked out when the place
+  /// changes rather than with the pager, which is made anew every minute.
   @State private var pageFrame: DayFrame?
 
   var body: some View {
@@ -63,7 +61,6 @@ struct DayScreen: View {
         }
       }
       .onChange(of: coordinates, initial: true) { updatePageFrame() }
-      .onChange(of: alignment) { updatePageFrame() }
     }
     .sheet(item: $selection) { selection in
       EventDetail(event: selection.event)
@@ -73,7 +70,7 @@ struct DayScreen: View {
 
   private func updatePageFrame() {
     let today = Day.date(containing: .now, coordinates, calendar: .current)
-    pageFrame = DayFrame.around(today, coordinates, calendar: .current, alignment: alignment)
+    pageFrame = DayFrame.around(today, coordinates, calendar: .current, alignment: .utc)
   }
 
   /// Keeps the day paged to while its week is in view, so going from a day
@@ -511,8 +508,8 @@ struct TimelinePages<Page: View>: View {
           vertical.scrollTo(y: opening(viewportHeight: viewport.size.height, hourHeight: hourHeight))
         }
       }
-      // A new alignment moves every time on the pages, so the place they
-      // were scrolled to no longer shows what it did: open them afresh.
+      // A new frame moves every time on the pages, so the place they were
+      // scrolled to no longer shows what it did: open them afresh.
       .onChange(of: pageFrame) {
         vertical.scrollTo(y: opening(viewportHeight: viewport.size.height, hourHeight: hourHeight))
       }

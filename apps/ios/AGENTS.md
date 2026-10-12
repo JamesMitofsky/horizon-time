@@ -23,15 +23,15 @@ relative to `apps/ios/`.
     reaches the next morning's twilight. Keep it that way: a page shows one
     day, not the start of the next. `DayFrame` is what every page actually
     lays out: the least span, at a fixed offset from each page's anchor and
-    to quarter hours, that holds a year of timelines. Settings' "Align days
-    by" (`DayAlignment`, kept in the app's own defaults) picks the anchor.
-    By UTC, the default, it's each date's mean solar midnight, so the frame
-    is little more than a day and pages' frames are exactly a day apart:
-    the vertical position of a time of day doesn't change as the user pages
-    between days (across a daylight-saving change, clock labels shift by
-    the hour instead). By Horizon Time it's each page's sunrise, so sunrise
-    holds still and the clock moves, and the frame is longer by however far
-    sunrise moves through the year. All pages sit in one vertical scroll view for that
+    to quarter hours, that holds a year of timelines. `DayAlignment` picks
+    the anchor, and the app always aligns by UTC: each date's mean solar
+    midnight, so the frame is little more than a day and pages' frames are
+    exactly a day apart: the vertical position of a time of day doesn't
+    change as the user pages between days (across a daylight-saving change,
+    clock labels shift by the hour instead). The kit's other alignment, by
+    Horizon Time, anchors on each page's sunrise, so sunrise holds still and
+    the clock moves, and the frame is longer by however far sunrise moves
+    through the year; nothing in the app offers it. All pages sit in one vertical scroll view for that
     reason, under a bar naming the day in view and its daylight. The screen
     draws that bar itself (`CalendarBar`) in place of the navigation bar,
     whose fixed height can't hold a large name with a line beneath.
