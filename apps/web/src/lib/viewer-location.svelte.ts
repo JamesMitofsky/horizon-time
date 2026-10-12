@@ -11,6 +11,7 @@
  * wherever the reader's device happens to be set to.
  */
 import { formatCoordinates, roundForSharing } from "@/lib/coordinates";
+import { rememberPlace } from "@/lib/remembered-place";
 import { APPROXIMATE_LOCATION_PATH } from "@/lib/routes";
 
 export type LocationSource = "unknown" | "approximate" | "device" | "shared";
@@ -100,6 +101,9 @@ export class ViewerLocation {
     };
     this.source = source;
     this.timeZone = timeZoneAt(latitude, longitude) ?? BROWSER_TIME_ZONE;
+    /* The reader's own place is kept on the device for the next visit's first
+       paint (lib/remembered-place); a shared link's is the sender's. */
+    if (source !== "shared") rememberPlace(this.place);
     this.#onchange();
   }
 

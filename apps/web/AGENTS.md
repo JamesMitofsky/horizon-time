@@ -18,8 +18,9 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
   moment known on the server, or `"live"`, where its island hands the moment
   over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). A live page opens
   under a stand-in sky, rendered on the server as plain day and repainted
-  before the first paint as a guess from the reader's clock and zone
-  (`src/lib/sky-guess.ts`, run inline from the head by way of the
+  before the first paint as a guess from the place a previous visit kept on
+  the device (`src/lib/remembered-place.ts`), else from the reader's clock
+  and zone (`src/lib/sky-guess.ts`, run inline from the head by way of the
   `?inline-script` Vite plugin in `src/integrations/inline-script.mjs`);
   the page's own sky eases in over it once the place is known. The swap
   that keeps the sky in place is `src/lib/page-swap.ts`.
