@@ -9,7 +9,8 @@ struct DayScreen: View {
   let coordinates: HorizonCoordinates
 
   @Environment(CalendarStore.self) private var store
-  @State private var selection: EventSelection?
+  /// The event whose details are open, nil while none is.
+  @State private var selection: EKEvent?
   /// A day at a time or a week, which the bar's menu changes.
   @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
   /// The date paged to, carried from one span to the other so switching
@@ -38,7 +39,7 @@ struct DayScreen: View {
               coordinates: coordinates,
               now: now,
               onShow: { focus = $0 == today ? nil : $0 },
-              onSelect: { selection = EventSelection(event: $0) }
+              onSelect: { selection = $0 }
             )
           case .week:
             WeekPager(
@@ -52,7 +53,7 @@ struct DayScreen: View {
                 focus = date == today ? nil : date
                 span = .day
               },
-              onSelect: { selection = EventSelection(event: $0) }
+              onSelect: { selection = $0 }
             )
           }
         } else {
@@ -62,10 +63,7 @@ struct DayScreen: View {
       }
       .onChange(of: coordinates, initial: true) { updatePageFrame() }
     }
-    .sheet(item: $selection) { selection in
-      EventDetail(event: selection.event)
-        .ignoresSafeArea()
-    }
+    .background(EventDetail(event: $selection))
   }
 
   private func updatePageFrame() {
@@ -676,11 +674,6 @@ extension Binding where Value == PagerPosition {
       wrappedValue = settled
     }
   }
-}
-
-struct EventSelection: Identifiable {
-  let event: EKEvent
-  var id: ObjectIdentifier { ObjectIdentifier(event) }
 }
 
 /// A day's timeline, from a model worked out again whenever the day, the
