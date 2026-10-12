@@ -288,12 +288,6 @@ struct CalendarBar<Summary: View>: ViewModifier {
       }
   }
 
-  /// A single day's page, from iOS 27, which first has it; before, a day's
-  /// timeline.
-  private static var daySymbol: String {
-    if #available(iOS 27, *) { "calendar.day" } else { "calendar.day.timeline.left" }
-  }
-
   /// Today, then the menu, in one capsule as a navigation bar groups them.
   private var controls: some View {
     HStack(spacing: 0) {
@@ -307,7 +301,7 @@ struct CalendarBar<Summary: View>: ViewModifier {
       // each, so the name keeps the room.
       Menu {
         Picker("View", selection: $span) {
-          Label("Day", systemImage: Self.daySymbol).tag(CalendarSpan.day)
+          Label("Day", systemImage: "rectangle.portrait").tag(CalendarSpan.day)
           Label("Week", systemImage: "rectangle.split.3x1").tag(CalendarSpan.week)
         }
         .pickerStyle(.inline)
