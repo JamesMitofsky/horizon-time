@@ -406,14 +406,17 @@ struct TimelineColumn: View {
 
   @ViewBuilder private func nowLine(width: CGFloat) -> some View {
     if nowSpan.start <= now && now < nowSpan.end {
-      HStack(spacing: 0) {
-        Circle().fill(.red).frame(width: 8, height: 8)
-        Rectangle().fill(.red).frame(height: 1.5)
-      }
-      .frame(width: max(0, width - leading))
-      .offset(x: leading - 4, y: y(now) - 4)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+      // The line spans exactly from `leading` to the far edge, the dot
+      // centred on its start and overhanging it, so neither end falls short.
+      Rectangle()
+        .fill(.red)
+        .frame(width: max(0, width - leading), height: 1.5)
+        .overlay(alignment: .leading) {
+          Circle().fill(.red).frame(width: 8, height: 8).offset(x: -4)
+        }
+        .offset(x: leading, y: y(now) - 0.75)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
   }
 }
