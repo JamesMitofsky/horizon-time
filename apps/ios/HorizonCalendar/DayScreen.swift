@@ -9,8 +9,11 @@ struct DayScreen: View {
 
   @Environment(CalendarStore.self) private var store
   @State private var selection: EventSelection?
-  /// The stretch of time every page lays out. Worked out when the place
-  /// changes rather than with the pager, which is made anew every minute.
+  /// What holds still as the days page past, which Settings changes.
+  @AppStorage(DayAlignment.defaultsKey) private var alignment: DayAlignment = .utc
+  /// The stretch of time every page lays out. Worked out when the place or
+  /// the alignment changes rather than with the pager, which is made anew
+  /// every minute.
   @State private var pageFrame: DayFrame?
 
   var body: some View {
@@ -33,26 +36,31 @@ struct DayScreen: View {
           Color.clear
         }
       }
-      .onChange(of: coordinates, initial: true) { _, coordinates in
-        let today = Day.date(containing: .now, coordinates, calendar: .current)
-        pageFrame = DayFrame.around(today, coordinates, calendar: .current)
-      }
+      .onChange(of: coordinates, initial: true) { updatePageFrame() }
+      .onChange(of: alignment) { updatePageFrame() }
     }
     .sheet(item: $selection) { selection in
       EventDetail(event: selection.event)
         .ignoresSafeArea()
     }
   }
+
+  private func updatePageFrame() {
+    let today = Day.date(containing: .now, coordinates, calendar: .current)
+    pageFrame = DayFrame.around(today, coordinates, calendar: .current, alignment: alignment)
+  }
 }
 
 /// The days side by side in a paging scroll view, so a swipe drags the next
 /// day in under the finger and lets it settle, and the rollover slides it in.
 ///
-/// Every page lays out the same frame of time, a day on from the one
-/// before's (`DayFrame`), and all of them sit in one vertical scroll view.
-/// So a time of day stays at the same height while the days page past it,
-/// during the swipe as well as after, and only the sun's crossings and the
-/// shading between them move. The day in view is named, with its daylight,
+/// Every page lays out the same length of time, at the same offset from its
+/// anchor (`DayFrame`), and all of them sit in one vertical scroll view.
+/// Aligned by UTC, each frame is a day on from the one before's, so a time
+/// of day stays at the same height while the days page past it, during the
+/// swipe as well as after, and only the sun's crossings and the shading
+/// between them move. Aligned by Horizon Time, sunrise stays put instead,
+/// and the clock moves. The day in view is named, with its daylight,
 /// in the navigation bar, which stays put while the timeline scrolls.
 ///
 /// The pages run ten years either side of the day the screen opened on
@@ -270,15 +278,16 @@ private struct TimelinePages: View {
     GeometryReader { viewport in
       let hourHeights = hourHeights(fitting: viewport.size.height)
       let hourHeight = clamped(pinch?.hourHeight ?? CGFloat(savedHourHeight), to: hourHeights)
-      let pageHeight = DayTimeline.height(of: pageFrame.interval(on: today, coordinates), hourHeight: hourHeight)
+      let pageHeight = DayTimeline.height(spanning: pageFrame.duration, hourHeight: hourHeight)
       ScrollView(.vertical) {
         ScrollView(.horizontal) {
           LazyHStack(spacing: 0) {
             ForEach(dates, id: \.self) { date in
+              let day = Day.on(date, coordinates, calendar: calendar)
               DayPage(
-                day: Day.on(date, coordinates, calendar: calendar),
+                day: day,
                 next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
-                extent: pageFrame.interval(on: date, coordinates),
+                extent: pageFrame.interval(of: day, coordinates),
                 coordinates: coordinates,
                 now: now,
                 // Deeper than anything beyond either end of the
@@ -337,6 +346,11 @@ private struct TimelinePages: View {
           vertical.scrollTo(y: opening(viewportHeight: viewport.size.height, hourHeight: hourHeight))
         }
       }
+      // A new alignment moves every time on the pages, so the place they
+      // were scrolled to no longer shows what it did: open them afresh.
+      .onChange(of: pageFrame) {
+        vertical.scrollTo(y: opening(viewportHeight: viewport.size.height, hourHeight: hourHeight))
+      }
     }
   }
 
@@ -346,9 +360,9 @@ private struct TimelinePages: View {
   /// by scrolling to it, and paging to other days leaves the clock where
   /// this put it.
   private func opening(viewportHeight: CGFloat, hourHeight: CGFloat) -> CGFloat {
-    let extent = pageFrame.interval(on: today, coordinates)
-    let span = Day.on(today, coordinates, calendar: .current).timeline(
-      next: Day.on(today.adding(days: 1), coordinates, calendar: .current), coordinates)
+    let day = Day.on(today, coordinates, calendar: .current)
+    let extent = pageFrame.interval(of: day, coordinates)
+    let span = day.timeline(next: Day.on(today.adding(days: 1), coordinates, calendar: .current), coordinates)
     // Less the inset left for the first line's label.
     let start = DayTimeline.y(span.start, in: extent, hourHeight: hourHeight) - DayTimeline.edgeInset
     let top =

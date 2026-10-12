@@ -111,48 +111,85 @@ extension CalendarDate {
   }
 }
 
+/// What holds still from one page to the next as the days page past: each
+/// page's frame is laid at the same offset from its `anchor`.
+public enum DayAlignment: String, CaseIterable, Sendable {
+  /// Each page's frame is a day on from the one before's, so an instant and
+  /// the one a day later sit at the same height, and sunrise and sunset
+  /// move.
+  case utc
+  /// Each page's frame is as far from its own sunrise, so sunrise and the
+  /// readings counted from it hold still, and the clock and sunset move.
+  case horizonTime
+
+  /// Where the app keeps the person's choice.
+  public static let defaultsKey = "dayAlignment"
+
+  /// What `day`'s frame is laid out from.
+  ///
+  /// Aligned by Horizon Time, a midnight page has no sunrise, so it takes
+  /// six in the morning of solar time, where the sun rises at the
+  /// equinoxes: halfway between the solar midnight and noon that the
+  /// sunrises either side of polar night and midnight sun close in on.
+  public func anchor(of day: Day, _ coordinates: HorizonCoordinates) -> Date {
+    let midnight = day.date.solarMidnight(longitude: coordinates.longitude)
+    switch (self, day) {
+    case (.utc, _): return midnight
+    case (.horizonTime, .sun(let cycle)): return cycle.sunrise
+    case (.horizonTime, .midnight): return midnight.addingTimeInterval(6 * 3600)
+    }
+  }
+}
+
 /// The stretch of time every page lays its timeline over: the same offset
-/// from each date's solar midnight and the same length, so it's a day
-/// further on from one page to the next. An instant and the one a day later
-/// therefore sit at the same height on consecutive pages, and paging between
-/// days leaves the clock where it was while sunrise and sunset move.
+/// from each page's anchor (`DayAlignment.anchor`) and the same length. So
+/// whatever the alignment holds still sits at the same height on every
+/// page, and the pages share one height.
 ///
-/// Within the frame, a page's `timeline` is its own, and the few minutes
-/// either side belong to the pages before and after.
+/// Within the frame, a page's `timeline` is its own, and the time either
+/// side belongs to the pages before and after.
 public struct DayFrame: Hashable, Sendable {
-  /// From a date's solar midnight to the top of its frame: negative where
-  /// the frame reaches into the night before.
+  public let alignment: DayAlignment
+  /// From a page's anchor to the top of its frame: negative where the
+  /// frame begins before it.
   public let start: TimeInterval
   public let duration: TimeInterval
 
-  public init(start: TimeInterval, duration: TimeInterval) {
+  public init(alignment: DayAlignment, start: TimeInterval, duration: TimeInterval) {
+    self.alignment = alignment
     self.start = start
     self.duration = duration
   }
 
-  /// The frame of the page for `date`.
-  public func interval(on date: CalendarDate, _ coordinates: HorizonCoordinates) -> DateInterval {
-    DateInterval(
-      start: date.solarMidnight(longitude: coordinates.longitude).addingTimeInterval(start), duration: duration)
+  /// The frame of `day`'s page.
+  public func interval(of day: Day, _ coordinates: HorizonCoordinates) -> DateInterval {
+    DateInterval(start: alignment.anchor(of: day, coordinates).addingTimeInterval(start), duration: duration)
   }
 
   /// How far out the frame's ends are rounded.
   static let step: TimeInterval = 15 * 60
 
-  /// The least frame, to quarter hours of solar time, that holds every
+  /// The least frame, to quarter hours from the anchor, that holds every
   /// page's `timeline` through the year around `date`.
   ///
-  /// A sun day's top is the middle of a night, which keeps within half an
-  /// hour or so of solar midnight all year, so the frame is little more
-  /// than a day, and what it shows of the pages either side is night. A
-  /// midnight page goes by the clock instead, and a frame holding those too
-  /// is longer by however far the zone is from solar time.
+  /// Aligned by UTC, a sun day's top is the middle of a night, which keeps
+  /// within half an hour or so of solar midnight all year, so the frame is
+  /// little more than a day, and what it shows of the pages either side is
+  /// night. A midnight page goes by the clock instead, and a frame holding
+  /// those too is longer by however far the zone is from solar time.
+  ///
+  /// Aligned by Horizon Time, the top sits further above sunrise in winter
+  /// than in summer, by however far sunrise moves through the year, so the
+  /// frame is longer by that much: a few hours at mid-latitudes, and up to
+  /// half a day near the poles. What it shows of the pages either side can
+  /// then reach into their twilight.
   ///
   /// A year of pages covers every season. Further away the sun keeps the
   /// same times to within a minute, which rounding out to the quarter hour
   /// leaves room for.
   public static func around(
-    _ date: CalendarDate, _ coordinates: HorizonCoordinates, calendar: Calendar
+    _ date: CalendarDate, _ coordinates: HorizonCoordinates, calendar: Calendar,
+    alignment: DayAlignment
   ) -> DayFrame {
     var low = TimeInterval.infinity
     var high = -TimeInterval.infinity
@@ -161,12 +198,12 @@ public struct DayFrame: Hashable, Sendable {
       let day = Day.on(page, coordinates, calendar: calendar)
       let next = Day.on(page.adding(days: 1), coordinates, calendar: calendar)
       let timeline = day.timeline(next: next, coordinates)
-      let midnight = page.solarMidnight(longitude: coordinates.longitude)
-      low = min(low, timeline.start.timeIntervalSince(midnight))
-      high = max(high, timeline.end.timeIntervalSince(midnight))
+      let anchor = alignment.anchor(of: day, coordinates)
+      low = min(low, timeline.start.timeIntervalSince(anchor))
+      high = max(high, timeline.end.timeIntervalSince(anchor))
     }
     let start = (low / step).rounded(.down) * step
     let end = (high / step).rounded(.up) * step
-    return DayFrame(start: start, duration: end - start)
+    return DayFrame(alignment: alignment, start: start, duration: end - start)
   }
 }
