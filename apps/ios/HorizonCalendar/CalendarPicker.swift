@@ -1,11 +1,10 @@
 import EventKit
 import SwiftUI
 
-/// Which calendars the day shows, by account. Choices are kept across
-/// launches (`HiddenCalendars`).
+/// Which calendars the day shows, by account, a page of Settings. Choices
+/// are kept across launches (`HiddenCalendars`).
 struct CalendarPicker: View {
   @Environment(CalendarStore.self) private var store
-  @Environment(\.dismiss) private var dismiss
 
   private struct Account: Identifiable {
     let id: String
@@ -29,40 +28,33 @@ struct CalendarPicker: View {
   }
 
   var body: some View {
-    NavigationStack {
-      List {
-        ForEach(accounts) { account in
-          Section(account.title) {
-            ForEach(account.calendars, id: \.calendarIdentifier) { calendar in
-              let visible = store.isVisible(calendar)
-              Button {
-                store.setVisible(!visible, calendar)
-              } label: {
-                HStack {
-                  Image(systemName: visible ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(calendar.color)
-                    .imageScale(.large)
-                  Text(calendar.title)
-                    .foregroundStyle(.primary)
-                }
+    List {
+      ForEach(accounts) { account in
+        Section(account.title) {
+          ForEach(account.calendars, id: \.calendarIdentifier) { calendar in
+            let visible = store.isVisible(calendar)
+            Button {
+              store.setVisible(!visible, calendar)
+            } label: {
+              HStack {
+                Image(systemName: visible ? "checkmark.circle.fill" : "circle")
+                  .foregroundStyle(calendar.color)
+                  .imageScale(.large)
+                Text(calendar.title)
+                  .foregroundStyle(.primary)
               }
-              .accessibilityAddTraits(visible ? .isSelected : [])
             }
+            .accessibilityAddTraits(visible ? .isSelected : [])
           }
         }
       }
-      .overlay {
-        if store.calendars.isEmpty {
-          ContentUnavailableView("No Calendars", systemImage: "calendar")
-        }
-      }
-      .navigationTitle("Calendars")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done") { dismiss() }
-        }
+    }
+    .overlay {
+      if store.calendars.isEmpty {
+        ContentUnavailableView("No Calendars", systemImage: "calendar")
       }
     }
+    .navigationTitle("Calendars")
+    .navigationBarTitleDisplayMode(.inline)
   }
 }

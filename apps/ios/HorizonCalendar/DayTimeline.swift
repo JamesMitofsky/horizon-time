@@ -5,9 +5,11 @@ import UIKit
 
 /// A day's hours, top to bottom, with its timed events laid over them.
 ///
-/// It lays out the frame every page shares (`DayFrame`), a day on from the
-/// page before's, so a time of day is at the same height on every page and
-/// only the sun's crossings move from one to the next. On a sun day the
+/// It lays out the frame every page shares (`DayFrame`), at the same offset
+/// from each page's anchor: a day on from the page before's, so a time of
+/// day is at the same height on every page and only the sun's crossings
+/// move from one to the next, or as far from each page's sunrise, so
+/// sunrise holds still and the clock moves. On a sun day the
 /// day's own timeline runs from the middle of the night before to the
 /// middle of the next (`Day.timeline`). Above and below it the frame shows
 /// the few minutes of night either side that belong to the days before and
@@ -76,11 +78,16 @@ struct DayTimeline: View {
 
   // MARK: Geometry
 
-  /// The height of a timeline laying out `extent`, which is the same for
-  /// every page, since every page's frame is as long.
+  /// The height of a timeline laying out `extent`.
   static func height(of extent: DateInterval, hourHeight: CGFloat) -> CGFloat {
-    // y() already includes the inset above the first line.
-    y(extent.end, in: extent, hourHeight: hourHeight) + edgeInset
+    height(spanning: extent.duration, hourHeight: hourHeight)
+  }
+
+  /// The height of a timeline laying out `duration`, which is the same for
+  /// every page, since every page's frame is as long.
+  static func height(spanning duration: TimeInterval, hourHeight: CGFloat) -> CGFloat {
+    // The insets above the first line and below the last.
+    2 * edgeInset + CGFloat(duration / 3600) * hourHeight
   }
 
   /// The vertical position of an instant in a timeline laying out `extent`,
