@@ -14,8 +14,8 @@ import UIKit
 /// middle of the next (`Day.timeline`). Above and below it the frame shows
 /// the few minutes of night either side that belong to the days before and
 /// after, marked off from this one. Its gutter reads Horizon Time: the crossings, and between them
-/// whole hours counted from the nearer crossing (`3:00 pastrise`), the same
-/// reading the site gives, with the clock time beneath each. Each part of
+/// whole hours counted from the nearer crossing (`3:00 PR`, for pastrise), the same
+/// reading the site gives in whole hours, with the clock time beneath each. Each part of
 /// the day is a band of its own colour, a step from the one before, in the
 /// device's appearance: light bands darkening from day to night under dark
 /// text in Light Mode, dark bands lightening from day to night under light
@@ -43,19 +43,31 @@ struct DayTimeline: View {
 
   /// An hour's height before the person has pinched to change it.
   static let defaultHourHeight: CGFloat = 60
-  private static let gutterWidth: CGFloat = 96
+  /// The room a gutter label keeps either side: from the screen's edge, and
+  /// from the timeline.
+  static let gutterMargin: CGFloat = 6
+  /// The widest reading, `10:00 PR` in medium footnote at about 58
+  /// points. Anything wider, a midnight page's clock hours among them,
+  /// shrinks to fit.
+  static let gutterLabelWidth: CGFloat = 58
+  /// A day's gutter and a week's alike: a label between its two margins.
+  static let gutterWidth: CGFloat = gutterMargin + gutterLabelWidth + gutterMargin
   /// Room above the first line and below the last for their labels.
   static let edgeInset: CGFloat = 24
   /// Gutter labels closer than this to the one above are left out. Marks
   /// near a phase's midpoint can be minutes apart, where the count switches
   /// from one crossing to the other.
-  private static let minimumLabelSpacing: CGFloat = 30
-  /// The least an hour can be drawn, a little over the labels' spacing so
-  /// rounding never brings two whole hours closer than it: however far the
-  /// pages are pinched, every hour keeps its label.
-  static let leastHourHeight: CGFloat = minimumLabelSpacing + 1
-  /// The height of a gutter label, which its line runs through the middle of.
-  static let labelHeight: CGFloat = 28
+  /// A label's height and a little more, so neighbours never touch.
+  private static let minimumLabelSpacing: CGFloat = 34
+  /// The least an hour can be drawn: three quarters of its height before
+  /// any pinch, so the pages never draw so tight that their events are too
+  /// short to read. However far they're pinched, it stays a little over the
+  /// labels' spacing, so rounding never brings two whole hours closer than
+  /// it and every hour keeps its label.
+  static let leastHourHeight: CGFloat = max(defaultHourHeight * 0.75, minimumLabelSpacing + 1)
+  /// The height of a gutter label, which its line runs through the middle of:
+  /// a line of footnote over one of caption2.
+  static let labelHeight: CGFloat = 32
 
   var body: some View {
     let lines = Self.shownLines(of: model, hourHeight: hourHeight, displayScale: displayScale)
@@ -71,9 +83,11 @@ struct DayTimeline: View {
       ZStack(alignment: .topLeading) {
         ForEach(lines) { line in
           GutterLabel(line: line)
-            .frame(width: Self.gutterWidth - 6, height: Self.labelHeight, alignment: .trailing)
-            .offset(y: Self.y(line.instant, in: model.extent, hourHeight: hourHeight, displayScale: displayScale)
-              - Self.labelHeight / 2)
+            .frame(width: Self.gutterLabelWidth, height: Self.labelHeight, alignment: .trailing)
+            .offset(
+              x: Self.gutterMargin,
+              y: Self.y(line.instant, in: model.extent, hourHeight: hourHeight, displayScale: displayScale)
+                - Self.labelHeight / 2)
         }
       }
     }
@@ -155,7 +169,7 @@ struct DayTimeline: View {
   }
 }
 
-/// A gutter line's text: the reading, or the crossing's name, with the
+/// A gutter line's text: the reading, or the crossing's symbol, with the
 /// clock time beneath, right-aligned to the line it labels.
 struct GutterLabel: View {
   let line: DayTimeline.Model.GutterLine
@@ -164,9 +178,28 @@ struct GutterLabel: View {
 
   var body: some View {
     VStack(alignment: .trailing, spacing: 0) {
-      Text(line.primary)
-        .font(line.isCrossing ? .caption.weight(.semibold) : .caption2.monospacedDigit())
-        .foregroundStyle(line.isCrossing ? .primary : .secondary)
+      Group {
+        if let crossing = line.crossing {
+          // A size up from the readings, since a symbol reads smaller than
+          // text set as large, and lifted a touch off the time beneath it.
+          Text(Image(systemName: crossing.symbolName))
+            .font(.subheadline.weight(.medium))
+            .accessibilityLabel(line.primary)
+            .offset(y: -1)
+        } else {
+          if let label = line.label {
+            // The count and its label as one line, as heavy as the crossings'
+            // symbols, so the readings carry as much as the crossings between
+            // them, and the label spelled out for VoiceOver.
+            Text("\(line.primary) \(label.abbreviation)")
+              .accessibilityLabel("\(line.primary) \(label.rawValue)")
+          } else {
+            Text(line.primary)
+          }
+        }
+      }
+      .font(.footnote.weight(.medium).monospacedDigit())
+      .foregroundStyle(.secondary)
       if !line.secondary.isEmpty {
         Text(line.secondary)
           .font(.caption2.monospacedDigit())
@@ -175,7 +208,42 @@ struct GutterLabel: View {
     }
     .lineLimit(1)
     .minimumScaleFactor(minimumScaleFactor)
+    // Text shrinks only to fit the gutter's width. A crossing's symbol stands
+    // taller than a reading, and fitted to the label's height it would shrink
+    // the clock time beneath it below every other line's.
+    .fixedSize(horizontal: false, vertical: true)
     .accessibilityElement(children: .combine)
+  }
+}
+
+extension HorizonCrossing {
+  /// What the crossing's called, for VoiceOver.
+  var name: String {
+    switch self {
+    case .sunrise: "Sunrise"
+    case .sunset: "Sunset"
+    }
+  }
+
+  /// The SF Symbol that stands for the crossing in the gutter.
+  var symbolName: String {
+    switch self {
+    case .sunrise: "sunrise"
+    case .sunset: "sunset"
+    }
+  }
+}
+
+extension HorizonLabel {
+  /// The label's initials, for the gutter's narrow readings: `PR`, `TS`,
+  /// `PS`, `TR`.
+  var abbreviation: String {
+    switch self {
+    case .pastrise: "PR"
+    case .tilset: "TS"
+    case .pastset: "PS"
+    case .tilrise: "TR"
+    }
   }
 }
 
@@ -381,10 +449,16 @@ extension DayTimeline {
 
     struct GutterLine: Identifiable {
       let instant: Date
+      /// The reading's count, e.g. `3:00`, or the crossing's name, which its
+      /// symbol stands in for on screen and VoiceOver reads.
       let primary: String
+      /// The reading's label after its count, shown abbreviated, e.g. `TR`.
+      var label: HorizonLabel? = nil
       let secondary: String
-      let isCrossing: Bool
+      /// The horizon crossing this line marks, if it marks one.
+      var crossing: HorizonCrossing? = nil
       var id: Date { instant }
+      var isCrossing: Bool { crossing != nil }
     }
 
     /// A midday, with its clock time for VoiceOver.
@@ -439,18 +513,17 @@ extension DayTimeline {
 
       switch day {
       case .sun:
-        func crossing(_ instant: Date, _ name: String) -> GutterLine {
-          GutterLine(instant: instant, primary: name, secondary: clockTime(instant), isCrossing: true)
+        func crossing(_ instant: Date, _ crossing: HorizonCrossing) -> GutterLine {
+          GutterLine(instant: instant, primary: crossing.name, secondary: clockTime(instant), crossing: crossing)
         }
         // Above sunrise is the night before, read against its own sunset, and
         // below the next sunrise is the next day, read against that. One
         // cycle's next sunrise is the next one's sunrise, so it's drawn once.
-        var crossings = cycles.flatMap { [crossing($0.sunrise, "Sunrise"), crossing($0.sunset, "Sunset")] }
-        if let last = cycles.last { crossings.append(crossing(last.nextSunrise, "Sunrise")) }
+        var crossings = cycles.flatMap { [crossing($0.sunrise, .sunrise), crossing($0.sunset, .sunset)] }
+        if let last = cycles.last { crossings.append(crossing(last.nextSunrise, .sunrise)) }
         let marks = cycles.flatMap(\.hourMarks).map {
           GutterLine(
-            instant: $0.instant, primary: "\($0.display) \($0.label.rawValue)", secondary: clockTime($0.instant),
-            isCrossing: false)
+            instant: $0.instant, primary: $0.display, label: $0.label, secondary: clockTime($0.instant))
         }
         gutterLines = (crossings + marks).filter { isShown($0.instant) }.sorted { $0.instant < $1.instant }
       case .midnight(_, let interval):
@@ -460,7 +533,7 @@ extension DayTimeline {
         let last = (extent.end.timeIntervalSince(interval.start) / 3600).rounded(.down)
         gutterLines = stride(from: first, through: last, by: 1).map {
           let instant = interval.start.addingTimeInterval($0 * 3600)
-          return GutterLine(instant: instant, primary: clockTime(instant), secondary: "", isCrossing: false)
+          return GutterLine(instant: instant, primary: clockTime(instant), secondary: "")
         }
       }
 

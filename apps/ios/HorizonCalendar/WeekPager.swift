@@ -171,9 +171,6 @@ private struct WeekPage: View {
 
   /// The height of the header naming the days.
   static let headerHeight: CGFloat = 46
-  /// Narrower than a day's, to leave the columns room: its labels shrink a
-  /// little further to fit.
-  static let gutterWidth: CGFloat = 68
 
   var body: some View {
     let week = days.days(from: start, pageFrame: pageFrame, coordinates: coordinates)
@@ -184,7 +181,7 @@ private struct WeekPage: View {
 
     HStack(spacing: 0) {
       WeekGutter(model: gutter, hourHeight: metrics.hourHeight)
-        .frame(width: Self.gutterWidth)
+        .frame(width: DayTimeline.gutterWidth)
       ForEach(week) { day in
         WeekColumn(day: day, coordinates: coordinates, now: now, metrics: metrics, onSelect: onSelect)
           .frame(maxWidth: .infinity)
@@ -202,12 +199,16 @@ private struct WeekPage: View {
     .overlay(alignment: .top) {
       WeekHeader(week: week, today: today, onOpen: onOpen)
         .frame(height: Self.headerHeight)
-        // Pinned below the bar: moved down by however far the page's top
-        // has scrolled up past it, and never up, so a pull past the top
-        // carries it down with the page. A visual effect rather than state,
-        // so scrolling doesn't lay the page out again each frame.
-        .visualEffect { [topInset = metrics.topInset] content, geometry in
-          content.offset(y: max(0, topInset - geometry.frame(in: .scrollView(axis: .vertical)).minY))
+        // Pinned below the bar: moved back by however far the page's top
+        // has moved from it, down as the page scrolls up and up as a pull
+        // past the top drags the page down, so it holds still and the
+        // timeline's shading runs on beneath it. The scroll view's
+        // coordinate space begins where its content does at rest, below the
+        // bar, so that's how far from zero the page's top is. A visual
+        // effect rather than state, so scrolling doesn't lay the page out
+        // again each frame.
+        .visualEffect { content, geometry in
+          content.offset(y: -geometry.frame(in: .scrollView(axis: .vertical)).minY)
         }
     }
   }
@@ -223,8 +224,6 @@ private struct WeekDay: Identifiable {
   let next: Day
   /// The frame this day's column lays out.
   let extent: DateInterval
-  /// Its weekday, short, e.g. `Mon`.
-  let weekday: String
   /// Its day of the month, e.g. `12`.
   let number: String
   /// Its name in full, for VoiceOver, e.g. `Monday, October 12`.
@@ -260,7 +259,6 @@ private final class WeekDaysCache {
         day: day,
         next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
         extent: pageFrame.interval(of: day, coordinates),
-        weekday: midday?.formatted(.dateTime.weekday(.abbreviated)) ?? "",
         number: midday?.formatted(.dateTime.day()) ?? "",
         name: midday?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? "")
     }
@@ -270,7 +268,7 @@ private final class WeekDaysCache {
   }
 }
 
-/// The week's days named over their columns, today's number in red, each a
+/// The week's days numbered over their columns, today's in red, each a
 /// button that opens the day on its own page.
 private struct WeekHeader: View {
   let week: [WeekDay]
@@ -281,24 +279,19 @@ private struct WeekHeader: View {
     HStack(spacing: 0) {
       // Over the gutter.
       Color.clear
-        .frame(width: WeekPage.gutterWidth)
+        .frame(width: DayTimeline.gutterWidth)
       ForEach(week) { day in
         let isToday = day.date == today
         Button {
           onOpen(day.date)
         } label: {
-          VStack(spacing: 2) {
-            Text(day.weekday)
-              .font(.caption2)
-              .foregroundStyle(.secondary)
-            Text(day.number)
-              .font(.callout.weight(isToday ? .bold : .medium).monospacedDigit())
-              .foregroundStyle(isToday ? Color.white : Color.primary)
-              .frame(minWidth: 26, minHeight: 26)
-              .background {
-                if isToday { Circle().fill(.red) }
-              }
-          }
+          Text(day.number)
+            .font(.title3.weight(isToday ? .bold : .medium).monospacedDigit())
+            .foregroundStyle(isToday ? Color.white : Color.primary)
+            .frame(minWidth: 34, minHeight: 34)
+            .background {
+              if isToday { Circle().fill(.red) }
+            }
           .lineLimit(1)
           .minimumScaleFactor(0.7)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -309,8 +302,8 @@ private struct WeekHeader: View {
         .accessibilityHint("Shows the day on its own")
       }
     }
-    // Two lines in a fixed height, so they stop growing at sizes past what
-    // it holds, as the bar's do.
+    // A line in a fixed height, so it stops growing at sizes past what it
+    // holds, as the bar's do.
     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     .background(.background)
     .overlay(alignment: .bottom) {
@@ -336,8 +329,9 @@ private struct WeekGutter: View {
     ZStack(alignment: .topLeading) {
       ForEach(lines) { line in
         GutterLabel(line: line, minimumScaleFactor: 0.7)
-          .frame(width: WeekPage.gutterWidth - 6, height: DayTimeline.labelHeight, alignment: .trailing)
+          .frame(width: DayTimeline.gutterLabelWidth, height: DayTimeline.labelHeight, alignment: .trailing)
           .offset(
+            x: DayTimeline.gutterMargin,
             y: DayTimeline.y(line.instant, in: model.extent, hourHeight: hourHeight, displayScale: displayScale)
               - DayTimeline.labelHeight / 2)
       }
@@ -380,19 +374,40 @@ private struct WeekColumn: View {
 }
 
 /// How the daylight changes over the week, from its first day's to its
-/// last's, e.g. `10h 41m to 10h 21m of daylight`.
+/// last's after a sun, then by how many minutes, e.g.
+/// `☀ 10:41 ➡ 10:21 (−20m)`.
 private struct WeekDaylightSummary: View {
   let first: Day
   let last: Day
+
+  /// The line's own size, the subheadline's at the default Dynamic Type,
+  /// and the arrow's, well below it; both scale with Dynamic Type.
+  @ScaledMetric(relativeTo: .subheadline) private var lineSize: CGFloat = 15
+  @ScaledMetric(relativeTo: .subheadline) private var arrowSize: CGFloat = 9
+
+  /// Raises the arrow to the middle of the figures: a symbol in text centres
+  /// on its own font's cap height, about 0.7 of its size, so a smaller one
+  /// sits low by half the difference in theirs.
+  private var arrowLift: CGFloat { (lineSize - arrowSize) * 0.35 }
 
   var body: some View {
     Group {
       switch (first, last) {
       case (.sun(let a), .sun(let b)):
-        let from = Duration.seconds(a.sunset.timeIntervalSince(a.sunrise))
-        let to = Duration.seconds(b.sunset.timeIntervalSince(b.sunrise))
-        Text("\(Self.narrow(from)) to \(Self.narrow(to)) of daylight")
-          .accessibilityLabel("From \(Self.wide(from)) to \(Self.wide(to)) of daylight")
+        // Each to the minute shown, so the change is the difference between
+        // the figures on screen rather than one a minute off from it.
+        let from = Self.minutes(a.sunset.timeIntervalSince(a.sunrise))
+        let to = Self.minutes(b.sunset.timeIntervalSince(b.sunrise))
+        // In whole minutes, however many there are: near the poles a week
+        // can change by more than an hour.
+        let change = Int((to - from) / .seconds(60))
+        // The arrow's set in the text, in its own proportions, smaller than
+        // the figures either side and growing with them.
+        let arrow = Text(Image(systemName: "arrowshape.right.fill"))
+          .font(.system(size: arrowSize))
+          .baselineOffset(arrowLift)
+        Text("\(daylightSymbol) \(Self.clock(from)) \(arrow) \(Self.clock(to)) (\(Self.signed(change)))")
+          .accessibilityLabel(Self.spoken(from: from, to: to, change: change))
       case (.midnight, .midnight):
         Text("No sunrise or sunset")
           .accessibilityLabel(
@@ -408,8 +423,28 @@ private struct WeekDaylightSummary: View {
     .lineLimit(1)
   }
 
-  private static func narrow(_ duration: Duration) -> String {
-    duration.formatted(.units(allowed: [.hours, .minutes], width: .narrow))
+  /// A change in minutes with its sign, e.g. `+12m`, `−20m` or `±0m`, set
+  /// with a true minus rather than a hyphen.
+  private static func signed(_ minutes: Int) -> String {
+    let sign = minutes > 0 ? "+" : minutes < 0 ? "\u{2212}" : "\u{00B1}"
+    let magnitude = Duration.seconds(abs(minutes) * 60).formatted(.units(allowed: [.minutes], width: .narrow))
+    return sign + magnitude
+  }
+
+  private static func spoken(from: Duration, to: Duration, change: Int) -> String {
+    let daylight = "From \(wide(from)) to \(wide(to)) of daylight"
+    guard change != 0 else { return "\(daylight), no change" }
+    let minutes = Duration.seconds(abs(change) * 60).formatted(.units(allowed: [.minutes], width: .wide))
+    return "\(daylight), \(minutes) \(change > 0 ? "more" : "less")"
+  }
+
+  /// A length in seconds, to the nearest minute.
+  private static func minutes(_ seconds: TimeInterval) -> Duration {
+    .seconds((seconds / 60).rounded() * 60)
+  }
+
+  private static func clock(_ duration: Duration) -> String {
+    duration.formatted(.time(pattern: .hourMinute))
   }
 
   private static func wide(_ duration: Duration) -> String {

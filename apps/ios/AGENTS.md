@@ -42,8 +42,9 @@ relative to `apps/ios/`.
     scrolling lays nothing out again. `TimelinePages` holds both pagers'
     scroll views and pinch, and `TimelineColumn` draws a timeline for both.
     Pinching that scroll view changes how tall an hour is, about the time
-    under the fingers, from the least that keeps every hour's label (or the
-    whole frame on screen, where that's taller) to a few points a minute;
+    under the fingers, from three quarters of the unpinched height, which
+    keeps every hour's label (or the whole frame on screen, where that's
+    taller), to a few points a minute;
     the app's own defaults keep the height between launches. A pinch lays
     every page out again each frame, so the timeline draws from a model
     (`DayTimeline.Model`) built once per day, place and set of events

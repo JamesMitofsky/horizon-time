@@ -378,10 +378,6 @@ struct TimelinePages<Page: View>: View {
   /// go back there, and on every frame of a pinch.
   @State private var vertical = ScrollPosition()
   @State private var scrollMetrics = ScrollMetrics()
-  /// How far below the top of the vertical scroll view its content begins,
-  /// under the navigation bar: where a page's header pins. It changes only
-  /// with the bar, so unlike the scroll position it can be state.
-  @State private var topInset: CGFloat = 0
 
   /// A few points a minute: the most an hour spreads to. Computed, since a
   /// generic type can't store a static.
@@ -435,8 +431,7 @@ struct TimelinePages<Page: View>: View {
         // Deeper than anything beyond either end of the timelines can be:
         // the safe areas, and a pull past the end, which never reaches a
         // screen's height.
-        overhang: viewport.size.height + viewport.safeAreaInsets.top + viewport.safeAreaInsets.bottom,
-        topInset: topInset)
+        overhang: viewport.size.height + viewport.safeAreaInsets.top + viewport.safeAreaInsets.bottom)
       ScrollView(.vertical) {
         ScrollView(.horizontal) {
           LazyHStack(spacing: 0) {
@@ -460,9 +455,6 @@ struct TimelinePages<Page: View>: View {
       .scrollPosition($vertical)
       .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, top in
         scrollMetrics.visibleTop = top
-      }
-      .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, inset in
-        topInset = inset
       }
       // While a pinch keeps its time under the fingers, the fingers don't
       // also drag the pages.
@@ -579,10 +571,6 @@ struct PageMetrics {
   let hourHeight: CGFloat
   /// How far the shading runs on above and below the timeline.
   let overhang: CGFloat
-  /// How far below the top of the vertical scroll view its content begins,
-  /// under the navigation bar, measured in the scroll view's own coordinate
-  /// space (`.scrollView(axis: .vertical)`): where a pinned header sits.
-  let topInset: CGFloat
 }
 
 /// Dates a fixed number of days apart, a day or a week, each worked out
@@ -682,8 +670,8 @@ final class TimelineModelCache {
   }
 }
 
-/// How long the sun is up on `day`, from its sunrise to its sunset, e.g.
-/// `11h 32m of daylight`. The crossings themselves are on the timeline.
+/// How long the sun is up on `day`, from its sunrise to its sunset, after a
+/// sun, e.g. `☀ 11h 32m`. The crossings themselves are on the timeline.
 private struct DaylightSummary: View {
   let day: Day
 
@@ -692,7 +680,7 @@ private struct DaylightSummary: View {
       switch day {
       case .sun(let cycle):
         let daylight = Duration.seconds(cycle.sunset.timeIntervalSince(cycle.sunrise))
-        Text("\(daylight.formatted(.units(allowed: [.hours, .minutes], width: .narrow))) of daylight")
+        Text("\(daylightSymbol) \(daylight.formatted(.units(allowed: [.hours, .minutes], width: .narrow)))")
           .accessibilityLabel(
             "\(daylight.formatted(.units(allowed: [.hours, .minutes], width: .wide))) of daylight")
       case .midnight:
@@ -706,6 +694,10 @@ private struct DaylightSummary: View {
     .lineLimit(1)
   }
 }
+
+/// The sun that stands for "of daylight" before a length of it in the bar,
+/// set in the line's own text so it sizes and colours with it.
+var daylightSymbol: Text { Text(Image(systemName: "sun.max")) }
 
 /// A clock time in the device's zone, e.g. `7:52`.
 func clockTime(_ date: Date) -> String {
