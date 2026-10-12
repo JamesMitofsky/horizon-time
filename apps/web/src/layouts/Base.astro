@@ -174,7 +174,13 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
         for a sky known on the server, so it is there before any script. */
     }
     <PageSky client:load transition:persist="sky" source={sky} />
-    <main class="flex min-h-screen w-full flex-col">
+    {
+      /* At least the height of the viewport as it stands, so the credit at the
+        foot of a short page sits at the bottom of what is visible. `dvh`
+        rather than `vh`, which mobile browsers measure with their toolbars
+        hidden, putting the foot of the page behind them. */
+    }
+    <main class="flex min-h-dvh w-full flex-col">
       <slot />
     </main>
     <Analytics />
