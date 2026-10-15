@@ -21,6 +21,7 @@
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
+  import OtherTimeZones from "@/components/islands/OtherTimeZones.svelte";
   import { drawLiveSky } from "@/lib/page-sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
@@ -236,16 +237,18 @@
       : null,
   );
 
-  /** The link the share button hands out: the moment's own page, which
-      previews as its reading, rather than this one. */
-  const shareUrl = $derived(
+  /** The link a share button hands out: the moment's own page, which
+      previews as its reading, rather than this one, with its wall-clock time
+      read in `zone` — the place's own for the main button, and each of the
+      other zones' for theirs. */
+  const shareUrlIn = (zone: string) =>
     shownMoment
       ? new URL(
-          `${SHARED_PATH}?${horizonMomentSearch(shownMoment)}`,
+          `${SHARED_PATH}?${horizonMomentSearch({ ...shownMoment, timeZone: zone })}`,
           window.location.origin,
         ).href
-      : null,
-  );
+      : null;
+  const shareUrl = $derived(shareUrlIn(timeZone));
 
   /* The slider counts real minutes from local midnight, not wall-clock ones,
      so a 23- or 25-hour day is exactly as long as it really is. */
@@ -441,6 +444,12 @@
   {/if}
 
   <PlaceLine location={here} />
+
+  <OtherTimeZones
+    at={localResolved ? instant : null}
+    {date}
+    shareUrl={shareUrlIn}
+  />
 </div>
 
 <style>

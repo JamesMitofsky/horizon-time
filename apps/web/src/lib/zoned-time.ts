@@ -16,6 +16,19 @@ export const isTimeZone = (value: string) => {
   }
 };
 
+/** `value` as this runtime's `Intl` spells the zone it names — `asia/tokyo`
+    as `Asia/Tokyo` — or null for a name it doesn't know. Spelt one way, so a
+    zone already chosen can be recognised when it is chosen again. */
+export const canonicalTimeZone = (value: string) => {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: value,
+    }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+};
+
 /** The wall-clock fields of an instant in a zone. `date` is `YYYY-MM-DD` and
     `time` is `HH:MM`; `asUtc` is those same fields read as if they were UTC,
     which is what makes two of them comparable by plain subtraction. */
