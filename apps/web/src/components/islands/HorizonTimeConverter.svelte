@@ -448,6 +448,8 @@
   <OtherTimeZones
     at={localResolved ? instant : null}
     {date}
+    place={here.place}
+    homeZone={timeZone}
     shareUrl={shareUrlIn}
   />
 </div>

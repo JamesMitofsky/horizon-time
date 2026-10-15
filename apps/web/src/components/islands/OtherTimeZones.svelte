@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { Plus, X } from "@lucide/svelte";
+  import { X } from "@lucide/svelte";
   import { keepTimeZones, keptTimeZones } from "@/lib/kept-time-zones";
-  import { timeZoneName, timeZoneRegions } from "@/lib/time-zone-choices";
+  import { timeZoneName } from "@/lib/time-zone-name";
   import { zonedFields } from "@/lib/zoned-time";
+  import type { Place } from "@/lib/viewer-location.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
+  import TimeZonePicker from "@/components/islands/TimeZonePicker.svelte";
 
   /* The planner's moment read on other clocks than the place's — the ones the
      people it is shared with keep — each with a link of its own. A link
@@ -16,6 +18,8 @@
   let {
     at,
     date,
+    place,
+    homeZone,
     shareUrl,
   }: {
     /** The moment on screen, or null while the planner shows none. */
@@ -23,6 +27,10 @@
     /** The planner's date, as `YYYY-MM-DD` in the place's zone, which a
         zone's own date is told against. */
     date: string;
+    /** Where the moment is planned, which the map marks. */
+    place: Place | null;
+    /** The zone the planner itself reads the moment in. */
+    homeZone: string;
     /** The link to the moment read in a zone, or null while there is
         nothing whole to share. */
     shareUrl: (timeZone: string) => string | null;
@@ -31,15 +39,10 @@
   const DAY_MS = 86_400_000;
 
   let zones = $state(keptTimeZones());
-  /* Listed once: the zones a runtime knows don't change while a page is
-     open. */
-  const regions = timeZoneRegions();
-  let chosen = $state("");
 
-  function add() {
-    if (!chosen || zones.includes(chosen)) return;
-    zones = [...zones, chosen];
-    chosen = "";
+  function add(zone: string) {
+    if (zones.includes(zone)) return;
+    zones = [...zones, zone];
     keepTimeZones(zones);
   }
 
@@ -58,18 +61,23 @@
     return `${days > 0 ? "+" : "−"}${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"}`;
   }
 
+  /** The moment's time in a zone, and its day against the planner's. */
+  const readingIn = (zone: string) => ({
+    time: at
+      ? at.toLocaleTimeString(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: zone,
+        })
+      : "—",
+    shift: at ? dayShift(zonedFields(at, zone).date) : null,
+  });
+
   const rows = $derived(
     zones.map((zone) => ({
       zone,
       name: timeZoneName(zone),
-      time: at
-        ? at.toLocaleTimeString(undefined, {
-            hour: "numeric",
-            minute: "2-digit",
-            timeZone: zone,
-          })
-        : "—",
-      shift: at ? dayShift(zonedFields(at, zone).date) : null,
+      ...readingIn(zone),
     })),
   );
 
@@ -118,37 +126,14 @@
     </ul>
   {/if}
 
-  {#if regions.length}
-    <!-- Chosen, then added, rather than added on the select's change: on
-         some platforms a closed select changes with each arrow key, which
-         would add every zone stepped past on the way to the one wanted. -->
-    <form
-      class="flex gap-2"
-      onsubmit={(e) => {
-        e.preventDefault();
-        add();
-      }}
-    >
-      <label class="min-w-0 flex-1">
-        <span class="sr-only">Time zone to add</span>
-        <select class="field" bind:value={chosen}>
-          <option value="" disabled>Choose a time zone…</option>
-          {#each regions as { region, choices } (region)}
-            <optgroup label={region}>
-              {#each choices as choice (choice.zone)}
-                <option
-                  value={choice.zone}
-                  disabled={zones.includes(choice.zone)}>{choice.name}</option
-                >
-              {/each}
-            </optgroup>
-          {/each}
-        </select>
-      </label>
-      <button type="submit" class="button-icon" disabled={!chosen} title="Add">
-        <Plus size={16} aria-hidden="true" />
-        <span class="sr-only">Add time zone</span>
-      </button>
-    </form>
-  {/if}
+  <TimeZonePicker
+    added={zones}
+    {place}
+    {homeZone}
+    reading={(zone) => {
+      const { time, shift } = readingIn(zone);
+      return shift ? `${time} ${shift}` : time;
+    }}
+    onadd={add}
+  />
 </section>
