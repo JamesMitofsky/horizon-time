@@ -16,6 +16,19 @@ export const isTimeZone = (value: string) => {
   }
 };
 
+/** `value` as this runtime's `Intl` spells the zone it names — `asia/tokyo`
+    as `Asia/Tokyo` — or null for a name it doesn't know. Spelt one way, so a
+    zone already chosen can be recognised when it is chosen again. */
+export const canonicalTimeZone = (value: string) => {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: value,
+    }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+};
+
 /** The wall-clock fields of an instant in a zone. `date` is `YYYY-MM-DD` and
     `time` is `HH:MM`; `asUtc` is those same fields read as if they were UTC,
     which is what makes two of them comparable by plain subtraction. */
@@ -70,6 +83,22 @@ export function zonedInstant(
   // In a gap the two passes straddle it. A gap only ever opens when the offset
   // grows, so the smaller of the two is the one from before it.
   return new Date(wall - Math.min(offset(first), offset(instant)));
+}
+
+/** A zone's offset from UTC at an instant, as a clock's face would name it:
+    `UTC+9`, `UTC−3:30`, or `UTC` itself. At the instant rather than once
+    for the zone, since daylight saving moves it: London is `UTC+1` in
+    summer. */
+export function utcOffsetName(instant: Date, timeZone: string): string {
+  const offset = Math.round(
+    (zonedFields(instant, timeZone).asUtc -
+      Math.floor(instant.getTime() / 1000) * 1000) /
+      60_000,
+  );
+  if (!offset) return "UTC";
+  const hours = Math.floor(Math.abs(offset) / 60);
+  const minutes = Math.abs(offset) % 60;
+  return `UTC${offset > 0 ? "+" : "−"}${hours}${minutes ? `:${pad(minutes)}` : ""}`;
 }
 
 const DAY_MS = 86_400_000;

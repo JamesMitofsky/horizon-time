@@ -5,12 +5,16 @@
   let {
     url,
     title,
+    name = "Share",
   }: {
     /** The absolute link to share, or null while there is nothing whole to
         share — the button is disabled until there is. */
     url: string | null;
     /** What a share sheet names the link as. */
     title?: string;
+    /** The button's accessible name, where the page has more than one and
+        "Share" alone wouldn't say which. */
+    name?: string;
   } = $props();
 
   /** How long the copied (or failed) mark stays up before the button reads as
@@ -56,7 +60,7 @@
       ? "Link copied"
       : status === "failed"
         ? "Couldn't copy"
-        : "Share",
+        : name,
   );
 
   onDestroy(() => clearTimeout(reset));

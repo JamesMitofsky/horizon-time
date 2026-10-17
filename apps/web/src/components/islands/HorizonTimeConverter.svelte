@@ -9,6 +9,7 @@
   import {
     horizonMomentSearch,
     parseHorizonMoment,
+    type HorizonMoment,
   } from "@/lib/horizon-moment";
   import {
     zonedFields,
@@ -21,6 +22,7 @@
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
+  import OtherTimeZones from "@/components/islands/OtherTimeZones.svelte";
   import { drawLiveSky } from "@/lib/page-sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
@@ -236,16 +238,21 @@
       : null,
   );
 
-  /** The link the share button hands out: the moment's own page, which
+  /** The link a share button hands out: the moment's own page, which
       previews as its reading, rather than this one. */
-  const shareUrl = $derived(
-    shownMoment
-      ? new URL(
-          `${SHARED_PATH}?${horizonMomentSearch(shownMoment)}`,
-          window.location.origin,
-        ).href
-      : null,
-  );
+  const shareUrlOf = (moment: HorizonMoment) =>
+    new URL(
+      `${SHARED_PATH}?${horizonMomentSearch(moment)}`,
+      window.location.origin,
+    ).href;
+  const shareUrl = $derived(shownMoment ? shareUrlOf(shownMoment) : null);
+
+  /** The link for one of the other zones: the same instant, with its
+      Horizon reading taken where that zone was chosen and its wall-clock
+      time read on that zone's clock, so whoever it is sent to sees the
+      moment under their own sky as well as on their own clock. */
+  const shareUrlAt = (other: Omit<HorizonMoment, "at">) =>
+    shownMoment ? shareUrlOf({ ...other, at: shownMoment.at }) : null;
 
   /* The slider counts real minutes from local midnight, not wall-clock ones,
      so a 23- or 25-hour day is exactly as long as it really is. */
@@ -441,6 +448,14 @@
   {/if}
 
   <PlaceLine location={here} />
+
+  <OtherTimeZones
+    at={localResolved ? instant : null}
+    {date}
+    place={here.place}
+    homeZone={timeZone}
+    shareUrl={shareUrlAt}
+  />
 </div>
 
 <style>
