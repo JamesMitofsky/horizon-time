@@ -42,6 +42,13 @@ export const mapPoint = (latitude: number, longitude: number) => ({
   y: (NORTH - latitude) / STEP,
 });
 
+/** The place at a point on the map, in its units of one cell: the inverse
+    of `mapPoint`. */
+export const mapPlace = (x: number, y: number) => ({
+  latitude: NORTH - y * STEP,
+  longitude: -180 + x * STEP,
+});
+
 /** A cell's centre, in degrees. */
 export const cellPlace = ({ column, row }: Cell) => ({
   latitude: NORTH - (row + 0.5) * STEP,

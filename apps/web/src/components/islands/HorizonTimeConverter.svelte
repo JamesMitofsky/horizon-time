@@ -9,6 +9,7 @@
   import {
     horizonMomentSearch,
     parseHorizonMoment,
+    type HorizonMoment,
   } from "@/lib/horizon-moment";
   import {
     zonedFields,
@@ -238,17 +239,20 @@
   );
 
   /** The link a share button hands out: the moment's own page, which
-      previews as its reading, rather than this one, with its wall-clock time
-      read in `zone` — the place's own for the main button, and each of the
-      other zones' for theirs. */
-  const shareUrlIn = (zone: string) =>
-    shownMoment
-      ? new URL(
-          `${SHARED_PATH}?${horizonMomentSearch({ ...shownMoment, timeZone: zone })}`,
-          window.location.origin,
-        ).href
-      : null;
-  const shareUrl = $derived(shareUrlIn(timeZone));
+      previews as its reading, rather than this one. */
+  const shareUrlOf = (moment: HorizonMoment) =>
+    new URL(
+      `${SHARED_PATH}?${horizonMomentSearch(moment)}`,
+      window.location.origin,
+    ).href;
+  const shareUrl = $derived(shownMoment ? shareUrlOf(shownMoment) : null);
+
+  /** The link for one of the other zones: the same instant, with its
+      Horizon reading taken where that zone was chosen and its wall-clock
+      time read on that zone's clock, so whoever it is sent to sees the
+      moment under their own sky as well as on their own clock. */
+  const shareUrlAt = (other: Omit<HorizonMoment, "at">) =>
+    shownMoment ? shareUrlOf({ ...other, at: shownMoment.at }) : null;
 
   /* The slider counts real minutes from local midnight, not wall-clock ones,
      so a 23- or 25-hour day is exactly as long as it really is. */
@@ -450,7 +454,7 @@
     {date}
     place={here.place}
     homeZone={timeZone}
-    shareUrl={shareUrlIn}
+    shareUrl={shareUrlAt}
   />
 </div>
 

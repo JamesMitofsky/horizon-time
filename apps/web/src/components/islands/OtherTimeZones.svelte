@@ -1,19 +1,34 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { X } from "@lucide/svelte";
-  import { keepTimeZones, keptTimeZones } from "@/lib/kept-time-zones";
+  import { horizonTime, type HorizonCoordinates } from "@horizon-time/core";
+  import { roundForSharing } from "@/lib/coordinates";
+  import {
+    keepTimeZones,
+    keptTimeZones,
+    type KeptZone,
+  } from "@/lib/kept-time-zones";
+  import {
+    buildTimeZoneMap,
+    cellPlace,
+    zoneMark,
+    type TimeZoneMap,
+  } from "@/lib/time-zone-map";
   import { timeZoneName } from "@/lib/time-zone-name";
-  import { zonedFields } from "@/lib/zoned-time";
+  import { utcOffsetName, zonedFields } from "@/lib/zoned-time";
+  import type { HorizonMoment } from "@/lib/horizon-moment";
   import type { Place } from "@/lib/viewer-location.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
   import TimeZonePicker from "@/components/islands/TimeZonePicker.svelte";
 
-  /* The planner's moment read on other clocks than the place's — the ones the
-     people it is shared with keep — each with a link of its own. A link
-     names the zone its wall-clock time is read in, and its page, preview
-     image and calendar event all read the time there, so a link sent to
-     someone in Tokyo previews in Tokyo's time and on Tokyo's day. The
-     Horizon reading is the same in every link: it is the place's sky the
-     moment is planned under, wherever the clock it is read beside. */
+  /* The planner's moment as it is somewhere else — where the people it is
+     shared with are — each with a link of its own. A zone is chosen at a
+     place on the map, and the moment is read there twice over: on the
+     zone's clock, with its offset from UTC, and under the place's own sky,
+     as its Horizon reading. Its link names both, so its page, preview image
+     and calendar event show whoever it is sent to the moment as it falls
+     for them: a link sent to Tokyo previews in Tokyo's time, on Tokyo's
+     day, and by Tokyo's sunrise and sunset. */
 
   let {
     at,
@@ -31,23 +46,61 @@
     place: Place | null;
     /** The zone the planner itself reads the moment in. */
     homeZone: string;
-    /** The link to the moment read in a zone, or null while there is
-        nothing whole to share. */
-    shareUrl: (timeZone: string) => string | null;
+    /** The link to the moment at another place and on another clock, or
+        null while there is nothing whole to share. */
+    shareUrl: (other: Omit<HorizonMoment, "at">) => string | null;
   } = $props();
 
   const DAY_MS = 86_400_000;
 
-  let zones = $state(keptTimeZones());
+  let zones = $state<KeptZone[]>(keptTimeZones());
 
-  function add(zone: string) {
-    if (zones.includes(zone)) return;
-    zones = [...zones, zone];
+  let map = $state.raw<TimeZoneMap | null>(null);
+  /** The coastlines, which the map clips its zones to. */
+  let land = $state("");
+
+  /* The lookup's map of every zone's shape is the better part of the script
+     a live page loads, so it is fetched as `ViewerLocation` fetches it, on
+     its own (the two share the one download), and the land with it. The
+     map is built once both are here; until then its frame holds its place.
+     A zone kept by name alone is placed then, at the middle of its land,
+     and kept with that place from then on. */
+  onMount(() => {
+    let cancelled = false;
+    void Promise.all([
+      import("@photostructure/tz-lookup"),
+      import("@/lib/world-land"),
+    ]).then(([{ default: lookup }, { landCells, landPath }]) => {
+      if (cancelled) return;
+      const path = landPath();
+      const built = buildTimeZoneMap(lookup, landCells(path));
+      map = built;
+      land = path;
+      if (zones.some((kept) => !kept.place)) {
+        zones = zones.map((kept) => {
+          if (kept.place) return kept;
+          const mark = zoneMark(built, kept.zone);
+          return mark ? { ...kept, place: rounded(cellPlace(mark)) } : kept;
+        });
+        keepTimeZones(zones);
+      }
+    });
+    return () => (cancelled = true);
+  });
+
+  const rounded = ({ latitude, longitude }: HorizonCoordinates) => ({
+    latitude: roundForSharing(latitude),
+    longitude: roundForSharing(longitude),
+  });
+
+  function add(zone: string, at: HorizonCoordinates) {
+    if (zones.some((kept) => kept.zone === zone)) return;
+    zones = [...zones, { zone, place: rounded(at) }];
     keepTimeZones(zones);
   }
 
   function remove(zone: string) {
-    zones = zones.filter((z) => z !== zone);
+    zones = zones.filter((kept) => kept.zone !== zone);
     keepTimeZones(zones);
   }
 
@@ -61,23 +114,34 @@
     return `${days > 0 ? "+" : "−"}${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"}`;
   }
 
-  /** The moment's time in a zone, and its day against the planner's. */
-  const readingIn = (zone: string) => ({
-    time: at
-      ? at.toLocaleTimeString(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-          timeZone: zone,
-        })
-      : "—",
-    shift: at ? dayShift(zonedFields(at, zone).date) : null,
-  });
+  /** The moment as it falls in a zone, at a place in it: its wall-clock
+      time and day against the planner's, the zone's offset from UTC then,
+      and the Horizon reading under that place's sky. With no moment on
+      screen the offset is today's, as the zone's clock reads now. */
+  const readingIn = (zone: string, where: HorizonCoordinates | null) => {
+    const time = at && where ? horizonTime(at, where) : null;
+    return {
+      time: at
+        ? at.toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone: zone,
+          })
+        : "—",
+      shift: at ? dayShift(zonedFields(at, zone).date) : null,
+      offset: utcOffsetName(at ?? new Date(), zone),
+      /* Null only above the polar circles, where the sun has no pair of
+         crossings to measure from; the converter shows the same dash. */
+      horizon: time ? `${time.display} ${time.label}` : "—",
+    };
+  };
 
   const rows = $derived(
-    zones.map((zone) => ({
+    zones.map(({ zone, place: where }) => ({
       zone,
       name: timeZoneName(zone),
-      ...readingIn(zone),
+      url: where ? shareUrl({ ...where, timeZone: zone }) : null,
+      ...readingIn(zone, where),
     })),
   );
 
@@ -94,7 +158,7 @@
           class="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-2 dark:border-gray-800 dark:bg-gray-900"
         >
           <div class="flex min-w-0 flex-1 flex-col">
-            <p class="flex items-baseline gap-2">
+            <p class="flex flex-wrap items-baseline gap-x-2">
               <span
                 class="font-bold text-gray-900 tabular-nums dark:text-gray-100"
                 >{row.time}</span
@@ -102,13 +166,14 @@
               {#if row.shift}
                 <span class="text-xs text-muted">{row.shift}</span>
               {/if}
+              <span class="text-sm text-muted tabular-nums">{row.horizon}</span>
             </p>
             <span class="truncate text-xs text-faint" title={row.zone}
-              >{row.name}</span
+              >{row.name} · {row.offset}</span
             >
           </div>
           <ShareButton
-            url={shareUrl(row.zone)}
+            url={row.url}
             title="A moment in Horizon Time"
             name="Share for {row.name}"
           />
@@ -127,12 +192,14 @@
   {/if}
 
   <TimeZonePicker
+    {map}
+    {land}
     added={zones}
     {place}
     {homeZone}
-    reading={(zone) => {
-      const { time, shift } = readingIn(zone);
-      return shift ? `${time} ${shift}` : time;
+    reading={(zone, where) => {
+      const { time, shift, offset, horizon } = readingIn(zone, where);
+      return [shift ? `${time} ${shift}` : time, offset, horizon];
     }}
     onadd={add}
   />

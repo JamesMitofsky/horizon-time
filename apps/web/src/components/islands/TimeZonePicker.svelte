@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { Plus } from "@lucide/svelte";
+  import type { HorizonCoordinates } from "@horizon-time/core";
+  import type { KeptZone } from "@/lib/kept-time-zones";
   import {
     MAP_COLUMNS,
     MAP_ROWS,
-    buildTimeZoneMap,
     cellAt,
+    cellPlace,
     cellsPath,
-    zoneMark,
+    mapPlace,
+    mapPoint,
     zoneOfCell,
     type Cell,
     type TimeZoneMap,
@@ -18,27 +20,37 @@
 
   /* A zone chosen by where it is: a world map with every zone on it, where
      choosing a place shows the whole of the zone it falls in before it is
-     added. The zones already added stay shaded, and the planner's own place
-     is marked, so the map shows where each clock is kept from where the
-     moment is planned. Pointer or keyboard: arrow keys move the point
-     chosen across the map, as a click puts it down. */
+     added, with the place itself, which the zone's Horizon reading is taken
+     under. The zones already added stay shaded and marked where they were
+     chosen, and the planner's own place is marked, so the map shows where
+     each clock is kept from where the moment is planned. Pointer or
+     keyboard: arrow keys move the point chosen across the map, as a click
+     puts it down. */
 
   let {
+    map,
+    land,
     added,
     place,
     homeZone,
     reading,
     onadd,
   }: {
-    /** The zones already added, shaded on the map. */
-    added: readonly string[];
+    /** The zones on the map, or null until it is built. */
+    map: TimeZoneMap | null;
+    /** The coastlines, as an SVG path in the map's units. */
+    land: string;
+    /** The zones already added, shaded on the map and marked where they
+        were chosen. */
+    added: readonly KeptZone[];
     /** Where the moment is planned, marked on the map. */
     place: Place | null;
     /** The planner's own zone, which there is no call to add. */
     homeZone: string;
-    /** A zone's time for the moment on screen, as its row would show it. */
-    reading: (zone: string) => string;
-    onadd: (zone: string) => void;
+    /** The moment as it falls in a zone at a place, as the parts of a line
+        of text, each kept whole when the line wraps. */
+    reading: (zone: string, at: HorizonCoordinates) => string[];
+    onadd: (zone: string, at: HorizonCoordinates) => void;
   } = $props();
 
   /** Arrow keys' steps, in cells: 2°, and 10° with Shift. */
@@ -47,30 +59,12 @@
 
   const id = $props.id();
 
-  let map = $state.raw<TimeZoneMap | null>(null);
-  /** The coastlines, which the zones are clipped to. */
-  let land = $state("");
-
-  /* The lookup's map of every zone's shape is the better part of the script
-     a live page loads, so it is fetched as `ViewerLocation` fetches it, on
-     its own (the two share the one download), and the land with it. The
-     map is built once both are here; until then its frame holds its place. */
-  onMount(() => {
-    let cancelled = false;
-    void Promise.all([
-      import("@photostructure/tz-lookup"),
-      import("@/lib/world-land"),
-    ]).then(([{ default: lookup }, { landCells, landPath }]) => {
-      if (cancelled) return;
-      const path = landPath();
-      map = buildTimeZoneMap(lookup, landCells(path));
-      land = path;
-    });
-    return () => (cancelled = true);
-  });
-
-  /** The point chosen, by a click or the arrow keys. */
-  let chosen = $state<Cell | null>(null);
+  /** The place chosen, by a click (where it landed) or the arrow keys (the
+      middle of the cell they reached). */
+  let chosenPlace = $state<HorizonCoordinates | null>(null);
+  const chosen = $derived(
+    chosenPlace ? cellAt(chosenPlace.latitude, chosenPlace.longitude) : null,
+  );
   /** The point under a mouse, which shows its zone before it is chosen. */
   let hovered = $state<Cell | null>(null);
 
@@ -79,8 +73,9 @@
   const selected = $derived(zoneAt(chosen));
   const pointedAt = $derived(zoneAt(hovered));
 
+  const addedZones = $derived(added.map(({ zone }) => zone));
   const addedArea = $derived(
-    map ? cellsPath(map, (zone) => added.includes(zone)) : "",
+    map ? cellsPath(map, (zone) => addedZones.includes(zone)) : "",
   );
   const pointedArea = $derived(
     map && pointedAt && pointedAt !== selected
@@ -91,50 +86,40 @@
     map && selected ? cellsPath(map, (zone) => zone === selected) : "",
   );
 
-  /* Where each added zone is marked, kept as found: finding it scans the
-     whole map, and a zone's place on it never changes. */
-  const marks = new Map<string, Cell | null>();
-  const addedMarks = $derived(
-    map
-      ? added.flatMap((zone) => {
-          if (!marks.has(zone)) marks.set(zone, zoneMark(map!, zone));
-          const mark = marks.get(zone);
-          return mark ? [{ zone, ...mark }] : [];
-        })
-      : [],
-  );
   const placeMark = $derived(
     place ? cellAt(place.latitude, place.longitude) : null,
   );
 
-  const centre = (cell: Cell) => ({
-    cx: cell.column + 0.5,
-    cy: cell.row + 0.5,
-  });
+  /** Where a place is drawn on the map. */
+  const centre = ({ latitude, longitude }: HorizonCoordinates) => {
+    const { x, y } = mapPoint(latitude, longitude);
+    return { cx: x, cy: y };
+  };
 
-  function cellFrom(event: MouseEvent): Cell {
+  /** The place under the pointer, held inside the map's frame. */
+  function placeFrom(event: MouseEvent): HorizonCoordinates {
     const box = (event.currentTarget as Element).getBoundingClientRect();
-    const clamp = (n: number, size: number) =>
-      Math.min(size - 1, Math.max(0, Math.floor(n)));
-    return {
-      column: clamp(
+    const within = (n: number, size: number) =>
+      Math.min(size - 0.001, Math.max(0, n));
+    return mapPlace(
+      within(
         ((event.clientX - box.left) / box.width) * MAP_COLUMNS,
         MAP_COLUMNS,
       ),
-      row: clamp(((event.clientY - box.top) / box.height) * MAP_ROWS, MAP_ROWS),
-    };
+      within(((event.clientY - box.top) / box.height) * MAP_ROWS, MAP_ROWS),
+    );
   }
 
   const status = $derived.by(() => {
     if (!selected) return null;
     if (selected === canonicalTimeZone(homeZone))
       return "The planner's own zone";
-    if (added.includes(selected)) return "Added";
+    if (addedZones.includes(selected)) return "Added";
     return null;
   });
 
   function add() {
-    if (selected && !status) onadd(selected);
+    if (selected && chosenPlace && !status) onadd(selected, chosenPlace);
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -158,10 +143,10 @@
        the world does; and held at the map's top and bottom. */
     const from = chosen ??
       placeMark ?? { column: MAP_COLUMNS / 2, row: MAP_ROWS / 2 };
-    chosen = {
+    chosenPlace = cellPlace({
       column: (from.column + move[0] + MAP_COLUMNS) % MAP_COLUMNS,
       row: Math.min(MAP_ROWS - 1, Math.max(0, from.row + move[1])),
-    };
+    });
   }
 </script>
 
@@ -178,9 +163,11 @@
       aria-describedby="{id}-keys {id}-chosen"
       class="block w-full cursor-crosshair rounded-sm focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500"
       {onkeydown}
-      onclick={(event) => (chosen = cellFrom(event))}
+      onclick={(event) => (chosenPlace = placeFrom(event))}
       onpointermove={(event) => {
-        if (event.pointerType === "mouse") hovered = cellFrom(event);
+        if (event.pointerType !== "mouse") return;
+        const { latitude, longitude } = placeFrom(event);
+        hovered = cellAt(latitude, longitude);
       }}
       onpointerleave={() => (hovered = null)}
     >
@@ -199,23 +186,25 @@
           <path d={selectedArea} class="fill-amber-500 dark:fill-amber-400" />
         </g>
         <g>
-          {#each addedMarks as mark (mark.zone)}
-            <circle
-              {...centre(mark)}
-              r="4"
-              class="fill-ink/70 stroke-white stroke-2 dark:stroke-gray-900"
-            />
+          {#each added as kept (kept.zone)}
+            {#if kept.place}
+              <circle
+                {...centre(kept.place)}
+                r="4"
+                class="fill-ink/70 stroke-white stroke-2 dark:stroke-gray-900"
+              />
+            {/if}
           {/each}
           {#if placeMark}
             <circle
-              {...centre(placeMark)}
+              {...centre(place!)}
               r="6"
               class="fill-ink stroke-white stroke-[2.5] dark:stroke-gray-900"
             />
           {/if}
-          {#if chosen}
+          {#if chosenPlace}
             <circle
-              {...centre(chosen)}
+              {...centre(chosenPlace)}
               r="6"
               class="fill-amber-600 stroke-white stroke-[2.5] dark:fill-amber-300 dark:stroke-gray-900"
             />
@@ -248,7 +237,12 @@
         <span class="font-semibold text-gray-900 dark:text-gray-100"
           >{timeZoneName(selected)}</span
         >
-        <span class="text-muted tabular-nums">{reading(selected)}</span>
+        <span class="text-muted tabular-nums">
+          {#each reading(selected, chosenPlace!) as part, i (i)}
+            {#if i}{" · "}{/if}
+            <span class="whitespace-nowrap">{part}</span>
+          {/each}
+        </span>
         {#if status}<span class="text-xs text-faint">· {status}</span>{/if}
       {:else if chosen && map}
         <span class="text-muted">Open sea — choose a place on land.</span>
