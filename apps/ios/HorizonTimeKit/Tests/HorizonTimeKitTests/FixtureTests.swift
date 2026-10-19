@@ -47,6 +47,7 @@ final class FixtureTests: XCTestCase {
       let place: String
       let at: Double
       let reading: Reading?
+      let flipside: Reading?
     }
 
     let places: [Place]
@@ -135,31 +136,44 @@ final class FixtureTests: XCTestCase {
     mismatches.report("sun cycles", of: Self.fixtures.sunCycles.count)
   }
 
+  /// Whether a reading matches the TypeScript's, both being nil included.
+  private func matches(_ reading: HorizonTime?, _ want: Fixtures.Reading?) -> Bool {
+    guard let want, let reading else { return want == nil && reading == nil }
+    return reading.label.rawValue == want.label && reading.seconds == want.seconds
+      && reading.display == want.display && close(ms(reading.crossing), want.crossing)
+      && close(ms(reading.changesAt), want.changesAt)
+  }
+
   func testReadingsMatch() {
     var mismatches = Mismatches()
     for c in Self.fixtures.readings {
       let reading = HorizonTime.at(Date(timeIntervalSince1970: c.at / 1000), coordinates(c.place))
-      let ok: Bool
-      if let want = c.reading, let reading {
-        ok =
-          reading.label.rawValue == want.label && reading.seconds == want.seconds
-          && reading.display == want.display && close(ms(reading.crossing), want.crossing)
-          && close(ms(reading.changesAt), want.changesAt)
-      } else {
-        ok = c.reading == nil && reading == nil
-      }
       mismatches.check(
-        ok,
+        matches(reading, c.reading),
         "\(c.place) at \(c.at): got \(String(describing: reading)), want \(String(describing: c.reading))"
       )
     }
     mismatches.report("readings", of: Self.fixtures.readings.count)
   }
 
+  func testFlipsidesMatch() {
+    var mismatches = Mismatches()
+    for c in Self.fixtures.readings {
+      let flipside = HorizonTime.flipside(
+        at: Date(timeIntervalSince1970: c.at / 1000), coordinates(c.place))
+      mismatches.check(
+        matches(flipside, c.flipside),
+        "\(c.place) at \(c.at): got \(String(describing: flipside)), want \(String(describing: c.flipside))"
+      )
+    }
+    mismatches.report("flipsides", of: Self.fixtures.readings.count)
+  }
+
   /// Guards against the fixtures loading but holding nothing to compare.
   func testFixturesCoverEveryLabel() {
-    let labels = Set(Self.fixtures.readings.compactMap { $0.reading?.label })
-    XCTAssertEqual(labels, Set(HorizonLabel.allCases.map(\.rawValue)))
+    let all = Set(HorizonLabel.allCases.map(\.rawValue))
+    XCTAssertEqual(Set(Self.fixtures.readings.compactMap { $0.reading?.label }), all)
+    XCTAssertEqual(Set(Self.fixtures.readings.compactMap { $0.flipside?.label }), all)
     XCTAssertTrue(Self.fixtures.sunCycles.contains { $0.cycle == nil })
   }
 }
