@@ -15,14 +15,27 @@ type Props = ComponentProps<typeof Base> & {
   /** Keep the h1 for screen readers but draw none, where the content says
       what the page is on its own. */
   hideHeading?: boolean;
+  /** Lay the page out across the wide column rather than the reading one,
+      for content drawn across the page rather than read down it. */
+  wide?: boolean;
 };
 
-const { heading, hideHeading = false, ...meta } = Astro.props;
+const { heading, hideHeading = false, wide = false, ...meta } = Astro.props;
 ---
 
 <Base {...meta}>
-  <div class="page-column flex flex-1 flex-col py-8 md:py-12">
-    <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col">
+  <div
+    class:list={[
+      wide ? "page-column-wide" : "page-column",
+      "flex flex-1 flex-col py-8 md:py-12",
+    ]}
+  >
+    <div
+      class:list={[
+        "mx-auto flex w-full flex-1 flex-col",
+        wide ? "max-w-none" : "max-w-2xl",
+      ]}
+    >
       <SiteNav class="mb-10 md:mb-14" />
       <h1
         class:list={[

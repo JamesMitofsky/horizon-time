@@ -5,7 +5,10 @@ to `apps/web/`; the repository's layout and checks are in the root `AGENTS.md`.
 
 The site is Horizon Time in three pages: now (`/`) and the planner (`/plan`),
 both static, plus an on-demand page for one shared moment (`/shared`) with its
-preview image and calendar file (`/shared.png`, `/shared.ics`). Every other
+preview image and calendar file (`/shared.png`, `/shared.ics`). A fourth,
+static and reached only by its address, draws five weeks of the reader's
+sunrises and sunsets as one wave (`/months-visualized`; the wave is
+`src/lib/sun-wave.ts`, its calendar layout `src/lib/sun-weeks.ts`). Every other
 page previews as Horizon Time now where the fetcher is, an image rendered on
 demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
 
