@@ -25,13 +25,13 @@ interface MomentEvent {
 }
 
 function momentEvent(moment: HorizonMoment, url: string): MomentEvent {
-  const { horizon, localTime } = momentReadings(moment);
+  const { horizonPair, localTime } = momentReadings(moment);
   return {
     start: moment.at,
     end: new Date(moment.at.getTime() + EVENT_MINUTES * 60_000),
-    title: `${horizon} · Horizon Time`,
+    title: `${horizonPair} · Horizon Time`,
     description:
-      `${horizon} at ${formatCoordinates(moment.latitude, moment.longitude)}` +
+      `${horizonPair} at ${formatCoordinates(moment.latitude, moment.longitude)}` +
       ` — ${localTime} in ${moment.timeZone}.\n\n${url}`,
     url,
   };

@@ -3,7 +3,9 @@
 [Horizon Time](https://paragonday.systems/) — how long since or until the sun
 crosses the horizon where you are — right now, and a converter for planning a
 moment in it. A planned moment can be shared as a link, which previews as that
-moment's reading and adds to a calendar.
+moment's reading and adds to a calendar. Each reading comes with its flipside,
+the same moment counted from the other crossing, smaller: `3:48 tilset` with
+`6:57 pastrise`.
 
 ## Development
 
