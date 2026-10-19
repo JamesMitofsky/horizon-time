@@ -214,6 +214,22 @@
                 </g>
               {/each}
             </g>
+            {#if weeks?.todayArc}
+              <!-- Today's daytime set over every other day, to measure each
+                   against: the days to come sink inside it as they shorten
+                   and rise past it as they lengthen. -->
+              <g class="today-arc appear">
+                {#each week.days as day, d (day.date)}
+                  {#if !day.isToday}
+                    <path
+                      d={weeks.todayArc}
+                      transform="translate({d} 0)"
+                      vector-effect="non-scaling-stroke"
+                    />
+                  {/if}
+                {/each}
+              </g>
+            {/if}
           {/if}
         </svg>
 
@@ -281,6 +297,14 @@
     stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* Fine and broken, in the ink rather than the sun's colour, so it reads
+     as a measure laid over the days rather than as another of them. */
+  .today-arc path {
+    fill: none;
+    stroke: hsl(var(--ink) / 0.45);
+    stroke-width: 1.25;
+    stroke-dasharray: 3 3;
   }
   .sun .past {
     opacity: 0.35;

@@ -10,7 +10,7 @@
  * same rows with a plain wave and no dates (`PLAIN_WAVE`).
  */
 import { daylightWithin, type HorizonCoordinates } from "@horizon-time/core";
-import { sunWave } from "@/lib/sun-wave";
+import { phaseHeight, sunWave } from "@/lib/sun-wave";
 import { zonedInstant } from "@/lib/zoned-time";
 
 /** How many weeks are shown, and how many of them come before this one. */
@@ -18,11 +18,14 @@ export const WEEKS = 5;
 const WEEKS_BEFORE = 1;
 const DAYS = WEEKS * 7;
 
-/** The box a week's wave is drawn in, in CSS pixels: its height, and how
-    far the crest and trough stand from the line through its middle. Its
+/** The box a week's wave is drawn in, in CSS pixels: its height, and the
+    wave's full scale, the distance from the line through its middle that a
+    phase of height 1 would reach (lib/sun-wave). A crest and trough
+    together span about this, so tall enough a box holds the year's highest
+    crest and lowest trough with the line kept still between them. Its
     width is the row's, so a wave is drawn in days across and pixels down. */
-export const WAVE_HEIGHT = 84;
-export const WAVE_AMPLITUDE = 28;
+export const WAVE_AMPLITUDE = 50;
+export const WAVE_HEIGHT = 108;
 export const WAVE_LINE = WAVE_HEIGHT / 2;
 
 /** Points the wave is drawn through each day, besides its crossings and
@@ -54,6 +57,11 @@ export interface SunWeek {
 
 export interface SunWeeks {
   weeks: SunWeek[];
+  /** Today's daytime alone, as a path drawn from the start of today's
+      column, for setting over every other day to measure it against. Null
+      where today has no one daytime of its own: under polar day or night,
+      or a sun up across midnight. */
+  todayArc: string | null;
   /** Where an instant falls: the week it's in, how many days into that
       week, and the wave there. Null outside the weeks shown. */
   locate: (instant: number) => { week: number; x: number; y: number } | null;
@@ -113,6 +121,8 @@ export function sunWeeks({
     return day + (instant - bounds[day]) / (bounds[day + 1] - bounds[day]);
   };
 
+  let todayArc: string | null = null;
+
   const weeks = Array.from({ length: WEEKS }, (_, week): SunWeek => {
     const from = week * 7;
     const instants = [
@@ -146,8 +156,27 @@ export function sunWeeks({
     if (run.length) runs.push(run);
     const daytimes = runs.filter((r) => r.some((p) => p.value > ON_LINE));
 
-    const path = (run: typeof points) =>
-      `M${run.map((p) => point(p.x, p.value)).join("L")}`;
+    const path = (run: typeof points, shift = 0) =>
+      `M${run.map((p) => point(p.x - shift, p.value)).join("L")}`;
+
+    /* Today's daytime: the one that runs over the most of today's column,
+       so long as it is wholly within the row and shorter than a day and a
+       half, which only a day with its own sunrise and sunset is. */
+    const column = dates.slice(from, from + 7).indexOf(today);
+    if (column !== -1) {
+      const overlap = (r: typeof points) =>
+        Math.min(r.at(-1)!.x, column + 1) - Math.max(r[0].x, column);
+      const own = daytimes
+        .filter(
+          (r) =>
+            overlap(r) > 0 &&
+            r.at(-1)!.x - r[0].x < 1.5 &&
+            Math.abs(r[0].value) <= ON_LINE &&
+            Math.abs(r.at(-1)!.value) <= ON_LINE,
+        )
+        .sort((a, b) => overlap(b) - overlap(a))[0];
+      if (own) todayArc = path(own, column);
+    }
 
     return {
       days: dates.slice(from, from + 7).map((date, i) => ({
@@ -160,7 +189,7 @@ export function sunWeeks({
         ),
       })),
       wave: path(points),
-      daylight: daytimes.map(path).join(""),
+      daylight: daytimes.map((r) => path(r)).join(""),
       daylightArea: daytimes
         .map((r) => `${path(r)}L${point(r.at(-1)!.x, 0)}L${point(r[0].x, 0)}Z`)
         .join(""),
@@ -169,6 +198,7 @@ export function sunWeeks({
 
   return {
     weeks,
+    todayArc,
     locate: (instant) => {
       if (instant < bounds[0] || instant >= bounds[DAYS]) return null;
       const x = gridX(instant);
@@ -179,7 +209,11 @@ export function sunWeeks({
 }
 
 /** A week's wave before there is a place to read the sun at: one plain sine
-    a day, cresting at noon, as the shape the real wave will take. */
+    a day, cresting at noon, as the shape the real wave will take — an
+    equinox's, its days and nights alike. */
 export const PLAIN_WAVE = `M${Array.from({ length: 7 * 48 + 1 }, (_, k) =>
-  point(k / 48, -Math.cos((2 * Math.PI * k) / 48)),
+  point(
+    k / 48,
+    -phaseHeight(12 * 3_600_000) * Math.cos((2 * Math.PI * k) / 48),
+  ),
 ).join("L")}`;
