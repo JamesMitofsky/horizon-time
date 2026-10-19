@@ -467,7 +467,8 @@ extension DayTimeline {
       let event: EKEvent
       let id: ObjectIdentifier
       let title: String
-      /// Its Horizon Time reading and clock time, e.g. `3:00 pastrise · 10:52`.
+      /// Its Horizon Time reading with its flipside, and its clock time,
+      /// e.g. `3:00 pastrise (7:12 tilset) · 10:52`.
       let subtitle: String
       let start: Date
       let end: Date
@@ -536,11 +537,17 @@ extension DayTimeline {
       self.events = events.map { event in
         let start = event.startDate ?? extent.start
         let end = event.endDate ?? start
+        // The reading first, its flipside after it in parentheses, as the
+        // site writes the pair where it can't set the flipside smaller.
+        let horizon: String? = HorizonTime.at(start, coordinates).map { reading in
+          HorizonTime.flipside(at: start, coordinates).map { "\(reading.text) (\($0.text))" }
+            ?? reading.text
+        }
         return EventItem(
           event: event,
           id: event.objectIdentifier,
           title: event.title ?? "",
-          subtitle: [HorizonTime.at(start, coordinates)?.text, clockTime(start)].compactMap { $0 }
+          subtitle: [horizon, clockTime(start)].compactMap { $0 }
             .joined(separator: " · "),
           start: start,
           end: end,
