@@ -97,7 +97,7 @@ private struct HorizonWaveView: View {
       if let phase = entry.phase {
         drawing(Wave(phase, at: entry.date), colors)
           .accessibilityElement()
-          .accessibilityLabel(entry.reading?.spoken ?? "Horizon Time")
+          .accessibilityLabel(entry.spoken ?? "Horizon Time")
       } else if isLockScreen {
         lockScreenMessage
       } else {

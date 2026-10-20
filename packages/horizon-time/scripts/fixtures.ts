@@ -14,7 +14,8 @@
  *   middle and end of a UTC day to pin how it anchors an instant to a day.
  * - `sunCycles`: `sunCycleOn` for each place and date.
  * - `readings`: `horizonTime` at instants through each cycle, both halves of
- *   both phases, so every label and the midpoint switch are covered.
+ *   both phases, so every label and the midpoint switch are covered, with
+ *   `horizonFlipside` at each instant beside it.
  *
  * A port's floating point won't match V8's to the bit — `sin` and friends can
  * differ by an ulp between libms, which moves a crossing by a fraction of a
@@ -26,11 +27,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  horizonFlipside,
   horizonTime,
   sunCrossings,
   sunCycleOn,
   type CalendarDate,
   type HorizonCoordinates,
+  type HorizonTime,
 } from "../src/horizon-time.ts";
 
 const OUT = fileURLToPath(
@@ -113,6 +116,15 @@ const phaseInstants = (start: number, end: number): number[] => {
 
 const ms = (date: Date | null) => (date ? date.getTime() : null);
 
+const fixtureReading = (reading: HorizonTime | null) =>
+  reading && {
+    label: reading.label,
+    seconds: reading.seconds,
+    display: reading.display,
+    crossing: ms(reading.crossing),
+    changesAt: ms(reading.changesAt),
+  };
+
 function build() {
   const sunTimes: unknown[] = [];
   const sunCycles: unknown[] = [];
@@ -161,17 +173,11 @@ function build() {
         ...phaseInstants(rise, set),
         ...phaseInstants(set, next),
       ]) {
-        const reading = horizonTime(new Date(at), place);
         readings.push({
           place: place.name,
           at,
-          reading: reading && {
-            label: reading.label,
-            seconds: reading.seconds,
-            display: reading.display,
-            crossing: ms(reading.crossing),
-            changesAt: ms(reading.changesAt),
-          },
+          reading: fixtureReading(horizonTime(new Date(at), place)),
+          flipside: fixtureReading(horizonFlipside(new Date(at), place)),
         });
       }
     }

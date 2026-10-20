@@ -7,8 +7,16 @@
   page's shape (HorizonNow.astro) and by the island until its reading comes,
   which fades in over it (HorizonNow.svelte). Decorative: the island says in
   words what it is waiting on.
+
+  `stacked`, the default, puts the label's bar under the digits' on a phone,
+  as the reading puts its label; the flipside, which stays on one line, sets
+  it false.
 -->
-<span class="pending" aria-hidden="true">
+<script lang="ts">
+  let { stacked = true }: { stacked?: boolean } = $props();
+</script>
+
+<span class="pending" class:stacked aria-hidden="true">
   <span class="bar digits"></span><span class="label-line"
     ><span class="bar label"></span></span
   >
@@ -45,10 +53,10 @@
      its own, a full line box with the bar on its baseline, as the label's
      line has the label. The same width as the `sm` breakpoint. */
   @media (width < 40rem) {
-    .label-line {
+    .stacked .label-line {
       display: block;
     }
-    .label {
+    .stacked .label {
       margin-left: 0;
     }
   }

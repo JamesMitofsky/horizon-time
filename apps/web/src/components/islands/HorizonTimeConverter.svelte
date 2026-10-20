@@ -2,10 +2,12 @@
   import { onMount } from "svelte";
   import {
     daylightWithin,
+    horizonCounterpart,
     horizonTime,
     instantFromHorizonTimeWithin,
     type HorizonLabel,
   } from "@horizon-time/core";
+  import { readingText } from "@/lib/horizon-pair";
   import {
     horizonMomentSearch,
     parseHorizonMoment,
@@ -306,8 +308,22 @@
     !!instant && !(problem && source === "horizon"),
   );
 
+  /** The other half of the reading in the Horizon field: the same moment
+      counted from the other end of its phase. Of whatever the field holds,
+      not of the reading `horizonTime` would choose, since a reading typed in
+      needn't be that one: `9:00 pastrise` pairs with `3:20 tilset`, not with
+      `9:00 pastrise` again. Null while either side is blank. */
+  const counterpart = $derived(
+    horizonResolved && localResolved && instant && here.place
+      ? horizonCounterpart(label, instant, here.place)
+      : null,
+  );
+
   const readout = $derived(
-    horizonResolved ? `${hours}:${pad(minutes)} ${label}` : "—",
+    horizonResolved
+      ? `${hours}:${pad(minutes)} ${label}` +
+          (counterpart ? ` (${readingText(counterpart)})` : "")
+      : "—",
   );
   const localReadout = $derived(
     localResolved && instant
@@ -429,6 +445,11 @@
           syncFromHorizon();
         }}
       />
+      <!-- A line held open while there's no other half, so the card keeps
+           its height as the reading comes and goes. -->
+      <p class="text-sm text-muted tabular-nums">
+        {counterpart ? readingText(counterpart) : "\u00a0"}
+      </p>
     </section>
   </div>
 
@@ -438,7 +459,8 @@
   <p class="sr-only" aria-live="polite">
     {source === "local"
       ? `Horizon Time ${readout}`
-      : `Local Time ${localReadout}`}
+      : `Local Time ${localReadout}` +
+        (counterpart ? `. Also ${readingText(counterpart)}` : "")}
   </p>
 
   {#if problem}

@@ -15,11 +15,15 @@
  * is the one thing it does not mean. The word carries the direction; the number
  * is always positive.
  *
- * The standard pairs both halves to situate an observer completely. This module
- * returns one value, the half belonging to the *nearer* crossing: it counts up
+ * The standard pairs both halves to situate an observer completely. The reading,
+ * `horizonTime`, is the half belonging to the *nearer* crossing: it counts up
  * from the crossing just passed until the next one is closer, then counts down
  * to that. So a cycle reads pastrise → tilset → pastset → tilrise → pastrise,
- * switching at each crossing and at the midpoint of each phase.
+ * switching at each crossing and at the midpoint of each phase. The other half,
+ * `horizonFlipside`, counts the same instant from or to the farther crossing,
+ * so it reads tilset beside pastrise, pastrise beside tilset, and likewise
+ * through the night. Everything that shows a reading shows its flipside too,
+ * as the secondary of the two.
  *
  * Crossings are solved by suncalc at `CROSSING_ALTITUDE`, the USNO convention
  * Paragonday adopts.
@@ -166,29 +170,39 @@ const format = (seconds: number) => {
   };
 };
 
-/**
- * Horizon Time at a given place, or null where the sun does not cross the
- * horizon often enough to bracket this moment.
- */
-export function horizonTime(
+type Crossing = { at: Date; kind: HorizonCrossing };
+
+/** The crossings either side of `now`: the last at or before it and the first
+    after, or null where the sun doesn't make both within the window. */
+function bracket(
   now: Date,
   { latitude, longitude }: HorizonCoordinates,
-): HorizonTime | null {
+): { previous: Crossing; next: Crossing } | null {
   const crossings = crossingsAround(now, latitude, longitude);
-
   const previous = crossings
     .filter((c) => c.at.getTime() <= now.getTime())
     .at(-1);
   const next = crossings.find((c) => c.at.getTime() > now.getTime());
-  if (!previous || !next) return null;
+  return previous && next ? { previous, next } : null;
+}
 
+/** Ties hold on the elapsed half: the switch happens once the next crossing is
+    strictly closer, so the moment of a crossing itself always reads as 0:00
+    past that crossing rather than as a countdown to the one after it. */
+const isNearerPrevious = (
+  now: Date,
+  { previous, next }: { previous: Crossing; next: Crossing },
+) => now.getTime() - previous.at.getTime() <= next.at.getTime() - now.getTime();
+
+/** `now` counted up from the previous crossing, or down to the next. */
+function count(
+  now: Date,
+  { previous, next }: { previous: Crossing; next: Crossing },
+  isElapsed: boolean,
+): HorizonTime {
   const sincePrevious = now.getTime() - previous.at.getTime();
   const untilNext = next.at.getTime() - now.getTime();
 
-  // Ties hold on the elapsed half: the switch happens once the next crossing is
-  // strictly closer, so the moment of a crossing itself always reads as 0:00
-  // past that crossing rather than as a countdown to the one after it.
-  const isElapsed = sincePrevious <= untilNext;
   const direction: HorizonDirection = isElapsed ? "elapsed" : "countdown";
   const { at: crossing, kind } = isElapsed ? previous : next;
   const distanceMs = isElapsed ? sincePrevious : untilNext;
@@ -204,15 +218,19 @@ export function horizonTime(
     ? MINUTE_MS - (distanceMs % MINUTE_MS)
     : (distanceMs % MINUTE_MS) + 1;
 
-  /* The display also changes hands at the first whole millisecond past the
-     phase midpoint, where the next crossing becomes the closer one (a tie at
-     the midpoint itself still reads as elapsed), and at that crossing, where
-     the count down ends and the next phase's count up begins. */
-  const untilSwitch = isElapsed
-    ? Math.floor((previous.at.getTime() + next.at.getTime()) / 2) +
-      1 -
-      now.getTime()
-    : untilNext;
+  /* Both halves of the pair change hands at the first whole millisecond past
+     the phase midpoint, where the next crossing becomes the closer one (a tie
+     at the midpoint itself still reads as elapsed), and at that crossing,
+     where the count down ends and the next phase's count up begins. Which of
+     the two comes next depends on the half of the phase `now` is in, not on
+     which way this count runs: the flipside of a count up is a count down in
+     the same half, and switches at the same midpoint. */
+  const untilSwitch =
+    sincePrevious <= untilNext
+      ? Math.floor((previous.at.getTime() + next.at.getTime()) / 2) +
+        1 -
+        now.getTime()
+      : untilNext;
 
   return {
     label: LABELS[direction][kind],
@@ -225,6 +243,38 @@ export function horizonTime(
       now.getTime() + Math.max(1, Math.min(untilMinuteTick, untilSwitch)),
     ),
   };
+}
+
+/**
+ * Horizon Time at a given place, or null where the sun does not cross the
+ * horizon often enough to bracket this moment.
+ */
+export function horizonTime(
+  now: Date,
+  coordinates: HorizonCoordinates,
+): HorizonTime | null {
+  const ends = bracket(now, coordinates);
+  return ends ? count(now, ends, isNearerPrevious(now, ends)) : null;
+}
+
+/**
+ * The other half of the standard's pair: the same instant counted the other
+ * way, from or to the *farther* of the two crossings bracketing it. Beside
+ * `5:18 pastset` it reads `7:11 tilrise`, and the two together are the
+ * phase's length (or a second short of it, since each is floored). Null
+ * wherever `horizonTime` is.
+ *
+ * It changes hands when the reading does: at the phase's midpoint the reading
+ * turns from counting up to counting down and this the other way, and at the
+ * next crossing both start over on the next phase. Its `changesAt` follows its
+ * own minute, which is measured from the other crossing than the reading's.
+ */
+export function horizonFlipside(
+  now: Date,
+  coordinates: HorizonCoordinates,
+): HorizonTime | null {
+  const ends = bracket(now, coordinates);
+  return ends ? count(now, ends, !isNearerPrevious(now, ends)) : null;
 }
 
 /** Seconds until the displayed value changes, for scheduling the next repaint. */
@@ -373,6 +423,56 @@ export function instantFromHorizonTime(
   return label === "pastrise" || label === "pastset"
     ? new Date(phaseStart.getTime() + offsetMs)
     : new Date(phaseEnd.getTime() - offsetMs);
+}
+
+/**
+ * The other half of any reading of `instant`, not only of the one
+ * `horizonTime` would choose: the same instant counted from the other end of
+ * the phase `label` places it in, under that end's label. `9:00 pastrise`
+ * pairs with `3:20 tilset` as `3:20 tilset` pairs with it. A count down that
+ * has reached its crossing pairs with the phase it ends, so at sunset
+ * `0:00 tilset` pairs with the whole daytime's `pastrise`, where
+ * `horizonFlipside` would give the night's `tilrise`.
+ *
+ * Null where `label` names no phase that holds `instant` (a count up from a
+ * crossing that hasn't come, say), or where the sun skips a crossing. It has
+ * no `changesAt`, because it reads an instant someone chose rather than a
+ * clock.
+ */
+export function horizonCounterpart(
+  label: HorizonLabel,
+  instant: Date,
+  { latitude, longitude }: HorizonCoordinates,
+): Omit<HorizonTime, "changesAt"> | null {
+  const t = instant.getTime();
+  const crossings = crossingsAround(instant, latitude, longitude);
+  const isElapsed = label === "pastrise" || label === "pastset";
+  const kind: HorizonCrossing =
+    label === "pastrise" || label === "tilrise" ? "sunrise" : "sunset";
+
+  /* The crossing the label counts from — the last of its kind at or before
+     the instant for a count up, the first at or after it for a count down —
+     and the crossing beside it, the phase's other end, which the counterpart
+     counts from. */
+  const i = isElapsed
+    ? crossings.findLastIndex((c) => c.kind === kind && c.at.getTime() <= t)
+    : crossings.findIndex((c) => c.kind === kind && c.at.getTime() >= t);
+  if (i < 0) return null;
+  const other = crossings[isElapsed ? i + 1 : i - 1];
+  // A phase runs between crossings of different kinds, around the instant.
+  if (!other || other.kind === kind) return null;
+  if (isElapsed ? other.at.getTime() < t : other.at.getTime() > t) return null;
+
+  const direction: HorizonDirection = isElapsed ? "countdown" : "elapsed";
+  const seconds = Math.floor(Math.abs(other.at.getTime() - t) / 1000);
+  return {
+    label: LABELS[direction][other.kind],
+    direction,
+    crossing: other.at,
+    crossingKind: other.kind,
+    seconds,
+    ...format(seconds),
+  };
 }
 
 /** Why `instantFromHorizonTimeWithin` found no instant. */

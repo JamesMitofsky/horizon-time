@@ -12,9 +12,9 @@ relative to `apps/ios/`.
     Change the TypeScript first, run `pnpm fixtures`, then make the Swift
     follow until its tests pass against `fixtures/horizon-time.json`. Keep the
     port's arithmetic in whole Unix milliseconds and its operation order as
-    the JavaScript writes it. `HorizonTime.flipside` is the one reading the
-    TypeScript lacks: the standard's other half of the pair, which the
-    widgets show beneath the reading, built from the same arithmetic.
+    the JavaScript writes it. `HorizonTime.flipside` ports `horizonFlipside`,
+    the standard's other half of the pair, which the widgets show beneath
+    the reading; the fixtures hold it beside each reading.
   - `Day.swift` is a page of the calendar: a sun cycle, or midnight to
     midnight where the sun doesn't cross the horizon. Its timeline runs
     from the middle of the night before (where readings turn from pastset

@@ -15,7 +15,7 @@
 import { z } from "zod";
 // Relative rather than `@/`, because astro.config.mjs imports this module too,
 // and the config is loaded before the alias exists.
-import { horizonTime } from "@horizon-time/core";
+import { horizonPair, pairText, readingText } from "./horizon-pair";
 import {
   isTimeZone,
   zonedDaysBetween,
@@ -78,18 +78,22 @@ export function horizonMomentSearch({
 /** The two readings a moment is shown as, worked out from the moment itself:
     its Horizon Time at its place, and its wall-clock time in its zone. The
     zone itself is left unnamed: a reading is read at a glance, and the page
-    the link opens names it. */
+    the link opens names it. The Horizon reading comes as its two halves,
+    for setting the flipside smaller beneath it, and as one line of text
+    holding both, for where there is no type to do that in. */
 export function momentReadings({
   at,
   latitude,
   longitude,
   timeZone,
 }: HorizonMoment) {
-  const time = horizonTime(at, { latitude, longitude });
+  const pair = horizonPair(at, { latitude, longitude });
   return {
     /* Null only above the polar circles, where the sun has no pair of
        crossings to measure from; the converter shows the same dash. */
-    horizon: time ? `${time.display} ${time.label}` : "—",
+    horizon: pair ? readingText(pair.reading) : "—",
+    flipside: pair ? readingText(pair.flipside) : null,
+    horizonPair: pair ? pairText(pair) : "—",
     localTime: at.toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit",
@@ -143,11 +147,12 @@ export function momentDayLifetime(
 }
 
 /** A moment's page title, which is also its link preview's title: the
-    Horizon reading, and the day too unless it is today — `3:02 tilset`,
-    `3:02 tilset · Tomorrow`. The preview image and the page itself both carry
-    the wall-clock time. Relative to `now`, as `momentDay` is. */
+    Horizon reading with its flipside, and the day too unless it is today —
+    `3:02 tilset (9:10 pastrise)`, `3:02 tilset (9:10 pastrise) · Tomorrow`.
+    The preview image and the page itself both carry the wall-clock time.
+    Relative to `now`, as `momentDay` is. */
 export function momentTitle(moment: HorizonMoment, now: Date): string {
-  const { horizon } = momentReadings(moment);
+  const { horizonPair } = momentReadings(moment);
   const day = momentDay(moment, now);
-  return day === "Today" ? horizon : `${horizon} · ${day}`;
+  return day === "Today" ? horizonPair : `${horizonPair} · ${day}`;
 }

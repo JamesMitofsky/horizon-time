@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { X } from "@lucide/svelte";
-  import { horizonTime, type HorizonCoordinates } from "@horizon-time/core";
+  import type { HorizonCoordinates } from "@horizon-time/core";
+  import { horizonPair, pairText, readingText } from "@/lib/horizon-pair";
   import { roundForSharing } from "@/lib/coordinates";
   import {
     keepTimeZones,
@@ -116,10 +117,11 @@
 
   /** The moment as it falls in a zone, at a place in it: its wall-clock
       time and day against the planner's, the zone's offset from UTC then,
-      and the Horizon reading under that place's sky. With no moment on
-      screen the offset is today's, as the zone's clock reads now. */
+      and the Horizon reading under that place's sky, with its flipside.
+      With no moment on screen the offset is today's, as the zone's clock
+      reads now. */
   const readingIn = (zone: string, where: HorizonCoordinates | null) => {
-    const time = at && where ? horizonTime(at, where) : null;
+    const pair = at && where ? horizonPair(at, where) : null;
     return {
       time: at
         ? at.toLocaleTimeString(undefined, {
@@ -132,7 +134,10 @@
       offset: utcOffsetName(at ?? new Date(), zone),
       /* Null only above the polar circles, where the sun has no pair of
          crossings to measure from; the converter shows the same dash. */
-      horizon: time ? `${time.display} ${time.label}` : "—",
+      horizon: pair ? readingText(pair.reading) : "—",
+      flipside: pair ? readingText(pair.flipside) : null,
+      /* Both as one, for the picker's line of `·`-separated parts. */
+      horizonPair: pair ? pairText(pair) : "—",
     };
   };
 
@@ -167,6 +172,11 @@
                 <span class="text-xs text-muted">{row.shift}</span>
               {/if}
               <span class="text-sm text-muted tabular-nums">{row.horizon}</span>
+              {#if row.flipside}
+                <span class="text-xs text-faint tabular-nums"
+                  >{row.flipside}</span
+                >
+              {/if}
             </p>
             <span class="truncate text-xs text-faint" title={row.zone}
               >{row.name} · {row.offset}</span
@@ -198,8 +208,8 @@
     {place}
     {homeZone}
     reading={(zone, where) => {
-      const { time, shift, offset, horizon } = readingIn(zone, where);
-      return [shift ? `${time} ${shift}` : time, offset, horizon];
+      const { time, shift, offset, horizonPair } = readingIn(zone, where);
+      return [shift ? `${time} ${shift}` : time, offset, horizonPair];
     }}
     onadd={add}
   />

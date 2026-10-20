@@ -11,7 +11,7 @@ import {
   parseHorizonMoment,
 } from "@/lib/horizon-moment";
 import { momentGoogleCalendarUrl } from "@/lib/horizon-moment-calendar";
-import { horizonTime } from "@horizon-time/core";
+import { horizonPair } from "@/lib/horizon-pair";
 import {
   NOW_PATH,
   PLAN_PATH,
@@ -52,7 +52,7 @@ const search = moment ? `?${horizonMomentSearch(moment)}` : "";
 const pageUrl = new URL(`${SHARED_PATH}${search}`, Astro.url).href;
 
 const shown = moment && {
-  time: horizonTime(moment.at, moment),
+  pair: horizonPair(moment.at, moment),
   localTime: momentReadings(moment).localTime,
   date: moment.at.toLocaleDateString("en-US", {
     weekday: "long",
@@ -89,19 +89,31 @@ const shown = moment && {
         <div class="flex flex-col gap-2">
           <p class="text-xs font-semibold text-muted">{shown.date}</p>
           <p class="font-bitter text-5xl font-semibold tracking-tight text-gray-900 tabular-nums md:text-6xl dark:text-gray-100">
-            {shown.time ? (
+            {shown.pair ? (
               <>
-                <time datetime={shown.time.duration}>{shown.time.display}</time>{" "}
+                <time datetime={shown.pair.reading.duration}>
+                  {shown.pair.reading.display}
+                </time>{" "}
                 <span class="block text-muted sm:inline">
-                  {shown.time.label}
+                  {shown.pair.reading.label}
                 </span>
               </>
             ) : (
               "—"
             )}
           </p>
+          {/* The flipside, the reading counted from the other crossing, as
+              the now page sets it (HorizonNow.svelte). */}
+          {shown.pair && (
+            <p class="font-bitter text-xl font-semibold tracking-tight text-muted tabular-nums md:text-2xl">
+              <time datetime={shown.pair.flipside.duration}>
+                {shown.pair.flipside.display}
+              </time>{" "}
+              {shown.pair.flipside.label}
+            </p>
+          )}
           {/* Where there is no reading, the dash alone doesn't say why. */}
-          {!shown.time && (
+          {!shown.pair && (
             <p class="text-sm text-muted">
               The sun doesn't cross the horizon there then.
             </p>

@@ -1,7 +1,7 @@
 /**
- * The link-preview images, each a card with the Horizon reading large and its
- * wall-clock time under it — nothing else, so a chat preview reads as the time
- * at a glance. A shared moment's card adds the day it falls on in the
+ * The link-preview images, each a card with the Horizon reading large, its
+ * flipside smaller beneath it, and its wall-clock time under both — nothing
+ * else, so a chat preview reads as the time at a glance. A shared moment's card adds the day it falls on in the
  * bottom-right corner; the current reading's, which previews every page with
  * no moment of its own, has no day to name, since it is always today.
  *
@@ -179,8 +179,8 @@ type CardArea = { left: number; right: number; top: number; bottom: number };
 const CARD_READINGS_AREA: CardArea = {
   left: 0.05,
   right: 0.95,
-  top: 0.23,
-  bottom: 0.77,
+  top: 0.17,
+  bottom: 0.83,
 };
 const CARD_DAY_AREA: CardArea = {
   left: 0.6,
@@ -273,7 +273,7 @@ export const renderNowImage = (
 /** A moment's readings over its sky, and its day in the corner if `day` is
     given. */
 async function renderReadingCard(moment: HorizonMoment, day: string | null) {
-  const { horizon, localTime } = momentReadings(moment);
+  const { horizon, flipside, localTime } = momentReadings(moment);
   /* Its text's scheme read from the sky behind the reading, which sits left
      of the card's middle, rather than from the page's middle. */
   const sky = skyAt(moment.at, moment, CARD_TEXT_FOCUS);
@@ -370,16 +370,45 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
     [
       ...stars,
       ...clouds,
+      /* The reading and its flipside as one block, closer to each other
+         than to the wall-clock time, since they are two halves of one
+         reading. The flipside in the reading's face, at the size the
+         widget sets it against its own reading, in the secondary grey. */
       div(
         {
-          fontFamily: "Bitter",
-          fontWeight: 600,
-          fontSize: 168,
-          lineHeight: 1,
-          letterSpacing: "-0.02em",
-          color: text.foreground,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: 10,
         },
-        horizon,
+        [
+          div(
+            {
+              fontFamily: "Bitter",
+              fontWeight: 600,
+              fontSize: 168,
+              lineHeight: 1,
+              letterSpacing: "-0.02em",
+              color: text.foreground,
+            },
+            horizon,
+          ),
+          ...(flipside
+            ? [
+                div(
+                  {
+                    fontFamily: "Bitter",
+                    fontWeight: 600,
+                    fontSize: 72,
+                    lineHeight: 1,
+                    letterSpacing: "-0.01em",
+                    color: text.secondary,
+                  },
+                  flipside,
+                ),
+              ]
+            : []),
+        ],
       ),
       div(
         {

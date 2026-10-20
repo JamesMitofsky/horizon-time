@@ -75,12 +75,12 @@ public struct HorizonTime: Hashable, Sendable {
   }
 }
 
-// Beyond the port: what `at` is built from, and the pair's other half.
+// What `at` is built from, and the pair's other half.
 extension HorizonTime {
-  /// The other half of the standard's pair, which the TypeScript doesn't
-  /// return: the same instant counted the other way, to or from the farther
-  /// crossing. Beside `5:18 pastset` it reads `7:11 tilrise`, and the two
-  /// together are the phase's length. Nil wherever `at` is.
+  /// The other half of the standard's pair, `horizonFlipside` in the
+  /// TypeScript: the same instant counted the other way, to or from the
+  /// farther crossing. Beside `5:18 pastset` it reads `7:11 tilrise`, and the
+  /// two together are the phase's length. Nil wherever `at` is.
   ///
   /// It changes hands when the reading does: at the phase's midpoint the
   /// reading turns from counting up to counting down and this the other way,
@@ -127,9 +127,9 @@ extension HorizonTime {
     // The display also changes hands at the first whole millisecond past the
     // phase midpoint, where the next crossing becomes the closer one (a tie
     // at the midpoint itself still reads as elapsed), and at that crossing.
-    // The TypeScript tests `isElapsed` here, which for the reading it
-    // returns is the same thing; the flipside is in the same half, counting
-    // the other way.
+    // Which comes next depends on the half of the phase, not on which way
+    // this count runs: the flipside is in the same half, counting the other
+    // way.
     let untilSwitch =
       sincePrevious <= untilNext
       ? ((previous.at + next.at) / 2).rounded(.down) + 1 - now
