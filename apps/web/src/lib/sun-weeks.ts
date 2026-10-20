@@ -28,6 +28,13 @@ export const WAVE_AMPLITUDE = 50;
 export const WAVE_HEIGHT = 108;
 export const WAVE_LINE = WAVE_HEIGHT / 2;
 
+/** How many times larger the change in day length from one day to the next
+    is drawn than it is (see `SunWaveOptions`): enough that five weeks of
+    autumn read as plainly shortening, where drawn as they are they read as
+    nearly the same day over and over. Said on the page, beside the
+    weeks, so nobody takes it for the sun's own. */
+export const DAY_LENGTH_EXAGGERATION = 3;
+
 /** Points the wave is drawn through each day, besides its crossings and
     turns: every quarter hour, a couple of pixels apart at the widest. */
 const SAMPLES_PER_DAY = 96;
@@ -111,7 +118,9 @@ export function sunWeeks({
   const starts = dates.map((date) => zonedInstant(date, "00:00", timeZone)!);
   const bounds = starts.map((d) => d.getTime());
 
-  const wave = sunWave(starts[0], starts[DAYS], place);
+  const wave = sunWave(starts[0], starts[DAYS], place, {
+    exaggeration: DAY_LENGTH_EXAGGERATION,
+  });
 
   /** How many days into the grid an instant is, by the day it falls in and
       how far through that day. */

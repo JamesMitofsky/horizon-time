@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    DAY_LENGTH_EXAGGERATION,
     PLAIN_WAVE,
     WAVE_AMPLITUDE,
     WAVE_HEIGHT,
@@ -249,6 +250,14 @@
       </div>
     {/each}
   </div>
+
+  <!-- Drawn whatever the weeks, so the page's fallback carries it too and
+       nothing moves when the island takes over. -->
+  <p class="text-xs text-faint">
+    Each hump's height follows its day's length, with the change from one day to
+    the next drawn {DAY_LENGTH_EXAGGERATION}× larger than it is. Sunrise and
+    sunset stay true. The dashed arc is today.
+  </p>
 </div>
 
 <style>

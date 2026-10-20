@@ -15,6 +15,17 @@
  * a glance. It is measured on one fixed scale (`phaseHeight`), the same at
  * every place and season, so two days compare however far apart they are.
  *
+ * Even read as height, a few weeks' change is gentle, so it can be
+ * exaggerated (`exaggeration`): each phase is drawn as though it differed
+ * from the window's average phase of its kind that many times as much as it
+ * does. The average is the window's own, so when the window moves on a week
+ * every height shifts a little with it.
+ * The average itself stays where it is, so a window in December still sits
+ * low and one in June high, and a place whose days hardly change still
+ * hardly changes, since nothing small is made large out of nothing. Only
+ * the heights are exaggerated: the crossings stay at the true sunrise and
+ * sunset, so widths and times are never stretched.
+ *
  * The wave's four quarters are Horizon Time's four labels: rising toward the
  * crest is pastrise, falling from it tilset, falling toward the trough
  * pastset, and rising from it tilrise. The crest and trough land on the
@@ -61,12 +72,12 @@ const LOWEST_HEIGHT = 0.08;
 
 /** How far a phase's length runs from an even 12 hours before its height is
     most of the way to its extreme: a little over three-quarters of the way
-    here, all but the last few percent at twice this. At two hours a
-    temperate year's shortest and longest days, about 9 and 15 hours, land
-    near the two ends of the range, and the steepest part of the scale is
-    spent on the weeks either side of an equinox, when the days change
-    fastest: a few minutes a day there moves the crest by pixels. */
-const HEIGHT_SCALE_MS = 2 * HOUR_MS;
+    here, all but the last few percent at twice this. Three hours spreads a
+    temperate year, about 9 to 15 hours of daylight, across most of the
+    range without pinning its solstice months against either end, which
+    leaves room for `exaggeration` to stretch a few weeks' change across it
+    and still have that change show at the far end of autumn. */
+const HEIGHT_SCALE_MS = 3 * HOUR_MS;
 
 /**
  * How far a phase's crest or trough stands from the line, from
@@ -100,6 +111,12 @@ interface Phase {
   height: number;
 }
 
+export interface SunWaveOptions {
+  /** How many times larger to draw each phase's difference in length from
+      the window's average phase of its kind; 1 draws it as it is. */
+  exaggeration?: number;
+}
+
 /** One cubic Hermite from 0 to 1 over `s` in [0, 1], leaving at slope `m0`
     and arriving at slope `m1`. Monotone for slopes from 0 to 3; callers stay
     well inside that, and the cap is only a guard. */
@@ -131,6 +148,7 @@ export function sunWave(
   start: Date,
   end: Date,
   { latitude, longitude }: HorizonCoordinates,
+  { exaggeration = 1 }: SunWaveOptions = {},
 ): SunWave {
   /* Every crossing from two days before the window to two days after it,
      so the phases at its edges are whole. Asked a whole day apart, suncalc
@@ -157,16 +175,42 @@ export function sunWave(
   /* The phases between consecutive crossings, or null for a span that isn't
      one — two of a kind in a row, or a gap too long — where a crossing went
      missing and the sun stayed up or down. */
-  const phases: (Phase | null)[] = crossings.slice(1).map((next, i) => {
+  const spans = crossings.slice(1).map((next, i) => {
     const from = crossings[i];
     return from.kind !== next.kind && next.at - from.at < LONGEST_PHASE_MS
-      ? {
-          from: from.at,
-          to: next.at,
-          base: from.kind === "sunrise" ? 0 : Math.PI,
-          height: phaseHeight(next.at - from.at),
-        }
+      ? { from: from.at, to: next.at, day: from.kind === "sunrise" }
       : null;
+  });
+
+  /* The average daytime and nighttime among those centred in the window:
+     what each phase's length is exaggerated away from. */
+  const average = (day: boolean) => {
+    const lengths = spans.flatMap((p) =>
+      p &&
+      p.day === day &&
+      (p.from + p.to) / 2 >= start.getTime() &&
+      (p.from + p.to) / 2 < end.getTime()
+        ? [p.to - p.from]
+        : [],
+    );
+    return lengths.length
+      ? lengths.reduce((a, b) => a + b, 0) / lengths.length
+      : null;
+  };
+  const averages = { day: average(true), night: average(false) };
+
+  const phases: (Phase | null)[] = spans.map((p) => {
+    if (!p) return null;
+    const length = p.to - p.from;
+    const mean = p.day ? averages.day : averages.night;
+    return {
+      from: p.from,
+      to: p.to,
+      base: p.day ? 0 : Math.PI,
+      height: phaseHeight(
+        mean === null ? length : mean + exaggeration * (length - mean),
+      ),
+    };
   });
 
   /* How steeply each phase would meet the line at a constant rate, in
@@ -174,13 +218,16 @@ export function sunWave(
   const steepness = (p: Phase | null) =>
     p ? (p.height * Math.PI) / (p.to - p.from) : null;
 
-  /* The slope at which the wave passes through each crossing: the mean of
-     the phases either side, so both meet it there. A crossing with only one
-     phase beside it takes that phase's own. */
+  /* The slope at which the wave passes through each crossing, so both
+     phases either side meet it there: their geometric mean, which asks each
+     to bend from its own steepness by the same factor, the square root of
+     their ratio, and so stays within what a monotone Hermite can take even
+     where a shallow day meets a deep night. A crossing with only one phase
+     beside it takes that phase's own. */
   const slopes = crossings.map((_, i) => {
     const before = steepness(phases[i - 1] ?? null);
     const after = steepness(phases[i] ?? null);
-    if (before !== null && after !== null) return (before + after) / 2;
+    if (before !== null && after !== null) return Math.sqrt(before * after);
     return before ?? after ?? 0;
   });
 
