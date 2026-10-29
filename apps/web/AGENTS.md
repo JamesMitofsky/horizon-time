@@ -12,7 +12,9 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through; `islands/` holds the now view, the converter and the pieces they
   share (place line), plus the converter's share button and the page's sky
-  (`PageSky.svelte`).
+  (`PageSky.svelte`). The planner draws its own clock and every zone added
+  to it with one component (`ZoneClock.svelte`), each able to set the
+  moment; the converter owns the moment and which clock set it last.
 - Navigation is client-side (Astro's `ClientRouter`, in `Base.astro`), so the
   sky stays up across pages. Each page names its sky to `SitePage` (`sky`): a
   moment known on the server, or `"live"`, where its island hands the moment

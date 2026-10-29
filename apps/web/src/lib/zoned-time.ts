@@ -85,16 +85,21 @@ export function zonedInstant(
   return new Date(wall - Math.min(offset(first), offset(instant)));
 }
 
+/** A zone's offset from UTC at an instant, in minutes: 540 in Tokyo, −210
+    in Newfoundland's winter. */
+export const utcOffsetMinutes = (instant: Date, timeZone: string) =>
+  Math.round(
+    (zonedFields(instant, timeZone).asUtc -
+      Math.floor(instant.getTime() / 1000) * 1000) /
+      60_000,
+  );
+
 /** A zone's offset from UTC at an instant, as a clock's face would name it:
     `UTC+9`, `UTC−3:30`, or `UTC` itself. At the instant rather than once
     for the zone, since daylight saving moves it: London is `UTC+1` in
     summer. */
 export function utcOffsetName(instant: Date, timeZone: string): string {
-  const offset = Math.round(
-    (zonedFields(instant, timeZone).asUtc -
-      Math.floor(instant.getTime() / 1000) * 1000) /
-      60_000,
-  );
+  const offset = utcOffsetMinutes(instant, timeZone);
   if (!offset) return "UTC";
   const hours = Math.floor(Math.abs(offset) / 60);
   const minutes = Math.abs(offset) % 60;
