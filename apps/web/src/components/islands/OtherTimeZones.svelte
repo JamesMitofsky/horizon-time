@@ -5,6 +5,11 @@
   import { horizonPair, pairText, readingText } from "@/lib/horizon-pair";
   import { roundForSharing } from "@/lib/coordinates";
   import {
+    daylightDifferenceText,
+    daylightOn,
+    daylightText,
+  } from "@/lib/daylight";
+  import {
     keepTimeZones,
     keptTimeZones,
     type KeptZone,
@@ -115,13 +120,32 @@
     return `${days > 0 ? "+" : "−"}${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"}`;
   }
 
+  /** The planner's own daylight, sunrise to sunset on its date, which each
+      zone's is told against. */
+  const homeDaylight = $derived(place ? daylightOn(date, place) : null);
+
+  /** How much more or less daylight a place has than the planner's, on the
+      date the moment falls on there, with both lengths for a title. Null
+      where either is unknown: no place yet, or a day the sun doesn't both
+      rise and set. */
+  function daylightAgainstHome(zoneDate: string, where: HorizonCoordinates) {
+    const there = daylightOn(zoneDate, where);
+    if (there === null || homeDaylight === null) return null;
+    return {
+      text: daylightDifferenceText(there, homeDaylight),
+      title: `${daylightText(there)} of daylight here, ${daylightText(homeDaylight)} where the moment is planned`,
+    };
+  }
+
   /** The moment as it falls in a zone, at a place in it: its wall-clock
       time and day against the planner's, the zone's offset from UTC then,
-      and the Horizon reading under that place's sky, with its flipside.
-      With no moment on screen the offset is today's, as the zone's clock
-      reads now. */
+      the Horizon reading under that place's sky, with its flipside, and
+      its daylight against the planner's. With no moment on screen the
+      offset is today's, as the zone's clock reads now, and the daylight is
+      on the planner's date. */
   const readingIn = (zone: string, where: HorizonCoordinates | null) => {
     const pair = at && where ? horizonPair(at, where) : null;
+    const zoneDate = at ? zonedFields(at, zone).date : date;
     return {
       time: at
         ? at.toLocaleTimeString(undefined, {
@@ -130,7 +154,7 @@
             timeZone: zone,
           })
         : "—",
-      shift: at ? dayShift(zonedFields(at, zone).date) : null,
+      shift: at ? dayShift(zoneDate) : null,
       offset: utcOffsetName(at ?? new Date(), zone),
       /* Null only above the polar circles, where the sun has no pair of
          crossings to measure from; the converter shows the same dash. */
@@ -138,6 +162,7 @@
       flipside: pair ? readingText(pair.flipside) : null,
       /* Both as one, for the picker's line of `·`-separated parts. */
       horizonPair: pair ? pairText(pair) : "—",
+      daylight: where ? daylightAgainstHome(zoneDate, where) : null,
     };
   };
 
@@ -178,9 +203,12 @@
                 >
               {/if}
             </p>
-            <span class="truncate text-xs text-faint" title={row.zone}
-              >{row.name} · {row.offset}</span
-            >
+            <p class="truncate text-xs text-faint">
+              <span title={row.zone}>{row.name} · {row.offset}</span
+              >{#if row.daylight}{" · "}<span title={row.daylight.title}
+                  >{row.daylight.text}</span
+                >{/if}
+            </p>
           </div>
           <ShareButton
             url={row.url}
@@ -208,8 +236,16 @@
     {place}
     {homeZone}
     reading={(zone, where) => {
-      const { time, shift, offset, horizonPair } = readingIn(zone, where);
-      return [shift ? `${time} ${shift}` : time, offset, horizonPair];
+      const { time, shift, offset, horizonPair, daylight } = readingIn(
+        zone,
+        where,
+      );
+      return [
+        shift ? `${time} ${shift}` : time,
+        offset,
+        horizonPair,
+        ...(daylight ? [daylight.text] : []),
+      ];
     }}
     onadd={add}
   />
