@@ -120,13 +120,16 @@ its tests need its simulator, so neither runs in CI:
 - `scripts/check-port.mjs` (`pnpm garmin-check`, and CI) runs
   `SunCalc.mc`, `HorizonTime.mc`, `Sky.mc` and `CloudDrift.mc` themselves
   under Node, translated to JavaScript: the first three against every
-  fixture, Horizon Time to the millisecond (V8's `Math` is fdlibm
-  everywhere, so there is nothing to tolerate), plus the ties at crossings
-  and phase midpoints the fixtures never land on, and the sky exactly but
-  where `Sky.mc` notes otherwise (Toybox has no `tanh` or `hypot`); the
-  last against its promise, measuring the clouds' outlines
-  (`CloudShapes.mc`) against the round screen. It emulates Monkey C's
-  numbers: integers run as BigInts, Doubles as numbers, and
+  fixture, Horizon Time to the millisecond (V8's `Math` is the fdlibm the
+  fixtures were written with, and instants are whole milliseconds, so there
+  is nothing to tolerate), plus the ties at crossings and phase midpoints the
+  fixtures never land on, and the sky exactly but where `Sky.mc` notes
+  otherwise (Toybox has no `tanh` or `hypot`) and for the few ulps by which
+  V8's `Math` differs between the machine that wrote `fixtures/sky.json` and
+  the one checking it, the margin the fixtures' own check allows; the last
+  against its promise, measuring the clouds' outlines (`CloudShapes.mc`)
+  against the round screen. It emulates Monkey C's numbers: integers run as
+  BigInts, Doubles as numbers, and
   mixing them without `toDouble()`/`toLong()` throws, so a conversion the
   watch would make silently fails here with its line.
 - `scripts/test-simulator.sh` (`pnpm garmin-test`) runs the Connect IQ unit
