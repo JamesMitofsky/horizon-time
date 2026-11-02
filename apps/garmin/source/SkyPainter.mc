@@ -4,7 +4,8 @@ import Toybox.Math;
 
 // The site's sky behind the face while it's awake: the glow round the sun's
 // place (Sky.Scene), the site's stars by night, and its clouds drifting
-// across, a pixel or so a second.
+// across, a pixel or so a second, when and where CloudDrift has them cross,
+// so that two or more are always in view.
 //
 // The glow changes no faster than the sun moves, so it's painted into a
 // bitmap once for each scene the face computes, a minute apart, and each
@@ -22,7 +23,8 @@ import Toybox.Math;
 // Everything that doesn't move is laid out once: the stars' places and
 // sparkles, and each cloud's outline and body at its size, so a second's
 // redraw only slides each cloud's points along to where its drift has
-// reached, in place, making nothing new.
+// reached, in place, making nothing new, and moves them to a new row only
+// when a new pass begins, out of sight.
 //
 // Clouds are drawn as their images' traced outlines (CloudShapes.mc),
 // since Toybox can fill a shape at any alpha but can't fade an image: the
@@ -54,7 +56,7 @@ class SkyPainter {
     hidden var _width as Number = 0;
     hidden var _height as Number = 0;
     hidden var _stars as Array<Sky.Star>;
-    hidden var _clouds as Array<Sky.Cloud>;
+    hidden var _tracks as Array<CloudDrift.Track>;
     // Each star's centre and radius on the screen, laid out once.
     hidden var _starX as Array<Number> = [] as Array<Number>;
     hidden var _starY as Array<Number> = [] as Array<Number>;
@@ -66,14 +68,21 @@ class SkyPainter {
     hidden var _starShape as Array<Array<Graphics.Point2D> or Null> = [] as Array<Array<Graphics.Point2D> or Null>;
 
     // Each cloud, laid out at its size: its width, its outline's and body's
-    // x as offsets from its left edge, and the two polygons drawn, their y
-    // fixed (clouds only drift sideways) and their x moved each redraw.
+    // points as offsets from its top-left corner, and the two polygons
+    // drawn, their y moved for each pass's row and their x each redraw.
     hidden var _cloudWidth as Array<Float> = [] as Array<Float>;
-    hidden var _cloudTop as Array<Float> = [] as Array<Float>;
     hidden var _outlineX as Array<Array<Float>> = [] as Array<Array<Float>>;
+    hidden var _outlineY as Array<Array<Float>> = [] as Array<Array<Float>>;
     hidden var _bodyX as Array<Array<Float>> = [] as Array<Array<Float>>;
+    hidden var _bodyY as Array<Array<Float>> = [] as Array<Array<Float>>;
     hidden var _outline as Array<Array<Graphics.Point2D>> = [] as Array<Array<Graphics.Point2D>>;
     hidden var _body as Array<Array<Graphics.Point2D>> = [] as Array<Array<Graphics.Point2D>>;
+    // Each cloud's pass its polygons are placed for, or null before the
+    // first, and that pass's row, as a percentage of the screen's height
+    // and in pixels.
+    hidden var _cloudPass as Array<Long or Null> = [] as Array<Long or Null>;
+    hidden var _cloudRow as Array<Double> = [] as Array<Double>;
+    hidden var _cloudTop as Array<Float> = [] as Array<Float>;
     // Each cloud's left edge this redraw, and whether any of it is on the
     // screen.
     hidden var _cloudLeft as Array<Float> = [] as Array<Float>;
@@ -91,7 +100,7 @@ class SkyPainter {
 
     function initialize() {
         _stars = Sky.stars(STAR_COUNT);
-        _clouds = Sky.clouds();
+        _tracks = CloudDrift.tracks();
         _sparkle = sparkleOutline();
     }
 
@@ -119,36 +128,39 @@ class SkyPainter {
     }
 
     // Each cloud's outline and body at its size on this screen, with their
-    // polygons made once, to be slid sideways by cloudsAt.
+    // polygons made once, to be placed by cloudsAt.
     hidden function layoutClouds() as Void {
         _cloudWidth = [] as Array<Float>;
-        _cloudTop = [] as Array<Float>;
         _outlineX = [] as Array<Array<Float>>;
+        _outlineY = [] as Array<Array<Float>>;
         _bodyX = [] as Array<Array<Float>>;
+        _bodyY = [] as Array<Array<Float>>;
         _outline = [] as Array<Array<Graphics.Point2D>>;
         _body = [] as Array<Array<Graphics.Point2D>>;
+        _cloudPass = [] as Array<Long or Null>;
+        _cloudRow = [] as Array<Double>;
+        _cloudTop = [] as Array<Float>;
         _cloudLeft = [] as Array<Float>;
         _cloudShown = [] as Array<Boolean>;
         _cloudShade = [] as Array<Number>;
         _cloudLight = [] as Array<Number>;
         _cloudOpacity = [] as Array<Float>;
-        for (var i = 0; i < _clouds.size(); i++) {
-            var cloud = _clouds[i];
+        for (var i = 0; i < _tracks.size(); i++) {
+            var cloud = _tracks[i].cloud;
             var width = (cloud.width / 100.0d * _width).toFloat();
-            var top = (cloud.top / 100.0d * _height).toFloat();
             var shape = CloudShapes.outline(cloud.image);
             var count = shape.size();
 
-            // The outline, from the cloud's left edge, and its bounds.
+            // The outline, from the cloud's top-left corner, and its bounds.
             var outlineX = new [count] as Array<Float>;
             var outlineY = new [count] as Array<Float>;
             var minX = shape[0][0] * width;
             var maxX = minX;
-            var minY = top + shape[0][1] * width;
+            var minY = shape[0][1] * width;
             var maxY = minY;
             for (var p = 0; p < count; p++) {
                 var x = shape[p][0] * width;
-                var y = top + shape[p][1] * width;
+                var y = shape[p][1] * width;
                 outlineX[p] = x;
                 outlineY[p] = y;
                 minX = x < minX ? x : minX;
@@ -163,20 +175,26 @@ class SkyPainter {
             var cy = (minY + maxY) / 2;
             var rise = BODY_RISE * width;
             var bodyX = new [count] as Array<Float>;
+            var bodyY = new [count] as Array<Float>;
             var outline = new [count] as Array<Graphics.Point2D>;
             var body = new [count] as Array<Graphics.Point2D>;
             for (var p = 0; p < count; p++) {
                 bodyX[p] = cx + (outlineX[p] - cx) * BODY_SCALE;
+                bodyY[p] = cy + (outlineY[p] - cy) * BODY_SCALE - rise;
                 outline[p] = [outlineX[p], outlineY[p]] as Graphics.Point2D;
-                body[p] = [bodyX[p], cy + (outlineY[p] - cy) * BODY_SCALE - rise] as Graphics.Point2D;
+                body[p] = [bodyX[p], bodyY[p]] as Graphics.Point2D;
             }
 
             _cloudWidth.add(width);
-            _cloudTop.add(top);
             _outlineX.add(outlineX);
+            _outlineY.add(outlineY);
             _bodyX.add(bodyX);
+            _bodyY.add(bodyY);
             _outline.add(outline);
             _body.add(body);
+            _cloudPass.add(null);
+            _cloudRow.add(0.0d);
+            _cloudTop.add(0.0);
             _cloudLeft.add(0.0);
             _cloudShown.add(false);
             _cloudShade.add(CloudShapes.shade(cloud.image));
@@ -429,11 +447,17 @@ class SkyPainter {
 
     // MARK: Clouds
 
-    // Slides each cloud's polygons to where it is `seconds` into its drift,
+    // Places each cloud's polygons where it is `seconds` into its drift,
     // and notes which are on the screen.
     hidden function cloudsAt(seconds as Long) as Void {
-        for (var i = 0; i < _clouds.size(); i++) {
-            var left = (_clouds[i].left(seconds) / 100.0d * _width).toFloat();
+        for (var i = 0; i < _tracks.size(); i++) {
+            var track = _tracks[i];
+            var pass = track.pass(seconds);
+            if (pass != _cloudPass[i]) {
+                placeRow(i, track.top(pass));
+                _cloudPass[i] = pass;
+            }
+            var left = (track.left(_cloudRow[i], track.into(seconds)) / 100.0d * _width).toFloat();
             var shown = left < _width && left + _cloudWidth[i] > 0;
             _cloudLeft[i] = left;
             _cloudShown[i] = shown;
@@ -451,13 +475,29 @@ class SkyPainter {
         }
     }
 
+    // Moves cloud `i`'s polygons to the row `top`, a percentage of the
+    // screen's height, for a new pass.
+    hidden function placeRow(i as Number, top as Double) as Void {
+        var y = (top / 100.0d * _height).toFloat();
+        var outlineY = _outlineY[i];
+        var bodyY = _bodyY[i];
+        var outline = _outline[i];
+        var body = _body[i];
+        for (var p = 0; p < outline.size(); p++) {
+            outline[p][1] = y + outlineY[p];
+            body[p][1] = y + bodyY[p];
+        }
+        _cloudRow[i] = top;
+        _cloudTop[i] = y;
+    }
+
     hidden function drawClouds(dc as Graphics.Dc, scene as Sky.Scene) as Void {
         dc.setAntiAlias(true);
-        for (var i = 0; i < _clouds.size(); i++) {
+        for (var i = 0; i < _tracks.size(); i++) {
             if (!_cloudShown[i]) {
                 continue;
             }
-            var alpha = (_clouds[i].opacity * scene.clouds).toFloat() * _cloudOpacity[i];
+            var alpha = (_tracks[i].cloud.opacity * scene.clouds).toFloat() * _cloudOpacity[i];
             Paint.use(dc, _cloudShade[i], alpha);
             dc.fillPolygon(_outline[i]);
             Paint.use(dc, _cloudLight[i], alpha);
@@ -470,7 +510,7 @@ class SkyPainter {
     // crosses. An outline lies within its cloud's width, and is never
     // taller than that, so most clouds are ruled out at a glance.
     hidden function isCovered(x as Number, y as Number) as Boolean {
-        for (var c = 0; c < _clouds.size(); c++) {
+        for (var c = 0; c < _tracks.size(); c++) {
             if (!_cloudShown[c]) {
                 continue;
             }

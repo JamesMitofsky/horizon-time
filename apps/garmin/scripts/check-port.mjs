@@ -7,7 +7,9 @@
  *
  * It runs the port's own source, source/SunCalc.mc and source/HorizonTime.mc,
  * by translating it to JavaScript, so there is no second copy of the port to
- * drift from the first. That works because those two files keep to a small
+ * drift from the first. It runs source/Sky.mc against fixtures/sky.json the
+ * same way, and source/CloudDrift.mc against the face's own promise: at
+ * least two clouds in view at every second. That works because those two files keep to a small
  * subset of Monkey C, listed in AGENTS.md; anything outside it fails here
  * with the line it's on.
  *
@@ -32,7 +34,9 @@ const SOURCES = [
   "../source/SunCalc.mc",
   "../source/HorizonTime.mc",
   "../source/Sky.mc",
+  "../source/CloudDrift.mc",
 ];
+const CLOUD_SHAPES = here("../source/CloudShapes.mc");
 const FIXTURES = here("../../../fixtures/horizon-time.json");
 const SKY_FIXTURES = here("../../../fixtures/sky.json");
 
@@ -54,6 +58,18 @@ const TOLERANCE_MS = 0n;
 const SKY_CHANNEL_STEPS = 1;
 const SKY_AMOUNT_TOLERANCE = 1e-12;
 const STAR_TOLERANCE = 0.005 + 1e-9;
+
+/** The face's clouds (source/CloudDrift.mc) on the Forerunner 965's round
+    screen, 454 pixels across: at every second, at least MIN_IN_VIEW of them
+    have at least IN_VIEW of their outline's pixels inside the ring, a
+    fortieth of the screen thick (source/PhaseRing.mc), and that still holds
+    with every pass's time in view cut by MIN_SLACK seconds at each end, so
+    no tweak can leave the promise hanging on a pixel's rounding. */
+const SCREEN = 454;
+const RING = Math.floor(SCREEN / 40);
+const MIN_IN_VIEW = 2;
+const IN_VIEW = 0.5;
+const MIN_SLACK = 10;
 
 // MARK: - Monkey C, in the subset the port is written in
 
@@ -404,7 +420,7 @@ function loadPort() {
       filename: file,
     });
   }
-  return vm.runInThisContext("({ SunCalc, HorizonTime, Sky })");
+  return vm.runInThisContext("({ SunCalc, HorizonTime, Sky, CloudDrift })");
 }
 
 // MARK: - Horizon Time's fixtures
@@ -707,9 +723,195 @@ function checkSky({ SunCalc, Sky }) {
   };
 }
 
+// MARK: - The face's clouds
+
+/** Each cloud image's outline, read from the generated CloudShapes.mc: [x, y]
+    pairs, as fractions of the image's width. */
+function cloudOutlines() {
+  const source = readFileSync(CLOUD_SHAPES, "utf8");
+  const outlines = new Map();
+  for (const [, n, body] of source.matchAll(
+    /const CLOUD_(\d+)_OUTLINE = \[([\s\S]*?)\] as /g,
+  ))
+    outlines.set(
+      `cloud-${n}`,
+      [...body.matchAll(/\[([\d.]+), ([\d.]+)\]/g)].map(([, x, y]) => [
+        Number(x),
+        Number(y),
+      ]),
+    );
+  return outlines;
+}
+
+/** Whether (x, y) is inside `points`, by the ray-crossing rule SkyPainter's
+    isCovered uses. */
+function insidePolygon(points, x, y) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [xi, yi] = points[i];
+    const [xj, yj] = points[j];
+    if (yi > y !== yj > y && x < xi + ((y - yi) * (xj - xi)) / (yj - yi))
+      inside = !inside;
+  }
+  return inside;
+}
+
+/** Holds the face's clouds to their promise. The rows each pass takes come
+    from a hash, so rather than sampling the clock, it takes, for each cloud,
+    the seconds into a pass when it's in view whatever row the pass takes,
+    and counts those through the cycle, which every pass repeats. Then it
+    runs the clock itself through a few cycles as the face does, to be sure
+    the face draws what was counted. */
+function checkDrift({ CloudDrift }) {
+  const failures = [];
+  const fail = (what, message) => failures.push(`${what}: ${message}`);
+  const outlines = cloudOutlines();
+  const tracks = CloudDrift.tracks();
+  const cycle = Number(CloudDrift.CYCLE);
+  const centre = SCREEN / 2;
+
+  for (const [image, points] of outlines) {
+    const tallest = Math.max(...points.map(([, y]) => y));
+    if (tallest > CloudDrift.HEIGHT)
+      fail(
+        "height",
+        `${image} is ${tallest} of its width tall; HEIGHT is ${CloudDrift.HEIGHT}`,
+      );
+  }
+
+  // Each cloud's pixels, as the painter lays its outline out, from its
+  // top-left corner.
+  const pixels = tracks.map(({ cloud }) => {
+    const width = (cloud.width / 100) * SCREEN;
+    const points = outlines
+      .get(cloud.image)
+      .map(([x, y]) => [x * width, y * width]);
+    const cells = [];
+    for (let y = 0.5; y < width; y++)
+      for (let x = 0.5; x < width; x++)
+        if (insidePolygon(points, x, y)) cells.push([x, y]);
+    return cells;
+  });
+  // How much of a cloud is inside a circle of `radius` about the screen's
+  // middle, its left edge and top at `left` and `top`, percentages.
+  const share = (t, left, top, radius) => {
+    const x0 = (left / 100) * SCREEN - centre;
+    const y0 = (top / 100) * SCREEN - centre;
+    let n = 0;
+    for (const [x, y] of pixels[t])
+      if ((x0 + x) ** 2 + (y0 + y) ** 2 <= radius * radius) n++;
+    return n / pixels[t].length;
+  };
+  const inView = (t, left, top) =>
+    left !== CloudDrift.OFF && share(t, left, top, centre - RING) >= IN_VIEW;
+
+  // The seconds into a pass each cloud is in view, whatever its row.
+  const windows = tracks.map((track, t) => {
+    const period = Number(track.period);
+    if (cycle % Number(track.passes) !== 0)
+      fail(
+        "passes",
+        `cloud ${t}: ${track.passes} passes don't divide ${cycle} s`,
+      );
+    if (track.offset < 0n || track.offset >= track.period)
+      fail(
+        "offset",
+        `cloud ${t}: offset ${track.offset} is outside its ${period} s period`,
+      );
+    let seen = null;
+    for (const row of track.rows) {
+      const lefts = Array.from({ length: period }, (_, s) =>
+        track.left(row, BigInt(s)),
+      );
+      // Out of sight as it starts, and over before the next pass starts, so
+      // a new pass's new row never shows a cloud jumping.
+      if (share(t, lefts[0], row, centre) > 0)
+        fail("entry", `cloud ${t} at ${row}% starts in sight`);
+      if (lefts[period - 1] !== CloudDrift.OFF)
+        fail("exit", `cloud ${t} at ${row}% outlasts its ${period} s period`);
+      const here = new Set(
+        lefts.flatMap((left, s) => (inView(t, left, row) ? [s] : [])),
+      );
+      seen = seen ? new Set([...seen].filter((s) => here.has(s))) : here;
+    }
+    const seconds = [...seen].sort((a, b) => a - b);
+    const [from, to] = [seconds[0], seconds.at(-1)];
+    if (!seconds.length || to - from + 1 !== seconds.length)
+      fail(
+        "window",
+        `cloud ${t} isn't in view for one unbroken stretch of its pass`,
+      );
+    return { from, to };
+  });
+
+  // Every second of the cycle, with each window cut by `slack` at both ends.
+  const fewest = (slack) => {
+    let least = Infinity;
+    for (let s = 0; s < cycle; s++) {
+      let count = 0;
+      tracks.forEach((track, t) => {
+        const into = Number(track.into(BigInt(s)));
+        if (into >= windows[t].from + slack && into <= windows[t].to - slack)
+          count++;
+      });
+      least = Math.min(least, count);
+    }
+    return least;
+  };
+  if (fewest(0) < MIN_IN_VIEW)
+    fail(
+      "in view",
+      `as few as ${fewest(0)} clouds in view; want ${MIN_IN_VIEW}`,
+    );
+  let slack = 0;
+  while (fewest(slack + 1) >= MIN_IN_VIEW) slack++;
+  if (slack < MIN_SLACK)
+    fail(
+      "slack",
+      `${MIN_IN_VIEW} clouds in view with ${slack} s to spare; want ${MIN_SLACK} s`,
+    );
+
+  // Every row is taken, so the hash spreads the passes.
+  tracks.forEach((track, t) => {
+    const taken = new Set(
+      Array.from({ length: 1000 }, (_, k) => track.top(BigInt(k) + 2700000n)),
+    );
+    if (taken.size !== track.rows.length)
+      fail(
+        "rows",
+        `cloud ${t} takes ${taken.size} of its ${track.rows.length} rows`,
+      );
+  });
+
+  // The clock, as the face runs it, through a few cycles from a few days.
+  const starts = [1773964800n, 1790000000n, 1800000003n];
+  let seconds = 0;
+  for (const start of starts)
+    for (let s = start; s < start + 3n * CloudDrift.CYCLE; s++) {
+      seconds++;
+      let count = 0;
+      tracks.forEach((track, t) => {
+        const top = track.top(track.pass(s));
+        if (inView(t, track.left(top, track.into(s)), top)) count++;
+      });
+      if (count < MIN_IN_VIEW) {
+        fail("clock", `${count} clouds in view at ${s}`);
+        break;
+      }
+    }
+
+  return {
+    failures,
+    total: tracks.length + seconds,
+    summary:
+      `the face's ${tracks.length} clouds keep ${MIN_IN_VIEW} in view ` +
+      `through each ${cycle} s cycle with ${slack} s to spare`,
+  };
+}
+
 function check() {
   const port = loadPort();
-  const results = [checkHorizonTime(port), checkSky(port)];
+  const results = [checkHorizonTime(port), checkSky(port), checkDrift(port)];
   const failures = results.flatMap((r) => r.failures);
   if (failures.length) {
     const total = results.reduce((sum, r) => sum + r.total, 0);

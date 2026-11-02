@@ -11,7 +11,7 @@ from sunrise to sunset, then light as the night runs to sunrise, with the
 sky showing through the part still to come. Awake, it all sits on the
 website's sky for that moment and place: blue by day, warm round sunrise and
 sunset, rose and violet through twilight, deep at night with stars, and its
-clouds drifting across.
+clouds drifting across, two or more of them always in view.
 
 It changes when Horizon Time does, on the minute counted from sunrise or
 sunset rather than the clock's. Asleep, its always-on view keeps the
