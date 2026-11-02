@@ -263,6 +263,7 @@ const CLOUD_SHAPES: Record<string, CloudShape> = (() => {
 
 export interface PlacedCloud {
   image: string;
+  opacity: number;
   left: number;
   top: number;
   width: number;
@@ -271,17 +272,104 @@ export interface PlacedCloud {
   shown: boolean;
 }
 
-/** Sky.Cloud.left: where each cloud's left edge is `seconds` into its
-    drift, laid out as SkyPainter.layoutClouds lays it. */
+/* ── CloudDrift.mc ──────────────────────────────────────────────────────── */
+
+/** CloudDrift.CYCLE, HEIGHT and OFF. */
+const CYCLE = 660n;
+const CLOUD_HEIGHT = 0.4525;
+const CLOUD_OFF = 100;
+const MASK = 0xffffffffn;
+
+/** Sky.imul: Math.imul for two unsigned 32-bit values, as the watch works
+    it out, in halves. */
+function imul(a: bigint, b: bigint) {
+  const low = a * (b & 0xffffn);
+  const high = ((a * (b >> 16n)) & 0xffffn) << 16n;
+  return (low + high) & MASK;
+}
+
+/** One cloud and its passes (CloudDrift.Track). */
+interface Track {
+  image: "cloud-1" | "cloud-3";
+  /** Width, as a percentage of the screen's width, and opacity. */
+  width: number;
+  opacity: number;
+  rows: number[];
+  period: bigint;
+  offset: bigint;
+  /** Percent of the screen's width a second. */
+  speed: number;
+  seed: bigint;
+}
+
+/** CloudDrift.tracks: the site's four clouds, and a fifth, smaller. */
+const TRACKS: Track[] = (() => {
+  const rows = [
+    [15, 21, 27, 67, 73, 79, 47],
+    [11, 16, 21, 66, 71, 76, 43],
+    [16, 23, 29, 67, 74, 80],
+    [13, 20, 26, 67, 73, 79, 46],
+    [12, 18, 24, 66, 72, 78, 47],
+  ];
+  const passes = [1, 2, 1, 1, 1];
+  const offsets = [0, 301, 42, 420, 384];
+  const clouds = [
+    ...CLOUDS,
+    { image: "cloud-3" as const, width: 11, opacity: 0.4 },
+  ];
+  return clouds.map((cloud, i) => ({
+    image: cloud.image,
+    width: cloud.width,
+    opacity: cloud.opacity,
+    rows: rows[i],
+    period: CYCLE / BigInt(passes[i]),
+    offset: BigInt(offsets[i]),
+    speed: (DRIFT_TO - DRIFT_FROM) / Math.round(10800 / cloud.width),
+    seed: imul(BigInt(i + 1), 0x9e3779b1n),
+  }));
+})();
+
+/** Track.pass: the pass `seconds` falls in, rounded down. */
+function pass(track: Track, seconds: bigint) {
+  const since = seconds - track.offset;
+  let index = since / track.period;
+  if (since < index * track.period) index -= 1n;
+  return index;
+}
+
+/** Track.top: the row a pass takes, by murmur3's finalizer of its number. */
+function rowOf(track: Track, number: bigint) {
+  let h = (number & MASK) ^ track.seed;
+  h = imul(h ^ (h >> 16n), 0x85ebca6bn);
+  h = imul(h ^ (h >> 13n), 0xc2b2ae35n);
+  h = h ^ (h >> 16n);
+  return track.rows[Number(h % BigInt(track.rows.length))];
+}
+
+/** Track.left: its left edge `into` seconds into a pass at `top`, as a
+    percentage of the screen's width, or CLOUD_OFF after it. */
+function leftOf(track: Track, top: number, into: bigint) {
+  const bottom = top + CLOUD_HEIGHT * track.width;
+  const off = top > 50 ? top - 50 : bottom < 50 ? 50 - bottom : 0;
+  const half = Math.sqrt(2500 - off * off);
+  const from = 50 - half - track.width;
+  const to = 50 + half;
+  const at = from + track.speed * Number(into);
+  return at < to ? at : CLOUD_OFF;
+}
+
+/** SkyPainter.cloudsAt: where each cloud is `seconds` (the clock's Unix
+    seconds) into its drift, laid out as SkyPainter lays it. */
 export function cloudsAt(seconds: number): PlacedCloud[] {
-  return CLOUDS.map((cloud) => {
-    const into = (cloud.head + seconds) % cloud.duration;
-    const left =
-      ((DRIFT_FROM + (DRIFT_TO - DRIFT_FROM) * (into / cloud.duration)) / 100) *
-      SCREEN;
-    const width = (cloud.width / 100) * SCREEN;
-    const top = (cloud.top / 100) * SCREEN;
-    const outline = CLOUD_SHAPES[cloud.image].outline.map(
+  const now = BigInt(Math.floor(seconds));
+  return TRACKS.map((track) => {
+    const number = pass(track, now);
+    const row = rowOf(track, number);
+    const into = now - track.offset - number * track.period;
+    const left = (leftOf(track, row, into) / 100) * SCREEN;
+    const width = (track.width / 100) * SCREEN;
+    const top = (row / 100) * SCREEN;
+    const outline = CLOUD_SHAPES[track.image].outline.map(
       ([x, y]) => [left + x * width, top + y * width] as [number, number],
     );
     const xs = outline.map(([x]) => x);
@@ -297,7 +385,8 @@ export function cloudsAt(seconds: number): PlacedCloud[] {
         ],
     );
     return {
-      image: cloud.image,
+      image: track.image,
+      opacity: track.opacity,
       left,
       top,
       width,
@@ -359,6 +448,9 @@ export interface FaceOptions {
   /** Leaves the face unclipped, its sky running past the round screen to
       the square's corners, for a matte to cut it (photo.ts). */
   unclipped?: boolean;
+  /** Leaves out the phase ring, for a photo, where its hard edge round the
+      screen would show every pixel the matte is off by. */
+  ring?: boolean;
 }
 
 export interface Face {
@@ -379,6 +471,7 @@ export function drawFace({
   zone,
   asleep = false,
   unclipped = false,
+  ring: withRing = true,
 }: FaceOptions): Face {
   const id = `face${faceCount++}`;
   const reading = horizonTime(at, place);
@@ -427,11 +520,13 @@ export function drawFace({
     parts.push(
       `<path d="${centredText(time, clock, HALF, timeY)}" fill="${toHex(dimTime)}"/>`,
     );
-    parts.push(
-      isDay
-        ? ring(0, sweep, toHex(DIM_COLOR), 1)
-        : ring(sweep, 360, toHex(DIM_COLOR), 1),
-    );
+    if (withRing) {
+      parts.push(
+        isDay
+          ? ring(0, sweep, toHex(DIM_COLOR), 1)
+          : ring(sweep, 360, toHex(DIM_COLOR), 1),
+      );
+    }
     const first = Math.floor(at.getTime() / 60000) % 2;
     parts.push(
       `<pattern id="${id}-stripes" width="${SCREEN}" height="2" patternUnits="userSpaceOnUse" y="${first}"><rect width="${SCREEN}" height="1" fill="#000"/></pattern>`,
@@ -475,11 +570,10 @@ export function drawFace({
     }
 
     // The clouds: the outline in the image's shade, its body in its light.
-    CLOUDS.forEach((cloud, i) => {
-      const placed = clouds[i];
+    clouds.forEach((placed) => {
       if (!placed.shown) return;
-      const shape = CLOUD_SHAPES[cloud.image];
-      const a = alpha(cloud.opacity * sky.clouds * shape.opacity);
+      const shape = CLOUD_SHAPES[placed.image];
+      const a = alpha(placed.opacity * sky.clouds * shape.opacity);
       parts.push(
         `<polygon points="${points(placed.outline)}" fill="${toHex(shape.shade)}" fill-opacity="${a}"/>`,
         `<polygon points="${points(placed.body)}" fill="${toHex(shape.light)}" fill-opacity="${a}"/>`,
@@ -500,8 +594,10 @@ export function drawFace({
     parts.push(
       `<path d="${line.path(HALF, reading.display, initials)}" fill="${toHex(readingColor)}"/>`,
       `<path d="${centredText(time, clock, HALF, timeY)}" fill="${toHex(timeColor)}"/>`,
-      ring(0, sweep, isDay ? "#000" : "#fff", alpha(RING_ALPHA)),
     );
+    if (withRing) {
+      parts.push(ring(0, sweep, isDay ? "#000" : "#fff", alpha(RING_ALPHA)));
+    }
   }
 
   const svg = unclipped

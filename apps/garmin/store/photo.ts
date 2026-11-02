@@ -6,15 +6,22 @@
  *    an ellipse fitted to its edge in the photo (a round screen seen at an
  *    angle), less anything in front of it, a sleeve or a thumb, traced as
  *    polygons and feathered as soft as their edges are in the photo.
- * 2. The placement: the face warped onto that ellipse, its twelve o'clock
- *    turned the way the photo's own screen points (read from what it
- *    shows). The face is rendered unclipped, its sky running past its
- *    circle, so the matte alone decides its edge.
+ * 2. The placement: the face warped onto that ellipse, turned so its
+ *    horizontal runs along the photo's own screen's text, which is what
+ *    the eye checks it against. (On a tilted lens, where twelve o'clock
+ *    points doesn't settle where a horizontal goes: the warp shears.) The
+ *    face is rendered unclipped, its sky running past its circle, so the
+ *    matte alone decides its edge.
  * 3. The grade: the face's colours mapped onto how this camera saw this
  *    screen, its black and its white measured from the photo's own screen,
  *    which carries the photo's white balance, exposure and the screen's
  *    brightness in it; then its saturation and contrast, softened to the
- *    photo's focus, with grain, and for a lit screen in the dark, its glow.
+ *    photo's focus, and for a lit screen in the dark, its glow.
+ *
+ * Then, so the face is made of the same stuff as the photo round it: the
+ * photo's own grain, measured from the watch and skin round the screen and
+ * matched in strength, size and colour, a faint sheen across the glass,
+ * and the photo's JPEG compression, by passing the screen through it.
  */
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -40,8 +47,8 @@ export interface Ellipse {
 export interface Screen {
   /** The display's edge. */
   ellipse: Ellipse;
-  /** Which way the watch's twelve o'clock points, in degrees clockwise from
-      the photo's up. */
+  /** How far the watch is turned, in degrees clockwise: the angle of its
+      own screen's text, from the photo's horizontal. */
   turn: number;
   /** Shapes in front of the screen, kept from the photo. */
   occluders?: Point[][];
@@ -61,8 +68,16 @@ export interface Grade {
   saturation?: number;
   /** Blur, in photo pixels, to the photo's focus at the screen. */
   softness?: number;
-  /** Grain's strength, in steps of 255. */
+  /** Grain, as a multiple of the photo's own, measured round the screen. */
   grain?: number;
+  /** A soft highlight across the glass from its top-left, 0–1. */
+  sheen?: number;
+  /** How much of the screen's radius, at its edge, fades into its black,
+      for the unlit margin round a real display. */
+  margin?: number;
+  /** The JPEG quality the screen is passed through, to compress it as the
+      photo was; none if left out. */
+  jpeg?: number;
   /** A lit screen's glow into the dark around it: its strength and its
       reach in pixels. */
   glow?: number;
@@ -141,38 +156,94 @@ const apply = (h: number[], [x, y]: Point): Point => {
   return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
 };
 
-/** A screen moved into a crop of its photo scaled by `scale`. */
-export function cropScreen(
-  screen: Screen,
-  crop: { x: number; y: number },
-  scale: number,
-): Screen {
-  const move = ([x, y]: Point): Point => [
-    (x - crop.x) * scale,
-    (y - crop.y) * scale,
-  ];
-  const [cx, cy] = move([screen.ellipse.cx, screen.ellipse.cy]);
-  return {
-    ...screen,
-    ellipse: {
-      ...screen.ellipse,
-      cx,
-      cy,
-      rx: screen.ellipse.rx * scale,
-      ry: screen.ellipse.ry * scale,
-    },
-    occluders: screen.occluders?.map((shape) => shape.map(move)),
-    feather: (screen.feather ?? 0.8) * scale,
-  };
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** The photo's noise in each channel, in steps of 255: measured in a band
+    round the screen, 1.2 to 1.6 times its size, as the spread of what a
+    light blur takes out, from the median of its absolute size (so edges
+    in the band count for little). */
+async function photoNoise(
+  data: Buffer,
+  width: number,
+  height: number,
+  e: Ellipse,
+): Promise<Rgb> {
+  const smooth: Buffer = await sharp(data, {
+    raw: { width, height, channels: 3 },
+  })
+    .blur(1.2)
+    .raw()
+    .toBuffer();
+  const diffs: number[][] = [[], [], []];
+  const reach = Math.max(e.rx, e.ry) * 1.6;
+  for (
+    let y = Math.max(0, Math.floor(e.cy - reach));
+    y < Math.min(height, e.cy + reach);
+    y++
+  ) {
+    for (
+      let x = Math.max(0, Math.floor(e.cx - reach));
+      x < Math.min(width, e.cx + reach);
+      x++
+    ) {
+      const r = ellipseRadius(e, x, y);
+      if (r < 1.2 || r > 1.6) continue;
+      const p = (y * width + x) * 3;
+      for (let c = 0; c < 3; c++)
+        diffs[c].push(Math.abs(data[p + c] - smooth[p + c]));
+    }
+  }
+  return diffs.map((d) => {
+    d.sort((a, b) => a - b);
+    return 1.4826 * (d[d.length >> 1] ?? 0);
+  }) as Rgb;
 }
 
-/** A grade scaled for a photo shown `scale` times its size. */
-export const scaleGrade = (grade: Grade, scale: number): Grade => ({
-  ...grade,
-  softness: (grade.softness ?? 0.8) * scale,
-  glowRadius: grade.glowRadius && grade.glowRadius * scale,
-  unglowRadius: grade.unglowRadius && grade.unglowRadius * scale,
-});
+/** Unit grain for a w×h box, per channel: mostly shared between the
+    channels, as a sensor's is, a little apart, softened to `size` pixels
+    and scaled back to a spread of 1. */
+async function grainField(w: number, h: number, size: number) {
+  const next = random(0x6a7e);
+  const gauss = () => {
+    const u = Math.max(1e-9, next());
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * next());
+  };
+  const raw = new Float32Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) {
+    const shared = gauss();
+    for (let c = 0; c < 3; c++) raw[i * 3 + c] = shared * 0.85 + gauss() * 0.35;
+  }
+  // Softened through 8 bits, centred on 128 with room either side.
+  const bytes = Buffer.alloc(w * h * 3);
+  for (let i = 0; i < raw.length; i++) {
+    bytes[i] = Math.max(0, Math.min(255, Math.round(128 + raw[i] * 40)));
+  }
+  const soft: Buffer = await sharp(bytes, {
+    raw: { width: w, height: h, channels: 3 },
+  })
+    .blur(Math.max(0.3, size))
+    .raw()
+    .toBuffer();
+  return [0, 1, 2].map((c) => {
+    let sum = 0;
+    let sq = 0;
+    const n = w * h;
+    for (let i = 0; i < n; i++) {
+      const v = soft[i * 3 + c] - 128;
+      sum += v;
+      sq += v * v;
+    }
+    const mean = sum / n;
+    const spread = Math.sqrt(sq / n - mean * mean) || 1;
+    const field = new Float32Array(n);
+    for (let i = 0; i < n; i++)
+      field[i] = (soft[i * 3 + c] - 128 - mean) / spread;
+    return field;
+  });
+}
 
 /** A small seeded generator, so the grain is the same on every run. */
 function random(seed: number) {
@@ -281,7 +352,9 @@ export async function intoPhoto(
 
   // 2. The placement: the face's square onto the ellipse, its twelve,
   //    three, six and nine o'clock at the ellipse's points that way.
-  const t12 = thetaToward(e, screen.turn);
+  // Three o'clock along the screen's text, and twelve a quarter turn back
+  // round the ellipse from it.
+  const t12 = thetaToward(e, screen.turn + 90) - Math.PI / 2;
   const rim = [0, 1, 2, 3].map((k) => onEllipse(e, t12 + (k * Math.PI) / 2));
   const square: Point[] = [
     [SCREEN / 2, 0],
@@ -386,21 +459,69 @@ export async function intoPhoto(
     }
   }
 
-  const noise = random(0x6a7e);
-  const grain = grade.grain ?? 3;
+  // The photo's grain: its noise round the screen, the spread of what a
+  // light blur takes out of it, robustly (by the median, so the bezel's
+  // edges don't count), in each channel.
+  const sigma = await photoNoise(base.data, width, height, e);
+  const grainScale = grade.grain ?? 1;
+  const noise = await grainField(w, h, 0.55);
+
+  // Where each pixel is on the face, for the sheen.
+  const sheen = grade.sheen ?? 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const m = matte[i];
       const p = ((y0 + y) * width + x0 + x) * 3;
-      const n = (noise() + noise() - 1) * grain;
+      let shine = 0;
+      let lift = 1;
+      if (m > 0) {
+        const [fx, fy] = apply(toFace, [x0 + x + 0.5, y0 + y + 0.5]);
+        const along = (fx + fy) / (2 * SCREEN);
+        shine = sheen * 255 * (1 - smoothstep(0.1, 0.6, along));
+        const edge =
+          Math.hypot(fx - SCREEN / 2, fy - SCREEN / 2) / (SCREEN / 2);
+        lift = 1 - smoothstep(1 - (grade.margin ?? 0), 1, edge);
+      }
       for (let c = 0; c < 3; c++) {
-        let value = out[p + c] * (1 - m) + (soft[i * 3 + c] + n) * m;
+        const lit = black[c] + (soft[i * 3 + c] - black[c]) * lift;
+        const shone = lit + shine * (1 - lit / 255);
+        const grained = shone + noise[c][i] * sigma[c] * grainScale;
+        let value = out[p + c] * (1 - m) + grained * m;
         if (glow) {
           const g = (glow[i * 3 + c] * grade.glow!) / 255;
           value = 255 - (255 - value) * (1 - g);
         }
         out[p + c] = Math.max(0, Math.min(255, Math.round(value)));
+      }
+    }
+  }
+
+  // The photo's compression: the box passed through JPEG, kept within the
+  // matte, so the face's edges ring and block as the photo's do.
+  if (grade.jpeg) {
+    const box = Buffer.alloc(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      out.copy(
+        box,
+        y * w * 3,
+        ((y0 + y) * width + x0) * 3,
+        ((y0 + y) * width + x0 + w) * 3,
+      );
+    }
+    const squashed: Buffer = await sharp(
+      await sharp(box, { raw: { width: w, height: h, channels: 3 } })
+        .jpeg({ quality: grade.jpeg, chromaSubsampling: "4:2:0" })
+        .toBuffer(),
+    )
+      .raw()
+      .toBuffer();
+    for (let i = 0; i < w * h; i++) {
+      const m = Math.min(1, matte[i] * 1.5);
+      if (m <= 0) continue;
+      const p = ((y0 + Math.floor(i / w)) * width + x0 + (i % w)) * 3;
+      for (let c = 0; c < 3; c++) {
+        out[p + c] = Math.round(out[p + c] * (1 - m) + squashed[i * 3 + c] * m);
       }
     }
   }

@@ -47,13 +47,7 @@ import {
   pathData,
   type Face,
 } from "./face.ts";
-import {
-  cropScreen,
-  intoPhoto,
-  scaleGrade,
-  type Grade,
-  type Screen,
-} from "./photo.ts";
+import { intoPhoto, type Grade, type Screen } from "./photo.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const sharp = createRequire(here("../../web/package.json"))("sharp");
@@ -1070,10 +1064,13 @@ const PHOTOS = {
     moment: "dawn",
     grade: {
       black: [10, 14, 32],
-      white: [150, 164, 205],
+      white: [140, 153, 192],
       saturation: 0.9,
-      softness: 1.0,
-      grain: 4,
+      softness: 0.9,
+      grain: 1,
+      jpeg: 72,
+      sheen: 0.03,
+      margin: 0.04,
       glow: 0.12,
       glowRadius: 2,
     },
@@ -1092,10 +1089,13 @@ const PHOTOS = {
     moment: "afternoon",
     grade: {
       black: [22, 21, 26],
-      white: [204, 201, 202],
-      saturation: 0.95,
-      softness: 1.0,
-      grain: 4,
+      white: [176, 173, 176],
+      saturation: 0.92,
+      softness: 0.9,
+      grain: 1,
+      jpeg: 72,
+      sheen: 0.04,
+      margin: 0.04,
     },
   },
   // A forest trail in soft daylight.
@@ -1103,15 +1103,18 @@ const PHOTOS = {
     size: [954, 632],
     screen: {
       ellipse: { cx: 475.04, cy: 340.81, rx: 74.54, ry: 63.39, tilt: 47.85 },
-      turn: -3.6,
+      turn: -3.8,
     },
     moment: "morning",
     grade: {
       black: [5, 7, 6],
-      white: [185, 192, 192],
+      white: [168, 176, 178],
       saturation: 0.9,
       softness: 0.9,
-      grain: 4,
+      grain: 1,
+      jpeg: 70,
+      sheen: 0.03,
+      margin: 0.05,
     },
   },
   // City lights at the blue hour after sunset: a lit screen in the dark,
@@ -1125,10 +1128,12 @@ const PHOTOS = {
     moment: "dusk",
     grade: {
       black: [4, 7, 28],
-      white: [142, 157, 210],
+      white: [140, 155, 208],
       saturation: 0.9,
       softness: 1.0,
-      grain: 5,
+      grain: 1,
+      jpeg: 70,
+      margin: 0.04,
       glow: 0.3,
       glowRadius: 2.5,
       unglow: 1.1,
@@ -1149,10 +1154,13 @@ const PHOTOS = {
     moment: "afternoon",
     grade: {
       black: [9, 13, 23],
-      white: [198, 206, 222],
-      saturation: 0.95,
-      softness: 0.8,
-      grain: 3,
+      white: [166, 176, 194],
+      saturation: 0.92,
+      softness: 1.0,
+      grain: 1,
+      jpeg: 78,
+      sheen: 0.04,
+      margin: 0.025,
     },
   },
 } as const satisfies Record<
@@ -1193,10 +1201,8 @@ async function photoWith(
   moment: Moment = PHOTOS[name].moment,
   debug = false,
 ) {
-  const photo = PHOTOS[name];
-  const scale = w / crop.w;
-  const scaled = await sharp(`${PHOTO_DIR}${name}.png`)
-    .removeAlpha()
+  const full = await composited(name, moment, debug);
+  return sharp(full)
     .extract({
       left: Math.round(crop.x),
       top: Math.round(crop.y),
@@ -1206,21 +1212,34 @@ async function photoWith(
     .resize(w, h, { kernel: "lanczos3" })
     .png()
     .toBuffer();
-  const screen = cropScreen(
-    photo.screen as Screen,
-    { x: Math.round(crop.x), y: Math.round(crop.y) },
-    scale,
-  );
-  const grade = scaleGrade(photo.grade as Grade, scale);
-  const unclipped = drawFace({
-    at: TIMES[moment],
-    place: PLACE,
-    zone: ZONE,
-    unclipped: true,
-  });
-  return (await intoPhoto(scaled, screen, unclipped, grade, debug))
-    .png()
-    .toBuffer();
+}
+
+/** Each photo with each moment's face in it, at the photo's own size, so
+    the face is warped, grained and compressed at the resolution the photo
+    was, and is scaled up with it after. Made once each. */
+const composites = new Map<string, Promise<Buffer>>();
+function composited(name: PhotoName, moment: Moment, debug: boolean) {
+  const key = `${name} ${moment} ${debug}`;
+  let made = composites.get(key);
+  if (!made) {
+    const photo = PHOTOS[name];
+    const face = drawFace({
+      at: TIMES[moment],
+      place: PLACE,
+      zone: ZONE,
+      unclipped: true,
+      ring: false,
+    });
+    made = intoPhoto(
+      `${PHOTO_DIR}${name}.png`,
+      photo.screen as Screen,
+      face,
+      photo.grade as Grade,
+      debug,
+    ).then((image) => image.png().toBuffer());
+    composites.set(key, made);
+  }
+  return made;
 }
 
 /** A square crop of `size` photo pixels centred on (x, y). */
