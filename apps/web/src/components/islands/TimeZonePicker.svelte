@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Plus } from "@lucide/svelte";
   import type { HorizonCoordinates } from "@horizon-time/core";
   import type { KeptZone } from "@/lib/kept-time-zones";
   import {
@@ -19,13 +18,15 @@
   import type { Place } from "@/lib/viewer-location.svelte";
 
   /* A zone chosen by where it is: a world map with every zone on it, where
-     choosing a place shows the whole of the zone it falls in before it is
-     added, with the place itself, which the zone's Horizon reading is taken
-     under. The zones already added stay shaded and marked where they were
-     chosen, and the planner's own place is marked, so the map shows where
-     each clock is kept from where the moment is planned. Pointer or
-     keyboard: arrow keys move the point chosen across the map, as a click
-     puts it down. */
+     a click on a place adds the zone it falls in at once, kept at that
+     place, which the zone's Horizon reading is taken under. A mouse shows
+     each zone before it is clicked; the zone chosen stays highlighted, with
+     its reading below, as the confirmation that it was added. The zones
+     already added stay shaded and marked where they were chosen, and the
+     planner's own place is marked, so the map shows where each clock is
+     kept from where the moment is planned. By keyboard the arrow keys move
+     the point chosen across the map, which adds nothing until Enter, since
+     every step would otherwise add the zone it crossed. */
 
   let {
     map,
@@ -163,7 +164,10 @@
       aria-describedby="{id}-keys {id}-chosen"
       class="block w-full cursor-crosshair rounded-sm focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500"
       {onkeydown}
-      onclick={(event) => (chosenPlace = placeFrom(event))}
+      onclick={(event) => {
+        chosenPlace = placeFrom(event);
+        add();
+      }}
       onpointermove={(event) => {
         if (event.pointerType !== "mouse") return;
         const { latitude, longitude } = placeFrom(event);
@@ -231,7 +235,9 @@
     Enter adds the time zone there.
   </p>
 
-  <div class="flex min-h-9 items-center gap-3">
+  <!-- As tall as the line once held an icon button, so it doesn't move when
+       a reading fills it. -->
+  <div class="flex min-h-9 items-center">
     <p id="{id}-chosen" class="min-w-0 flex-1 text-sm" aria-live="polite">
       {#if selected}
         <span class="font-semibold text-gray-900 dark:text-gray-100"
@@ -247,20 +253,9 @@
       {:else if chosen && map}
         <span class="text-muted">Open sea — choose a place on land.</span>
       {:else}
-        <span class="text-muted">Choose a place on the map.</span>
+        <span class="text-muted">Click a place on the map to add its zone.</span
+        >
       {/if}
     </p>
-    <button
-      type="button"
-      class="button-icon"
-      onclick={add}
-      disabled={!selected || !!status}
-      title={selected ? `Add ${timeZoneName(selected)}` : "Add"}
-    >
-      <Plus size={16} aria-hidden="true" />
-      <span class="sr-only"
-        >{selected ? `Add ${timeZoneName(selected)}` : "Add time zone"}</span
-      >
-    </button>
   </div>
 </div>

@@ -17,9 +17,7 @@
   } from "@/lib/time-zone-map";
   import { utcOffsetName, zonedFields } from "@/lib/zoned-time";
   import { dayShift } from "@/lib/zone-difference";
-  import type { HorizonMoment } from "@/lib/horizon-moment";
   import type { Place } from "@/lib/viewer-location.svelte";
-  import ShareButton from "@/components/islands/ShareButton.svelte";
   import TimeZonePicker from "@/components/islands/TimeZonePicker.svelte";
   import ZoneClock, {
     type Clock,
@@ -28,21 +26,18 @@
   } from "@/components/islands/ZoneClock.svelte";
 
   /* The planner's moment as it is somewhere else — where the people it is
-     shared with are — each a clock of its own, as able to set the moment as
-     the planner's own clock is, and each with a link of its own. A zone is
-     chosen at a place on the map, and the moment is read there twice over:
-     on the zone's clock, with its offset from UTC, and under the place's own
-     sky, as its Horizon reading. Its link names both, so its page, preview
-     image and calendar event show whoever it is sent to the moment as it
-     falls for them: a link sent to Tokyo previews in Tokyo's time, on
-     Tokyo's day, and by Tokyo's sunrise and sunset. */
+     planned with are — each a clock of its own, as able to set the moment
+     as the planner's own clock is. A zone is chosen at a place on the map,
+     and the moment is read there twice over: on the zone's clock, with its
+     offset from UTC, and under the place's own sky, as its Horizon
+     reading. The moment is shared from the planner's own clock alone, so
+     there is one link to it rather than one per zone. */
 
   let {
     at,
     date,
     place,
     homeZone,
-    shareUrl,
     view,
     ontime,
     onreading,
@@ -57,9 +52,6 @@
     place: Place | null;
     /** The zone the planner itself reads the moment in. */
     homeZone: string;
-    /** The link to the moment at another place and on another clock, or
-        null while there is nothing whole to share. */
-    shareUrl: (other: Omit<HorizonMoment, "at">) => string | null;
     /** How the moment reads on a zone's clock. */
     view: (clock: Clock) => ClockView;
     /** A wall-clock time typed into a zone's clock, as `HH:MM`. */
@@ -166,13 +158,6 @@
     onreading={(reading) => onreading(clock, reading)}
   >
     {#snippet actions()}
-      <ShareButton
-        url={clock.place
-          ? shareUrl({ ...clock.place, timeZone: clock.zone })
-          : null}
-        title="A moment in Horizon Time"
-        name="Share for {shown.name}"
-      />
       <button
         type="button"
         class="button-icon"

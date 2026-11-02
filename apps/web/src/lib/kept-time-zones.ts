@@ -3,13 +3,11 @@
  * moments with keep their clocks — kept on their device, so the planner opens
  * with them each visit rather than asking for them again. Each is kept with
  * the place it was chosen at on the map, which its Horizon reading is taken
- * under and its link names, rounded as the planner's own place is
- * (lib/coordinates).
+ * under, rounded as the planner's own place is (lib/coordinates).
  *
- * On the device only, in `localStorage`, and never sent anywhere but in a
- * link the reader shares themselves. Storage that is missing, full, or
- * refused (a private window, say) keeps nothing, and the planner opens with
- * no other zones, as on a first visit.
+ * On the device only, in `localStorage`, and never sent anywhere. Storage
+ * that is missing, full, or refused (a private window, say) keeps nothing,
+ * and the planner opens with no other zones, as on a first visit.
  */
 import type { HorizonCoordinates } from "@horizon-time/core";
 import { canonicalTimeZone } from "./zoned-time";

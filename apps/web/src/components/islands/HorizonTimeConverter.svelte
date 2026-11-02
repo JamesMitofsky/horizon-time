@@ -301,13 +301,6 @@
     ).href;
   const shareUrl = $derived(shownMoment ? shareUrlOf(shownMoment) : null);
 
-  /** The link for one of the other zones: the same instant, with its
-      Horizon reading taken where that zone was chosen and its wall-clock
-      time read on that zone's clock, so whoever it is sent to sees the
-      moment under their own sky as well as on their own clock. */
-  const shareUrlAt = (other: Omit<HorizonMoment, "at">) =>
-    shownMoment ? shareUrlOf({ ...other, at: shownMoment.at }) : null;
-
   /* The slider counts real minutes from local midnight, not wall-clock ones,
      so a 23- or 25-hour day is exactly as long as it really is. */
   const dayMinutes = $derived(
@@ -528,7 +521,6 @@
     {date}
     place={here.place}
     homeZone={timeZone}
-    shareUrl={shareUrlAt}
     view={viewOf}
     ontime={setTime}
     onreading={setReading}
