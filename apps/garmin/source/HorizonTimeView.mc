@@ -9,6 +9,8 @@ import Toybox.WatchUi;
 // `5:18 PS`, and beneath that the clock's time, 24-hour, in smaller grey
 // type. The initials are the iOS app's: PR, TS, PS and TR for pastrise,
 // tilset, pastset and tilrise. ReadingLine lays the reading's line out.
+// Around the screen's edge, PhaseRing fills as the day or night under way
+// runs, from sunrise to sunset or sunset to sunrise.
 //
 // Laid out from the screen's size and its fonts' heights, so it fits the
 // Forerunner 955's 260×260 and the 965's 454×454 alike. Awake, both show
@@ -20,15 +22,17 @@ import Toybox.WatchUi;
 // once-a-second partial update, which does nothing until a reading's
 // `changesAt` has passed and then repaints only the reading. Without it, a
 // reading could stand up to 59 seconds after it was due; with it, under a
-// second. The clock's time changes on the clock's minute, when the face is
-// redrawn anyway.
+// second. The clock's time and the ring change on the clock's minute, when
+// the face is redrawn anyway, so a partial update repaints only the reading's
+// band, and only within the ring.
 //
 // The 965's AMOLED screen has no partial updates, and asleep it's either off
 // or, with always-on display, guarded against burn-in: no more than a tenth
 // of its pixels lit, and none lit for over three minutes. There the face
-// shows only the reading, smaller and grey, behind lines that blank every
-// other row and swap rows each minute, so no pixel is lit two minutes
-// running, and it drifts a little each minute to wear the screen evenly.
+// leaves out the ring, which can't move off its pixels, and shows only the
+// reading, smaller and grey, behind lines that blank every other row and
+// swap rows each minute, so no pixel is lit two minutes running, and it
+// drifts a little each minute to wear the screen evenly.
 // Asleep, that reading can be up to a minute late; awake, the face redraws
 // every second.
 class HorizonTimeView extends WatchUi.WatchFace {
@@ -70,7 +74,12 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _width as Number = 0;
     hidden var _line as ReadingLine;
     hidden var _dimLine as ReadingLine;
+    hidden var _ring as PhaseRing;
     hidden var _timeY as Number = 0;
+    // The part of the reading's band inside the ring, which a partial update
+    // repaints.
+    hidden var _bandLeft as Number = 0;
+    hidden var _bandWidth as Number = 0;
 
     hidden var _noPlace as String;
     hidden var _noPlaceHint as String;
@@ -81,6 +90,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
         WatchFace.initialize();
         _line = new ReadingLine(LABEL_FONT);
         _dimLine = new ReadingLine(DIM_LABEL_FONT);
+        _ring = new PhaseRing();
         _partialUpdates = WatchUi.WatchFace has :onPartialUpdate;
         var settings = System.getDeviceSettings();
         _burnIn = (settings has :requiresBurnInProtection) && settings.requiresBurnInProtection;
@@ -92,14 +102,17 @@ class HorizonTimeView extends WatchUi.WatchFace {
 
     // Stacks the reading over the clock's time and centres the stack. The
     // reading has its own band, so a partial update can repaint it alone.
-    // Asleep on a screen that burns in, the dim reading is centred alone,
-    // with room to drift.
+    // Both sit inside the ring. Asleep on a screen that burns in, the dim
+    // reading is centred alone, without the ring, with room to drift.
     function onLayout(dc as Graphics.Dc) as Void {
         _width = dc.getWidth();
+        _ring.layout(dc);
         var time = dc.getFontHeight(TIME_FONT);
-        _line.fit(dc, DIGITS_FONTS, GAP + time, MARGIN);
+        _line.fit(dc, DIGITS_FONTS, GAP + time, MARGIN, _ring.inset);
         _timeY = _line.top + _line.height + GAP + time / 2;
-        _dimLine.fit(dc, DIM_DIGITS_FONTS, 0, MARGIN + 2 * DRIFT);
+        _bandWidth = _line.room(dc, _ring.inset);
+        _bandLeft = (_width - _bandWidth) / 2;
+        _dimLine.fit(dc, DIM_DIGITS_FONTS, 0, MARGIN + 2 * DRIFT, 0);
     }
 
     // Every minute asleep, every second awake.
@@ -136,12 +149,17 @@ class HorizonTimeView extends WatchUi.WatchFace {
         }
         drawReading(dc, reading);
         drawTime(dc);
+        // A reading means the sun brackets now, so this does too.
+        var ends = clock.bracket(now);
+        if (ends != null) {
+            _ring.draw(dc, ends[0], ends[1], now);
+        }
     }
 
     // Every second asleep, on a power budget the system enforces (see
     // HorizonTimeDelegate). Most calls compare two numbers and return.
     // Only the reading can change between full updates; the clock's time
-    // waits for the next, on its minute.
+    // and the ring wait for the next, on its minute.
     function onPartialUpdate(dc as Graphics.Dc) as Void {
         var clock = _clock;
         if (!_partialUpdates || clock == null) {
@@ -154,8 +172,8 @@ class HorizonTimeView extends WatchUi.WatchFace {
             reading = clock.reading(now);
             _reading = reading;
             if (reading != null) {
-                dc.setClip(0, _line.top, _width, _line.height);
-                clearBand(dc, _line.top, _line.height);
+                dc.setClip(_bandLeft, _line.top, _bandWidth, _line.height);
+                clearBand(dc);
                 drawReading(dc, reading);
             }
         }
@@ -250,9 +268,10 @@ class HorizonTimeView extends WatchUi.WatchFace {
         }
     }
 
-    hidden function clearBand(dc as Graphics.Dc, top as Number, height as Number) as Void {
+    // Blanks the reading's band inside the ring, leaving the ring as it was.
+    hidden function clearBand(dc as Graphics.Dc) as Void {
         dc.setColor(BACKGROUND, BACKGROUND);
-        dc.fillRectangle(0, top, _width, height);
+        dc.fillRectangle(_bandLeft, _line.top, _bandWidth, _line.height);
     }
 
     // Unix milliseconds, to the second the watch's clock gives. A reading

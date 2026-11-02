@@ -5,7 +5,9 @@ large, `PS` (pastset) beneath, and beneath that, smaller and grey, the
 clock's time in 24 hours, `19:42`. The initials are the iOS app's: `PR`,
 `TS`, `PS` and `TR` for pastrise, tilset, pastset and tilrise. A day runs
 from one sunrise to the next, and the face counts from the crossing just
-passed until the next is nearer, then down to that.
+passed until the next is nearer, then down to that. A ring around the edge
+fills clockwise from six o'clock as the day runs from sunrise to sunset, then
+again as the night runs from sunset to sunrise.
 
 It changes when Horizon Time does, on the minute counted from sunrise or
 sunset rather than the clock's. Asleep, a 955 redraws the reading within a

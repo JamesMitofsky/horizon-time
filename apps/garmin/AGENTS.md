@@ -6,8 +6,10 @@ layout and checks are in the root `AGENTS.md`.
 
 The face shows the reading large, its label's initials beneath (`PR`, `TS`,
 `PS`, `TR`, as the iOS app's gutter has them), and the clock's time,
-24-hour, beneath that in smaller grey type. It leaves out the flipside,
-which the port still computes and the checks still test.
+24-hour, beneath that in smaller grey type. Around the edge, a ring fills
+clockwise from six as the phase under way runs, sunrise to sunset by
+day and sunset to sunrise by night (`source/PhaseRing.mc`). It leaves out
+the flipside, which the port still computes and the checks still test.
 
 - `manifest.xml` — a watch face for `fr955` (the 955 and 955 Solar), a MIP
   screen, and `fr965`, an AMOLED one. Its application id is the face's
@@ -33,7 +35,8 @@ which the port still computes and the checks still test.
   crossing's own second, but a sleeping face is redrawn only on the clock's
   minute, so it also takes the 955's once-a-second partial update. That
   update does nothing until a reading's `changesAt` passes, then repaints
-  only the band that changed, so a reading is never more than a second late.
+  only the band that changed, and only inside the ring, so a reading is
+  never more than a second late and the ring waits for the minute.
   The minute update solves the coming days ahead of time (`Clock.warm`), so
   a partial update only ever does arithmetic: keep solar maths, resource
   loads and allocation off that path, because the system stops partial
@@ -42,7 +45,7 @@ which the port still computes and the checks still test.
   screens. An AMOLED screen has no partial updates and, asleep with
   always-on display, `requiresBurnInProtection`: no more than a tenth of
   its pixels lit and none for over three minutes. There the face draws only
-  the reading, dim, striped over every other row with the rows swapped each
+  the reading, without the ring, whose pixels can't move: dim, striped over every other row with the rows swapped each
   minute so no pixel is lit two minutes running, and drifting to wear the
   screen evenly. It can be up to a minute late asleep. Keep any change to
   the asleep view within those rules.

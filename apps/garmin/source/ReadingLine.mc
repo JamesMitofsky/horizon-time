@@ -11,7 +11,7 @@ import Toybox.System;
 // `fit` picks the largest digits font whose widest reading fits the screen
 // where the line will sit, so the face lays itself out on any screen size;
 // on a round one, that's the width of the circle at the line's farther
-// edge from the middle.
+// edge from the middle, less anything drawn around the screen's edge.
 class ReadingLine {
     // The widest a reading's digits get: two-digit hours, in fonts whose
     // digits are all one width.
@@ -37,9 +37,10 @@ class ReadingLine {
 
     // Lays the line out with `below` pixels of the face's stack beneath it,
     // the stack centred on the screen, trying each of `digitsFonts`, largest
-    // first, and keeping the first whose widest reading, plus `margin`, fits.
-    // If none fits, it keeps the last.
-    function fit(dc as Graphics.Dc, digitsFonts as Array<Graphics.FontDefinition>, below as Number, margin as Number) as Void {
+    // first, and keeping the first whose widest reading, plus `margin`, fits
+    // `inset` pixels in from the screen's edge. If none fits, it keeps the
+    // last.
+    function fit(dc as Graphics.Dc, digitsFonts as Array<Graphics.FontDefinition>, below as Number, margin as Number, inset as Number) as Void {
         _space = dc.getTextWidthInPixels(" ", _labelFont);
         var labelWidth = 0;
         for (var i = 0; i < INITIALS.size(); i++) {
@@ -63,7 +64,7 @@ class ReadingLine {
             top = (dc.getHeight() - (height + below)) / 2;
 
             var width = dc.getTextWidthInPixels(WIDEST_DIGITS, font) + _space + labelWidth + margin;
-            if (width <= room(dc)) {
+            if (width <= room(dc, inset)) {
                 return;
             }
         }
@@ -95,17 +96,19 @@ class ReadingLine {
         return reading.isSunrise ? "TR" : "TS";
     }
 
-    // How wide the screen is across the band: all of it on a square screen,
-    // on a round one the circle's width at the band's edge farther from the
-    // middle.
-    hidden function room(dc as Graphics.Dc) as Number {
+    // How wide the screen is across the band, `inset` pixels in from its
+    // edge: all of that on a square screen, on a round one the width of the
+    // circle `inset` in from the edge at the band's edge farther from the
+    // middle. Everything within it is clear of what's drawn around the edge.
+    function room(dc as Graphics.Dc, inset as Number) as Number {
         var width = dc.getWidth();
         if (System.getDeviceSettings().screenShape != System.SCREEN_SHAPE_ROUND) {
-            return width;
+            return width - 2 * inset;
         }
-        var radius = width / 2.0;
-        var upper = (top - radius).abs();
-        var lower = (top + height - radius).abs();
+        var center = dc.getHeight() / 2.0;
+        var radius = width / 2.0 - inset;
+        var upper = (top - center).abs();
+        var lower = (top + height - center).abs();
         var farther = upper > lower ? upper : lower;
         if (farther >= radius) {
             return 0;
