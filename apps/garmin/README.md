@@ -42,7 +42,12 @@ From the repository root:
 
 ```bash
 pnpm garmin         # build, start the simulator, run the face
+pnpm garmin-watch   # the same, again on every save
 ```
+
+The simulator runs a compiled build, so it can't reload code in place;
+`pnpm garmin-watch` rebuilds the face and loads it into the open simulator
+each time a file under `source/` or `resources/` is saved.
 
 The simulator has no GPS fix to give, so the face starts at "no location":
 give it a place under File → Edit Persistent Storage → Edit

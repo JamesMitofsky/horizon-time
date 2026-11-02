@@ -91,6 +91,7 @@ to it there, or extend the translator in step:
 
 `pnpm garmin` builds this checkout and runs it in the simulator, on the
 first of the manifest's watches whose device is downloaded or `$DEVICE`,
-into `build/HorizonTime-sim.prg`; `pnpm garmin-build` makes a release `.prg` to sideload, and
+into `build/HorizonTime-sim.prg`, and `pnpm garmin-watch` does so again on
+every save (`scripts/watch.mjs`); `pnpm garmin-build` makes a release `.prg` to sideload, and
 `IQ=1 pnpm garmin-build` the Store's `.iq`. All of them find the SDK through
 `scripts/sdk.sh`; the README has the setup.
