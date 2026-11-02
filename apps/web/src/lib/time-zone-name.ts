@@ -11,3 +11,22 @@ export function timeZoneName(zone: string): string {
   const parts = places.length ? places.reverse() : [zone];
   return parts.map((part) => part.replace(/_/g, " ")).join(", ");
 }
+
+/** The clock a zone keeps, by the name it goes by — `Mountain Time`, `India
+    Standard Time` — with its offset from UTC at an instant, since daylight
+    saving moves it: `Mountain Time, UTC−6`. A zone with no such name in
+    this runtime's `Intl`, which names it by its offset instead, is given
+    the offset alone. */
+export function clockName(zone: string, at: Date, offset: string): string {
+  try {
+    const name = new Intl.DateTimeFormat(undefined, {
+      timeZone: zone,
+      timeZoneName: "longGeneric",
+    })
+      .formatToParts(at)
+      .find((part) => part.type === "timeZoneName")?.value;
+    return name && !/^(GMT|UTC)\b/.test(name) ? `${name}, ${offset}` : offset;
+  } catch {
+    return offset;
+  }
+}
