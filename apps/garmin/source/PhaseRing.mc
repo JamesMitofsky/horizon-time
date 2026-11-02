@@ -1,22 +1,28 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 
-// A ring around the screen's edge, light and dark, that turns over
-// clockwise from six o'clock as the phase under way runs: by day, sunrise to
-// sunset, light sweeps over a ring left all dark by the night; by night,
-// sunset to sunrise, dark sweeps over a ring left all light by the day. So
-// it never empties: each crossing finds it whole in one tone, and the next
-// phase starts sweeping in the other. Halfway round marks the phase's
-// midpoint, where the reading turns from counting up to counting down.
+// A ring around the screen's edge that fills in clockwise from six o'clock
+// as the phase under way runs: dark by day, sunrise to sunset, against the
+// pale sky, and light by night, sunset to sunrise, against the dark one.
+// What the phase has yet to run isn't drawn, so the sky shows through it.
+// Each crossing empties the ring and the next phase starts it again in its
+// own tone. Halfway round marks the phase's midpoint, where the reading
+// turns from counting up to counting down.
 //
-// Its tones are white and black, not the face's ink, which turns in the
+// Its tones are black and white, not the face's ink, which turns in the
 // middle of twilight rather than at a crossing and would jump the ring there.
+//
+// Dimmed, for the always-on screen's black, light and dark change places:
+// what's dark awake is grey, what's light is left unlit. So by day the part
+// run is grey, growing as the dark does awake, and by night the part still
+// to run is grey, shrinking as the light sweeps over it.
 class PhaseRing {
     // Six o'clock, where the sweep starts, in drawArc's degrees:
     // counterclockwise from three.
     const START = 270;
     const LIGHT = Graphics.COLOR_WHITE;
     const DARK = Graphics.COLOR_BLACK;
+    const DIM = Graphics.COLOR_LT_GRAY;
     // As the site's ink is, a little see-through over the sky.
     const ALPHA = 0.96;
 
@@ -50,33 +56,54 @@ class PhaseRing {
         inset = _thickness;
     }
 
-    // Draws the ring for `now`, between the crossings either side of it:
-    // the tone the phase before ended in, whole, and the phase's own tone
-    // swept over it as far as the phase has run.
-    function draw(dc as Graphics.Dc, previous as HorizonTime.Crossing, next as HorizonTime.Crossing, now as Long) as Void {
+    // Draws the ring for `now`, between the crossings either side of it: as
+    // much of it as the phase has run, in the phase's tone, or `dim`, its
+    // dark in grey.
+    function draw(dc as Graphics.Dc, previous as HorizonTime.Crossing, next as HorizonTime.Crossing, now as Long, dim as Boolean) as Void {
         var fraction = (now - previous.at).toDouble() / (next.at - previous.at).toDouble();
         var sweep = 360.0d * fraction;
-        var isDay = previous.isSunrise;
+        if (sweep < 0.0d) {
+            sweep = 0.0d;
+        } else if (sweep > 360.0d) {
+            sweep = 360.0d;
+        }
 
         dc.setAntiAlias(true);
         dc.setPenWidth(_thickness);
-        Paint.use(dc, isDay ? DARK : LIGHT, ALPHA);
-        dc.drawCircle(_centerX, _centerY, _radius);
-
-        Paint.use(dc, isDay ? LIGHT : DARK, ALPHA);
-        if (sweep >= 360.0d) {
-            dc.drawCircle(_centerX, _centerY, _radius);
-        } else if (sweep >= 0.5d) {
-            // drawArc reads equal ends as a whole circle, so a sliver under
-            // half a degree, just after a crossing, is left undrawn.
-            var end = START - sweep;
-            if (end < 0) {
-                end += 360.0d;
+        var isDay = previous.isSunrise;
+        if (!dim) {
+            Paint.use(dc, isDay ? DARK : LIGHT, ALPHA);
+            drawClockwise(dc, START.toDouble(), sweep);
+        } else {
+            Paint.use(dc, DIM, 1.0);
+            if (isDay) {
+                drawClockwise(dc, START.toDouble(), sweep);
+            } else {
+                drawClockwise(dc, START - sweep, 360.0d - sweep);
             }
-            dc.drawArc(_centerX, _centerY, _radius, Graphics.ARC_CLOCKWISE, START, end);
         }
 
         dc.setPenWidth(1);
         dc.setAntiAlias(false);
+    }
+
+    // `length` degrees of the ring, clockwise from `from`, in drawArc's
+    // degrees.
+    hidden function drawClockwise(dc as Graphics.Dc, from as Double, length as Double) as Void {
+        if (length >= 360.0d) {
+            dc.drawCircle(_centerX, _centerY, _radius);
+            return;
+        }
+        // drawArc reads equal ends as a whole circle, so a sliver under half
+        // a degree, at either end of a phase, is left undrawn.
+        if (length < 0.5d) {
+            return;
+        }
+        var start = from < 0.0d ? from + 360.0d : from;
+        var end = start - length;
+        if (end < 0.0d) {
+            end += 360.0d;
+        }
+        dc.drawArc(_centerX, _centerY, _radius, Graphics.ARC_CLOCKWISE, start, end);
     }
 }

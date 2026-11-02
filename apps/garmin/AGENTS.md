@@ -6,12 +6,12 @@ layout and checks are in the root `AGENTS.md`.
 
 The face shows the reading large, its label's initials beside it (`PR`,
 `TS`, `PS`, `TR`, as the iOS app's gutter has them), and the clock's time,
-24-hour, beneath that in thinner ink. Around the edge, a ring turns
-over clockwise from six as the phase under way runs: white sweeping over
-black from sunrise to sunset, black over white from sunset to sunrise, so
-each crossing finds it whole in one tone and it never resets
-(`source/PhaseRing.mc`). Its white and black are its own, not the ink,
-which turns in mid-twilight. Awake, all of
+24-hour, beneath that in thinner ink. Around the edge, a ring fills in
+clockwise from six as the phase under way runs: black from sunrise to
+sunset, white from sunset to sunrise, starting again empty at each crossing
+(`source/PhaseRing.mc`). What the phase has yet to run isn't drawn, so the
+sky shows through it. Its black and white are its own, not the ink, which
+turns in mid-twilight. Awake, all of
 it sits on the site's sky for the moment and place: its glow, its stars
 and its clouds. It leaves out the flipside, which the port still computes
 and the checks still test.
@@ -57,10 +57,14 @@ and the checks still test.
   the reading. With no place, it's white on black. Asleep with always-on
   display, the screen is
   `requiresBurnInProtection`: no more than a tenth of its pixels lit and
-  none for over three minutes. There the face draws only the reading,
-  without the ring, whose pixels can't move: dim, striped over every other
-  row with the rows swapped each minute so no pixel is lit two minutes
-  running, and drifting to wear the screen evenly. A face asleep is redrawn
+  none for over three minutes. There the face keeps the reading (smaller),
+  the clock's time and the ring where they sit awake, so nothing jumps as
+  the screen sleeps and wakes, all grey on black (the ring's tones swapped, lit
+  where it's dark awake: by day the part run, by night the part still to
+  run), with every other row of the screen blanked and the
+  rows swapped each minute so no pixel is lit two minutes running. Nothing
+  moves, so that striping alone keeps it within the rules; anything added
+  asleep must stay under it and keep the lit total under a tenth. A face asleep is redrawn
   only on the clock's minute, so there a reading can be up to a minute
   late. Keep any change to the asleep view within those rules.
 - `source/Place.mc` — where the watch is. A face can't turn the GPS on, so
@@ -68,6 +72,15 @@ and the checks still test.
   otherwise the newer of the last GPS fix and the synced weather's place,
   otherwise the last place either gave, from storage. It writes storage
   only when the place moves.
+- `resources/fonts/` — the face's fonts: Nunito, rounded, the site's
+  Mulish's sibling, as Connect IQ bitmap fonts (BMFont), each at one size
+  for the 965 and holding only the characters it draws, the face's strings
+  among them. `scripts/fonts.mjs` (`pnpm garmin-fonts`) writes them from
+  `@fontsource/nunito`: never edit them by hand, and run it again when the
+  sizes or weights in it, or `resources/strings/strings.xml`, change. A
+  font's line is its glyphs' ink, so the face lays out what it draws. The
+  reading's size is the largest that fits inside the ring; a bigger one
+  needs that arithmetic, in the script's comment, done again.
 - `resources/` — strings, the settings (a place to type in), and the
   launcher icon, the site's favicon mark (`apps/web/public/favicon.svg`)
   without its dark-mode style. Keep the two in step.

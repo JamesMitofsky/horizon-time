@@ -25,10 +25,13 @@
     "garmin-check": "node apps/garmin/scripts/check-port.mjs",
     "garmin-build": "apps/garmin/scripts/build.sh",
     "garmin-clouds": "node apps/garmin/scripts/cloud-shapes.mjs",
+    "garmin-fonts": "node apps/garmin/scripts/fonts.mjs",
     "prepare": "husky"
   },
   "devDependencies": {
+    "@fontsource/nunito": "^5.3.0",
     "husky": "^9.1.7",
+    "opentype.js": "^2.0.0",
     "prettier": "^3.9.6",
     "prettier-plugin-astro": "^0.14.1",
     "prettier-plugin-svelte": "^4.1.1",
