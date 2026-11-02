@@ -6,12 +6,36 @@
 #   CIQ_SDK                the SDK's folder; otherwise the one the SDK
 #                          Manager last made current, otherwise monkeyc on PATH
 #   GARMIN_DEVELOPER_KEY   the key, in DER (default ~/.garmin/developer_key.der)
-#   DEVICE                 a Connect IQ product id (default fr955, the
-#                          Forerunner 955 and 955 Solar)
+#   DEVICE                 a Connect IQ product id; otherwise the first of
+#                          manifest.xml's products whose device the SDK
+#                          Manager has downloaded, otherwise its first
 
 GARMIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEVICE="${DEVICE:-fr955}"
 KEY="${GARMIN_DEVELOPER_KEY:-$HOME/.garmin/developer_key.der}"
+
+# The products manifest.xml lists, in its order.
+manifest_products() {
+  sed -n 's/.*<iq:product id="\([^"]*\)".*/\1/p' "$GARMIN_DIR/manifest.xml"
+}
+
+# The SDK Manager keeps each downloaded device in a folder named for its
+# product id, beside current-sdk.cfg, on macOS and Linux.
+find_device() {
+  local id devices
+  for id in $(manifest_products); do
+    for devices in \
+      "$HOME/Library/Application Support/Garmin/ConnectIQ/Devices" \
+      "$HOME/.Garmin/ConnectIQ/Devices"; do
+      if [ -d "$devices/$id" ]; then
+        printf '%s\n' "$id"
+        return
+      fi
+    done
+  done
+  manifest_products | head -n 1
+}
+
+DEVICE="${DEVICE:-$(find_device)}"
 
 find_sdk() {
   if [ -n "${CIQ_SDK:-}" ]; then

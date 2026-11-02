@@ -1,17 +1,18 @@
 # AGENTS.md — the Garmin watch face
 
 Horizon Time for Garmin, a Connect IQ watch face in Monkey C, made for the
-Forerunner 955. Paths below are relative to `apps/garmin/`; the repository's
+Forerunner 955 and 965. Paths below are relative to `apps/garmin/`; the repository's
 layout and checks are in the root `AGENTS.md`.
 
 The face shows Horizon Time and nothing else: the reading large, its label
 beneath, and its flipside beneath that in smaller grey type. No clock time.
 
-- `manifest.xml` — a watch face for `fr955` only, which covers the 955 and
-  the 955 Solar. Its application id is the face's identity on the watch and
-  in the Store, so it never changes. Before adding a product, check that it
-  is a MIP screen (an AMOLED one sleeps differently, with burn-in rules and,
-  on most models, no partial updates) and lay the face out on it.
+- `manifest.xml` — a watch face for `fr955` (the 955 and 955 Solar), a MIP
+  screen, and `fr965`, an AMOLED one. Its application id is the face's
+  identity on the watch and in the Store, so it never changes. Before
+  adding a product, check which of the two its screen sleeps like (MIP with
+  partial updates, or AMOLED with burn-in rules and none) and look at the
+  face on it in the simulator.
 - `monkey.jungle` builds the face from `source/` and `resources/`;
   `test.jungle` adds `test/` and the generated `build/fixtures/`, so no test
   code reaches the watch.
@@ -35,8 +36,14 @@ beneath, and its flipside beneath that in smaller grey type. No clock time.
   a partial update only ever does arithmetic: keep solar maths, resource
   loads and allocation off that path, because the system stops partial
   updates for good when their average cost goes over its budget
-  (`HorizonTimeDelegate`). The screen is MIP and always on, so the face is
-  white on black, in colours from its 64-colour palette.
+  (`HorizonTimeDelegate`). Awake, the face is white on black on both
+  screens. An AMOLED screen has no partial updates and, asleep with
+  always-on display, `requiresBurnInProtection`: no more than a tenth of
+  its pixels lit and none for over three minutes. There the face draws only
+  the reading, dim, striped over every other row with the rows swapped each
+  minute so no pixel is lit two minutes running, and drifting to wear the
+  screen evenly. It can be up to a minute late asleep. Keep any change to
+  the asleep view within those rules.
 - `source/Place.mc` — where the watch is. A face can't turn the GPS on, so
   it takes coordinates typed into its settings when they're switched on,
   otherwise the newer of the last GPS fix and the synced weather's place,
@@ -82,7 +89,8 @@ to it there, or extend the translator in step:
 
 ## Running it
 
-`pnpm garmin` builds this checkout and runs it in the simulator on a
-Forerunner 955; `pnpm garmin-build` makes a release `.prg` to sideload, and
+`pnpm garmin` builds this checkout and runs it in the simulator, on the
+first of the manifest's watches whose device is downloaded or `$DEVICE`,
+into `build/HorizonTime-sim.prg`; `pnpm garmin-build` makes a release `.prg` to sideload, and
 `IQ=1 pnpm garmin-build` the Store's `.iq`. All of them find the SDK through
 `scripts/sdk.sh`; the README has the setup.

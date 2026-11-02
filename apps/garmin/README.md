@@ -1,6 +1,6 @@
 # Horizon Time for Garmin
 
-A watch face for the Forerunner 955 that tells Horizon Time and nothing
+A watch face for the Forerunner 955 and 965 that tells Horizon Time and nothing
 else: `5:18` large, `pastset` beneath, and beneath that, smaller and grey,
 the same moment counted the other way, `7:11 tilrise`. A day runs from one
 sunrise to the next, and the face counts from the crossing just passed until
@@ -20,7 +20,8 @@ on days the sun doesn't both rise and set, it says so instead of reading.
 ## Setting up
 
 1. Install Garmin's [SDK Manager](https://developer.garmin.com/connect-iq/sdk/),
-   sign in, and download the latest SDK and the Forerunner 955 device.
+   sign in, and download the latest SDK and your watch's device, the
+   Forerunner 955 or 965.
 2. Make a developer key, once, and keep it: the Connect IQ Store only takes
    updates signed with the key that signed the first upload.
 
@@ -32,26 +33,28 @@ on days the sun doesn't both rise and set, it says so instead of reading.
 
 The scripts find the SDK the SDK Manager made current, and the key at
 `~/.garmin/developer_key.der`. Set `CIQ_SDK` or `GARMIN_DEVELOPER_KEY` to
-use others, and `DEVICE` to build for another product id.
+use others. The scripts build for the first watch in `manifest.xml` whose
+device is downloaded; set `DEVICE` (`fr955`, `fr965`) to pick one.
 
 ## Running
 
 From the repository root:
 
 ```bash
-pnpm garmin         # build, start the simulator, run the face on a 955
+pnpm garmin         # build, start the simulator, run the face
 ```
 
 The simulator has no GPS fix to give, so the face starts at "no location":
 give it a place under File → Edit Persistent Storage → Edit
 Application.Properties data, with `UseManualLocation` on. Settings → Low
-Power Mode puts the face to sleep, which is when its partial updates take
-over.
+Power Mode puts the face to sleep: on a 955 its partial updates take over,
+on a 965 its always-on view. The simulator's build is
+`build/HorizonTime-sim.prg`, so it never replaces the one for the watch.
 
 ## On the watch
 
 ```bash
-pnpm garmin-build   # build/HorizonTime.prg, a release build for the 955
+pnpm garmin-build   # build/HorizonTime.prg, a release build for the watch
 ```
 
 Connect the watch by USB and copy `apps/garmin/build/HorizonTime.prg` into

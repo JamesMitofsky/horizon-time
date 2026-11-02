@@ -1,5 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
@@ -7,16 +9,26 @@ import Toybox.WatchUi;
 // beneath that in smaller grey type, `7:11 tilrise` under `5:18 pastset`.
 // Nothing else, and no clock time.
 //
-// Laid out for the Forerunner 955's 260×260 round screen. It's memory-in-pixel,
-// always on and lit by daylight, so the face is white on black, the clearest
-// contrast that screen has, in colours from its 64-colour palette.
+// Laid out from the screen's size and its fonts' heights, so it fits the
+// Forerunner 955's 260×260 and the 965's 454×454 alike. Awake, both show
+// the same face: white on black, the clearest contrast either screen has.
 //
 // A Horizon minute ticks over at the crossing's own second, not the clock's,
-// but a watch face asleep is only redrawn on the clock's minute. So the
-// face also takes the once-a-second partial update the 955 offers, which
-// does nothing until a reading's `changesAt` has passed and then repaints only
-// the lines that changed. Without it, a reading could stand up to 59 seconds
-// after it was due; with it, under a second.
+// but a watch face asleep is only redrawn on the clock's minute. On the
+// 955's memory-in-pixel screen, always on, the face also takes the
+// once-a-second partial update, which does nothing until a reading's
+// `changesAt` has passed and then repaints only the lines that changed.
+// Without it, a reading could stand up to 59 seconds after it was due; with
+// it, under a second.
+//
+// The 965's AMOLED screen has no partial updates, and asleep it's either off
+// or, with always-on display, guarded against burn-in: no more than a tenth
+// of its pixels lit, and none lit for over three minutes. There the face
+// shows only the reading, smaller and grey, behind lines that blank every
+// other row and swap rows each minute, so no pixel is lit two minutes
+// running, and it drifts a little each minute to wear the screen evenly.
+// Asleep, that reading can be up to a minute late; awake, the face redraws
+// every second.
 class HorizonTimeView extends WatchUi.WatchFace {
     const DIGITS_FONT = Graphics.FONT_NUMBER_THAI_HOT;
     const LABEL_FONT = Graphics.FONT_MEDIUM;
@@ -24,6 +36,14 @@ class HorizonTimeView extends WatchUi.WatchFace {
     const BACKGROUND = Graphics.COLOR_BLACK;
     const READING_COLOR = Graphics.COLOR_WHITE;
     const FLIPSIDE_COLOR = Graphics.COLOR_LT_GRAY;
+    // The reading asleep on a screen that burns in.
+    const DIM_DIGITS_FONT = Graphics.FONT_NUMBER_MEDIUM;
+    const DIM_LABEL_FONT = Graphics.FONT_SMALL;
+    const DIM_COLOR = Graphics.COLOR_LT_GRAY;
+    // The dim reading's drift, in pixels either way: one step a minute
+    // around this many positions.
+    const DRIFT = 12;
+    const DRIFT_STEPS = 8;
     // Space between the label and the flipside, in pixels.
     const GAP = 8;
     // How often the place is looked up again while the watch is awake and
@@ -38,6 +58,10 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _reading as HorizonTime.Reading or Null = null;
     hidden var _flipside as HorizonTime.Reading or Null = null;
     hidden var _partialUpdates as Boolean;
+    // Whether asleep the screen must be guarded against burn-in, fixed for
+    // the device, and whether it's asleep now.
+    hidden var _burnIn as Boolean;
+    hidden var _asleep as Boolean = false;
 
     hidden var _width as Number = 0;
     hidden var _readingTop as Number = 0;
@@ -47,6 +71,10 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _flipsideTop as Number = 0;
     hidden var _flipsideHeight as Number = 0;
     hidden var _flipsideY as Number = 0;
+    hidden var _dimTop as Number = 0;
+    hidden var _dimHeight as Number = 0;
+    hidden var _dimDigitsY as Number = 0;
+    hidden var _dimLabelY as Number = 0;
 
     hidden var _noPlace as String;
     hidden var _noPlaceHint as String;
@@ -56,6 +84,8 @@ class HorizonTimeView extends WatchUi.WatchFace {
     function initialize() {
         WatchFace.initialize();
         _partialUpdates = WatchUi.WatchFace has :onPartialUpdate;
+        var settings = System.getDeviceSettings();
+        _burnIn = (settings has :requiresBurnInProtection) && settings.requiresBurnInProtection;
         _noPlace = WatchUi.loadResource(Rez.Strings.NoPlace) as String;
         _noPlaceHint = WatchUi.loadResource(Rez.Strings.NoPlaceHint) as String;
         _noCrossing = WatchUi.loadResource(Rez.Strings.NoCrossing) as String;
@@ -79,6 +109,13 @@ class HorizonTimeView extends WatchUi.WatchFace {
         _flipsideTop = top + digits + label + GAP;
         _flipsideHeight = flipside;
         _flipsideY = _flipsideTop + flipside / 2;
+
+        var dimDigits = dc.getFontHeight(DIM_DIGITS_FONT);
+        var dimLabel = dc.getFontHeight(DIM_LABEL_FONT);
+        _dimHeight = dimDigits + dimLabel;
+        _dimTop = (dc.getHeight() - _dimHeight) / 2;
+        _dimDigitsY = _dimTop + dimDigits / 2;
+        _dimLabelY = _dimTop + dimDigits + dimLabel / 2;
     }
 
     // Every minute asleep, every second awake.
@@ -94,7 +131,9 @@ class HorizonTimeView extends WatchUi.WatchFace {
         if (clock == null) {
             _reading = null;
             _flipside = null;
-            drawMessage(dc, _noPlace, _noPlaceHint);
+            if (!(_burnIn && _asleep)) {
+                drawMessage(dc, _noPlace, _noPlaceHint);
+            }
             return;
         }
 
@@ -104,6 +143,12 @@ class HorizonTimeView extends WatchUi.WatchFace {
 
         var reading = _reading;
         var flipside = _flipside;
+        if (_burnIn && _asleep) {
+            if (reading != null) {
+                drawDim(dc, reading, now);
+            }
+            return;
+        }
         if (reading == null || flipside == null) {
             drawMessage(dc, _noCrossing, _noCrossingHint);
             return;
@@ -147,10 +192,12 @@ class HorizonTimeView extends WatchUi.WatchFace {
     }
 
     function onEnterSleep() as Void {
+        _asleep = true;
         WatchUi.requestUpdate();
     }
 
     function onExitSleep() as Void {
+        _asleep = false;
         WatchUi.requestUpdate();
     }
 
@@ -205,6 +252,31 @@ class HorizonTimeView extends WatchUi.WatchFace {
         dc.drawText(_width / 2, _labelY, LABEL_FONT, message, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.setColor(FLIPSIDE_COLOR, Graphics.COLOR_TRANSPARENT);
         dc.drawText(_width / 2, _flipsideY, FLIPSIDE_FONT, hint, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // The reading alone, grey, nudged around a small circle and striped: a
+    // black line over every other row, the odd rows one minute and the even
+    // the next, so a pixel lit this minute is dark the next.
+    hidden function drawDim(dc as Graphics.Dc, reading as HorizonTime.Reading, now as Long) as Void {
+        var minute = (now / HorizonTime.MINUTE_MS).toNumber();
+        var step = minute % DRIFT_STEPS;
+        var angle = Math.PI * 2 * step / DRIFT_STEPS;
+        var dx = (DRIFT * Math.cos(angle)).toNumber();
+        var dy = (DRIFT * Math.sin(angle)).toNumber();
+        var x = _width / 2 + dx;
+
+        dc.setColor(DIM_COLOR, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, _dimDigitsY + dy, DIM_DIGITS_FONT, reading.display, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(x, _dimLabelY + dy, DIM_LABEL_FONT, reading.label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        dc.setColor(BACKGROUND, BACKGROUND);
+        var top = _dimTop - DRIFT;
+        var bottom = _dimTop + _dimHeight + DRIFT;
+        var y = top + ((top + minute) % 2);
+        while (y < bottom) {
+            dc.drawLine(0, y, _width, y);
+            y += 2;
+        }
     }
 
     hidden function clearBand(dc as Graphics.Dc, top as Number, height as Number) as Void {
