@@ -13,7 +13,7 @@
     type HorizonMoment,
   } from "@/lib/horizon-moment";
   import {
-    utcOffsetName,
+    gmtOffsetName,
     zonedFields,
     zonedInstant,
     zonedNextMidnight,
@@ -406,7 +406,7 @@
     /* Offsets are told at the moment on screen, or the last one that
        resolved, since daylight saving moves them. */
     const offsetAt = instant ?? currentMinute;
-    const offset = utcOffsetName(offsetAt, clock.zone);
+    const offset = gmtOffsetName(offsetAt, clock.zone);
     return {
       name: clock.city?.name ?? timeZoneName(clock.zone),
       zone: clock.zone,

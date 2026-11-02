@@ -2,7 +2,7 @@
  * How one zone's clock stands against another's, in words a reader would say
  * beside the time: `+1 day`, `3 hours behind`.
  */
-import { utcOffsetMinutes } from "./zoned-time";
+import { gmtOffsetMinutes } from "./zoned-time";
 
 const DAY_MS = 86_400_000;
 
@@ -28,7 +28,7 @@ export function clockDifference(
   fromName: string,
 ): string {
   const minutes =
-    utcOffsetMinutes(instant, zone) - utcOffsetMinutes(instant, from);
+    gmtOffsetMinutes(instant, zone) - gmtOffsetMinutes(instant, from);
   if (!minutes) return `same time as ${fromName}`;
   const h = Math.floor(Math.abs(minutes) / 60);
   const m = Math.abs(minutes) % 60;

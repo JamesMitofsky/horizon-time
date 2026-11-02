@@ -85,25 +85,28 @@ export function zonedInstant(
   return new Date(wall - Math.min(offset(first), offset(instant)));
 }
 
-/** A zone's offset from UTC at an instant, in minutes: 540 in Tokyo, −210
-    in Newfoundland's winter. */
-export const utcOffsetMinutes = (instant: Date, timeZone: string) =>
+/** A zone's offset from GMT at an instant, in minutes: 540 in Tokyo, −210
+    in Newfoundland's winter. GMT is the reference the site names offsets
+    against; for any instant a `Date` holds it is the same zero as UTC. */
+export const gmtOffsetMinutes = (instant: Date, timeZone: string) =>
   Math.round(
     (zonedFields(instant, timeZone).asUtc -
       Math.floor(instant.getTime() / 1000) * 1000) /
       60_000,
   );
 
-/** A zone's offset from UTC at an instant, as a clock's face would name it:
-    `UTC+9`, `UTC−3:30`, or `UTC` itself. At the instant rather than once
-    for the zone, since daylight saving moves it: London is `UTC+1` in
-    summer. */
-export function utcOffsetName(instant: Date, timeZone: string): string {
-  const offset = utcOffsetMinutes(instant, timeZone);
-  if (!offset) return "UTC";
+/** A zone's offset from GMT at an instant, as a clock's face would name it:
+    `GMT+9`, `GMT−3:30`, or `GMT` itself. At the instant rather than once
+    for the zone, since daylight saving moves it: London is `GMT+1` in
+    summer, so GMT names the reference, never London's clock. Built here
+    rather than taken from `Intl`'s offset names, which say `GMT` in most
+    locales but `UTC` in some (French among them). */
+export function gmtOffsetName(instant: Date, timeZone: string): string {
+  const offset = gmtOffsetMinutes(instant, timeZone);
+  if (!offset) return "GMT";
   const hours = Math.floor(Math.abs(offset) / 60);
   const minutes = Math.abs(offset) % 60;
-  return `UTC${offset > 0 ? "+" : "−"}${hours}${minutes ? `:${pad(minutes)}` : ""}`;
+  return `GMT${offset > 0 ? "+" : "−"}${hours}${minutes ? `:${pad(minutes)}` : ""}`;
 }
 
 const DAY_MS = 86_400_000;

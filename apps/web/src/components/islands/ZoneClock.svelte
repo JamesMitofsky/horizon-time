@@ -29,7 +29,7 @@
     zone: string;
     /** Where the city is, the clock it keeps, and for a clock other than
         the planner's own, how it stands against that one: `UT, United
-        States · Mountain Time, UTC−7 · 3 hours behind Washington`. */
+        States · Mountain Time, GMT−7 · 3 hours behind Washington`. */
     detail: string;
     /** The wall-clock time as `HH:MM`, or empty while the clock shows none. */
     time: string;

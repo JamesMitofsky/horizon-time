@@ -10,7 +10,7 @@
   } from "@/lib/kept-time-zones";
   import { afterPageLoad } from "@/lib/after-page-load";
   import type { CityMatch } from "@/lib/cities";
-  import { utcOffsetName, zonedFields } from "@/lib/zoned-time";
+  import { gmtOffsetName, zonedFields } from "@/lib/zoned-time";
   import { dayShift } from "@/lib/zone-difference";
   import CitySearch from "@/components/islands/CitySearch.svelte";
   import ZoneClock, {
@@ -23,7 +23,7 @@
      people it is planned with — each a clock of its own, as able to set the
      moment as the planner's own clock is. A city is found by name, and the
      moment is read there twice over: on its zone's clock, with its offset
-     from UTC, and under its own sky, as its Horizon reading. The moment is
+     from GMT, and under its own sky, as its Horizon reading. The moment is
      shared from the planner's own clock alone, so there is one link to it
      rather than one per city. */
 
@@ -126,10 +126,10 @@
 
   /** The moment as it falls in a city found by the search, said briefly
       beside it: its time there, its day against the planner's, and its
-      zone's offset from UTC. With no moment on screen, the offset is
+      zone's offset from GMT. With no moment on screen, the offset is
       today's. */
   const readingIn = ({ zone }: CityMatch) => {
-    const offset = utcOffsetName(at ?? new Date(), zone);
+    const offset = gmtOffsetName(at ?? new Date(), zone);
     if (!at) return offset;
     const time = at.toLocaleTimeString(undefined, {
       hour: "numeric",
