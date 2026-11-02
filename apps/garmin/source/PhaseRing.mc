@@ -7,8 +7,6 @@ import Toybox.Lang;
 // marks the phase's midpoint, where the reading turns from counting up to
 // counting down.
 class PhaseRing {
-    const TRACK_COLOR = Graphics.COLOR_DK_GRAY;
-    const FILL_COLOR = Graphics.COLOR_WHITE;
     // Six o'clock, where the fill starts, in drawArc's degrees:
     // counterclockwise from three.
     const START = 270;
@@ -43,17 +41,19 @@ class PhaseRing {
         inset = _thickness;
     }
 
-    // Draws the ring for `now`, between the crossings either side of it.
-    function draw(dc as Graphics.Dc, previous as HorizonTime.Crossing, next as HorizonTime.Crossing, now as Long) as Void {
+    // Draws the ring for `now`, between the crossings either side of it, in
+    // `ink`, 0xRRGGBB: its fill at `fillAlpha` and its track at
+    // `trackAlpha`, see-through over whatever is behind.
+    function draw(dc as Graphics.Dc, previous as HorizonTime.Crossing, next as HorizonTime.Crossing, now as Long, ink as Number, fillAlpha as Float, trackAlpha as Float) as Void {
         var fraction = (now - previous.at).toDouble() / (next.at - previous.at).toDouble();
         var sweep = 360.0d * fraction;
 
         dc.setAntiAlias(true);
         dc.setPenWidth(_thickness);
-        dc.setColor(TRACK_COLOR, Graphics.COLOR_TRANSPARENT);
+        Paint.use(dc, ink, trackAlpha);
         dc.drawCircle(_centerX, _centerY, _radius);
 
-        dc.setColor(FILL_COLOR, Graphics.COLOR_TRANSPARENT);
+        Paint.use(dc, ink, fillAlpha);
         if (sweep >= 360.0d) {
             dc.drawCircle(_centerX, _centerY, _radius);
         } else if (sweep >= 0.5d) {

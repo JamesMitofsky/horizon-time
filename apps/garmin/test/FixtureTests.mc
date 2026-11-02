@@ -1,9 +1,9 @@
 import Toybox.Lang;
 import Toybox.Test;
 
-// Holds the port to fixtures/horizon-time.json in Garmin's own VM, which is
-// what scripts/check-port.mjs can only emulate: its Long and Double, its
-// promotions between them, and its libm. The cases are a sample of the
+// Holds the port to fixtures/horizon-time.json and fixtures/sky.json in
+// Garmin's own VM, which is what scripts/check-port.mjs can only emulate:
+// its Long and Double, its promotions between them, and its libm. The cases are a sample of the
 // fixtures, generated into build/fixtures by scripts/fixture-tests.mjs, since
 // all of them would not fit in a watch face's memory; check-port.mjs runs
 // every case. This file holds what the generated tests call.
@@ -58,6 +58,78 @@ function checkReadings(logger as Test.Logger, cases as Array<Array>) as Boolean 
     }
     logger.debug(cases.size() + " readings with flipsides, " + failures + " differ");
     return failures == 0;
+}
+
+// The sky on the watch's own VM and libm, which can differ from V8's by an
+// ulp: the sun's place to a billionth of a degree, and each colour channel
+// to one step of 255, as scripts/check-port.mjs allows the port's own tanh
+// and hypot. The scheme must match.
+const SKY_DEGREES_TOLERANCE = 0.000000001d;
+const SKY_CHANNEL_STEPS = 1;
+
+// `cases` are [place, at, focusX, focusY, altitude, azimuth, isLight, color,
+// first, middle and last glow stops].
+function checkSkies(logger as Test.Logger, cases as Array<Array>) as Boolean {
+    var places = skyFixturePlaces();
+    var failures = 0;
+    for (var i = 0; i < cases.size(); i++) {
+        var c = cases[i];
+        var place = places[c[0] as Number];
+        var at = c[1] as Long;
+        var sun = SunCalc.position(at, place[0], place[1]);
+        var scene = Sky.at(at, place[0], place[1], c[2] as Double, c[3] as Double);
+        var ok = skyNear(sun[0], c[4] as Double) && skyNear(sun[1], c[5] as Double)
+            && scene.isLight == c[6]
+            && skyColorClose(scene.color, c[7] as Number)
+            && skyColorClose(scene.glow[0], c[8] as Number)
+            && skyColorClose(scene.glow[8], c[9] as Number)
+            && skyColorClose(scene.glow[16], c[10] as Number);
+        if (!ok) {
+            failures = fixtureFailure(logger, failures, "sky at " + at + ": got sun " + sun + ", light " + scene.isLight + ", colour " + scene.color.format("%06x") + ", glow " + scene.glow[0].format("%06x") + " " + scene.glow[8].format("%06x") + " " + scene.glow[16].format("%06x") + "; want " + c);
+        }
+    }
+    logger.debug(cases.size() + " skies, " + failures + " differ");
+    return failures == 0;
+}
+
+// `cases` are [index, left, top, size, sparkle, tint], the site's values
+// rounded to hundredths, in order.
+function checkStars(logger as Test.Logger, cases as Array<Array>) as Boolean {
+    var stars = Sky.stars((cases[cases.size() - 1][0] as Number) + 1);
+    var failures = 0;
+    for (var i = 0; i < cases.size(); i++) {
+        var c = cases[i];
+        var index = c[0] as Number;
+        var star = stars[index];
+        var ok = starNear(star.left, c[1] as Double) && starNear(star.top, c[2] as Double)
+            && starNear(star.size, c[3] as Double)
+            && star.sparkle == c[4] && star.tint == c[5];
+        if (!ok) {
+            failures = fixtureFailure(logger, failures, "star " + index + ": got " + [star.left, star.top, star.size, star.sparkle, star.tint.format("%06x")] + "; want " + c);
+        }
+    }
+    logger.debug(cases.size() + " stars, " + failures + " differ");
+    return failures == 0;
+}
+
+function skyNear(got as Double, want as Double) as Boolean {
+    var difference = got - want;
+    return difference <= SKY_DEGREES_TOLERANCE && -difference <= SKY_DEGREES_TOLERANCE;
+}
+
+function starNear(got as Double, want as Double) as Boolean {
+    var difference = got - want;
+    return difference <= 0.005000001d && -difference <= 0.005000001d;
+}
+
+function skyColorClose(got as Number, want as Number) as Boolean {
+    for (var shift = 0; shift <= 16; shift += 8) {
+        var difference = ((got >> shift) & 0xff) - ((want >> shift) & 0xff);
+        if (difference > SKY_CHANNEL_STEPS || -difference > SKY_CHANNEL_STEPS) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // `want` is [label, seconds, display, crossing, changesAt], or null.

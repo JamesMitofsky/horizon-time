@@ -28,8 +28,13 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
-const SOURCES = ["../source/SunCalc.mc", "../source/HorizonTime.mc"];
+const SOURCES = [
+  "../source/SunCalc.mc",
+  "../source/HorizonTime.mc",
+  "../source/Sky.mc",
+];
 const FIXTURES = here("../../../fixtures/horizon-time.json");
+const SKY_FIXTURES = here("../../../fixtures/sky.json");
 
 /** None. The Swift port allows its instants two milliseconds, for the ulp by
     which its libm's sin and friends can differ from V8's, but here the port's
@@ -38,6 +43,18 @@ const FIXTURES = here("../../../fixtures/horizon-time.json");
     an off-by-one in `changesAt`. */
 const TOLERANCE_MS = 0n;
 
+/** The sky's allowances, each the least its port's departures from the
+    TypeScript need (see source/Sky.mc). Toybox has no tanh or hypot, and the
+    port's own differ from V8's by an ulp, which reaches the glow's colours,
+    so a channel may be one step of 255 off, and the cloud and star amounts,
+    which those also feed, a hair. The sun's place and the clouds' drift go
+    through no such function and must match exactly. Stars are compared to
+    the site's values, which it rounds to a hundredth for CSS and the port
+    leaves whole: half a hundredth, then. */
+const SKY_CHANNEL_STEPS = 1;
+const SKY_AMOUNT_TOLERANCE = 1e-12;
+const STAR_TOLERANCE = 0.005 + 1e-9;
+
 // MARK: - Monkey C, in the subset the port is written in
 
 class PortError extends Error {}
@@ -45,6 +62,8 @@ class PortError extends Error {}
 function tokenize(source, file) {
   const tokens = [];
   const punctuation = [
+    "<<",
+    ">>",
     "==",
     "!=",
     "<=",
@@ -58,7 +77,7 @@ function tokenize(source, file) {
     "*=",
     "/=",
     "%=",
-    ..."{}()[];,.?:+-*/%<>=!",
+    ..."{}()[];,.?:+-*/%<>=!&|^",
   ];
   let line = 1;
   let i = 0;
@@ -383,13 +402,13 @@ function loadPort() {
       filename: file,
     });
   }
-  return vm.runInThisContext("({ SunCalc, HorizonTime })");
+  return vm.runInThisContext("({ SunCalc, HorizonTime, Sky })");
 }
 
-// MARK: - The fixtures
+// MARK: - Horizon Time's fixtures
 
-function check() {
-  const { SunCalc, HorizonTime } = loadPort();
+/** Returns the failures, and a line saying what was checked. */
+function checkHorizonTime({ SunCalc, HorizonTime }) {
   const fixtures = JSON.parse(readFileSync(FIXTURES, "utf8"));
   const places = new Map(fixtures.places.map((p) => [p.name, p]));
   const failures = [];
@@ -527,8 +546,171 @@ function check() {
   if (!fixtures.sunTimes.some((c) => c.sunrise === null))
     fail("coverage", "no sun times without a sunrise");
 
-  const total = fixtures.sunTimes.length + fixtures.readings.length * 4 + edges;
+  return {
+    failures,
+    total: fixtures.sunTimes.length + fixtures.readings.length * 4 + edges,
+    summary:
+      `fixtures/horizon-time.json: ${fixtures.sunTimes.length} sun times, ` +
+      `and ${fixtures.readings.length} readings with their flipsides on ` +
+      `shared and fresh clocks, and ${edges} instants on a crossing or ` +
+      `around a phase's midpoint`,
+  };
+}
+
+// MARK: - The sky's fixtures
+
+/** Returns the failures, and a line saying what was checked. */
+function checkSky({ SunCalc, Sky }) {
+  const fixtures = JSON.parse(readFileSync(SKY_FIXTURES, "utf8"));
+  const places = new Map(fixtures.places.map((p) => [p.name, p]));
+  const failures = [];
+  const fail = (what, message) => failures.push(`${what}: ${message}`);
+
+  const hex = (color) => `#${Number(color).toString(16).padStart(6, "0")}`;
+  const channels = (color) => {
+    const value =
+      typeof color === "string" ? parseInt(color.slice(1), 16) : Number(color);
+    return [value >> 16, (value >> 8) & 0xff, value & 0xff];
+  };
+  const colorClose = (got, want) =>
+    channels(got).every(
+      (c, i) => Math.abs(c - channels(want)[i]) <= SKY_CHANNEL_STEPS,
+    );
+  const near = (got, want, tolerance) => Math.abs(got - want) <= tolerance;
+
+  if (Number(Sky.GLOW_STOPS) !== fixtures.glowStops)
+    fail("glow", `${Sky.GLOW_STOPS} stops; want ${fixtures.glowStops}`);
+  if (
+    Sky.DRIFT_FROM !== fixtures.driftFrom ||
+    Sky.DRIFT_TO !== fixtures.driftTo
+  )
+    fail(
+      "drift",
+      `${Sky.DRIFT_FROM} to ${Sky.DRIFT_TO}; want ${fixtures.driftFrom} to ${fixtures.driftTo}`,
+    );
+
+  let colorSteps = 0;
+  for (const c of fixtures.skies) {
+    const place = places.get(c.place);
+    const at = BigInt(c.at);
+    const what = `${c.place} at ${c.at}`;
+    const [altitude, azimuth] = SunCalc.position(
+      at,
+      place.latitude,
+      place.longitude,
+    );
+    if (altitude !== c.sun.altitude || azimuth !== c.sun.azimuth)
+      fail(
+        "sun",
+        `${what}: got ${altitude}°, ${azimuth}°; want ${c.sun.altitude}°, ${c.sun.azimuth}°`,
+      );
+
+    const got = Sky.at(
+      at,
+      place.latitude,
+      place.longitude,
+      c.focus.x,
+      c.focus.y,
+    );
+    const want = c.sky;
+    if ((got.isLight ? "light" : "dark") !== want.scheme)
+      fail(
+        "scheme",
+        `${what}: got ${got.isLight ? "light" : "dark"}; want ${want.scheme}`,
+      );
+    if (!colorClose(got.color, want.color))
+      fail("colour", `${what}: got ${hex(got.color)}; want ${want.color}`);
+    if (hex(got.color) !== want.color) colorSteps++;
+    want.glow.forEach((stop, i) => {
+      if (!colorClose(got.glow[i], stop))
+        fail(
+          "glow",
+          `${what}, stop ${i}: got ${hex(got.glow[i])}; want ${stop}`,
+        );
+      if (hex(got.glow[i]) !== stop) colorSteps++;
+    });
+    if (
+      got.glowX !== want.glowCentre.x ||
+      got.glowY !== want.glowCentre.y ||
+      !near(got.glowReach, want.glowCentre.reach, SKY_AMOUNT_TOLERANCE)
+    )
+      fail(
+        "glow centre",
+        `${what}: got ${got.glowX}, ${got.glowY}, ${got.glowReach}; want ${JSON.stringify(want.glowCentre)}`,
+      );
+    if (
+      !near(got.clouds, want.clouds, SKY_AMOUNT_TOLERANCE) ||
+      !near(got.stars, want.stars, SKY_AMOUNT_TOLERANCE)
+    )
+      fail(
+        "amounts",
+        `${what}: got clouds ${got.clouds}, stars ${got.stars}; want ${want.clouds}, ${want.stars}`,
+      );
+  }
+
+  const stars = Sky.stars(BigInt(fixtures.stars.length));
+  fixtures.stars.forEach((want, i) => {
+    const got = stars[i];
+    const ok =
+      ["left", "top", "size", "brightness", "twinkle", "phase"].every((key) =>
+        near(got[key], want[key], STAR_TOLERANCE),
+      ) &&
+      got.sparkle === want.sparkle &&
+      hex(got.tint) === want.tint;
+    if (!ok)
+      fail(
+        "stars",
+        `star ${i}: got ${JSON.stringify({ ...got, tint: hex(got.tint) })}; want ${JSON.stringify(want)}`,
+      );
+  });
+
+  const clouds = Sky.clouds();
+  if (clouds.length !== fixtures.clouds.length)
+    fail("clouds", `${clouds.length} clouds; want ${fixtures.clouds.length}`);
+  fixtures.clouds.forEach((want, i) => {
+    const got = clouds[i];
+    if (!got) return;
+    const ok =
+      got.image === want.image &&
+      got.top === want.top &&
+      got.width === want.width &&
+      Number(got.head) === want.head &&
+      got.opacity === want.opacity &&
+      Number(got.duration) === want.duration &&
+      got.left(0n) === want.start;
+    if (!ok)
+      fail(
+        "clouds",
+        `cloud ${i}: got ${got.image} at ${got.top}% top, ${got.width}% wide, head ${got.head}, opacity ${got.opacity}, ${got.duration} s, starting at ${got.left(0n)}%; want ${JSON.stringify(want)}`,
+      );
+  });
+
+  // Guards against the fixtures loading but holding nothing to compare.
+  const schemes = new Set(fixtures.skies.map((c) => c.sky.scheme));
+  if (schemes.size !== 2) fail("coverage", `schemes seen: ${[...schemes]}`);
+  if (!fixtures.stars.some((s) => s.sparkle))
+    fail("coverage", "no sparkling stars");
+
+  return {
+    failures,
+    total:
+      fixtures.skies.length * 5 +
+      fixtures.stars.length +
+      fixtures.clouds.length,
+    summary:
+      `fixtures/sky.json: ${fixtures.skies.length} skies with the sun's ` +
+      `place behind each, ${fixtures.stars.length} stars and ` +
+      `${fixtures.clouds.length} clouds (${colorSteps} colours a step of 255 ` +
+      `off, from Toybox's lack of tanh and hypot)`,
+  };
+}
+
+function check() {
+  const port = loadPort();
+  const results = [checkHorizonTime(port), checkSky(port)];
+  const failures = results.flatMap((r) => r.failures);
   if (failures.length) {
+    const total = results.reduce((sum, r) => sum + r.total, 0);
     console.error(
       `${failures.length} of ${total} checks differ from the TypeScript. First:\n` +
         failures
@@ -539,10 +721,7 @@ function check() {
     process.exit(1);
   }
   console.log(
-    `The watch face's port matches fixtures/horizon-time.json: ` +
-      `${fixtures.sunTimes.length} sun times, and ${fixtures.readings.length} ` +
-      `readings with their flipsides on shared and fresh clocks, ` +
-      `and ${edges} instants on a crossing or around a phase's midpoint.`,
+    `The watch face's port matches ${results.map((r) => r.summary).join("; and ")}.`,
   );
 }
 

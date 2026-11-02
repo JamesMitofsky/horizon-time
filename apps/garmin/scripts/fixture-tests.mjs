@@ -1,7 +1,7 @@
 /**
  * Writes build/fixtures/FixtureCases.mc: Connect IQ unit tests for a sample
- * of fixtures/horizon-time.json, which test/FixtureTests.mc checks the port
- * against in Garmin's simulator. Run by scripts/test-simulator.sh before each
+ * of fixtures/horizon-time.json and fixtures/sky.json, which
+ * test/FixtureTests.mc checks the port against in Garmin's simulator. Run by scripts/test-simulator.sh before each
  * build, so it's never stale and never committed.
  *
  *   node apps/garmin/scripts/fixture-tests.mjs
@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const FIXTURES = here("../../../fixtures/horizon-time.json");
+const SKY_FIXTURES = here("../../../fixtures/sky.json");
 const OUT_DIR = here("../build/fixtures/");
 const STRIDE = Number(process.env.FIXTURE_STRIDE ?? 7);
 // Cases per test function, so no one function's constants grow too large.
@@ -36,6 +37,8 @@ if (!Number.isInteger(STRIDE) || STRIDE < 1 || gcd(STRIDE, 48) !== 1)
 
 const fixtures = JSON.parse(readFileSync(FIXTURES, "utf8"));
 const placeIndex = new Map(fixtures.places.map((p, i) => [p.name, i]));
+const sky = JSON.parse(readFileSync(SKY_FIXTURES, "utf8"));
+const skyPlaceIndex = new Map(sky.places.map((p, i) => [p.name, i]));
 
 const double = (x) => {
   const text = String(x);
@@ -75,6 +78,19 @@ const sunTimes = sample(fixtures.sunTimes).map(
   (c) =>
     `[${placeIndex.get(c.place)}, ${long(c.at)}, ${long(c.sunrise)}, ${long(c.sunset)}]`,
 );
+// The sky's colours as 0xRRGGBB, and of its glow the first, middle and last
+// stops, which between them span the sun's place to the far corner.
+const color = (hex) => `0x${hex.slice(1)}`;
+const skies = sample(sky.skies).map(
+  (c) =>
+    `[${skyPlaceIndex.get(c.place)}, ${long(c.at)}, ${double(c.focus.x)}, ${double(c.focus.y)}, ${double(c.sun.altitude)}, ${double(c.sun.azimuth)}, ${c.sky.scheme === "light"}, ${color(c.sky.color)}, ${color(c.sky.glow[0])}, ${color(c.sky.glow[8])}, ${color(c.sky.glow[16])}]`,
+);
+if (new Set(sample(sky.skies).map((c) => c.sky.scheme)).size !== 2)
+  throw new Error("The sample of skies misses a scheme");
+const stars = sky.stars.map(
+  (s, i) =>
+    `[${i}, ${double(s.left)}, ${double(s.top)}, ${double(s.size)}, ${s.sparkle}, ${color(s.tint)}]`,
+);
 const readings = sampled.map(
   (c) =>
     `[${placeIndex.get(c.place)}, ${long(c.at)}, ${reading(c.reading)}, ${reading(c.flipside)}]`,
@@ -92,11 +108,18 @@ ${fixtures.places.map((p) => `        [${double(p.latitude)}, ${double(p.longitu
     ];
 }
 
-${[...tests("fixtureSunTimes", "checkSunTimes", sunTimes), ...tests("fixtureReadings", "checkReadings", readings)].join("\n\n")}
+// [latitude, longitude] of each sky fixture place, by index.
+function skyFixturePlaces() as Array<Array<Double>> {
+    return [
+${sky.places.map((p) => `        [${double(p.latitude)}, ${double(p.longitude)}]`).join(",\n")}
+    ];
+}
+
+${[...tests("fixtureSunTimes", "checkSunTimes", sunTimes), ...tests("fixtureReadings", "checkReadings", readings), ...tests("fixtureSkies", "checkSkies", skies), ...tests("fixtureStars", "checkStars", stars)].join("\n\n")}
 `;
 
 mkdirSync(OUT_DIR, { recursive: true });
 writeFileSync(`${OUT_DIR}FixtureCases.mc`, source);
 console.log(
-  `Wrote ${sunTimes.length} sun times and ${readings.length} readings to build/fixtures/FixtureCases.mc.`,
+  `Wrote ${sunTimes.length} sun times, ${readings.length} readings, ${skies.length} skies and ${stars.length} stars to build/fixtures/FixtureCases.mc.`,
 );

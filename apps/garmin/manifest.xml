@@ -5,7 +5,7 @@
      The application id is the face's identity in the Connect IQ Store and on
      the watch, so it never changes. -->
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="64558e51-0ba6-42a8-b195-5bf3301319fc" type="watchface" name="@Strings.AppName" entry="HorizonTimeApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
+    <iq:application id="64558e51-0ba6-42a8-b195-5bf3301319fc" type="watchface" name="@Strings.AppName" entry="HorizonTimeApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.0.0">
         <iq:products>
             <iq:product id="fr965"/>
         </iq:products>

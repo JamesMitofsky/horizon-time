@@ -1,13 +1,16 @@
 # Horizon Time for Garmin
 
 A watch face for the Forerunner 965 that tells Horizon Time: `5:18`
-large, `PS` (pastset) beneath, and beneath that, smaller and grey, the
+large, `PS` (pastset) beside it, and beneath that, smaller and thinner, the
 clock's time in 24 hours, `19:42`. The initials are the iOS app's: `PR`,
 `TS`, `PS` and `TR` for pastrise, tilset, pastset and tilrise. A day runs
 from one sunrise to the next, and the face counts from the crossing just
 passed until the next is nearer, then down to that. A ring around the edge
 fills clockwise from six o'clock as the day runs from sunrise to sunset, then
-again as the night runs from sunset to sunrise.
+again as the night runs from sunset to sunrise. Awake, it all sits on the
+website's sky for that moment and place: blue by day, warm round sunrise and
+sunset, rose and violet through twilight, deep at night with stars, and its
+clouds drifting across.
 
 It changes when Horizon Time does, on the minute counted from sunrise or
 sunset rather than the clock's. Asleep, its always-on view shows only the
@@ -78,7 +81,15 @@ pnpm garmin-check   # the port against every fixture, under Node
 pnpm garmin-test    # the Connect IQ unit tests, in the simulator
 ```
 
-The face's Horizon Time is ported from `packages/horizon-time`, and both
-check it against `fixtures/horizon-time.json`, which that package generates.
+The face's Horizon Time is ported from `packages/horizon-time`, and its sky
+from the website's (`apps/web/src/lib/sky.ts`), and both checks hold them to
+`fixtures/horizon-time.json` and `fixtures/sky.json`, which those generate.
 The first needs only Node and runs in CI; the second needs the SDK and runs
 the port in Garmin's own VM. `AGENTS.md` has why there are two.
+
+The clouds are outlines traced from the website's cloud images. When those
+change, trace them again:
+
+```bash
+pnpm garmin-clouds  # source/CloudShapes.mc, from apps/web/src/assets/sky
+```

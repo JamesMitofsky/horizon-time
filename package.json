@@ -24,6 +24,7 @@
     "garmin-test": "apps/garmin/scripts/test-simulator.sh",
     "garmin-check": "node apps/garmin/scripts/check-port.mjs",
     "garmin-build": "apps/garmin/scripts/build.sh",
+    "garmin-clouds": "node apps/garmin/scripts/cloud-shapes.mjs",
     "prepare": "husky"
   },
   "devDependencies": {

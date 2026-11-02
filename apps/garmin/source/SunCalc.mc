@@ -68,6 +68,38 @@ module SunCalc {
         return [sunrise, sunset];
     }
 
+    // suncalc's `getPosition`: where the sun stands over a place at `atMs`,
+    // as [altitude, azimuth] in degrees. The altitude is apparent, lifted
+    // by refraction, which is the sky's own light; the azimuth runs
+    // clockwise from north. The sky (Sky.mc) is painted from both.
+    function position(atMs as Long, latitude as Double, longitude as Double) as Array<Double> {
+        var lw = RAD * -longitude;
+        var phi = RAD * latitude;
+        var d = toDays(atMs);
+        // The position series run on Terrestrial Time, sidereal time on UT.
+        var c = sunCoords(toDaysTT(d));
+        var H = siderealTime(d, lw) - c[0];
+        var h = altitude(H, phi, c[1]);
+        return [(h + astroRefraction(h)) / RAD, azimuth(H, phi, c[1])];
+    }
+
+    // Clockwise from north, in degrees: suncalc's `(… / rad + 540) % 360`.
+    // Monkey C has no remainder for Doubles, but the sum before it lies in
+    // [360, 720], so the remainder is one subtraction of 360, which is exact
+    // there, as the JavaScript's is; only the sum's top end, 720, takes two.
+    function azimuth(H as Double, phi as Double, dec as Double) as Double {
+        var a = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) / RAD + 540.0d;
+        a -= 360.0d;
+        return a >= 360.0d ? a - 360.0d : a;
+    }
+
+    // Meeus 16.4, in radians, for an altitude in radians; held at the
+    // horizon's value below it, where the formula isn't valid.
+    function astroRefraction(h as Double) as Double {
+        var above = h < 0.0d ? 0.0d : h;
+        return 0.0002967d / Math.tan(above + 0.00312536d / (above + 0.08901179d));
+    }
+
     // JavaScript's `new Date(x)` truncates its argument toward zero to a
     // whole millisecond, and so does Double.toLong().
     function fromJulian(j as Double) as Long {
