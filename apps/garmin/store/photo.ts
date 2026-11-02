@@ -54,6 +54,42 @@ export interface Finish {
   /** The face's brightness, 0–1: a lit screen photographed in daylight
       reads a little dimmer than the sky around it. */
   brightness?: number;
+  /** A soft highlight across the glass from its top-left, 0–1, laid on in
+      the face's own plane, so it follows the screen's perspective. */
+  sheen?: number;
+  /** How much the screen darkens toward its edge, where the lens meets the
+      bezel, 0–1. */
+  vignette?: number;
+}
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** An ellipse fitted to a photo's screen, as its rim's four points: its
+    centre, its radii along and across `tilt` degrees, and `turn`, how far
+    clockwise of the ellipse's own up the watch's twelve o'clock points. */
+export function ellipseRim(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  tilt = 0,
+  turn = 0,
+): Rim {
+  const t = (tilt * Math.PI) / 180;
+  const at = (degrees: number): Point => {
+    // Clockwise from the ellipse's up, in the ellipse's own frame.
+    const a = ((degrees + turn - 90) * Math.PI) / 180;
+    const x = rx * Math.cos(a);
+    const y = ry * Math.sin(a);
+    return [
+      cx + x * Math.cos(t) - y * Math.sin(t),
+      cy + x * Math.sin(t) + y * Math.cos(t),
+    ];
+  };
+  return { top: at(0), right: at(90), bottom: at(180), left: at(270) };
 }
 
 /** The homography taking `from[i]` to `to[i]`, as a row-major 3×3 with
@@ -120,7 +156,7 @@ function random(seed: number) {
  * buffer), at the photo's size, or cropped to `crop` first.
  */
 export async function onPhoto(
-  photo: string,
+  photo: string | Buffer,
   rim: Rim,
   face: Face,
   {
@@ -130,6 +166,8 @@ export async function onPhoto(
     glareBlur = 0.04,
     grain = 3,
     brightness = 1,
+    sheen = 0.12,
+    vignette = 0.25,
   }: Finish = {},
 ) {
   const base = await sharp(photo)
@@ -278,8 +316,14 @@ export async function onPhoto(
       const lift =
         Math.max(0, (luma - glareFloor) / (255 - glareFloor)) * glare;
       const n = (noise() - 0.5) * 2 * grain;
+      // Where this pixel is on the face, for the sheen and the vignette.
+      const [fx, fy] = apply(toFace, [x0 + x + 0.5, y0 + y + 0.5]);
+      const edge = Math.hypot(fx - SCREEN / 2, fy - SCREEN / 2) / (SCREEN / 2);
+      const dim = 1 - vignette * smoothstep(0.82, 1, edge);
+      const shine =
+        sheen * 255 * (1 - smoothstep(0.15, 0.62, (fx + fy) / (2 * SCREEN)));
       for (let c = 0; c < 3; c++) {
-        const lit = warped[o + c];
+        const lit = warped[o + c] * dim + shine * (1 - warped[o + c] / 255);
         // Screen blend of the glare, in the glare's own colour.
         const glared = 255 - ((255 - lit) * (255 - glow[c] * lift)) / 255;
         const value = glared + n;

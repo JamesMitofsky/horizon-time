@@ -24,7 +24,7 @@
  * on, and saved as PNG when that fits its budget, else as the best JPEG that
  * does.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import {
@@ -47,6 +47,7 @@ import {
   pathData,
   type Face,
 } from "./face.ts";
+import { ellipseRim, onPhoto, type Finish, type Rim } from "./photo.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const sharp = createRequire(here("../../web/package.json"))("sharp");
@@ -438,23 +439,28 @@ const place = (svg: string, x: number, y: number, scale: number) =>
 
 const written: { file: string; bytes: number; w: number; h: number }[] = [];
 
-/** Renders `body` at w×h into `name`: PNG if it fits in `budget` bytes,
-    else the highest-quality JPEG that does. */
+/** Renders `body` at w×h into `name`, over `under` (a w×h image) if
+    given: PNG if it fits in `budget` bytes, else the highest-quality JPEG
+    that does. */
 async function save(
   name: string,
   w: number,
   h: number,
   body: string,
   budget: number,
+  under?: Buffer,
 ) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
   if (process.env.STORE_SVG) {
     mkdirSync(OUT + "svg", { recursive: true });
     writeFileSync(OUT + "svg/" + name.replaceAll("/", "-") + ".svg", svg);
   }
-  const raster = await sharp(Buffer.from(svg))
-    .flatten({ background: "#000" })
-    .toBuffer();
+  const raster = under
+    ? await sharp(under)
+        .composite([{ input: Buffer.from(svg) }])
+        .png()
+        .toBuffer()
+    : await sharp(Buffer.from(svg)).flatten({ background: "#000" }).toBuffer();
   let file = `${name}.png`;
   let bytes = await sharp(raster).png({ compressionLevel: 9 }).toBuffer();
   if (bytes.length > budget) {
@@ -1011,12 +1017,277 @@ const initialsOf = (f: Face) =>
     f.reading.label
   ];
 
+/* ── On photographs ─────────────────────────────────────────────────────── */
+
+/**
+ * Photographs of watches, each with its screen fitted (photo.ts's
+ * `ellipseRim`, read off the photo by eye) and the moment whose sky
+ * matches the light it was taken in: twilight for twilight, day for day.
+ * They're not the repository's to keep, so they're read from
+ * build/photos/, and an image whose photo isn't there, or isn't the size
+ * its rim was fitted to, is skipped.
+ */
+const PHOTO_DIR = here("../build/photos/");
+const PHOTOS = {
+  // A boardwalk across a bog, the sky pink before sunrise.
+  bog: {
+    size: [874, 658],
+    rim: ellipseRim(297.2, 391, 65.5, 54.5, -4, 0),
+    moment: "dawn",
+    finish: { glare: 0, softness: 0.8, grain: 4 },
+  },
+  // Checking a watch at the beach, by day, the watch turned well over.
+  beach: {
+    size: [988, 674],
+    rim: ellipseRim(355, 333, 67, 63, 30, -92),
+    moment: "afternoon",
+    finish: { glare: 0, softness: 0.9, grain: 4, brightness: 0.97 },
+  },
+  // A forest trail in soft daylight.
+  trail: {
+    size: [954, 632],
+    rim: ellipseRim(477, 340, 68.5, 65.5, -20, 17),
+    moment: "morning",
+    finish: { glare: 0, softness: 0.9, grain: 4 },
+  },
+  // City lights at the blue hour after sunset.
+  city: {
+    size: [832, 626],
+    rim: ellipseRim(291.25, 356.9, 34.5, 34, 0, 0),
+    moment: "dusk",
+    finish: { glare: 0, softness: 0.8, grain: 5 },
+  },
+  // The watch alone, standing on a mat, in daylight.
+  tactix: {
+    size: [1030, 690],
+    rim: ellipseRim(496, 376, 132, 128, 0, 0),
+    moment: "afternoon",
+    finish: { glare: 0, softness: 0.7, grain: 3 },
+  },
+} as const satisfies Record<
+  string,
+  {
+    size: readonly [number, number];
+    rim: Rim;
+    moment: Moment;
+    finish: Finish;
+  }
+>;
+type PhotoName = keyof typeof PHOTOS;
+
+/** Whether a photo is there, at the size its rim was fitted to. */
+async function hasPhoto(name: PhotoName) {
+  const file = `${PHOTO_DIR}${name}.png`;
+  if (!existsSync(file)) return false;
+  const { width, height } = await sharp(file).metadata();
+  const [w, h] = PHOTOS[name].size;
+  if (width !== w || height !== h) {
+    console.warn(`${file} is ${width}×${height}, not ${w}×${h}: skipped`);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * The part of a photo `crop` (in the photo's pixels) covers, scaled to
+ * w×h, with the face for `moment` on its screen: scaled first, so the
+ * face is warped at the size it's seen at, and softened to the photo's
+ * focus there.
+ */
+async function photoWith(
+  name: PhotoName,
+  crop: Box,
+  w: number,
+  h: number,
+  moment: Moment = PHOTOS[name].moment,
+) {
+  const photo = PHOTOS[name];
+  const scale = w / crop.w;
+  const scaled = await sharp(`${PHOTO_DIR}${name}.png`)
+    .removeAlpha()
+    .extract({
+      left: Math.round(crop.x),
+      top: Math.round(crop.y),
+      width: Math.round(crop.w),
+      height: Math.round(crop.h),
+    })
+    .resize(w, h, { kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+  const move = ([x, y]: readonly [number, number]): [number, number] => [
+    (x - crop.x) * scale,
+    (y - crop.y) * scale,
+  ];
+  const rim: Rim = {
+    top: move(photo.rim.top),
+    right: move(photo.rim.right),
+    bottom: move(photo.rim.bottom),
+    left: move(photo.rim.left),
+  };
+  const finish = {
+    ...photo.finish,
+    softness: (photo.finish.softness ?? 0.6) * Math.max(1, scale),
+  };
+  return (await onPhoto(scaled, rim, face(moment), finish)).png().toBuffer();
+}
+
+/** A square crop of `size` photo pixels centred on (x, y). */
+const square = (x: number, y: number, size: number): Box => ({
+  x: x - size / 2,
+  y: y - size / 2,
+  w: size,
+  h: size,
+});
+
+async function photoImages() {
+  const present = new Set<PhotoName>();
+  for (const name of Object.keys(PHOTOS) as PhotoName[]) {
+    if (await hasPhoto(name)) present.add(name);
+  }
+  if (present.size === 0) {
+    console.log(`No photos in ${PHOTO_DIR}: none set on photographs.`);
+    return;
+  }
+
+  // Heroes, 1440×720, the words on a haze of the photo's own sky, so the
+  // trees or the lights behind them don't break them up.
+  const haze = (
+    id: string,
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    color: string,
+    opacity: number,
+  ) =>
+    `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${rx}" gradientTransform="translate(${cx} ${cy}) scale(1 ${ry / rx}) translate(${-cx} ${-cy})"><stop offset="0" stop-color="${color}" stop-opacity="${opacity}"/><stop offset="0.55" stop-color="${color}" stop-opacity="${opacity * 0.75}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient><rect width="${HW}" height="${HH}" fill="url(#${id})"/>`;
+  if (present.has("bog")) {
+    const under = await photoWith(
+      "bog",
+      { x: 0, y: 95, w: 874, h: 437 },
+      HW,
+      HH,
+    );
+    const ink = "#2b1720";
+    await save(
+      "hero/6-photo-dawn",
+      HW,
+      HH,
+      [
+        haze("dawn-haze", 1090, 80, 600, 220, "#f2ab90", 0.82),
+        mark(780, 70, 36),
+        text("Horizon Time", 812, 83, { size: 26, weight: 800, fill: ink }),
+        text("Time, counted from the sun.", 760, 148, {
+          size: 44,
+          weight: 800,
+          fill: ink,
+        }),
+      ].join(""),
+      HERO_BUDGET,
+      under,
+    );
+  }
+  if (present.has("city")) {
+    const under = await photoWith(
+      "city",
+      { x: 0, y: 130, w: 832, h: 416 },
+      HW,
+      HH,
+    );
+    await save(
+      "hero/7-photo-dusk",
+      HW,
+      HH,
+      [
+        haze("dusk-haze", 1150, 190, 600, 250, "#0a1022", 0.78),
+        mark(902, 112, 40),
+        text("Horizon Time", 938, 126, {
+          size: 28,
+          weight: 800,
+          fill: "#ffffff",
+        }),
+        text("Minutes since", 880, 206, {
+          size: 60,
+          weight: 800,
+          fill: "#ffffff",
+        }),
+        text("sunset, at a glance.", 880, 272, {
+          size: 60,
+          weight: 800,
+          fill: "#ffffff",
+        }),
+      ].join(""),
+      HERO_BUDGET,
+      under,
+    );
+  }
+
+  // Covers, 500×500.
+  if (present.has("tactix")) {
+    await save(
+      "cover/5-photo-day",
+      500,
+      500,
+      "",
+      COVER_BUDGET,
+      await photoWith("tactix", square(496, 376, 560), 500, 500),
+    );
+  }
+  if (present.has("bog")) {
+    await save(
+      "cover/6-photo-dawn",
+      500,
+      500,
+      "",
+      COVER_BUDGET,
+      await photoWith("bog", { x: 120, y: 160, w: 380, h: 380 }, 500, 500),
+    );
+  }
+
+  // Screens, under 150 KB: each photo in its own light, then the watch
+  // alone through a day.
+  const P = 640;
+  const crops: [string, PhotoName, Box][] = [
+    ["1-dawn", "bog", { x: 80, y: 60, w: 420, h: 420 }],
+    ["2-day-beach", "beach", square(360, 330, 330)],
+    ["3-day-trail", "trail", square(470, 345, 340)],
+    ["4-dusk", "city", { x: 180, y: 248, w: 220, h: 220 }],
+  ];
+  for (const [file, name, crop] of crops) {
+    if (!present.has(name)) continue;
+    await save(
+      `screen/photo/${file}`,
+      P,
+      P,
+      "",
+      SCREEN_BUDGET,
+      await photoWith(name, crop, P, P),
+    );
+  }
+  if (present.has("tactix")) {
+    const day: Moment[] = ["sunrise", "afternoon", "sunset", "dusk", "night"];
+    for (const [i, moment] of day.entries()) {
+      await save(
+        `screen/product/${i + 1}-${moment}`,
+        P,
+        P,
+        "",
+        SCREEN_BUDGET,
+        await photoWith("tactix", square(496, 376, 560), P, P, moment),
+      );
+    }
+  }
+}
+
 /* ── Run ────────────────────────────────────────────────────────────────── */
 
-rmSync(OUT, { recursive: true, force: true });
+for (const dir of ["hero", "cover", "screen", "svg"]) {
+  rmSync(OUT + dir, { recursive: true, force: true });
+}
 await heroes();
 await covers();
 await screens();
+await photoImages();
 
 for (const [moment, at] of Object.entries(TIMES)) {
   const reading = horizonTime(at, PLACE)!;
