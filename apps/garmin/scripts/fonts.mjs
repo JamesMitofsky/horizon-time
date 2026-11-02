@@ -114,6 +114,33 @@ function face(weight) {
   return faces.get(weight);
 }
 
+/**
+ * An opentype.js path as SVG path data, absolute, to `decimals` places.
+ *
+ * Not opentype.js's own toPathData: its rounding writes a coordinate whose
+ * fraction is tiny, like 1e-17, as NaN, and librsvg stops drawing a path at
+ * a NaN without a word, so a glyph would come out cut short wherever its
+ * place on the page happened to land it on such a coordinate.
+ */
+function pathData(path, decimals = 3) {
+  const n = (v) => +v.toFixed(decimals);
+  const d = path.commands
+    .map((c) =>
+      c.type === "Z"
+        ? "Z"
+        : c.type === "Q"
+          ? `Q${n(c.x1)} ${n(c.y1)} ${n(c.x)} ${n(c.y)}`
+          : c.type === "C"
+            ? `C${n(c.x1)} ${n(c.y1)} ${n(c.x2)} ${n(c.y2)} ${n(c.x)} ${n(c.y)}`
+            : `${c.type}${n(c.x)} ${n(c.y)}`,
+    )
+    .join("");
+  if (/NaN|Infinity/.test(d)) {
+    throw new Error(`Path data isn't all numbers: ${d}`);
+  }
+  return d;
+}
+
 /** Each character of `text` once, in code point order. */
 function charsOf(text) {
   return [...new Set([...text])].sort(
@@ -178,7 +205,7 @@ async function writeFont({ id, weight, size, text }) {
   const paths = inked
     .map(
       (g) =>
-        `<path d="${g.glyph.getPath(g.x - g.left, g.y + g.top, size).toPathData(3)}"/>`,
+        `<path d="${pathData(g.glyph.getPath(g.x - g.left, g.y + g.top, size))}"/>`,
     )
     .join("");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}" height="${pageHeight}"><g fill="#fff">${paths}</g></svg>`;
