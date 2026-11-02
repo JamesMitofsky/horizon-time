@@ -22,9 +22,10 @@ import Toybox.Lang;
 module HorizonTime {
     const MINUTE_MS = 60000l;
     const DAY_MS = 86400000l;
-    // Days of crossings a Clock keeps: the three a reading spans, plus room
-    // for the day `warm` reaches ahead of them.
-    const CACHED_DAYS = 5;
+    // Days of crossings a Clock keeps: the three a reading spans. They're
+    // replaced oldest first, so when time moves into a new day, the day that
+    // falls out of the three is the one that goes.
+    const CACHED_DAYS = 3;
 
     // A sunrise or sunset.
     class Crossing {
@@ -104,14 +105,6 @@ module HorizonTime {
                 return null;
             }
             return HorizonTime.count(now, ends[0], ends[1], !HorizonTime.isNearerPrevious(now, ends[0], ends[1]));
-        }
-
-        // Solves the days a reading at `at` will need, so the reading itself
-        // only does arithmetic. A watch face calls this from its minute
-        // update for a moment a little ahead, so the once-a-second partial
-        // update, which has a tight power budget, never solves a day.
-        function warm(at as Long) as Void {
-            self.crossingsAround(at);
         }
 
         // The crossings either side of `now`, as [previous, next]: the last

@@ -12,29 +12,18 @@ import Toybox.WatchUi;
 // Around the screen's edge, PhaseRing fills as the day or night under way
 // runs, from sunrise to sunset or sunset to sunrise.
 //
-// Laid out from the screen's size and its fonts' heights, so it fits the
-// Forerunner 955's 260×260 and the 965's 454×454 alike. Awake, both show
-// the same face: white on black, the clearest contrast either screen has.
+// Made for the Forerunner 965's 454×454 AMOLED screen, and laid out from
+// the screen's size and its fonts' heights. Awake, it's white on black.
 //
-// A Horizon minute ticks over at the crossing's own second, not the clock's,
-// but a watch face asleep is only redrawn on the clock's minute. On the
-// 955's memory-in-pixel screen, always on, the face also takes the
-// once-a-second partial update, which does nothing until a reading's
-// `changesAt` has passed and then repaints only the reading. Without it, a
-// reading could stand up to 59 seconds after it was due; with it, under a
-// second. The clock's time and the ring change on the clock's minute, when
-// the face is redrawn anyway, so a partial update repaints only the reading's
-// band, and only within the ring.
-//
-// The 965's AMOLED screen has no partial updates, and asleep it's either off
-// or, with always-on display, guarded against burn-in: no more than a tenth
-// of its pixels lit, and none lit for over three minutes. There the face
-// leaves out the ring, which can't move off its pixels, and shows only the
-// reading, smaller and grey, behind lines that blank every other row and
-// swap rows each minute, so no pixel is lit two minutes running, and it
-// drifts a little each minute to wear the screen evenly.
-// Asleep, that reading can be up to a minute late; awake, the face redraws
-// every second.
+// Asleep, the screen is either off or, with always-on display, guarded
+// against burn-in: no more than a tenth of its pixels lit, and none lit for
+// over three minutes. There the face leaves out the ring, which can't move
+// off its pixels, and shows only the reading, smaller and grey, behind lines
+// that blank every other row and swap rows each minute, so no pixel is lit
+// two minutes running, and it drifts a little each minute to wear the screen
+// evenly. A watch face asleep is redrawn only on the clock's minute, while a
+// Horizon minute ticks over at the crossing's own second, so asleep the
+// reading can be up to a minute late; awake, the face redraws every second.
 class HorizonTimeView extends WatchUi.WatchFace {
     // The reading's digits, the largest of these that fits.
     const DIGITS_FONTS = [Graphics.FONT_NUMBER_THAI_HOT, Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_MEDIUM] as Array<Graphics.FontDefinition>;
@@ -58,17 +47,9 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // How often the place is looked up again while the watch is awake and
     // redrawing every second, in milliseconds. Asleep, it's every minute.
     const PLACE_INTERVAL_MS = 60000l;
-    // How far ahead of each full update the clock solves the coming days, so
-    // a partial update never has to (see HorizonTime.Clock.warm).
-    const WARM_AHEAD_MS = 120000l;
 
     hidden var _clock as HorizonTime.Clock or Null = null;
     hidden var _placeCheckedAt as Long or Null = null;
-    hidden var _reading as HorizonTime.Reading or Null = null;
-    hidden var _partialUpdates as Boolean;
-    // Whether asleep the screen must be guarded against burn-in, fixed for
-    // the device, and whether it's asleep now.
-    hidden var _burnIn as Boolean;
     hidden var _asleep as Boolean = false;
 
     hidden var _width as Number = 0;
@@ -76,10 +57,6 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _dimLine as ReadingLine;
     hidden var _ring as PhaseRing;
     hidden var _timeY as Number = 0;
-    // The part of the reading's band inside the ring, which a partial update
-    // repaints.
-    hidden var _bandLeft as Number = 0;
-    hidden var _bandWidth as Number = 0;
 
     hidden var _noPlace as String;
     hidden var _noPlaceHint as String;
@@ -91,27 +68,21 @@ class HorizonTimeView extends WatchUi.WatchFace {
         _line = new ReadingLine(LABEL_FONT);
         _dimLine = new ReadingLine(DIM_LABEL_FONT);
         _ring = new PhaseRing();
-        _partialUpdates = WatchUi.WatchFace has :onPartialUpdate;
-        var settings = System.getDeviceSettings();
-        _burnIn = (settings has :requiresBurnInProtection) && settings.requiresBurnInProtection;
         _noPlace = WatchUi.loadResource(Rez.Strings.NoPlace) as String;
         _noPlaceHint = WatchUi.loadResource(Rez.Strings.NoPlaceHint) as String;
         _noCrossing = WatchUi.loadResource(Rez.Strings.NoCrossing) as String;
         _noCrossingHint = WatchUi.loadResource(Rez.Strings.NoCrossingHint) as String;
     }
 
-    // Stacks the reading over the clock's time and centres the stack. The
-    // reading has its own band, so a partial update can repaint it alone.
-    // Both sit inside the ring. Asleep on a screen that burns in, the dim
-    // reading is centred alone, without the ring, with room to drift.
+    // Stacks the reading over the clock's time, inside the ring, and centres
+    // the stack. Asleep, the dim reading is centred alone, without the ring,
+    // with room to drift.
     function onLayout(dc as Graphics.Dc) as Void {
         _width = dc.getWidth();
         _ring.layout(dc);
         var time = dc.getFontHeight(TIME_FONT);
         _line.fit(dc, DIGITS_FONTS, GAP + time, MARGIN, _ring.inset);
         _timeY = _line.top + _line.height + GAP + time / 2;
-        _bandWidth = _line.room(dc, _ring.inset);
-        _bandLeft = (_width - _bandWidth) / 2;
         _dimLine.fit(dc, DIM_DIGITS_FONTS, 0, MARGIN + 2 * DRIFT, 0);
     }
 
@@ -126,18 +97,14 @@ class HorizonTimeView extends WatchUi.WatchFace {
 
         var clock = _clock;
         if (clock == null) {
-            _reading = null;
-            if (!(_burnIn && _asleep)) {
+            if (!_asleep) {
                 drawMessage(dc, _noPlace, _noPlaceHint);
             }
             return;
         }
 
         var reading = clock.reading(now);
-        _reading = reading;
-        clock.warm(now + WARM_AHEAD_MS);
-
-        if (_burnIn && _asleep) {
+        if (_asleep) {
             if (reading != null) {
                 drawDim(dc, reading, now);
             }
@@ -156,31 +123,6 @@ class HorizonTimeView extends WatchUi.WatchFace {
         }
     }
 
-    // Every second asleep, on a power budget the system enforces (see
-    // HorizonTimeDelegate). Most calls compare two numbers and return.
-    // Only the reading can change between full updates; the clock's time
-    // and the ring wait for the next, on its minute.
-    function onPartialUpdate(dc as Graphics.Dc) as Void {
-        var clock = _clock;
-        if (!_partialUpdates || clock == null) {
-            return;
-        }
-        var now = nowMs();
-
-        var reading = _reading;
-        if (reading != null && now >= reading.changesAt) {
-            reading = clock.reading(now);
-            _reading = reading;
-            if (reading != null) {
-                dc.setClip(_bandLeft, _line.top, _bandWidth, _line.height);
-                clearBand(dc);
-                drawReading(dc, reading);
-            }
-        }
-
-        dc.clearClip();
-    }
-
     function onEnterSleep() as Void {
         _asleep = true;
         WatchUi.requestUpdate();
@@ -189,12 +131,6 @@ class HorizonTimeView extends WatchUi.WatchFace {
     function onExitSleep() as Void {
         _asleep = false;
         WatchUi.requestUpdate();
-    }
-
-    // The system judged the partial updates too costly. The face then
-    // changes on the clock's minute only, up to a minute late.
-    function stopPartialUpdates() as Void {
-        _partialUpdates = false;
     }
 
     // Looks the place up again at the next update, after settings change.
@@ -266,12 +202,6 @@ class HorizonTimeView extends WatchUi.WatchFace {
             dc.drawLine(0, y, _width, y);
             y += 2;
         }
-    }
-
-    // Blanks the reading's band inside the ring, leaving the ring as it was.
-    hidden function clearBand(dc as Graphics.Dc) as Void {
-        dc.setColor(BACKGROUND, BACKGROUND);
-        dc.fillRectangle(_bandLeft, _line.top, _bandWidth, _line.height);
     }
 
     // Unix milliseconds, to the second the watch's clock gives. A reading

@@ -1,16 +1,12 @@
 <?xml version="1.0"?>
-<!-- Horizon Time for Garmin, a watch face for the Forerunner 955 (and 955
-     Solar, which share the fr955 product id) and the Forerunner 965. The 955
-     is an always-on 260×260 MIP screen, redrawn each second asleep by partial
-     updates; the 965 a 454×454 AMOLED one, which asleep is off or, always on,
-     guarded against burn-in (see HorizonTimeView). Check a new product's
-     screen against both before adding it: see AGENTS.md.
+<!-- Horizon Time for Garmin, a watch face for the Forerunner 965: a 454×454
+     AMOLED screen, which asleep is off or, always on, guarded against
+     burn-in (see HorizonTimeView). The face is made for that screen alone.
      The application id is the face's identity in the Connect IQ Store and on
      the watch, so it never changes. -->
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
     <iq:application id="64558e51-0ba6-42a8-b195-5bf3301319fc" type="watchface" name="@Strings.AppName" entry="HorizonTimeApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
         <iq:products>
-            <iq:product id="fr955"/>
             <iq:product id="fr965"/>
         </iq:products>
         <!-- Position.getInfo(), for the watch's last GPS fix. -->

@@ -1,6 +1,6 @@
 # Horizon Time for Garmin
 
-A watch face for the Forerunner 955 and 965 that tells Horizon Time: `5:18`
+A watch face for the Forerunner 965 that tells Horizon Time: `5:18`
 large, `PS` (pastset) beneath, and beneath that, smaller and grey, the
 clock's time in 24 hours, `19:42`. The initials are the iOS app's: `PR`,
 `TS`, `PS` and `TR` for pastrise, tilset, pastset and tilrise. A day runs
@@ -10,9 +10,8 @@ fills clockwise from six o'clock as the day runs from sunrise to sunset, then
 again as the night runs from sunset to sunrise.
 
 It changes when Horizon Time does, on the minute counted from sunrise or
-sunset rather than the clock's. Asleep, a 955 redraws the reading within a
-second of its change; a 965, whose always-on view shows only the reading,
-within a minute.
+sunset rather than the clock's. Asleep, its always-on view shows only the
+reading, which can be up to a minute late.
 
 It needs to know roughly where you are, and a watch face can't turn the GPS
 on. It uses the watch's last GPS fix or the place of the weather your phone
@@ -24,8 +23,7 @@ on days the sun doesn't both rise and set, it says so instead of reading.
 ## Setting up
 
 1. Install Garmin's [SDK Manager](https://developer.garmin.com/connect-iq/sdk/),
-   sign in, and download the latest SDK and your watch's device, the
-   Forerunner 955 or 965.
+   sign in, and download the latest SDK and the Forerunner 965 device.
 2. Make a developer key, once, and keep it: the Connect IQ Store only takes
    updates signed with the key that signed the first upload.
 
@@ -37,8 +35,7 @@ on days the sun doesn't both rise and set, it says so instead of reading.
 
 The scripts find the SDK the SDK Manager made current, and the key at
 `~/.garmin/developer_key.der`. Set `CIQ_SDK` or `GARMIN_DEVELOPER_KEY` to
-use others. The scripts build for the first watch in `manifest.xml` whose
-device is downloaded; set `DEVICE` (`fr955`, `fr965`) to pick one.
+use others.
 
 ## Running
 
@@ -56,8 +53,7 @@ each time a file under `source/` or `resources/` is saved.
 The simulator has no GPS fix to give, so the face starts at "no location":
 give it a place under File → Edit Persistent Storage → Edit
 Application.Properties data, with `UseManualLocation` on. Settings → Low
-Power Mode puts the face to sleep: on a 955 its partial updates take over,
-on a 965 its always-on view. The simulator's build is
+Power Mode puts the face to sleep, into its always-on view. The simulator's build is
 `build/HorizonTime-sim.prg`, so it never replaces the one for the watch.
 
 ## On the watch

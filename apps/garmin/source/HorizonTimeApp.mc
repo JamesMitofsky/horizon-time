@@ -14,7 +14,7 @@ class HorizonTimeApp extends Application.AppBase {
     function getInitialView() {
         var view = new HorizonTimeView();
         _view = view;
-        return [view, new HorizonTimeDelegate(view)];
+        return [view];
     }
 
     // The place may have been typed in, or switched off, on the phone.

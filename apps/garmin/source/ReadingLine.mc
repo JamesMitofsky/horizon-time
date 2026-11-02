@@ -5,12 +5,10 @@ import Toybox.System;
 
 // A reading on one line: its digits, and its label's initials beside them,
 // smaller, on the same baseline, the two centred together, `5:18 PS`. The
-// face draws one awake and another, dimmer and smaller, asleep on a screen
-// that burns in.
+// face draws one awake and another, dimmer and smaller, asleep.
 //
 // `fit` picks the largest digits font whose widest reading fits the screen
-// where the line will sit, so the face lays itself out on any screen size;
-// on a round one, that's the width of the circle at the line's farther
+// where the line will sit; on a round one, that's the width of the circle at the line's farther
 // edge from the middle, less anything drawn around the screen's edge.
 class ReadingLine {
     // The widest a reading's digits get: two-digit hours, in fonts whose
@@ -18,7 +16,7 @@ class ReadingLine {
     const WIDEST_DIGITS = "00:00";
     const INITIALS = ["PR", "TS", "PS", "TR"];
 
-    // The band the line fills, so a partial update can repaint just it.
+    // The band the line fills.
     var top as Number = 0;
     var height as Number = 0;
 
@@ -87,8 +85,7 @@ class ReadingLine {
     }
 
     // The label's initials, as the iOS app's gutter has them, from which way
-    // the reading counts and which crossing it names, so a partial update
-    // compares no strings.
+    // the reading counts and which crossing it names.
     hidden function initialsOf(reading as HorizonTime.Reading) as String {
         if (reading.isElapsed) {
             return reading.isSunrise ? "PR" : "PS";

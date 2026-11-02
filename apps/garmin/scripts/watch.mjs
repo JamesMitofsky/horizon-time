@@ -6,7 +6,6 @@
  * build stops that build and starts again from the newer code.
  *
  *   pnpm garmin-watch
- *   DEVICE=fr955 pnpm garmin-watch   # another of the manifest's watches
  *
  * Ctrl-C stops watching; the simulator stays open.
  */

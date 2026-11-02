@@ -6,9 +6,6 @@ import Toybox.Lang;
 // by night. It's empty at a crossing and full at the next, so half full
 // marks the phase's midpoint, where the reading turns from counting up to
 // counting down.
-//
-// Its fill moves a degree every few minutes at most, so the face redraws it
-// only on its full updates, never from a partial one.
 class PhaseRing {
     const TRACK_COLOR = Graphics.COLOR_DK_GRAY;
     const FILL_COLOR = Graphics.COLOR_WHITE;
@@ -29,7 +26,7 @@ class PhaseRing {
     }
 
     // Sizes the ring to the screen: a fortieth of its width thick, at least
-    // four pixels, so it reads alike on a 260 and a 454 pixel screen.
+    // four pixels.
     function layout(dc as Graphics.Dc) as Void {
         var width = dc.getWidth();
         var height = dc.getHeight();

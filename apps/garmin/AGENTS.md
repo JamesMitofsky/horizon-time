@@ -1,7 +1,7 @@
 # AGENTS.md — the Garmin watch face
 
 Horizon Time for Garmin, a Connect IQ watch face in Monkey C, made for the
-Forerunner 955 and 965. Paths below are relative to `apps/garmin/`; the repository's
+Forerunner 965 and only it. Paths below are relative to `apps/garmin/`; the repository's
 layout and checks are in the root `AGENTS.md`.
 
 The face shows the reading large, its label's initials beneath (`PR`, `TS`,
@@ -11,12 +11,10 @@ clockwise from six as the phase under way runs, sunrise to sunset by
 day and sunset to sunrise by night (`source/PhaseRing.mc`). It leaves out
 the flipside, which the port still computes and the checks still test.
 
-- `manifest.xml` — a watch face for `fr955` (the 955 and 955 Solar), a MIP
-  screen, and `fr965`, an AMOLED one. Its application id is the face's
-  identity on the watch and in the Store, so it never changes. Before
-  adding a product, check which of the two its screen sleeps like (MIP with
-  partial updates, or AMOLED with burn-in rules and none) and look at the
-  face on it in the simulator.
+- `manifest.xml` — a watch face for `fr965`, a 454×454 AMOLED screen. Its
+  application id is the face's identity on the watch and in the Store, so
+  it never changes. The face is laid out and coloured for that screen
+  alone; build and test for it, and nothing else.
 - `monkey.jungle` builds the face from `source/` and `resources/`;
   `test.jungle` adds `test/` and the generated `build/fixtures/`, so no test
   code reaches the watch.
@@ -31,24 +29,15 @@ the flipside, which the port still computes and the checks still test.
   Instants are Unix milliseconds in Longs. `HorizonTime.Clock` keeps each
   day's crossings by suncalc's day number, which is all they depend on, so
   it answers exactly as the specification does while solving each day once.
-- `source/HorizonTimeView.mc` — the face. A Horizon minute ticks over at the
-  crossing's own second, but a sleeping face is redrawn only on the clock's
-  minute, so it also takes the 955's once-a-second partial update. That
-  update does nothing until a reading's `changesAt` passes, then repaints
-  only the band that changed, and only inside the ring, so a reading is
-  never more than a second late and the ring waits for the minute.
-  The minute update solves the coming days ahead of time (`Clock.warm`), so
-  a partial update only ever does arithmetic: keep solar maths, resource
-  loads and allocation off that path, because the system stops partial
-  updates for good when their average cost goes over its budget
-  (`HorizonTimeDelegate`). Awake, the face is white on black on both
-  screens. An AMOLED screen has no partial updates and, asleep with
-  always-on display, `requiresBurnInProtection`: no more than a tenth of
-  its pixels lit and none for over three minutes. There the face draws only
-  the reading, without the ring, whose pixels can't move: dim, striped over every other row with the rows swapped each
-  minute so no pixel is lit two minutes running, and drifting to wear the
-  screen evenly. It can be up to a minute late asleep. Keep any change to
-  the asleep view within those rules.
+- `source/HorizonTimeView.mc` — the face. Awake, it redraws every second,
+  white on black. Asleep with always-on display, the screen is
+  `requiresBurnInProtection`: no more than a tenth of its pixels lit and
+  none for over three minutes. There the face draws only the reading,
+  without the ring, whose pixels can't move: dim, striped over every other
+  row with the rows swapped each minute so no pixel is lit two minutes
+  running, and drifting to wear the screen evenly. A face asleep is redrawn
+  only on the clock's minute, so there a reading can be up to a minute
+  late. Keep any change to the asleep view within those rules.
 - `source/Place.mc` — where the watch is. A face can't turn the GPS on, so
   it takes coordinates typed into its settings when they're switched on,
   otherwise the newer of the last GPS fix and the synced weather's place,
