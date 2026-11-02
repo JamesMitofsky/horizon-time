@@ -47,7 +47,13 @@ import {
   pathData,
   type Face,
 } from "./face.ts";
-import { ellipseRim, onPhoto, type Finish, type Rim } from "./photo.ts";
+import {
+  cropScreen,
+  intoPhoto,
+  scaleGrade,
+  type Grade,
+  type Screen,
+} from "./photo.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const sharp = createRequire(here("../../web/package.json"))("sharp");
@@ -1020,62 +1026,147 @@ const initialsOf = (f: Face) =>
 /* ── On photographs ─────────────────────────────────────────────────────── */
 
 /**
- * Photographs of watches, each with its screen fitted (photo.ts's
- * `ellipseRim`, read off the photo by eye) and the moment whose sky
- * matches the light it was taken in: twilight for twilight, day for day.
- * They're not the repository's to keep, so they're read from
+ * Photographs of watches, each with its screen measured and its moment
+ * chosen to match the light it was taken in: twilight for twilight, day
+ * for day. They're not the repository's to keep, so they're read from
  * build/photos/, and an image whose photo isn't there, or isn't the size
- * its rim was fitted to, is skipped.
+ * its screen was measured on, is skipped.
+ *
+ * Each screen's ellipse is a least-squares fit to its edge, found along
+ * rays from its centre (where the display meets the black ring or the
+ * bezel round it) and checked against the photo at high zoom; its turn is
+ * read from the text on the photo's own screen. Each grade's black and
+ * white are the photo's own screen's: its darkest, and its brightest
+ * white text, lifted a little for the blur that thins it.
  */
 const PHOTO_DIR = here("../build/photos/");
 const PHOTOS = {
-  // A boardwalk across a bog, the sky pink before sunrise.
+  // A boardwalk across a bog, the sky pink before sunrise. The sweater's
+  // cuff laps over the screen's left edge.
   bog: {
     size: [874, 658],
-    rim: ellipseRim(297.2, 391, 65.5, 54.5, -4, 0),
+    screen: {
+      ellipse: { cx: 294.75, cy: 389.41, rx: 61.88, ry: 58.59, tilt: 14.09 },
+      turn: 0,
+      occluders: [
+        [
+          [150, 330],
+          [231, 350],
+          [232.5, 370],
+          [233.3, 380],
+          [234.6, 390],
+          [236.25, 400],
+          [239.2, 410],
+          [242.5, 420],
+          [245, 430],
+          [246.7, 440],
+          [248, 450],
+          [250, 470],
+          [150, 470],
+        ],
+      ],
+      feather: 0.9,
+    },
     moment: "dawn",
-    finish: { glare: 0, softness: 0.8, grain: 4 },
+    grade: {
+      black: [10, 14, 32],
+      white: [150, 164, 205],
+      saturation: 0.9,
+      softness: 1.0,
+      grain: 4,
+      glow: 0.12,
+      glowRadius: 2,
+    },
   },
-  // Checking a watch at the beach, by day, the watch turned well over.
+  // Checking a watch at the beach, by day, the watch turned well over. Its
+  // own screen is memory-in-pixel, which shows grey in daylight; the 965's
+  // lights itself, so the grade is the photo's black, lifted by the
+  // daylight on the glass, and a white near the photo's highlights, in
+  // their colour.
   beach: {
     size: [988, 674],
-    rim: ellipseRim(355, 333, 67, 63, 30, -92),
+    screen: {
+      ellipse: { cx: 359, cy: 332.7, rx: 61, ry: 60.3, tilt: 0 },
+      turn: -60,
+    },
     moment: "afternoon",
-    finish: { glare: 0, softness: 0.9, grain: 4, brightness: 0.97 },
+    grade: {
+      black: [22, 21, 26],
+      white: [204, 201, 202],
+      saturation: 0.95,
+      softness: 1.0,
+      grain: 4,
+    },
   },
   // A forest trail in soft daylight.
   trail: {
     size: [954, 632],
-    rim: ellipseRim(477, 340, 68.5, 65.5, -20, 17),
+    screen: {
+      ellipse: { cx: 475.04, cy: 340.81, rx: 74.54, ry: 63.39, tilt: 47.85 },
+      turn: -3.6,
+    },
     moment: "morning",
-    finish: { glare: 0, softness: 0.9, grain: 4 },
+    grade: {
+      black: [5, 7, 6],
+      white: [185, 192, 192],
+      saturation: 0.9,
+      softness: 0.9,
+      grain: 4,
+    },
   },
-  // City lights at the blue hour after sunset.
+  // City lights at the blue hour after sunset: a lit screen in the dark,
+  // seen through the camera's cool balance, glowing a little.
   city: {
     size: [832, 626],
-    rim: ellipseRim(291.25, 356.9, 34.5, 34, 0, 0),
+    screen: {
+      ellipse: { cx: 290.36, cy: 355.93, rx: 32.22, ry: 32.72, tilt: 43.57 },
+      turn: 5,
+    },
     moment: "dusk",
-    finish: { glare: 0, softness: 0.8, grain: 5 },
+    grade: {
+      black: [4, 7, 28],
+      white: [142, 157, 210],
+      saturation: 0.9,
+      softness: 1.0,
+      grain: 5,
+      glow: 0.3,
+      glowRadius: 2.5,
+      unglow: 1.1,
+      unglowRadius: 3.5,
+    },
   },
-  // The watch alone, standing on a mat, in daylight.
+  // The watch alone, standing on a mat, in cool daylight. Its own screen is
+  // memory-in-pixel too, so its white is the photo's cool highlights, a
+  // little under them, as a lit screen's in that light.
   tactix: {
     size: [1030, 690],
-    rim: ellipseRim(496, 376, 132, 128, 0, 0),
+    screen: {
+      // The bezel's inner edge, 1.5 px in, for the black margin of the
+      // lens inside it.
+      ellipse: { cx: 494.31, cy: 373.87, rx: 134.47, ry: 136.13, tilt: 74.92 },
+      turn: 0,
+    },
     moment: "afternoon",
-    finish: { glare: 0, softness: 0.7, grain: 3 },
+    grade: {
+      black: [9, 13, 23],
+      white: [198, 206, 222],
+      saturation: 0.95,
+      softness: 0.8,
+      grain: 3,
+    },
   },
 } as const satisfies Record<
   string,
   {
     size: readonly [number, number];
-    rim: Rim;
+    screen: Screen;
     moment: Moment;
-    finish: Finish;
+    grade: Grade;
   }
 >;
 type PhotoName = keyof typeof PHOTOS;
 
-/** Whether a photo is there, at the size its rim was fitted to. */
+/** Whether a photo is there, at the size its screen was measured on. */
 async function hasPhoto(name: PhotoName) {
   const file = `${PHOTO_DIR}${name}.png`;
   if (!existsSync(file)) return false;
@@ -1091,8 +1182,8 @@ async function hasPhoto(name: PhotoName) {
 /**
  * The part of a photo `crop` (in the photo's pixels) covers, scaled to
  * w×h, with the face for `moment` on its screen: scaled first, so the
- * face is warped at the size it's seen at, and softened to the photo's
- * focus there.
+ * face is warped at the size it's seen at, and graded there. With
+ * `debug`, its matte instead, in magenta.
  */
 async function photoWith(
   name: PhotoName,
@@ -1100,6 +1191,7 @@ async function photoWith(
   w: number,
   h: number,
   moment: Moment = PHOTOS[name].moment,
+  debug = false,
 ) {
   const photo = PHOTOS[name];
   const scale = w / crop.w;
@@ -1114,21 +1206,21 @@ async function photoWith(
     .resize(w, h, { kernel: "lanczos3" })
     .png()
     .toBuffer();
-  const move = ([x, y]: readonly [number, number]): [number, number] => [
-    (x - crop.x) * scale,
-    (y - crop.y) * scale,
-  ];
-  const rim: Rim = {
-    top: move(photo.rim.top),
-    right: move(photo.rim.right),
-    bottom: move(photo.rim.bottom),
-    left: move(photo.rim.left),
-  };
-  const finish = {
-    ...photo.finish,
-    softness: (photo.finish.softness ?? 0.6) * Math.max(1, scale),
-  };
-  return (await onPhoto(scaled, rim, face(moment), finish)).png().toBuffer();
+  const screen = cropScreen(
+    photo.screen as Screen,
+    { x: Math.round(crop.x), y: Math.round(crop.y) },
+    scale,
+  );
+  const grade = scaleGrade(photo.grade as Grade, scale);
+  const unclipped = drawFace({
+    at: TIMES[moment],
+    place: PLACE,
+    zone: ZONE,
+    unclipped: true,
+  });
+  return (await intoPhoto(scaled, screen, unclipped, grade, debug))
+    .png()
+    .toBuffer();
 }
 
 /** A square crop of `size` photo pixels centred on (x, y). */
@@ -1147,6 +1239,38 @@ async function photoImages() {
   if (present.size === 0) {
     console.log(`No photos in ${PHOTO_DIR}: none set on photographs.`);
     return;
+  }
+
+  // With STORE_MATTES=1, each screen's matte and the face in it, side by
+  // side, six times the photo's size, to check a fit by.
+  if (process.env.STORE_MATTES) {
+    mkdirSync(OUT + "mattes", { recursive: true });
+    for (const name of present) {
+      const { ellipse } = PHOTOS[name].screen;
+      const half = Math.max(ellipse.rx, ellipse.ry) + 12;
+      const crop = square(ellipse.cx, ellipse.cy, Math.round(half * 2));
+      crop.x = Math.round(crop.x);
+      crop.y = Math.round(crop.y);
+      const zoom = Math.round(crop.w * 6);
+      const [matte, comp] = await Promise.all([
+        photoWith(name, crop, zoom, zoom, undefined, true),
+        photoWith(name, crop, zoom, zoom),
+      ]);
+      await sharp({
+        create: {
+          width: zoom * 2,
+          height: zoom,
+          channels: 3,
+          background: "#000",
+        },
+      })
+        .composite([
+          { input: matte, left: 0, top: 0 },
+          { input: comp, left: zoom, top: 0 },
+        ])
+        .png()
+        .toFile(`${OUT}mattes/${name}.png`);
+    }
   }
 
   // Heroes, 1440×720, the words on a haze of the photo's own sky, so the

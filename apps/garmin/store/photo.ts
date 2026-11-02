@@ -1,24 +1,20 @@
 /**
- * The face set into a photograph of a watch: its screen rendered by
- * face.ts, warped onto the photo's screen in perspective, and finished to
- * sit in the photo rather than on it.
+ * The face set into a photograph of a watch, as a smart object sits in a
+ * mockup: three separate pieces of work, each checked on its own.
  *
- * A round screen seen at an angle is an ellipse; four points on its rim,
- * where the screen's twelve, three, six and nine o'clock fall in the photo,
- * fix the plane's perspective (a homography), and the face is warped
- * through it, sampled bilinearly from a render several times the size it
- * lands at. Then, so it reads as lit glass in that photo rather than a
- * sticker:
- *
- * - its edge is softened by about a pixel of the photo, as the lens edge is;
- * - it's blurred to the photo's own sharpness, `softness` pixels;
- * - the photo's own glare, its broad highlights over the screen (the
- *   part brighter than `glareFloor` once blurred by `glareBlur` of the
- *   screen's width, which smears away whatever the photo's own screen was
- *   showing and keeps the reflections, which are broad), is laid back over
- *   the face in screen blend, at `glare`, so a reflection in the glass
- *   stays in the glass;
- * - grain matching the photo's, `grain`, is added over it.
+ * 1. The matte: exactly where the screen shows. The display's outline is
+ *    an ellipse fitted to its edge in the photo (a round screen seen at an
+ *    angle), less anything in front of it, a sleeve or a thumb, traced as
+ *    polygons and feathered as soft as their edges are in the photo.
+ * 2. The placement: the face warped onto that ellipse, its twelve o'clock
+ *    turned the way the photo's own screen points (read from what it
+ *    shows). The face is rendered unclipped, its sky running past its
+ *    circle, so the matte alone decides its edge.
+ * 3. The grade: the face's colours mapped onto how this camera saw this
+ *    screen, its black and its white measured from the photo's own screen,
+ *    which carries the photo's white balance, exposure and the screen's
+ *    brightness in it; then its saturation and contrast, softened to the
+ *    photo's focus, with grain, and for a lit screen in the dark, its glow.
  */
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -27,73 +23,91 @@ import { SCREEN, type Face } from "./face.ts";
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const sharp = createRequire(here("../../web/package.json"))("sharp");
 
-type Point = [number, number];
+export type Point = [number, number];
+export type Rgb = [number, number, number];
 
-/** Where the screen's twelve, three, six and nine o'clock are in the photo:
-    the screen's own edge, inside any black border around it. */
-export interface Rim {
-  top: Point;
-  right: Point;
-  bottom: Point;
-  left: Point;
+/** An ellipse in the photo: its centre, its radius along `tilt` degrees
+    (clockwise from the photo's x axis) and across it. */
+export interface Ellipse {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  tilt: number;
 }
 
-export interface Finish {
-  /** Gaussian blur, in photo pixels, to match the photo's focus. */
+/** Where the screen is in a photo, and what's in front of it. */
+export interface Screen {
+  /** The display's edge. */
+  ellipse: Ellipse;
+  /** Which way the watch's twelve o'clock points, in degrees clockwise from
+      the photo's up. */
+  turn: number;
+  /** Shapes in front of the screen, kept from the photo. */
+  occluders?: Point[][];
+  /** How soft the occluders' edges are, in pixels. */
+  feather?: number;
+}
+
+/** How the screen looks in the photo. */
+export interface Grade {
+  /** What the screen's black and its white come out as in the photo. */
+  black: Rgb;
+  white: Rgb;
+  /** Applied to the face's tones before they're mapped: above 1 deepens
+      the mid-tones. */
+  gamma?: number;
+  /** The face's saturation, 0–1 of its own. */
+  saturation?: number;
+  /** Blur, in photo pixels, to the photo's focus at the screen. */
   softness?: number;
-  /** How much of the photo's glare over the screen is kept, 0–1. */
-  glare?: number;
-  /** The brightness, 0–255, below which the photo's screen counts as dark
-      glass rather than glare. */
-  glareFloor?: number;
-  /** How far the photo's screen is blurred before its glare is read, as a
-      fraction of the screen's width. */
-  glareBlur?: number;
-  /** Grain's strength, in 0–255 steps. */
+  /** Grain's strength, in steps of 255. */
   grain?: number;
-  /** The face's brightness, 0–1: a lit screen photographed in daylight
-      reads a little dimmer than the sky around it. */
-  brightness?: number;
-  /** A soft highlight across the glass from its top-left, 0–1, laid on in
-      the face's own plane, so it follows the screen's perspective. */
-  sheen?: number;
-  /** How much the screen darkens toward its edge, where the lens meets the
-      bezel, 0–1. */
-  vignette?: number;
+  /** A lit screen's glow into the dark around it: its strength and its
+      reach in pixels. */
+  glow?: number;
+  glowRadius?: number;
+  /** The photo's own screen's glow, taken out of the dark round it before
+      the face goes in, so a bright screen's bloom doesn't ring a darker
+      face: its strength and its reach in pixels. */
+  unglow?: number;
+  unglowRadius?: number;
 }
 
-const smoothstep = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+const rad = (degrees: number) => (degrees * Math.PI) / 180;
 
-/** An ellipse fitted to a photo's screen, as its rim's four points: its
-    centre, its radii along and across `tilt` degrees, and `turn`, how far
-    clockwise of the ellipse's own up the watch's twelve o'clock points. */
-export function ellipseRim(
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  tilt = 0,
-  turn = 0,
-): Rim {
-  const t = (tilt * Math.PI) / 180;
-  const at = (degrees: number): Point => {
-    // Clockwise from the ellipse's up, in the ellipse's own frame.
-    const a = ((degrees + turn - 90) * Math.PI) / 180;
-    const x = rx * Math.cos(a);
-    const y = ry * Math.sin(a);
-    return [
-      cx + x * Math.cos(t) - y * Math.sin(t),
-      cy + x * Math.sin(t) + y * Math.cos(t),
-    ];
-  };
-  return { top: at(0), right: at(90), bottom: at(180), left: at(270) };
+/** The point of `e` at parameter `theta`. */
+function onEllipse(e: Ellipse, theta: number): Point {
+  const t = rad(e.tilt);
+  const x = e.rx * Math.cos(theta);
+  const y = e.ry * Math.sin(theta);
+  return [
+    e.cx + x * Math.cos(t) - y * Math.sin(t),
+    e.cy + x * Math.sin(t) + y * Math.cos(t),
+  ];
 }
 
-/** The homography taking `from[i]` to `to[i]`, as a row-major 3×3 with
-    h33 = 1. */
+/** The ellipse's parameter pointing `turn` degrees clockwise of up. */
+function thetaToward(e: Ellipse, turn: number) {
+  const dx = Math.sin(rad(turn));
+  const dy = -Math.cos(rad(turn));
+  const t = rad(-e.tilt);
+  const ux = dx * Math.cos(t) - dy * Math.sin(t);
+  const uy = dx * Math.sin(t) + dy * Math.cos(t);
+  return Math.atan2(uy / e.ry, ux / e.rx);
+}
+
+/** How far (x, y) is from the ellipse's centre, 1 on its edge. */
+function ellipseRadius(e: Ellipse, x: number, y: number) {
+  const t = rad(-e.tilt);
+  const dx = x - e.cx;
+  const dy = y - e.cy;
+  const u = dx * Math.cos(t) - dy * Math.sin(t);
+  const v = dx * Math.sin(t) + dy * Math.cos(t);
+  return Math.hypot(u / e.rx, v / e.ry);
+}
+
+/** The homography taking `from[i]` to `to[i]`, row-major, h33 = 1. */
 function homography(from: Point[], to: Point[]) {
   const a: number[][] = [];
   const b: number[] = [];
@@ -105,7 +119,6 @@ function homography(from: Point[], to: Point[]) {
     a.push([0, 0, 0, x, y, 1, -v * x, -v * y]);
     b.push(v);
   }
-  // Gaussian elimination with partial pivoting.
   for (let col = 0; col < 8; col++) {
     let pivot = col;
     for (let row = col + 1; row < 8; row++) {
@@ -128,18 +141,38 @@ const apply = (h: number[], [x, y]: Point): Point => {
   return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
 };
 
-/** Renders a face's SVG group, the screen's size, at `size` pixels across,
-    as raw RGBA, transparent outside the round screen. */
-async function rasterFace(face: Face, size: number) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${SCREEN} ${SCREEN}">${face.svg}</svg>`;
-  return sharp(Buffer.from(svg))
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true }) as Promise<{
-    data: Buffer;
-    info: { width: number; height: number; channels: number };
-  }>;
+/** A screen moved into a crop of its photo scaled by `scale`. */
+export function cropScreen(
+  screen: Screen,
+  crop: { x: number; y: number },
+  scale: number,
+): Screen {
+  const move = ([x, y]: Point): Point => [
+    (x - crop.x) * scale,
+    (y - crop.y) * scale,
+  ];
+  const [cx, cy] = move([screen.ellipse.cx, screen.ellipse.cy]);
+  return {
+    ...screen,
+    ellipse: {
+      ...screen.ellipse,
+      cx,
+      cy,
+      rx: screen.ellipse.rx * scale,
+      ry: screen.ellipse.ry * scale,
+    },
+    occluders: screen.occluders?.map((shape) => shape.map(move)),
+    feather: (screen.feather ?? 0.8) * scale,
+  };
 }
+
+/** A grade scaled for a photo shown `scale` times its size. */
+export const scaleGrade = (grade: Grade, scale: number): Grade => ({
+  ...grade,
+  softness: (grade.softness ?? 0.8) * scale,
+  glowRadius: grade.glowRadius && grade.glowRadius * scale,
+  unglowRadius: grade.unglowRadius && grade.unglowRadius * scale,
+});
 
 /** A small seeded generator, so the grain is the same on every run. */
 function random(seed: number) {
@@ -151,108 +184,145 @@ function random(seed: number) {
   };
 }
 
+type Raw = { data: Buffer; width: number; height: number; channels: number };
+
+async function blurred(raw: Raw, sigma: number): Promise<Buffer> {
+  if (sigma < 0.3) return raw.data;
+  return sharp(raw.data, {
+    raw: { width: raw.width, height: raw.height, channels: raw.channels },
+  })
+    .blur(sigma)
+    .raw()
+    .toBuffer();
+}
+
 /**
- * The photo at `photo` with `face` on its screen, as a sharp image (PNG
- * buffer), at the photo's size, or cropped to `crop` first.
+ * The photo (a file or an image buffer) with `face`, drawn unclipped, on
+ * its `screen`, graded by `grade`: a sharp image at the photo's size.
+ * With `debug`, the matte is shown in magenta over the photo instead.
  */
-export async function onPhoto(
+export async function intoPhoto(
   photo: string | Buffer,
-  rim: Rim,
+  screen: Screen,
   face: Face,
-  {
-    softness = 0.6,
-    glare = 0.8,
-    glareFloor = 70,
-    glareBlur = 0.04,
-    grain = 3,
-    brightness = 1,
-    sheen = 0.12,
-    vignette = 0.25,
-  }: Finish = {},
+  grade: Grade,
+  debug = false,
 ) {
   const base = await sharp(photo)
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
   const { width, height } = base.info;
-  const photoData: Buffer = base.data;
+  const e = screen.ellipse;
 
-  // The face's square, 0–SCREEN, to the photo, by its rim's four points.
+  // The box worked in: the ellipse and as far as its glow reaches.
+  const reach =
+    Math.max(e.rx, e.ry) +
+    Math.max(grade.glowRadius ?? 0, grade.unglowRadius ?? 0) * 3 +
+    4;
+  const x0 = Math.max(0, Math.floor(e.cx - reach));
+  const y0 = Math.max(0, Math.floor(e.cy - reach));
+  const x1 = Math.min(width, Math.ceil(e.cx + reach));
+  const y1 = Math.min(height, Math.ceil(e.cy + reach));
+  const w = x1 - x0;
+  const h = y1 - y0;
+
+  // 1. The matte: the ellipse, supersampled 4×4 a pixel, less the
+  //    occluders, drawn and feathered.
+  const matte = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let inside = 0;
+      for (let sy = 0; sy < 4; sy++) {
+        for (let sx = 0; sx < 4; sx++) {
+          const r = ellipseRadius(
+            e,
+            x0 + x + (sx + 0.5) / 4,
+            y0 + y + (sy + 0.5) / 4,
+          );
+          if (r <= 1) inside++;
+        }
+      }
+      matte[y * w + x] = inside / 16;
+    }
+  }
+  if (screen.occluders?.length) {
+    const shapes = screen.occluders
+      .map(
+        (shape) =>
+          `<polygon points="${shape.map(([x, y]) => `${x - x0},${y - y0}`).join(" ")}" fill="#fff"/>`,
+      )
+      .join("");
+    const front: Buffer = await sharp(
+      Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#000"/>${shapes}</svg>`,
+      ),
+    )
+      .blur(Math.max(0.3, screen.feather ?? 0.8))
+      .greyscale()
+      .raw()
+      .toBuffer();
+    for (let i = 0; i < w * h; i++) matte[i] *= 1 - front[i] / 255;
+  }
+
+  const out = Buffer.from(base.data);
+  if (debug) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const m = matte[y * w + x] * 0.6;
+        const p = ((y0 + y) * width + x0 + x) * 3;
+        out[p] = Math.round(out[p] * (1 - m) + 255 * m);
+        out[p + 1] = Math.round(out[p + 1] * (1 - m));
+        out[p + 2] = Math.round(out[p + 2] * (1 - m) + 255 * m);
+      }
+    }
+    return sharp(out, { raw: { width, height, channels: 3 } });
+  }
+
+  // 2. The placement: the face's square onto the ellipse, its twelve,
+  //    three, six and nine o'clock at the ellipse's points that way.
+  const t12 = thetaToward(e, screen.turn);
+  const rim = [0, 1, 2, 3].map((k) => onEllipse(e, t12 + (k * Math.PI) / 2));
   const square: Point[] = [
     [SCREEN / 2, 0],
     [SCREEN, SCREEN / 2],
     [SCREEN / 2, SCREEN],
     [0, SCREEN / 2],
   ];
-  const corners = [rim.top, rim.right, rim.bottom, rim.left];
-  const toPhoto = homography(square, corners);
-  const toFace = homography(corners, square);
-
-  // Rendered at least twice the size it lands at, for clean sampling.
-  const across = Math.max(
-    Math.hypot(rim.right[0] - rim.left[0], rim.right[1] - rim.left[1]),
-    Math.hypot(rim.bottom[0] - rim.top[0], rim.bottom[1] - rim.top[1]),
-  );
-  const size = Math.ceil(Math.max(SCREEN, across * 2.5));
-  const { data: faceData } = await rasterFace(face, size);
+  const toFace = homography(rim, square);
+  const across = 2 * Math.max(e.rx, e.ry);
+  const size = Math.ceil(Math.max(SCREEN, across * 3));
   const scale = size / SCREEN;
-
-  // The screen's bounds in the photo, from its rim traced round.
-  const rimPoints = Array.from({ length: 72 }, (_, i) => {
-    const t = (i / 72) * 2 * Math.PI;
-    return apply(toPhoto, [
-      SCREEN / 2 + (SCREEN / 2) * Math.cos(t),
-      SCREEN / 2 + (SCREEN / 2) * Math.sin(t),
-    ]);
-  });
-  const x0 = Math.max(
-    0,
-    Math.floor(Math.min(...rimPoints.map((p) => p[0]))) - 2,
-  );
-  const x1 = Math.min(
-    width - 1,
-    Math.ceil(Math.max(...rimPoints.map((p) => p[0]))) + 2,
-  );
-  const y0 = Math.max(
-    0,
-    Math.floor(Math.min(...rimPoints.map((p) => p[1]))) - 2,
-  );
-  const y1 = Math.min(
-    height - 1,
-    Math.ceil(Math.max(...rimPoints.map((p) => p[1]))) + 2,
-  );
-  const w = x1 - x0 + 1;
-  const h = y1 - y0 + 1;
-
-  // The face over that box, warped, as RGBA, its edge antialiased by
-  // sampling each photo pixel at four points.
-  const layer = Buffer.alloc(w * h * 4);
-  const sample = (fx: number, fy: number, out: number[]) => {
-    const sx = fx * scale - 0.5;
-    const sy = fy * scale - 0.5;
+  const faceRaw: Buffer = await sharp(
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${SCREEN} ${SCREEN}">${face.svg}</svg>`,
+    ),
+  )
+    .flatten({ background: "#000" })
+    .raw()
+    .toBuffer();
+  const sample = (fx: number, fy: number, c: number) => {
+    const sx = Math.min(size - 1.001, Math.max(0, fx * scale - 0.5));
+    const sy = Math.min(size - 1.001, Math.max(0, fy * scale - 0.5));
     const ix = Math.floor(sx);
     const iy = Math.floor(sy);
     const tx = sx - ix;
     const ty = sy - iy;
-    for (let c = 0; c < 4; c++) out[c] = 0;
-    for (const [dx, dy, wgt] of [
-      [0, 0, (1 - tx) * (1 - ty)],
-      [1, 0, tx * (1 - ty)],
-      [0, 1, (1 - tx) * ty],
-      [1, 1, tx * ty],
-    ] as const) {
-      const px = Math.min(size - 1, Math.max(0, ix + dx));
-      const py = Math.min(size - 1, Math.max(0, iy + dy));
-      const o = (py * size + px) * 4;
-      const a = (faceData[o + 3] / 255) * wgt;
-      out[0] += faceData[o] * a;
-      out[1] += faceData[o + 1] * a;
-      out[2] += faceData[o + 2] * a;
-      out[3] += a;
-    }
+    const at = (px: number, py: number) => faceRaw[(py * size + px) * 3 + c];
+    return (
+      at(ix, iy) * (1 - tx) * (1 - ty) +
+      at(ix + 1, iy) * tx * (1 - ty) +
+      at(ix, iy + 1) * (1 - tx) * ty +
+      at(ix + 1, iy + 1) * tx * ty
+    );
   };
-  const acc = [0, 0, 0, 0];
-  const one = [0, 0, 0, 0];
+
+  // 3. The grade, onto the warped face.
+  const black = grade.black;
+  const white = grade.white;
+  const gamma = grade.gamma ?? 1;
+  const saturation = grade.saturation ?? 1;
+  const layer = Buffer.alloc(w * h * 3);
   const offsets = [
     [0.25, 0.25],
     [0.75, 0.25],
@@ -261,76 +331,76 @@ export async function onPhoto(
   ];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      acc.fill(0);
+      const rgb = [0, 0, 0];
       for (const [ox, oy] of offsets) {
         const [fx, fy] = apply(toFace, [x0 + x + ox, y0 + y + oy]);
-        // Inside the screen's circle, with its edge kept round.
-        const r = Math.hypot(fx - SCREEN / 2, fy - SCREEN / 2);
-        if (r > SCREEN / 2) continue;
-        sample(fx, fy, one);
-        for (let c = 0; c < 4; c++) acc[c] += one[c];
+        for (let c = 0; c < 3; c++) rgb[c] += sample(fx, fy, c) / 4;
       }
-      const o = (y * w + x) * 4;
-      const alpha = acc[3] / 4;
-      if (alpha <= 0) continue;
-      layer[o] = Math.round((acc[0] / acc[3]) * brightness);
-      layer[o + 1] = Math.round((acc[1] / acc[3]) * brightness);
-      layer[o + 2] = Math.round((acc[2] / acc[3]) * brightness);
-      layer[o + 3] = Math.round(alpha * 255);
+      const v = rgb.map((c) => c / 255);
+      const luma = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+      const o = (y * w + x) * 3;
+      for (let c = 0; c < 3; c++) {
+        const s = Math.max(0, luma + (v[c] - luma) * saturation);
+        const t = Math.pow(Math.min(1, s), gamma);
+        layer[o + c] = Math.round(black[c] + (white[c] - black[c]) * t);
+      }
+    }
+  }
+  const raw = { data: layer, width: w, height: h, channels: 3 };
+  const soft = await blurred(raw, grade.softness ?? 0.8);
+
+  // The glow: the lit screen, within its matte, spread into the dark.
+  let glow: Buffer | null = null;
+  if (grade.glow && grade.glowRadius) {
+    const lit = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) {
+      for (let c = 0; c < 3; c++) {
+        lit[i * 3 + c] = Math.round(soft[i * 3 + c] * matte[i]);
+      }
+    }
+    glow = await blurred({ ...raw, data: lit }, grade.glowRadius);
+  }
+
+  // The photo's own screen's bloom, out of the dark round it.
+  if (grade.unglow && grade.unglowRadius) {
+    const old = Buffer.alloc(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const p = ((y0 + y) * width + x0 + x) * 3;
+        for (let c = 0; c < 3; c++) {
+          old[i * 3 + c] = Math.round(out[p + c] * matte[i]);
+        }
+      }
+    }
+    const bloom = await blurred({ ...raw, data: old }, grade.unglowRadius);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const p = ((y0 + y) * width + x0 + x) * 3;
+        for (let c = 0; c < 3; c++) {
+          const v = out[p + c] - bloom[i * 3 + c] * grade.unglow;
+          out[p + c] = Math.max(Math.min(out[p + c], black[c]), Math.round(v));
+        }
+      }
     }
   }
 
-  // Softened to the photo's focus.
-  let warped: Buffer = layer;
-  if (softness > 0.3) {
-    warped = await sharp(layer, { raw: { width: w, height: h, channels: 4 } })
-      .blur(softness)
-      .raw()
-      .toBuffer();
-  }
-
-  // The photo's screen, blurred, for its glare.
-  const haze: Buffer = await sharp(photoData, {
-    raw: { width, height, channels: 3 },
-  })
-    .extract({ left: x0, top: y0, width: w, height: h })
-    .blur(Math.max(0.3, across * glareBlur))
-    .raw()
-    .toBuffer();
-
-  // Composited over the photo by hand, so the glare and grain can go on
-  // top within the screen alone.
-  const out = Buffer.from(photoData);
   const noise = random(0x6a7e);
+  const grain = grade.grain ?? 3;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const o = (y * w + x) * 4;
-      const a = warped[o + 3] / 255;
-      if (a <= 0) continue;
-      const p = ((y0 + y) * width + (x0 + x)) * 3;
-      const under = [out[p], out[p + 1], out[p + 2]];
-      const q = (y * w + x) * 3;
-      const glow = [haze[q], haze[q + 1], haze[q + 2]];
-      // The photo's glare: how far its screen here is above dark glass.
-      const luma = 0.299 * glow[0] + 0.587 * glow[1] + 0.114 * glow[2];
-      const lift =
-        Math.max(0, (luma - glareFloor) / (255 - glareFloor)) * glare;
-      const n = (noise() - 0.5) * 2 * grain;
-      // Where this pixel is on the face, for the sheen and the vignette.
-      const [fx, fy] = apply(toFace, [x0 + x + 0.5, y0 + y + 0.5]);
-      const edge = Math.hypot(fx - SCREEN / 2, fy - SCREEN / 2) / (SCREEN / 2);
-      const dim = 1 - vignette * smoothstep(0.82, 1, edge);
-      const shine =
-        sheen * 255 * (1 - smoothstep(0.15, 0.62, (fx + fy) / (2 * SCREEN)));
+      const i = y * w + x;
+      const m = matte[i];
+      const p = ((y0 + y) * width + x0 + x) * 3;
+      const n = (noise() + noise() - 1) * grain;
       for (let c = 0; c < 3; c++) {
-        const lit = warped[o + c] * dim + shine * (1 - warped[o + c] / 255);
-        // Screen blend of the glare, in the glare's own colour.
-        const glared = 255 - ((255 - lit) * (255 - glow[c] * lift)) / 255;
-        const value = glared + n;
-        out[p + c] = Math.max(
-          0,
-          Math.min(255, Math.round(under[c] * (1 - a) + value * a)),
-        );
+        let value = out[p + c] * (1 - m) + (soft[i * 3 + c] + n) * m;
+        if (glow) {
+          const g = (glow[i * 3 + c] * grade.glow!) / 255;
+          value = 255 - (255 - value) * (1 - g);
+        }
+        out[p + c] = Math.max(0, Math.min(255, Math.round(value)));
       }
     }
   }

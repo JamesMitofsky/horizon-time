@@ -356,6 +356,9 @@ export interface FaceOptions {
   zone: string;
   /** The always-on face, asleep, rather than the awake one. */
   asleep?: boolean;
+  /** Leaves the face unclipped, its sky running past the round screen to
+      the square's corners, for a matte to cut it (photo.ts). */
+  unclipped?: boolean;
 }
 
 export interface Face {
@@ -375,6 +378,7 @@ export function drawFace({
   place,
   zone,
   asleep = false,
+  unclipped = false,
 }: FaceOptions): Face {
   const id = `face${faceCount++}`;
   const reading = horizonTime(at, place);
@@ -500,9 +504,10 @@ export function drawFace({
     );
   }
 
-  const svg =
-    `<g><clipPath id="${id}-screen"><circle cx="${HALF}" cy="${HALF}" r="${HALF}"/></clipPath>` +
-    `<g clip-path="url(#${id}-screen)">${parts.join("")}</g></g>`;
+  const svg = unclipped
+    ? `<g>${parts.join("")}</g>`
+    : `<g><clipPath id="${id}-screen"><circle cx="${HALF}" cy="${HALF}" r="${HALF}"/></clipPath>` +
+      `<g clip-path="url(#${id}-screen)">${parts.join("")}</g></g>`;
   return { svg, sky, reading, clock, clouds };
 }
 
