@@ -19,7 +19,10 @@
     zonedNextMidnight,
   } from "@/lib/zoned-time";
   import { clockDifference, dayShift } from "@/lib/zone-difference";
-  import { timeZoneName } from "@/lib/time-zone-name";
+  import { clockName, timeZoneName } from "@/lib/time-zone-name";
+  import { cityRegion, type City } from "@/lib/city";
+  import { afterPageLoad } from "@/lib/after-page-load";
+  import type { CityIndex } from "@/lib/cities";
   import { SHARED_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
@@ -51,7 +54,7 @@
     | { clock: Clock; side: "horizon"; reading: ClockReading }
     // A placeholder until the moment is set, from the planner's own clock,
     // further down.
-  >({ clock: { id: null, zone: "", place: null }, side: "local" });
+  >({ clock: { id: null, zone: "", place: null, city: null }, side: "local" });
 
   /** Why the reading typed into the source could not be resolved, if it
       could not. While it stands, the instant is the last one that did, and
@@ -87,12 +90,36 @@
   const timeZone = $derived(here.timeZone);
   const toTimeValue = (d: Date) => zonedFields(d, timeZone).time;
 
+  /* The world's cities, fetched once the page has loaded (lib/cities), to
+     name the planner's own place by the city it is in. Until they come, or
+     if they don't, its clock is named for its zone. */
+  let cities = $state.raw<{
+    index: CityIndex;
+    near: typeof import("@/lib/cities").cityNear;
+  } | null>(null);
+  onMount(() =>
+    afterPageLoad(() => {
+      void import("@/lib/cities")
+        .then(async ({ loadCities, cityNear }) => {
+          cities = { index: await loadCities(), near: cityNear };
+        })
+        .catch(() => {});
+    }),
+  );
+  const homeCity = $derived<City | null>(
+    cities && here.place ? cities.near(cities.index, here.place) : null,
+  );
+
   /** The planner's own clock, live: its place and zone follow `here`. */
   const homeClock = $derived<Clock>({
     id: null,
     zone: timeZone,
     place: here.place,
+    city: homeCity,
   });
+  /** What the planner's own clock is called, for the others to be told
+      against. */
+  const homeName = $derived(homeCity?.name ?? timeZoneName(timeZone));
   /** A clock as it stands now. A source is held as the clock it was when it
       was edited, and the planner's own may have moved since. */
   const live = (clock: Clock) => (clock.id === null ? homeClock : clock);
@@ -381,11 +408,15 @@
     const offsetAt = instant ?? currentMinute;
     const offset = utcOffsetName(offsetAt, clock.zone);
     return {
-      name: timeZoneName(clock.zone),
+      name: clock.city?.name ?? timeZoneName(clock.zone),
       zone: clock.zone,
-      detail: home
-        ? offset
-        : `${offset} · ${clockDifference(offsetAt, clock.zone, timeZone, timeZoneName(timeZone))}`,
+      detail: [
+        clock.city && cityRegion(clock.city),
+        clockName(clock.zone, offsetAt, offset),
+        !home && clockDifference(offsetAt, clock.zone, timeZone, homeName),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       time: fields?.time ?? "",
       timeText: at
         ? at.toLocaleTimeString(undefined, {
@@ -498,7 +529,6 @@
        calendar and the slider follow it, but any clock sets the moment. -->
   <ZoneClock
     view={homeView}
-    home
     ontime={(time) => setTime(homeClock, time)}
     onreading={(reading) => setReading(homeClock, reading)}
   >
@@ -519,8 +549,6 @@
   <OtherTimeZones
     at={stale ? null : instant}
     {date}
-    place={here.place}
-    homeZone={timeZone}
     view={viewOf}
     ontime={setTime}
     onreading={setReading}

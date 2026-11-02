@@ -10,7 +10,7 @@
     "dev:lan": "pnpm --filter @horizon-time/web dev:lan",
     "build": "pnpm --filter @horizon-time/web build",
     "preview": "pnpm --filter @horizon-time/web preview",
-    "check": "node scripts/check-webp-images.mjs && pnpm run check:fixtures",
+    "check": "node scripts/check-webp-images.mjs && pnpm run check:fixtures && pnpm run check:cities",
     "check:images": "node scripts/check-webp-images.mjs",
     "check:fixtures": "pnpm --filter @horizon-time/core --filter @horizon-time/web fixtures:check",
     "fixtures": "pnpm --filter @horizon-time/core --filter @horizon-time/web fixtures",
@@ -19,7 +19,8 @@
     "ios": "apps/ios/scripts/run-simulator.sh",
     "ios-perso-device": "apps/ios/scripts/run-device.sh",
     "ios-upload": "UPLOAD=1 apps/ios/scripts/build-ipa.sh",
-    "prepare": "husky"
+    "prepare": "husky",
+    "check:cities": "pnpm --filter @horizon-time/web cities:check"
   },
   "devDependencies": {
     "husky": "^9.1.7",

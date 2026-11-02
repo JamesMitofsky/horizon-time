@@ -1,14 +1,17 @@
 <script lang="ts" module>
   import type { HorizonCoordinates, HorizonLabel } from "@horizon-time/core";
+  import type { City } from "@/lib/city";
 
   /** A clock the planner's moment is read on: the planner's own (`id`
-      null), at the place its readings are taken, or a zone added to it
-      (`id` its zone), at the place it was chosen — or nowhere yet, for a
-      zone kept by name alone until the map places it. */
+      null), at the place its readings are taken, or a city added to it
+      (`id` its key in kept-time-zones), at the city's place — or nowhere
+      yet, for a zone kept by name alone until the cities place it. */
   export interface Clock {
     id: string | null;
     zone: string;
     place: HorizonCoordinates | null;
+    /** The city it is named for, or null while it has none to name it by. */
+    city: Pick<City, "name" | "country" | "region"> | null;
   }
 
   export interface ClockReading {
@@ -20,13 +23,13 @@
   /** One clock's reading of the planner's moment, worked out by the planner
       (HorizonTimeConverter), which owns the moment every clock shows. */
   export interface ClockView {
-    /** The zone as a reader knows it: `Los Angeles`. */
+    /** The city the clock is in: `Salt Lake City`. */
     name: string;
     /** Its IANA name. */
     zone: string;
-    /** The zone's offset from UTC, and for a clock other than the planner's
-        own, how it stands against that one: `UTC−7 · 3 hours behind New
-        York`. */
+    /** Where the city is, the clock it keeps, and for a clock other than
+        the planner's own, how it stands against that one: `UT, United
+        States · Mountain Time, UTC−7 · 3 hours behind Washington`. */
     detail: string;
     /** The wall-clock time as `HH:MM`, or empty while the clock shows none. */
     time: string;
@@ -55,28 +58,23 @@
   import type { Snippet } from "svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
 
-  /* One clock the planner's moment is read on: a zone, kept at a place, with
-     the moment's wall-clock time there and its Horizon reading under that
-     place's sky. The planner's own clock and every zone added to it are drawn
-     by this one component, alike and each as editable as the others, since
-     they are all readings of the one moment and any of them is where it might
-     be set from. What tells them apart is said in words — the zone's name,
-     its offset and how it stands against the planner's own, the date there —
-     and by the mark beside the name, which is the one the map draws at its
-     place. */
+  /* One clock the planner's moment is read on: a city, with the moment's
+     wall-clock time there and its Horizon reading under its sky. The
+     planner's own clock and every city added to it are drawn by this one
+     component, alike and each as editable as the others, since they are all
+     readings of the one moment and any of them is where it might be set
+     from. What tells them apart is said in words: the city's name, the clock
+     it keeps and how that stands against the planner's own, and the date
+     there. */
 
   let {
     view,
-    home = false,
     ontime,
     onreading,
     actions,
     footer,
   }: {
     view: ClockView;
-    /** Whether this is the planner's own clock, which the calendar and the
-        day's slider follow. */
-    home?: boolean;
     /** A wall-clock time typed in, as `HH:MM`. */
     ontime: (time: string) => void;
     /** A Horizon reading typed in. */
@@ -97,14 +95,6 @@
   aria-labelledby="{id}-name"
 >
   <div class="flex items-start gap-3">
-    <!-- The map's mark for this clock's place: the planner's own is the
-         larger, solid one. -->
-    <span
-      class="mt-2.5 shrink-0 rounded-full {home
-        ? 'size-3 bg-ink'
-        : 'size-2.5 bg-ink/60'}"
-      aria-hidden="true"
-    ></span>
     <div class="flex min-w-0 flex-1 flex-col">
       <h2
         id="{id}-name"
