@@ -1,14 +1,16 @@
 # Horizon Time for Garmin
 
-A watch face for the Forerunner 955 and 965 that tells Horizon Time and nothing
-else: `5:18` large, `pastset` beneath, and beneath that, smaller and grey,
-the same moment counted the other way, `7:11 tilrise`. A day runs from one
-sunrise to the next, and the face counts from the crossing just passed until
-the next is nearer, then down to that.
+A watch face for the Forerunner 955 and 965 that tells Horizon Time: `5:18`
+large, `PS` (pastset) beneath, and beneath that, smaller and grey, the
+clock's time in 24 hours, `19:42`. The initials are the iOS app's: `PR`,
+`TS`, `PS` and `TR` for pastrise, tilset, pastset and tilrise. A day runs
+from one sunrise to the next, and the face counts from the crossing just
+passed until the next is nearer, then down to that.
 
 It changes when Horizon Time does, on the minute counted from sunrise or
-sunset rather than the clock's, even with the watch asleep: the face redraws
-the line that changed within a second.
+sunset rather than the clock's. Asleep, a 955 redraws the reading within a
+second of its change; a 965, whose always-on view shows only the reading,
+within a minute.
 
 It needs to know roughly where you are, and a watch face can't turn the GPS
 on. It uses the watch's last GPS fix or the place of the weather your phone

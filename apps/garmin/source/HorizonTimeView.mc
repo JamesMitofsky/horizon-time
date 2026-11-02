@@ -5,9 +5,10 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
-// The face: Horizon Time, large, with its label beneath and its flipside
-// beneath that in smaller grey type, `7:11 tilrise` under `5:18 pastset`.
-// Nothing else, and no clock time.
+// The face: Horizon Time, large, with its label's initials beneath, `5:18`
+// over `PS`, and beneath that the clock's time, 24-hour, in smaller grey
+// type. The initials are the iOS app's: PR, TS, PS and TR for pastrise,
+// tilset, pastset and tilrise.
 //
 // Laid out from the screen's size and its fonts' heights, so it fits the
 // Forerunner 955's 260×260 and the 965's 454×454 alike. Awake, both show
@@ -17,9 +18,10 @@ import Toybox.WatchUi;
 // but a watch face asleep is only redrawn on the clock's minute. On the
 // 955's memory-in-pixel screen, always on, the face also takes the
 // once-a-second partial update, which does nothing until a reading's
-// `changesAt` has passed and then repaints only the lines that changed.
-// Without it, a reading could stand up to 59 seconds after it was due; with
-// it, under a second.
+// `changesAt` has passed and then repaints only the reading. Without it, a
+// reading could stand up to 59 seconds after it was due; with it, under a
+// second. The clock's time changes on the clock's minute, when the face is
+// redrawn anyway.
 //
 // The 965's AMOLED screen has no partial updates, and asleep it's either off
 // or, with always-on display, guarded against burn-in: no more than a tenth
@@ -32,10 +34,10 @@ import Toybox.WatchUi;
 class HorizonTimeView extends WatchUi.WatchFace {
     const DIGITS_FONT = Graphics.FONT_NUMBER_THAI_HOT;
     const LABEL_FONT = Graphics.FONT_MEDIUM;
-    const FLIPSIDE_FONT = Graphics.FONT_SMALL;
+    const TIME_FONT = Graphics.FONT_SMALL;
     const BACKGROUND = Graphics.COLOR_BLACK;
     const READING_COLOR = Graphics.COLOR_WHITE;
-    const FLIPSIDE_COLOR = Graphics.COLOR_LT_GRAY;
+    const TIME_COLOR = Graphics.COLOR_LT_GRAY;
     // The reading asleep on a screen that burns in.
     const DIM_DIGITS_FONT = Graphics.FONT_NUMBER_MEDIUM;
     const DIM_LABEL_FONT = Graphics.FONT_SMALL;
@@ -44,7 +46,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // around this many positions.
     const DRIFT = 12;
     const DRIFT_STEPS = 8;
-    // Space between the label and the flipside, in pixels.
+    // Space between the label and the clock's time, in pixels.
     const GAP = 8;
     // How often the place is looked up again while the watch is awake and
     // redrawing every second, in milliseconds. Asleep, it's every minute.
@@ -56,7 +58,6 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _clock as HorizonTime.Clock or Null = null;
     hidden var _placeCheckedAt as Long or Null = null;
     hidden var _reading as HorizonTime.Reading or Null = null;
-    hidden var _flipside as HorizonTime.Reading or Null = null;
     hidden var _partialUpdates as Boolean;
     // Whether asleep the screen must be guarded against burn-in, fixed for
     // the device, and whether it's asleep now.
@@ -68,9 +69,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _readingHeight as Number = 0;
     hidden var _digitsY as Number = 0;
     hidden var _labelY as Number = 0;
-    hidden var _flipsideTop as Number = 0;
-    hidden var _flipsideHeight as Number = 0;
-    hidden var _flipsideY as Number = 0;
+    hidden var _timeY as Number = 0;
     hidden var _dimTop as Number = 0;
     hidden var _dimHeight as Number = 0;
     hidden var _dimDigitsY as Number = 0;
@@ -93,22 +92,19 @@ class HorizonTimeView extends WatchUi.WatchFace {
     }
 
     // Stacks the three lines and centres the stack. The reading's two lines
-    // share one band, and the flipside has its own, so a partial update can
-    // repaint either alone.
+    // share one band, so a partial update can repaint it alone.
     function onLayout(dc as Graphics.Dc) as Void {
         _width = dc.getWidth();
         var digits = dc.getFontHeight(DIGITS_FONT);
         var label = dc.getFontHeight(LABEL_FONT);
-        var flipside = dc.getFontHeight(FLIPSIDE_FONT);
-        var top = (dc.getHeight() - (digits + label + GAP + flipside)) / 2;
+        var time = dc.getFontHeight(TIME_FONT);
+        var top = (dc.getHeight() - (digits + label + GAP + time)) / 2;
 
         _readingTop = top;
         _readingHeight = digits + label;
         _digitsY = top + digits / 2;
         _labelY = top + digits + label / 2;
-        _flipsideTop = top + digits + label + GAP;
-        _flipsideHeight = flipside;
-        _flipsideY = _flipsideTop + flipside / 2;
+        _timeY = top + digits + label + GAP + time / 2;
 
         var dimDigits = dc.getFontHeight(DIM_DIGITS_FONT);
         var dimLabel = dc.getFontHeight(DIM_LABEL_FONT);
@@ -130,35 +126,34 @@ class HorizonTimeView extends WatchUi.WatchFace {
         var clock = _clock;
         if (clock == null) {
             _reading = null;
-            _flipside = null;
             if (!(_burnIn && _asleep)) {
                 drawMessage(dc, _noPlace, _noPlaceHint);
             }
             return;
         }
 
-        _reading = clock.reading(now);
-        _flipside = clock.flipside(now);
+        var reading = clock.reading(now);
+        _reading = reading;
         clock.warm(now + WARM_AHEAD_MS);
 
-        var reading = _reading;
-        var flipside = _flipside;
         if (_burnIn && _asleep) {
             if (reading != null) {
                 drawDim(dc, reading, now);
             }
             return;
         }
-        if (reading == null || flipside == null) {
+        if (reading == null) {
             drawMessage(dc, _noCrossing, _noCrossingHint);
             return;
         }
         drawReading(dc, reading);
-        drawFlipside(dc, flipside);
+        drawTime(dc);
     }
 
     // Every second asleep, on a power budget the system enforces (see
     // HorizonTimeDelegate). Most calls compare two numbers and return.
+    // Only the reading can change between full updates; the clock's time
+    // waits for the next, on its minute.
     function onPartialUpdate(dc as Graphics.Dc) as Void {
         var clock = _clock;
         if (!_partialUpdates || clock == null) {
@@ -174,17 +169,6 @@ class HorizonTimeView extends WatchUi.WatchFace {
                 dc.setClip(0, _readingTop, _width, _readingHeight);
                 clearBand(dc, _readingTop, _readingHeight);
                 drawReading(dc, reading);
-            }
-        }
-
-        var flipside = _flipside;
-        if (flipside != null && now >= flipside.changesAt) {
-            flipside = clock.flipside(now);
-            _flipside = flipside;
-            if (flipside != null) {
-                dc.setClip(0, _flipsideTop, _width, _flipsideHeight);
-                clearBand(dc, _flipsideTop, _flipsideHeight);
-                drawFlipside(dc, flipside);
             }
         }
 
@@ -237,21 +221,33 @@ class HorizonTimeView extends WatchUi.WatchFace {
         var center = _width / 2;
         dc.setColor(READING_COLOR, Graphics.COLOR_TRANSPARENT);
         dc.drawText(center, _digitsY, DIGITS_FONT, reading.display, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(center, _labelY, LABEL_FONT, reading.label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(center, _labelY, LABEL_FONT, initials(reading), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    hidden function drawFlipside(dc as Graphics.Dc, flipside as HorizonTime.Reading) as Void {
-        dc.setColor(FLIPSIDE_COLOR, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(_width / 2, _flipsideY, FLIPSIDE_FONT, flipside.display + " " + flipside.label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    // The clock's time, 24-hour whatever the watch is set to: `07:05`, `19:42`.
+    hidden function drawTime(dc as Graphics.Dc) as Void {
+        var time = System.getClockTime();
+        var text = time.hour.format("%02d") + ":" + time.min.format("%02d");
+        dc.setColor(TIME_COLOR, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(_width / 2, _timeY, TIME_FONT, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // The label's initials, from which way it counts and which crossing it
+    // names, so a partial update compares no strings.
+    hidden function initials(reading as HorizonTime.Reading) as String {
+        if (reading.isElapsed) {
+            return reading.isSunrise ? "PR" : "PS";
+        }
+        return reading.isSunrise ? "TR" : "TS";
     }
 
     // In place of a reading: what's missing on the label's line, and what to
-    // do about it on the flipside's.
+    // do about it on the clock's time's.
     hidden function drawMessage(dc as Graphics.Dc, message as String, hint as String) as Void {
         dc.setColor(READING_COLOR, Graphics.COLOR_TRANSPARENT);
         dc.drawText(_width / 2, _labelY, LABEL_FONT, message, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.setColor(FLIPSIDE_COLOR, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(_width / 2, _flipsideY, FLIPSIDE_FONT, hint, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(TIME_COLOR, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(_width / 2, _timeY, TIME_FONT, hint, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // The reading alone, grey, nudged around a small circle and striped: a
@@ -267,7 +263,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
 
         dc.setColor(DIM_COLOR, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, _dimDigitsY + dy, DIM_DIGITS_FONT, reading.display, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(x, _dimLabelY + dy, DIM_LABEL_FONT, reading.label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(x, _dimLabelY + dy, DIM_LABEL_FONT, initials(reading), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         dc.setColor(BACKGROUND, BACKGROUND);
         var top = _dimTop - DRIFT;
