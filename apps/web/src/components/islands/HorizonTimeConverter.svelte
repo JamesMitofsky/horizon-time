@@ -435,7 +435,7 @@
   });
 </script>
 
-<div class="mx-auto flex max-w-2xl flex-col gap-4">
+<div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
   <div class="min-w-0 sm:w-xs">
     <MonthCalendar
       value={date}
