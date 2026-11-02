@@ -21,6 +21,8 @@
   import { clockDifference, dayShift } from "@/lib/zone-difference";
   import { clockName, timeZoneName } from "@/lib/time-zone-name";
   import { cityRegion, type City } from "@/lib/city";
+  import { formatPlace } from "@/lib/coordinates";
+  import { daylightDifference, daylightOn } from "@/lib/daylight";
   import { afterPageLoad } from "@/lib/after-page-load";
   import type { CityIndex } from "@/lib/cities";
   import { SHARED_PATH } from "@/lib/routes";
@@ -117,9 +119,23 @@
     place: here.place,
     city: homeCity,
   });
+  /** What a clock is called: the city it is in, or, at a place no city is
+      near, that place's coordinates. A clock's zone names it only while it
+      has no place at all, as a zone kept by name alone does until the
+      cities place it; at a place, the city in the zone's name may be nowhere
+      near the sky its reading is taken under. */
+  const nameOf = ({ city, place, zone }: Clock) =>
+    city?.name ?? (place ? formatPlace(place) : timeZoneName(zone));
+
   /** What the planner's own clock is called, for the others to be told
       against. */
-  const homeName = $derived(homeCity?.name ?? timeZoneName(timeZone));
+  const homeName = $derived(nameOf(homeClock));
+
+  /** The planner's own daylight, sunrise to sunset on its date at its place,
+      which every other clock's is told against. */
+  const homeDaylight = $derived(
+    here.place ? daylightOn(date, here.place) : null,
+  );
   /** A clock as it stands now. A source is held as the clock it was when it
       was edited, and the planner's own may have moved since. */
   const live = (clock: Clock) => (clock.id === null ? homeClock : clock);
@@ -373,6 +389,16 @@
       shows it as typed; every other side is read from the instant, and goes
       blank when it can't be, rather than keep a stale reading that no longer
       matches the rest. */
+  /** How much more or less daylight a clock's place has than the
+      planner's, on the date the moment falls on there; null where either
+      is unknown, or the sun doesn't both rise and set there that day. */
+  function daylightAgainstHome(clock: Clock, clockDate: string) {
+    const there = clock.place ? daylightOn(clockDate, clock.place) : null;
+    return there !== null && homeDaylight !== null
+      ? daylightDifference(there, homeDaylight, homeName)
+      : null;
+  }
+
   function viewOf(clock: Clock): ClockView {
     const home = clock.id === null;
     const typed =
@@ -408,12 +434,12 @@
     const offsetAt = instant ?? currentMinute;
     const offset = gmtOffsetName(offsetAt, clock.zone);
     return {
-      name: clock.city?.name ?? timeZoneName(clock.zone),
-      zone: clock.zone,
+      name: nameOf(clock),
       detail: [
         clock.city && cityRegion(clock.city),
         clockName(clock.zone, offsetAt, offset),
         !home && clockDifference(offsetAt, clock.zone, timeZone, homeName),
+        !home && daylightAgainstHome(clock, fields?.date ?? date),
       ]
         .filter(Boolean)
         .join(" · "),

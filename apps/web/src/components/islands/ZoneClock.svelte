@@ -23,13 +23,15 @@
   /** One clock's reading of the planner's moment, worked out by the planner
       (HorizonTimeConverter), which owns the moment every clock shows. */
   export interface ClockView {
-    /** The city the clock is in: `Salt Lake City`. */
+    /** The city the clock is in, `Salt Lake City`, or where no city is near,
+        the place itself, `42.2°N, 124.1°W`. Never the city its zone is
+        named for, which can be far from the sky its reading is taken
+        under. */
     name: string;
-    /** Its IANA name. */
-    zone: string;
     /** Where the city is, the clock it keeps, and for a clock other than
-        the planner's own, how it stands against that one: `UT, United
-        States · Mountain Time, GMT−7 · 3 hours behind Washington`. */
+        the planner's own, how it stands against that one, on the clock and
+        in daylight: `UT, United States · Mountain Time, GMT−7 · 3 hours
+        behind Washington · 14 minutes more daylight than Washington`. */
     detail: string;
     /** The wall-clock time as `HH:MM`, or empty while the clock shows none. */
     time: string;
@@ -99,7 +101,6 @@
       <h2
         id="{id}-name"
         class="truncate text-lg text-gray-900 dark:text-gray-100"
-        title={view.zone}
       >
         {view.name}
       </h2>

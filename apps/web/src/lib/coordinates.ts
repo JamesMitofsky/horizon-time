@@ -23,3 +23,15 @@ export const roundForSharing = (value: number) =>
     would put their words on this site — `38.91°N, 77.04°W`. */
 export const formatCoordinates = (latitude: number, longitude: number) =>
   `${Math.abs(latitude)}°${latitude < 0 ? "S" : "N"}, ${Math.abs(longitude)}°${longitude < 0 ? "W" : "E"}`;
+
+/** A place with no city near it to be named for, named as the converter
+    names its own: by the coordinates its reading is taken at, held as a link
+    would carry them. Never by the city its zone is named for, which can be a
+    thousand kilometres away, under a different sky. */
+export const formatPlace = ({
+  latitude,
+  longitude,
+}: {
+  latitude: number;
+  longitude: number;
+}) => formatCoordinates(roundForSharing(latitude), roundForSharing(longitude));
