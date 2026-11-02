@@ -37,7 +37,7 @@ const STRINGS = here("../resources/strings/strings.xml");
 
 const DIGITS = "0123456789:";
 /** The label's initials (ReadingLine.INITIALS). */
-const INITIALS = "PRST";
+const INITIALS = "prst";
 
 /** The face's strings, by id. */
 const strings = Object.fromEntries(

@@ -2,13 +2,13 @@ import Toybox.Graphics;
 import Toybox.Lang;
 
 // A reading on one line: its digits, and its label's initials beside them,
-// smaller, on the same baseline, the two centred together, `5:18 PS`. The
+// smaller, on the same baseline, the two centred together, `5:18 ps`. The
 // face draws one awake and another, dimmer and smaller, asleep.
 //
 // Its fonts are the face's own (scripts/fonts.mjs), sized for the
 // Forerunner 965 so the widest reading fits where the face places it.
 class ReadingLine {
-    const INITIALS = ["PR", "TS", "PS", "TR"];
+    const INITIALS = ["pr", "ts", "ps", "tr"];
 
     // The band the line fills.
     var top as Number = 0;
@@ -55,12 +55,12 @@ class ReadingLine {
         dc.drawText(left + digitsWidth + _space, top + _labelOffset, _labelFont, initials, Graphics.TEXT_JUSTIFY_LEFT);
     }
 
-    // The label's initials, as the iOS app's gutter has them, from which way
-    // the reading counts and which crossing it names.
+    // The label's initials, the iOS app's gutter's in lowercase, from which
+    // way the reading counts and which crossing it names.
     hidden function initialsOf(reading as HorizonTime.Reading) as String {
         if (reading.isElapsed) {
-            return reading.isSunrise ? "PR" : "PS";
+            return reading.isSunrise ? "pr" : "ps";
         }
-        return reading.isSunrise ? "TR" : "TS";
+        return reading.isSunrise ? "tr" : "ts";
     }
 }

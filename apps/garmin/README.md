@@ -1,9 +1,10 @@
 # Horizon Time for Garmin
 
 A watch face for the Forerunner 965 that tells Horizon Time: `5:18`
-large, `PS` (pastset) beside it, and beneath that, smaller and thinner, the
-clock's time in 24 hours, `19:42`. The initials are the iOS app's: `PR`,
-`TS`, `PS` and `TR` for pastrise, tilset, pastset and tilrise. A day runs
+large, `ps` (pastset) beside it, and beneath that, smaller and thinner, the
+clock's time in 24 hours, `19:42`. The initials are the iOS app's, in
+lowercase: `pr`, `ts`, `ps` and `tr` for pastrise, tilset, pastset and
+tilrise. A day runs
 from one sunrise to the next, and the face counts from the crossing just
 passed until the next is nearer, then down to that. A ring around the edge
 fills in clockwise from six o'clock as the phase runs: dark as the day runs

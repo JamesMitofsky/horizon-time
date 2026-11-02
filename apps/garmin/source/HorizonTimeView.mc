@@ -5,9 +5,10 @@ import Toybox.Time;
 import Toybox.WatchUi;
 
 // The face: Horizon Time, large, with its label's initials beside it,
-// `5:18 PS`, and beneath that the clock's time, 24-hour, in smaller grey
-// type. The initials are the iOS app's: PR, TS, PS and TR for pastrise,
-// tilset, pastset and tilrise. ReadingLine lays the reading's line out.
+// `5:18 ps`, and beneath that the clock's time, 24-hour, in smaller grey
+// type. The initials are the iOS app's, in lowercase: pr, ts, ps and tr
+// for pastrise, tilset, pastset and tilrise. ReadingLine lays the reading's
+// line out.
 // Around the screen's edge, PhaseRing fills in dark as the day runs,
 // sunrise to sunset, and light as the night does.
 //

@@ -497,7 +497,7 @@ export function drawFace({
   const sweep = Math.min(360, Math.max(0, 360 * fraction));
 
   const initials = (
-    { pastrise: "PR", tilset: "TS", pastset: "PS", tilrise: "TR" } as const
+    { pastrise: "pr", tilset: "ts", pastset: "ps", tilrise: "tr" } as const
   )[reading.label];
 
   // HorizonTimeView.onLayout.

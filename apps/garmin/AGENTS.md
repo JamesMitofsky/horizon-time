@@ -4,8 +4,8 @@ Horizon Time for Garmin, a Connect IQ watch face in Monkey C, made for the
 Forerunner 965 and only it. Paths below are relative to `apps/garmin/`; the repository's
 layout and checks are in the root `AGENTS.md`.
 
-The face shows the reading large, its label's initials beside it (`PR`,
-`TS`, `PS`, `TR`, as the iOS app's gutter has them), and the clock's time,
+The face shows the reading large, its label's initials beside it (`pr`,
+`ts`, `ps`, `tr`: the iOS app's gutter's, in lowercase), and the clock's time,
 24-hour, beneath that in thinner ink. Around the edge, a ring fills in
 clockwise from six as the phase under way runs: black from sunrise to
 sunset, white from sunset to sunrise, starting again empty at each crossing

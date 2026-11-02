@@ -975,7 +975,7 @@ async function screens() {
 }
 
 const initialsOf = (f: Face) =>
-  ({ pastrise: "PR", tilset: "TS", pastset: "PS", tilrise: "TR" })[
+  ({ pastrise: "pr", tilset: "ts", pastset: "ps", tilrise: "tr" })[
     f.reading.label
   ];
 
