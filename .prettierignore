@@ -8,6 +8,7 @@ pnpm-lock.yaml
 # Generated, one case per line so a change to the spec reviews as a diff;
 # Prettier would expand every case over several lines.
 fixtures/
+apps/web/src/data/cities.json
 
 # Asset catalogs — formatted by Xcode, which rewrites them on every edit.
 *.xcassets/

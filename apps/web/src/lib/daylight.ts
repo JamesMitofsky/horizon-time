@@ -1,10 +1,9 @@
 /**
- * How long the sun is up at a place, and how that compares with somewhere
- * else: the planner sets each other zone's day beside its own, so a reader
- * sees at a glance that a moment falls on a longer or a shorter day there.
- * The length is sunrise to sunset, the daytime phase Horizon Time counts
- * pastrise and tilset across, so it is the sum of a daytime reading and its
- * flipside.
+ * How long the sun is up at a place, and how that compares with another: the
+ * planner sets each city's day beside its own, so a reader sees at a glance
+ * that a moment falls on a longer or a shorter day there. The length is
+ * sunrise to sunset, the daytime phase Horizon Time counts pastrise and
+ * tilset across, so it is the sum of a daytime reading and its counterpart.
  */
 import { sunCycleOn, type HorizonCoordinates } from "@horizon-time/core";
 
@@ -26,25 +25,24 @@ export function daylightOn(
   return cycle ? cycle.sunset.getTime() - cycle.sunrise.getTime() : null;
 }
 
-/** `10:28`: a length of daylight as hours and minutes, floored to the
-    minute as Horizon readings are. */
-export function daylightText(ms: number): string {
-  const minutes = Math.floor(ms / MINUTE_MS);
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
-}
-
-/** `11 min less daylight`, `1 h 4 min more daylight`, or `Same daylight`:
-    `there`'s daylight against `home`'s. Told between the floored minutes
-    `daylightText` shows, so the difference always matches the two lengths
-    set beside it. The words carry the direction, as `past` and `til` do, so
-    the number is unsigned. */
-export function daylightDifferenceText(there: number, home: number): string {
+/** How one place's daylight stands against another's, said as the clocks'
+    difference beside it is (lib/zone-difference): `14 minutes more daylight
+    than Washington`, `1 hour 3 minutes less daylight than Washington`, `same
+    daylight as Washington`. Told in whole minutes, each length floored as
+    Horizon readings are. `fromName` is how the other place is named to the
+    reader. */
+export function daylightDifference(
+  there: number,
+  home: number,
+  fromName: string,
+): string {
   const minutes = Math.floor(there / MINUTE_MS) - Math.floor(home / MINUTE_MS);
-  if (!minutes) return "Same daylight";
-  const size = Math.abs(minutes);
-  const hours = Math.floor(size / 60);
-  const length = [hours && `${hours} h`, size % 60 && `${size % 60} min`]
-    .filter(Boolean)
-    .join(" ");
-  return `${length} ${minutes > 0 ? "more" : "less"} daylight`;
+  if (!minutes) return `same daylight as ${fromName}`;
+  const h = Math.floor(Math.abs(minutes) / 60);
+  const m = Math.abs(minutes) % 60;
+  const parts = [
+    h ? `${h} hour${h === 1 ? "" : "s"}` : "",
+    m ? `${m} minute${m === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  return `${parts.join(" ")} ${minutes > 0 ? "more" : "less"} daylight than ${fromName}`;
 }
