@@ -42,22 +42,34 @@ const SKY_FIXTURES = here("../../../fixtures/sky.json");
 
 /** None. The Swift port allows its instants two milliseconds, for the ulp by
     which its libm's sin and friends can differ from V8's, but here the port's
-    doubles run through V8's own Math, which is fdlibm on every platform, so
-    it must agree with the fixtures to the millisecond. A tolerance would hide
-    an off-by-one in `changesAt`. */
+    doubles run through V8's own Math, the same fdlibm the fixtures were
+    written with. That can still differ between machines by an ulp (see
+    SKY_ULP_TOLERANCE), but instants are whole milliseconds, and an ulp lands
+    on the edge of one so rarely that the one time it does is the time to
+    regenerate the file. A tolerance would hide an off-by-one in `changesAt`. */
 const TOLERANCE_MS = 0n;
 
 /** The sky's allowances, each the least its port's departures from the
     TypeScript need (see source/Sky.mc). Toybox has no tanh or hypot, and the
     port's own differ from V8's by an ulp, which reaches the glow's colours,
     so a channel may be one step of 255 off, and the cloud and star amounts,
-    which those also feed, a hair. The sun's place and the clouds' drift go
-    through no such function and must match exactly. Stars are compared to
-    the site's values, which it rounds to a hundredth for CSS and the port
-    leaves whole: half a hundredth, then. */
+    which those also feed, a hair. The clouds' drift goes through no such
+    function and must match exactly. Stars are compared to the site's
+    values, which it rounds to a hundredth for CSS and the port leaves
+    whole: half a hundredth, then. */
 const SKY_CHANNEL_STEPS = 1;
 const SKY_AMOUNT_TOLERANCE = 1e-12;
 const STAR_TOLERANCE = 0.005 + 1e-9;
+
+/** The sun's place and the glow's centre, as a fraction of the value (or
+    of 1, near zero). The port computes them exactly as the TypeScript does,
+    but fixtures/sky.json is written on one machine and checked on others,
+    and V8's sin and friends differ between them by an ulp or so: a file
+    written on a Mac sits a few ulps off what Linux computes. The fixtures'
+    own check (apps/web/scripts/sky-fixtures.ts) accepts the file within
+    this same margin, so this check must too, or a file that passes there
+    fails here. It is no wider, so a real departure still shows. */
+const SKY_ULP_TOLERANCE = 1e-12;
 
 /** The face's clouds (source/CloudDrift.mc) on the Forerunner 965's round
     screen, 454 pixels across: at every second, at least MIN_IN_VIEW of them
@@ -595,6 +607,12 @@ function checkSky({ SunCalc, Sky }) {
       (c, i) => Math.abs(c - channels(want)[i]) <= SKY_CHANNEL_STEPS,
     );
   const near = (got, want, tolerance) => Math.abs(got - want) <= tolerance;
+  const ulpsNear = (got, want) =>
+    Math.abs(got - want) <=
+    SKY_ULP_TOLERANCE * Math.max(1, Math.abs(got), Math.abs(want));
+  // An azimuth an ulp either side of north reads as 0° or 360°.
+  const azimuthNear = (got, want) =>
+    ulpsNear(got, want) || ulpsNear(Math.abs(got - want), 360);
 
   if (Number(Sky.GLOW_STOPS) !== fixtures.glowStops)
     fail("glow", `${Sky.GLOW_STOPS} stops; want ${fixtures.glowStops}`);
@@ -617,7 +635,10 @@ function checkSky({ SunCalc, Sky }) {
       place.latitude,
       place.longitude,
     );
-    if (altitude !== c.sun.altitude || azimuth !== c.sun.azimuth)
+    if (
+      !ulpsNear(altitude, c.sun.altitude) ||
+      !azimuthNear(azimuth, c.sun.azimuth)
+    )
       fail(
         "sun",
         `${what}: got ${altitude}°, ${azimuth}°; want ${c.sun.altitude}°, ${c.sun.azimuth}°`,
@@ -648,8 +669,8 @@ function checkSky({ SunCalc, Sky }) {
       if (hex(got.glow[i]) !== stop) colorSteps++;
     });
     if (
-      got.glowX !== want.glowCentre.x ||
-      got.glowY !== want.glowCentre.y ||
+      !ulpsNear(got.glowX, want.glowCentre.x) ||
+      !ulpsNear(got.glowY, want.glowCentre.y) ||
       !near(got.glowReach, want.glowCentre.reach, SKY_AMOUNT_TOLERANCE)
     )
       fail(
