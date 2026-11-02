@@ -72,6 +72,11 @@ export interface Grade {
   grain?: number;
   /** A soft highlight across the glass from its top-left, 0–1. */
   sheen?: number;
+  /** The scene reflected in the glass, laid on in the face's plane so it
+      follows the screen's perspective. */
+  glare?: Glare;
+  /** The grain's size, in pixels: how far its speckles run together. */
+  grainSize?: number;
   /** How much of the screen's radius, at its edge, fades into its black,
       for the unlit margin round a real display. */
   margin?: number;
@@ -87,6 +92,24 @@ export interface Grade {
       face: its strength and its reach in pixels. */
   unglow?: number;
   unglowRadius?: number;
+}
+
+/** A reflection in the screen's glass: the scene's brightest light, its
+    colour, the side it comes from and how far across it reaches, and a
+    narrower streak of it. */
+export interface Glare {
+  color: Rgb;
+  /** Degrees clockwise from the face's twelve o'clock. */
+  from: number;
+  /** The broad reflection's strength at the glass's edge on that side,
+      0–1, and how far across it fades, 0–1 of the screen's width. */
+  strength: number;
+  reach: number;
+  /** A streak across the glass, square to the light: its strength, where
+      it crosses (−1 at the far edge, 1 at the near), and its width. */
+  streak?: number;
+  streakAt?: number;
+  streakWidth?: number;
 }
 
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
@@ -464,7 +487,11 @@ export async function intoPhoto(
   // edges don't count), in each channel.
   const sigma = await photoNoise(base.data, width, height, e);
   const grainScale = grade.grain ?? 1;
-  const noise = await grainField(w, h, 0.55);
+  const noise = await grainField(w, h, grade.grainSize ?? 0.55);
+  const glare = grade.glare;
+  const toward = glare
+    ? [Math.sin(rad(glare.from)), -Math.cos(rad(glare.from))]
+    : [0, 0];
 
   // Where each pixel is on the face, for the sheen.
   const sheen = grade.sheen ?? 0;
@@ -475,17 +502,39 @@ export async function intoPhoto(
       const p = ((y0 + y) * width + x0 + x) * 3;
       let shine = 0;
       let lift = 1;
+      let reflect = 0;
       if (m > 0) {
         const [fx, fy] = apply(toFace, [x0 + x + 0.5, y0 + y + 0.5]);
         const along = (fx + fy) / (2 * SCREEN);
         shine = sheen * 255 * (1 - smoothstep(0.1, 0.6, along));
+        if (glare) {
+          // How far toward the light this point is: 1 at the glass's edge
+          // on its side, −1 at the far edge.
+          const t =
+            ((fx - SCREEN / 2) * toward[0] + (fy - SCREEN / 2) * toward[1]) /
+            (SCREEN / 2);
+          reflect =
+            glare.strength * smoothstep(1 - 2 * glare.reach, 1, t) +
+            (glare.streak ?? 0) *
+              Math.exp(
+                -(
+                  ((t - (glare.streakAt ?? 0.35)) /
+                    (glare.streakWidth ?? 0.08)) **
+                  2
+                ),
+              );
+        }
         const edge =
           Math.hypot(fx - SCREEN / 2, fy - SCREEN / 2) / (SCREEN / 2);
         lift = 1 - smoothstep(1 - (grade.margin ?? 0), 1, edge);
       }
       for (let c = 0; c < 3; c++) {
         const lit = black[c] + (soft[i * 3 + c] - black[c]) * lift;
-        const shone = lit + shine * (1 - lit / 255);
+        let shone = lit + shine * (1 - lit / 255);
+        if (reflect > 0) {
+          const g = Math.min(1, reflect) * (glare!.color[c] / 255);
+          shone = 255 - (255 - shone) * (1 - g);
+        }
         const grained = shone + noise[c][i] * sigma[c] * grainScale;
         let value = out[p + c] * (1 - m) + grained * m;
         if (glow) {
