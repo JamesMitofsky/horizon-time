@@ -1029,9 +1029,9 @@ const initialsOf = (f: Face) =>
 /**
  * Photographs of watches, each with its screen measured and its moment
  * chosen to match the light it was taken in: twilight for twilight, day
- * for day. They're not the repository's to keep, so they're read from
- * build/photos/, and an image whose photo isn't there, or isn't the size
- * its screen was measured on, is skipped.
+ * for day. They're in store/photos/ (photos/README.md says what each is
+ * and where it came from), as lossless WebP; an image whose photo isn't
+ * there, or isn't the size its screen was measured on, is skipped.
  *
  * Each screen's ellipse is a least-squares fit to its edge, found along
  * rays from its centre (where the display meets the black ring or the
@@ -1040,7 +1040,7 @@ const initialsOf = (f: Face) =>
  * white are the photo's own screen's: its darkest, and its brightest
  * white text, lifted a little for the blur that thins it.
  */
-const PHOTO_DIR = here("../build/photos/");
+const PHOTO_DIR = here("photos/");
 const PHOTOS = {
   // A boardwalk across a bog, the sky pink before sunrise. The sweater's
   // cuff laps over the screen's left edge.
@@ -1232,7 +1232,7 @@ type PhotoName = keyof typeof PHOTOS;
 
 /** Whether a photo is there, at the size its screen was measured on. */
 async function hasPhoto(name: PhotoName) {
-  const file = `${PHOTO_DIR}${name}.png`;
+  const file = `${PHOTO_DIR}${name}.webp`;
   if (!existsSync(file)) return false;
   const { width, height } = await sharp(file).metadata();
   const [w, h] = PHOTOS[name].size;
@@ -1287,7 +1287,7 @@ function composited(name: PhotoName, moment: Moment, debug: boolean) {
       ring: false,
     });
     made = intoPhoto(
-      `${PHOTO_DIR}${name}.png`,
+      `${PHOTO_DIR}${name}.webp`,
       photo.screen as Screen,
       face,
       photo.grade as Grade,
@@ -1514,7 +1514,7 @@ if (process.env.STORE_EDITOR) {
   const photos: Record<string, unknown> = {};
   for (const name of Object.keys(PHOTOS) as PhotoName[]) {
     if (!(await hasPhoto(name))) continue;
-    copyFileSync(`${PHOTO_DIR}${name}.png`, `${dir}photos/${name}.png`);
+    copyFileSync(`${PHOTO_DIR}${name}.webp`, `${dir}photos/${name}.webp`);
     photos[name] = PHOTOS[name];
   }
   writeFileSync(
@@ -1566,7 +1566,7 @@ if (process.env.STORE_PSD) {
     if (!(await hasPhoto(name))) continue;
     const photo = PHOTOS[name];
     const psd = await photoPsd(
-      `${PHOTO_DIR}${name}.png`,
+      `${PHOTO_DIR}${name}.webp`,
       photo.screen as Screen,
       photo.grade as Grade,
       faces,
