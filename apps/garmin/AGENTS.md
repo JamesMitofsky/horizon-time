@@ -123,6 +123,14 @@ and the checks still test.
   the view, `SkyPainter.mc` or `PhaseRing.mc`. Around it, `store/render.ts`
   draws the watch (its own, not Garmin's device art), the site's sky with
   its watercolour clouds and stars, and the words.
+  Photos of watches (third-party, so never committed) are read from
+  `build/photos/`; `store/photo.ts` sets the face into each by a matte
+  (the screen's fitted ellipse less what's in front of it), a warp and a
+  grade, and `PHOTOS` in `render.ts` holds each photo's fit.
+  `STORE_EDITOR=1` writes the fitting tool (`store/editor.html`, for
+  finishing a fit by hand; it gives fits back as `PHOTOS` code), and
+  `STORE_PSD=1` writes each composite as a layered Photoshop file
+  (`store/psd.ts`), its faces as smart objects.
 
 ## Checking the port
 

@@ -188,7 +188,7 @@ const smoothstep = (a: number, b: number, x: number) => {
     round the screen, 1.2 to 1.6 times its size, as the spread of what a
     light blur takes out, from the median of its absolute size (so edges
     in the band count for little). */
-async function photoNoise(
+export async function photoNoise(
   data: Buffer,
   width: number,
   height: number,
@@ -228,7 +228,7 @@ async function photoNoise(
 /** Unit grain for a w×h box, per channel: mostly shared between the
     channels, as a sensor's is, a little apart, softened to `size` pixels
     and scaled back to a spread of 1. */
-async function grainField(w: number, h: number, size: number) {
+export async function grainField(w: number, h: number, size: number) {
   const next = random(0x6a7e);
   const gauss = () => {
     const u = Math.max(1e-9, next());
@@ -290,26 +290,22 @@ async function blurred(raw: Raw, sigma: number): Promise<Buffer> {
     .toBuffer();
 }
 
-/**
- * The photo (a file or an image buffer) with `face`, drawn unclipped, on
- * its `screen`, graded by `grade`: a sharp image at the photo's size.
- * With `debug`, the matte is shown in magenta over the photo instead.
- */
-export async function intoPhoto(
-  photo: string | Buffer,
-  screen: Screen,
-  face: Face,
-  grade: Grade,
-  debug = false,
-) {
-  const base = await sharp(photo)
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { width, height } = base.info;
-  const e = screen.ellipse;
+/** The part of the photo worked in: the screen and as far as its glow
+    reaches. */
+export interface Box {
+  x0: number;
+  y0: number;
+  w: number;
+  h: number;
+}
 
-  // The box worked in: the ellipse and as far as its glow reaches.
+export function workBox(
+  screen: Screen,
+  grade: Grade,
+  width: number,
+  height: number,
+): Box {
+  const e = screen.ellipse;
   const reach =
     Math.max(e.rx, e.ry) +
     Math.max(grade.glowRadius ?? 0, grade.unglowRadius ?? 0) * 3 +
@@ -318,11 +314,14 @@ export async function intoPhoto(
   const y0 = Math.max(0, Math.floor(e.cy - reach));
   const x1 = Math.min(width, Math.ceil(e.cx + reach));
   const y1 = Math.min(height, Math.ceil(e.cy + reach));
-  const w = x1 - x0;
-  const h = y1 - y0;
+  return { x0, y0, w: x1 - x0, h: y1 - y0 };
+}
 
-  // 1. The matte: the ellipse, supersampled 4×4 a pixel, less the
-  //    occluders, drawn and feathered.
+/** The matte over `box`, 0–1 a pixel: the ellipse, supersampled 4×4 a
+    pixel, less the occluders, drawn and feathered. */
+export async function matteIn(screen: Screen, box: Box) {
+  const { x0, y0, w, h } = box;
+  const e = screen.ellipse;
   const matte = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -358,25 +357,15 @@ export async function intoPhoto(
       .toBuffer();
     for (let i = 0; i < w * h; i++) matte[i] *= 1 - front[i] / 255;
   }
+  return matte;
+}
 
-  const out = Buffer.from(base.data);
-  if (debug) {
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const m = matte[y * w + x] * 0.6;
-        const p = ((y0 + y) * width + x0 + x) * 3;
-        out[p] = Math.round(out[p] * (1 - m) + 255 * m);
-        out[p + 1] = Math.round(out[p + 1] * (1 - m));
-        out[p + 2] = Math.round(out[p + 2] * (1 - m) + 255 * m);
-      }
-    }
-    return sharp(out, { raw: { width, height, channels: 3 } });
-  }
-
-  // 2. The placement: the face's square onto the ellipse, its twelve,
-  //    three, six and nine o'clock at the ellipse's points that way.
-  // Three o'clock along the screen's text, and twelve a quarter turn back
-  // round the ellipse from it.
+/** The face's square (0–SCREEN each way) onto the screen's ellipse, its
+    three o'clock along the screen's text and its twelve a quarter turn
+    back round from it: the map each way, and where the square's corners
+    land in the photo, top-left, top-right, bottom-right, bottom-left. */
+export function placementOf(screen: Screen) {
+  const e = screen.ellipse;
   const t12 = thetaToward(e, screen.turn + 90) - Math.PI / 2;
   const rim = [0, 1, 2, 3].map((k) => onEllipse(e, t12 + (k * Math.PI) / 2));
   const square: Point[] = [
@@ -386,8 +375,25 @@ export async function intoPhoto(
     [0, SCREEN / 2],
   ];
   const toFace = homography(rim, square);
-  const across = 2 * Math.max(e.rx, e.ry);
-  const size = Math.ceil(Math.max(SCREEN, across * 3));
+  const toPhoto = homography(square, rim);
+  const corners = (
+    [
+      [0, 0],
+      [SCREEN, 0],
+      [SCREEN, SCREEN],
+      [0, SCREEN],
+    ] as Point[]
+  ).map((p) => apply(toPhoto, p));
+  return { toFace, toPhoto, corners };
+}
+
+/** `face`, drawn unclipped, warped onto the screen over `box`: RGB, each
+    pixel sampled at four points from a render three times its size. */
+export async function warpFace(face: Face, screen: Screen, box: Box) {
+  const { x0, y0, w, h } = box;
+  const e = screen.ellipse;
+  const { toFace } = placementOf(screen);
+  const size = Math.ceil(Math.max(SCREEN, 2 * Math.max(e.rx, e.ry) * 3));
   const scale = size / SCREEN;
   const faceRaw: Buffer = await sharp(
     Buffer.from(
@@ -412,13 +418,7 @@ export async function intoPhoto(
       at(ix + 1, iy + 1) * tx * ty
     );
   };
-
-  // 3. The grade, onto the warped face.
-  const black = grade.black;
-  const white = grade.white;
-  const gamma = grade.gamma ?? 1;
-  const saturation = grade.saturation ?? 1;
-  const layer = Buffer.alloc(w * h * 3);
+  const out = Buffer.alloc(w * h * 3);
   const offsets = [
     [0.25, 0.25],
     [0.75, 0.25],
@@ -427,21 +427,107 @@ export async function intoPhoto(
   ];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const rgb = [0, 0, 0];
-      for (const [ox, oy] of offsets) {
-        const [fx, fy] = apply(toFace, [x0 + x + ox, y0 + y + oy]);
-        for (let c = 0; c < 3; c++) rgb[c] += sample(fx, fy, c) / 4;
-      }
-      const v = rgb.map((c) => c / 255);
-      const luma = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
       const o = (y * w + x) * 3;
       for (let c = 0; c < 3; c++) {
-        const s = Math.max(0, luma + (v[c] - luma) * saturation);
-        const t = Math.pow(Math.min(1, s), gamma);
-        layer[o + c] = Math.round(black[c] + (white[c] - black[c]) * t);
+        let sum = 0;
+        for (const [ox, oy] of offsets) {
+          const [fx, fy] = apply(toFace, [x0 + x + ox, y0 + y + oy]);
+          sum += sample(fx, fy, c);
+        }
+        out[o + c] = Math.round(sum / 4);
       }
     }
   }
+  return out;
+}
+
+/** The grade's saturation, contrast and black and white points, on RGB. */
+export function gradeRgb(rgb: Buffer, grade: Grade) {
+  const out = Buffer.alloc(rgb.length);
+  const gamma = grade.gamma ?? 1;
+  const saturation = grade.saturation ?? 1;
+  for (let i = 0; i < rgb.length; i += 3) {
+    const v = [rgb[i] / 255, rgb[i + 1] / 255, rgb[i + 2] / 255];
+    const luma = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    for (let c = 0; c < 3; c++) {
+      const s = Math.max(0, luma + (v[c] - luma) * saturation);
+      const t = Math.pow(Math.min(1, s), gamma);
+      out[i + c] = Math.round(
+        grade.black[c] + (grade.white[c] - grade.black[c]) * t,
+      );
+    }
+  }
+  return out;
+}
+
+/** The light on the glass at a point of the face: the sheen, the glare's
+    reflection (0–1, of its colour), and how much of the face shows there
+    before the edge fade takes it to black. */
+export function glassAt(grade: Grade, fx: number, fy: number) {
+  const along = (fx + fy) / (2 * SCREEN);
+  const shine = (grade.sheen ?? 0) * 255 * (1 - smoothstep(0.1, 0.6, along));
+  const edge = Math.hypot(fx - SCREEN / 2, fy - SCREEN / 2) / (SCREEN / 2);
+  const lift = 1 - smoothstep(1 - (grade.margin ?? 0), 1, edge);
+  let reflect = 0;
+  const glare = grade.glare;
+  if (glare) {
+    const tx = Math.sin(rad(glare.from));
+    const ty = -Math.cos(rad(glare.from));
+    const t = ((fx - SCREEN / 2) * tx + (fy - SCREEN / 2) * ty) / (SCREEN / 2);
+    reflect =
+      glare.strength * smoothstep(1 - 2 * glare.reach, 1, t) +
+      (glare.streak ?? 0) *
+        Math.exp(
+          -(
+            ((t - (glare.streakAt ?? 0.35)) / (glare.streakWidth ?? 0.08)) **
+            2
+          ),
+        );
+  }
+  return { shine, reflect, lift };
+}
+
+/**
+ * The photo (a file or an image buffer) with `face`, drawn unclipped, on
+ * its `screen`, graded by `grade`: a sharp image at the photo's size.
+ * With `debug`, the matte is shown in magenta over the photo instead.
+ */
+export async function intoPhoto(
+  photo: string | Buffer,
+  screen: Screen,
+  face: Face,
+  grade: Grade,
+  debug = false,
+) {
+  const base = await sharp(photo)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height } = base.info;
+  const box = workBox(screen, grade, width, height);
+  const { x0, y0, w, h } = box;
+
+  // 1. The matte.
+  const matte = await matteIn(screen, box);
+
+  const out = Buffer.from(base.data);
+  if (debug) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const m = matte[y * w + x] * 0.6;
+        const p = ((y0 + y) * width + x0 + x) * 3;
+        out[p] = Math.round(out[p] * (1 - m) + 255 * m);
+        out[p + 1] = Math.round(out[p + 1] * (1 - m));
+        out[p + 2] = Math.round(out[p + 2] * (1 - m) + 255 * m);
+      }
+    }
+    return sharp(out, { raw: { width, height, channels: 3 } });
+  }
+
+  // 2. The placement, and 3. the grade, onto the warped face.
+  const { toFace } = placementOf(screen);
+  const black = grade.black;
+  const layer = gradeRgb(await warpFace(face, screen, box), grade);
   const raw = { data: layer, width: w, height: h, channels: 3 };
   const soft = await blurred(raw, grade.softness ?? 0.8);
 
@@ -485,16 +571,9 @@ export async function intoPhoto(
   // The photo's grain: its noise round the screen, the spread of what a
   // light blur takes out of it, robustly (by the median, so the bezel's
   // edges don't count), in each channel.
-  const sigma = await photoNoise(base.data, width, height, e);
+  const sigma = await photoNoise(base.data, width, height, screen.ellipse);
   const grainScale = grade.grain ?? 1;
   const noise = await grainField(w, h, grade.grainSize ?? 0.55);
-  const glare = grade.glare;
-  const toward = glare
-    ? [Math.sin(rad(glare.from)), -Math.cos(rad(glare.from))]
-    : [0, 0];
-
-  // Where each pixel is on the face, for the sheen.
-  const sheen = grade.sheen ?? 0;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
@@ -505,34 +584,13 @@ export async function intoPhoto(
       let reflect = 0;
       if (m > 0) {
         const [fx, fy] = apply(toFace, [x0 + x + 0.5, y0 + y + 0.5]);
-        const along = (fx + fy) / (2 * SCREEN);
-        shine = sheen * 255 * (1 - smoothstep(0.1, 0.6, along));
-        if (glare) {
-          // How far toward the light this point is: 1 at the glass's edge
-          // on its side, −1 at the far edge.
-          const t =
-            ((fx - SCREEN / 2) * toward[0] + (fy - SCREEN / 2) * toward[1]) /
-            (SCREEN / 2);
-          reflect =
-            glare.strength * smoothstep(1 - 2 * glare.reach, 1, t) +
-            (glare.streak ?? 0) *
-              Math.exp(
-                -(
-                  ((t - (glare.streakAt ?? 0.35)) /
-                    (glare.streakWidth ?? 0.08)) **
-                  2
-                ),
-              );
-        }
-        const edge =
-          Math.hypot(fx - SCREEN / 2, fy - SCREEN / 2) / (SCREEN / 2);
-        lift = 1 - smoothstep(1 - (grade.margin ?? 0), 1, edge);
+        ({ shine, lift, reflect } = glassAt(grade, fx, fy));
       }
       for (let c = 0; c < 3; c++) {
         const lit = black[c] + (soft[i * 3 + c] - black[c]) * lift;
         let shone = lit + shine * (1 - lit / 255);
         if (reflect > 0) {
-          const g = Math.min(1, reflect) * (glare!.color[c] / 255);
+          const g = Math.min(1, reflect) * (grade.glare!.color[c] / 255);
           shone = 255 - (255 - shone) * (1 - g);
         }
         const grained = shone + noise[c][i] * sigma[c] * grainScale;
@@ -546,31 +604,41 @@ export async function intoPhoto(
     }
   }
 
-  // The photo's compression: the box passed through JPEG, kept within the
-  // matte, so the face's edges ring and block as the photo's do.
+  // The photo's compression: the screen passed through JPEG, kept within
+  // the matte, so the face's edges ring and block as the photo's do. The
+  // region starts and ends on the photo's own 16-pixel blocks (4:2:0's
+  // macroblocks, from the image's corner), so its blocks fall where the
+  // photo's did.
   if (grade.jpeg) {
-    const box = Buffer.alloc(w * h * 3);
-    for (let y = 0; y < h; y++) {
+    const gx0 = Math.floor(x0 / 16) * 16;
+    const gy0 = Math.floor(y0 / 16) * 16;
+    const gw = Math.min(width, Math.ceil((x0 + w) / 16) * 16) - gx0;
+    const gh = Math.min(height, Math.ceil((y0 + h) / 16) * 16) - gy0;
+    const region = Buffer.alloc(gw * gh * 3);
+    for (let y = 0; y < gh; y++) {
       out.copy(
-        box,
-        y * w * 3,
-        ((y0 + y) * width + x0) * 3,
-        ((y0 + y) * width + x0 + w) * 3,
+        region,
+        y * gw * 3,
+        ((gy0 + y) * width + gx0) * 3,
+        ((gy0 + y) * width + gx0 + gw) * 3,
       );
     }
     const squashed: Buffer = await sharp(
-      await sharp(box, { raw: { width: w, height: h, channels: 3 } })
+      await sharp(region, { raw: { width: gw, height: gh, channels: 3 } })
         .jpeg({ quality: grade.jpeg, chromaSubsampling: "4:2:0" })
         .toBuffer(),
     )
       .raw()
       .toBuffer();
-    for (let i = 0; i < w * h; i++) {
-      const m = Math.min(1, matte[i] * 1.5);
-      if (m <= 0) continue;
-      const p = ((y0 + Math.floor(i / w)) * width + x0 + (i % w)) * 3;
-      for (let c = 0; c < 3; c++) {
-        out[p + c] = Math.round(out[p + c] * (1 - m) + squashed[i * 3 + c] * m);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const m = Math.min(1, matte[y * w + x] * 1.5);
+        if (m <= 0) continue;
+        const p = ((y0 + y) * width + x0 + x) * 3;
+        const q = ((y0 + y - gy0) * gw + x0 + x - gx0) * 3;
+        for (let c = 0; c < 3; c++) {
+          out[p + c] = Math.round(out[p + c] * (1 - m) + squashed[q + c] * m);
+        }
       }
     }
   }

@@ -1348,11 +1348,9 @@
         "unglow",
         "unglowRadius",
       ]) {
-        if (
-          g[key] !== undefined &&
-          !(key !== "gamma" && key !== "saturation" && g[key] === 0)
-        )
-          lines.push(`      ${key}: ${num(g[key])},`);
+        // Every setting, zeros too: a missing one means the generator's
+        // default, which isn't always zero.
+        if (g[key] !== undefined) lines.push(`      ${key}: ${num(g[key])},`);
       }
       const gl = g.glare;
       if (gl && (gl.strength > 0 || gl.streak > 0)) {

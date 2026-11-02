@@ -54,6 +54,7 @@ import {
   type Face,
 } from "./face.ts";
 import { intoPhoto, type Grade, type Screen } from "./photo.ts";
+import { photoPsd } from "./psd.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const sharp = createRequire(here("../../web/package.json"))("sharp");
@@ -1045,9 +1046,10 @@ const PHOTOS = {
   // cuff laps over the screen's left edge.
   bog: {
     size: [874, 658],
+    // James's fit, from the fitting tool.
     screen: {
-      ellipse: { cx: 294.75, cy: 389.41, rx: 61.88, ry: 58.59, tilt: 14.09 },
-      turn: 0,
+      ellipse: { cx: 293.61, cy: 390.3, rx: 61.5, ry: 55.75, tilt: 11.37 },
+      turn: -1.36,
       occluders: [
         [
           [150, 330],
@@ -1065,30 +1067,31 @@ const PHOTOS = {
           [150, 470],
         ],
       ],
-      feather: 0.9,
+      feather: 6,
     },
     moment: "dawn",
     grade: {
       black: [10, 14, 32],
       white: [140, 153, 192],
-      saturation: 0.9,
-      softness: 0.9,
-      grain: 1.6,
-      grainSize: 0.8,
+      gamma: 1.19,
+      saturation: 1.5,
+      softness: 0,
+      grain: 1.65,
+      grainSize: 0.3,
+      sheen: 0.14,
+      margin: 0.01,
+      jpeg: 100,
+      glow: 0.09,
+      glowRadius: 2,
       glare: {
         color: [246, 192, 172],
-        from: 0,
+        from: 71,
         strength: 0.14,
         reach: 0.35,
         streak: 0.05,
         streakAt: 0.45,
         streakWidth: 0.06,
       },
-      jpeg: 72,
-      sheen: 0.03,
-      margin: 0.04,
-      glow: 0.12,
-      glowRadius: 2,
     },
   },
   // Checking a watch at the beach, by day, the watch turned well over. Its
@@ -1533,6 +1536,45 @@ if (process.env.STORE_EDITOR) {
   );
   copyFileSync(here("editor.html"), dir + "index.html");
   console.log(`The fitting tool's bundle is in ${dir}`);
+  process.exit(0);
+}
+
+/**
+ * With STORE_PSD=1, only each photo's composite as a layered Photoshop
+ * file (psd.ts), in build/store/psd/, every moment's face in it as a
+ * smart object and the photo's own moment shown.
+ */
+if (process.env.STORE_PSD) {
+  const dir = OUT + "psd/";
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const faces = (Object.keys(MOMENTS) as Moment[]).map((moment) => {
+    const reading = horizonTime(TIMES[moment], PLACE)!;
+    return {
+      name: `${moment} ${reading.display} ${reading.label}`,
+      moment,
+      face: drawFace({
+        at: TIMES[moment],
+        place: PLACE,
+        zone: ZONE,
+        unclipped: true,
+        ring: false,
+      }),
+    };
+  });
+  for (const name of Object.keys(PHOTOS) as PhotoName[]) {
+    if (!(await hasPhoto(name))) continue;
+    const photo = PHOTOS[name];
+    const psd = await photoPsd(
+      `${PHOTO_DIR}${name}.png`,
+      photo.screen as Screen,
+      photo.grade as Grade,
+      faces,
+      faces.find((f) => f.moment === photo.moment)!.name,
+    );
+    writeFileSync(`${dir}${name}.psd`, psd);
+    console.log(`${dir}${name}.psd ${(psd.length / 1e6).toFixed(1)} MB`);
+  }
   process.exit(0);
 }
 
