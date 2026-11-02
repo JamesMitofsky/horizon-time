@@ -100,6 +100,18 @@ and the checks still test.
   launcher icon, the site's favicon mark (`apps/web/public/favicon.svg`)
   without its dark-mode style. Keep the two in step.
 
+- `store/` — the Connect IQ Store's images: `pnpm garmin-store` writes
+  the hero (1440×720, under 2048 KB), covers (500×500) and screen images
+  (under 150 KB) into `build/store/`, each a PNG, or the best JPEG within
+  its budget. Never commit them: the repository keeps no PNG or JPEG
+  (`scripts/check-webp-images.mjs`), and they're made again from source.
+  `store/face.ts` draws the face as the watch does, from its own fonts'
+  metrics, cloud outlines and layout arithmetic and the site's sky, so
+  every screen in them is a frame the watch would show; change it with
+  the view, `SkyPainter.mc` or `PhaseRing.mc`. Around it, `store/render.ts`
+  draws the watch (its own, not Garmin's device art), the site's sky with
+  its watercolour clouds and stars, and the words.
+
 ## Checking the port
 
 Two checks, because Garmin's SDK downloads only behind a Garmin account and

@@ -26,6 +26,7 @@
     "garmin-build": "apps/garmin/scripts/build.sh",
     "garmin-clouds": "node apps/garmin/scripts/cloud-shapes.mjs",
     "garmin-fonts": "node apps/garmin/scripts/fonts.mjs",
+    "garmin-store": "node apps/garmin/store/render.ts",
     "prepare": "husky",
     "check:cities": "pnpm --filter @horizon-time/web cities:check"
   },
