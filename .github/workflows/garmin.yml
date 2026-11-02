@@ -1,0 +1,33 @@
+name: Garmin
+
+on:
+  pull_request:
+    paths:
+      - "apps/garmin/**"
+      - "fixtures/**"
+      - ".github/workflows/garmin.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/garmin/**"
+      - "fixtures/**"
+      - ".github/workflows/garmin.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  # The watch face's port of Horizon Time, run from its own source under
+  # Node against the TypeScript's fixtures. Garmin's SDK can't run here: it
+  # downloads only behind a Garmin account, and its tests need the simulator,
+  # so the Connect IQ unit tests (pnpm garmin-test) run on a developer's
+  # machine instead. The check needs nothing but Node.
+  port:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Check the port against the fixtures
+        run: node apps/garmin/scripts/check-port.mjs

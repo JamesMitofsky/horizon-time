@@ -1,0 +1,9 @@
+<!-- A place typed in on the phone, for anyone who wants the face to read a
+     fixed place rather than wherever the watch last had a fix. Floats, as
+     settings store them: 32 bits holds a coordinate to within a few
+     millionths of a degree, a fraction of a second of sunrise. -->
+<properties>
+    <property id="UseManualLocation" type="boolean">false</property>
+    <property id="Latitude" type="float">0.0</property>
+    <property id="Longitude" type="float">0.0</property>
+</properties>

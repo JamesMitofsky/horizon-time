@@ -1,0 +1,76 @@
+# Horizon Time for Garmin
+
+A watch face for the Forerunner 955 that tells Horizon Time and nothing
+else: `5:18` large, `pastset` beneath, and beneath that, smaller and grey,
+the same moment counted the other way, `7:11 tilrise`. A day runs from one
+sunrise to the next, and the face counts from the crossing just passed until
+the next is nearer, then down to that.
+
+It changes when Horizon Time does, on the minute counted from sunrise or
+sunset rather than the clock's, even with the watch asleep: the face redraws
+the line that changed within a second.
+
+It needs to know roughly where you are, and a watch face can't turn the GPS
+on. It uses the watch's last GPS fix or the place of the weather your phone
+last synced, whichever is newer, so after a flight it's right once either
+catches up. To read a fixed place instead, type its coordinates into the
+face's settings in the Connect IQ app on your phone. Past the polar circles,
+on days the sun doesn't both rise and set, it says so instead of reading.
+
+## Setting up
+
+1. Install Garmin's [SDK Manager](https://developer.garmin.com/connect-iq/sdk/),
+   sign in, and download the latest SDK and the Forerunner 955 device.
+2. Make a developer key, once, and keep it: the Connect IQ Store only takes
+   updates signed with the key that signed the first upload.
+
+   ```bash
+   mkdir -p ~/.garmin && cd ~/.garmin
+   openssl genrsa -out developer_key.pem 4096
+   openssl pkcs8 -topk8 -inform PEM -outform DER -in developer_key.pem -out developer_key.der -nocrypt
+   ```
+
+The scripts find the SDK the SDK Manager made current, and the key at
+`~/.garmin/developer_key.der`. Set `CIQ_SDK` or `GARMIN_DEVELOPER_KEY` to
+use others, and `DEVICE` to build for another product id.
+
+## Running
+
+From the repository root:
+
+```bash
+pnpm garmin         # build, start the simulator, run the face on a 955
+```
+
+The simulator has no GPS fix to give, so the face starts at "no location":
+give it a place under File → Edit Persistent Storage → Edit
+Application.Properties data, with `UseManualLocation` on. Settings → Low
+Power Mode puts the face to sleep, which is when its partial updates take
+over.
+
+## On the watch
+
+```bash
+pnpm garmin-build   # build/HorizonTime.prg, a release build for the 955
+```
+
+Connect the watch by USB and copy `apps/garmin/build/HorizonTime.prg` into
+its `GARMIN/APPS` folder. A Mac sees a Forerunner as an MTP device rather
+than a disk, so it needs an MTP client such as
+[OpenMTP](https://openmtp.ganeshrvel.com) to do that. Then choose Horizon
+Time from the watch faces on the watch.
+
+`IQ=1 pnpm garmin-build` also writes `build/HorizonTime.iq`, the package
+the Connect IQ Store takes.
+
+## Testing
+
+```bash
+pnpm garmin-check   # the port against every fixture, under Node
+pnpm garmin-test    # the Connect IQ unit tests, in the simulator
+```
+
+The face's Horizon Time is ported from `packages/horizon-time`, and both
+check it against `fixtures/horizon-time.json`, which that package generates.
+The first needs only Node and runs in CI; the second needs the SDK and runs
+the port in Garmin's own VM. `AGENTS.md` has why there are two.

@@ -19,6 +19,10 @@
     "ios": "apps/ios/scripts/run-simulator.sh",
     "ios-perso-device": "apps/ios/scripts/run-device.sh",
     "ios-upload": "UPLOAD=1 apps/ios/scripts/build-ipa.sh",
+    "garmin": "apps/garmin/scripts/run-simulator.sh",
+    "garmin-test": "apps/garmin/scripts/test-simulator.sh",
+    "garmin-check": "node apps/garmin/scripts/check-port.mjs",
+    "garmin-build": "apps/garmin/scripts/build.sh",
     "prepare": "husky"
   },
   "devDependencies": {

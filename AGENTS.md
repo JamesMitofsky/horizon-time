@@ -8,6 +8,11 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 - `apps/ios/` — Horizon Time & Calendar, the iOS app: SwiftUI, built from
   an XcodeGen spec. Its Horizon Time is a Swift port tested against the
   fixtures below; the site skips deploying for commits that only touch it.
+- `apps/garmin/` — Horizon Time for Garmin, a Connect IQ watch face in
+  Monkey C made for the Forerunner 955. Its Horizon Time is another port
+  tested against the fixtures below: under Node in CI, since Garmin's SDK
+  can't run there, and in Garmin's simulator by hand. The site skips
+  deploying for commits that only touch it, too.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package
@@ -22,6 +27,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   `pnpm check`.
 - `.github/workflows/ios.yml` — the Swift tests on Linux for changes to the
   app or the fixtures, and a macOS build of the app, started by hand.
+- `.github/workflows/garmin.yml` — the watch face's port against the
+  fixtures, for changes to the face or the fixtures.
 
 Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc` and the
 lockfile. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.

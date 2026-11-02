@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- Horizon Time for Garmin, a watch face made for the Forerunner 955 (and
+     955 Solar, which share the fr955 product id). Its layout, refresh and
+     power budget are tuned for that watch's always-on 260×260 MIP screen,
+     which is why it lists no other product: see AGENTS.md before adding one.
+     The application id is the face's identity in the Connect IQ Store and on
+     the watch, so it never changes. -->
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="64558e51-0ba6-42a8-b195-5bf3301319fc" type="watchface" name="@Strings.AppName" entry="HorizonTimeApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
+        <iq:products>
+            <iq:product id="fr955"/>
+        </iq:products>
+        <!-- Position.getInfo(), for the watch's last GPS fix. -->
+        <iq:permissions>
+            <iq:uses-permission id="Positioning"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

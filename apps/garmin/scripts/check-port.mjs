@@ -1,0 +1,565 @@
+/**
+ * Holds the watch face's port of Horizon Time to the TypeScript
+ * specification's own answers in fixtures/horizon-time.json, on any machine
+ * with Node and without Garmin's SDK.
+ *
+ *   node apps/garmin/scripts/check-port.mjs      # pnpm garmin-check
+ *
+ * It runs the port's own source, source/SunCalc.mc and source/HorizonTime.mc,
+ * by translating it to JavaScript, so there is no second copy of the port to
+ * drift from the first. That works because those two files keep to a small
+ * subset of Monkey C, listed in AGENTS.md; anything outside it fails here
+ * with the line it's on.
+ *
+ * Monkey C's numbers are emulated rather than borrowed from JavaScript's,
+ * since that's where a port to the watch goes wrong: integers (Number, Long)
+ * run as BigInts, so they divide as integers and can't overflow unseen,
+ * Doubles run as JavaScript numbers, which are the same IEEE doubles, and a
+ * Float literal is refused, since one Float in the solar maths costs hours.
+ * Mixing an integer into a Double without toDouble() throws, as does handing
+ * one to Math, so every conversion in the port is one it states.
+ *
+ * What it can't check is that the port compiles, or how the watch's own VM
+ * and libm behave: scripts/test-simulator.sh runs the port's Connect IQ unit
+ * tests against a sample of the same fixtures in Garmin's simulator for that.
+ */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const here = (path) => fileURLToPath(new URL(path, import.meta.url));
+const SOURCES = ["../source/SunCalc.mc", "../source/HorizonTime.mc"];
+const FIXTURES = here("../../../fixtures/horizon-time.json");
+
+/** None. The Swift port allows its instants two milliseconds, for the ulp by
+    which its libm's sin and friends can differ from V8's, but here the port's
+    doubles run through V8's own Math, which is fdlibm on every platform, so
+    it must agree with the fixtures to the millisecond. A tolerance would hide
+    an off-by-one in `changesAt`. */
+const TOLERANCE_MS = 0n;
+
+// MARK: - Monkey C, in the subset the port is written in
+
+class PortError extends Error {}
+
+function tokenize(source, file) {
+  const tokens = [];
+  const punctuation = [
+    "==",
+    "!=",
+    "<=",
+    ">=",
+    "&&",
+    "||",
+    "++",
+    "--",
+    "+=",
+    "-=",
+    "*=",
+    "/=",
+    "%=",
+    ..."{}()[];,.?:+-*/%<>=!",
+  ];
+  let line = 1;
+  let i = 0;
+  const fail = (message) => {
+    throw new PortError(`${file}:${line}: ${message}`);
+  };
+  while (i < source.length) {
+    const c = source[i];
+    if (c === "\n") {
+      line++;
+      i++;
+    } else if (/\s/.test(c)) {
+      i++;
+    } else if (source.startsWith("//", i)) {
+      while (i < source.length && source[i] !== "\n") i++;
+    } else if (source.startsWith("/*", i)) {
+      const end = source.indexOf("*/", i + 2);
+      if (end < 0) fail("unterminated comment");
+      line += source.slice(i, end).split("\n").length - 1;
+      i = end + 2;
+    } else if (c === '"') {
+      let j = i + 1;
+      while (j < source.length && source[j] !== '"') {
+        if (source[j] === "\\") j++;
+        if (source[j] === "\n") fail("unterminated string");
+        j++;
+      }
+      tokens.push({ kind: "string", text: source.slice(i, j + 1), line });
+      i = j + 1;
+    } else if (/[0-9]/.test(c)) {
+      const match = /^(?:0x[0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?)([a-zA-Z]*)/.exec(
+        source.slice(i),
+      );
+      const [text, suffix] = match;
+      const digits = text.slice(0, text.length - suffix.length);
+      const isDecimal = digits.includes(".");
+      if (suffix === "d") {
+        if (!isDecimal) fail(`write ${digits}.0d for a Double literal`);
+        tokens.push({ kind: "double", text: digits, line });
+      } else if (suffix === "l" || suffix === "") {
+        if (isDecimal)
+          fail(
+            `${text} is a 32-bit Float in Monkey C; write ${digits}d for a Double`,
+          );
+        tokens.push({ kind: "integer", text: `${digits}n`, line });
+      } else {
+        fail(`unsupported numeric literal ${text}`);
+      }
+      i += text.length;
+    } else if (/[A-Za-z_]/.test(c)) {
+      const [text] = /^[A-Za-z_][A-Za-z0-9_]*/.exec(source.slice(i));
+      tokens.push({ kind: "name", text, line });
+      i += text.length;
+    } else {
+      const text = punctuation.find((p) => source.startsWith(p, i));
+      if (!text) fail(`unexpected character ${JSON.stringify(c)}`);
+      tokens.push({ kind: "punct", text, line });
+      i += text.length;
+    }
+  }
+  return tokens;
+}
+
+/** Translates the port's Monkey C to JavaScript, one module at a time. */
+function translate(source, file) {
+  const tokens = tokenize(source, file);
+  // Each token goes out on its own source line, so an error thrown while the
+  // port runs names the line of the .mc file it came from.
+  const out = [];
+  let outLine = 1;
+  // What each open brace opened: a module (with the names it declares), a
+  // class body, or any other block.
+  const scopes = [];
+  // Which open square brackets are `new [n]`, closed with a parenthesis.
+  const brackets = [];
+  let pending = "block";
+  let i = 0;
+
+  const peek = (offset = 0) => tokens[i + offset];
+  const is = (token, text) => token && token.text === text;
+  const fail = (token, message) => {
+    throw new PortError(`${file}:${token ? token.line : "end"}: ${message}`);
+  };
+  const scope = () => scopes.at(-1);
+
+  /** Skips a type after `as`: a name, dotted and generic, or a union of them. */
+  const skipType = () => {
+    const skipAtom = () => {
+      if (!peek() || peek().kind !== "name") fail(peek(), "expected a type");
+      i++;
+      while (is(peek(), ".") && peek(1)?.kind === "name") i += 2;
+      if (is(peek(), "<")) {
+        let depth = 0;
+        do {
+          if (is(peek(), "<")) depth++;
+          if (is(peek(), ">")) depth--;
+          i++;
+        } while (depth > 0 && i < tokens.length);
+      }
+    };
+    skipAtom();
+    while (is(peek(), "or")) {
+      i++;
+      skipAtom();
+    }
+  };
+
+  while (i < tokens.length) {
+    const token = peek();
+    const { text } = token;
+    while (outLine < token.line) {
+      out.push("\n");
+      outLine++;
+    }
+
+    if (token.kind === "integer" || token.kind === "double") {
+      out.push(text);
+      i++;
+      continue;
+    }
+    if (token.kind === "string") {
+      out.push(text);
+      i++;
+      continue;
+    }
+
+    if (token.kind === "name") {
+      switch (text) {
+        case "import":
+        case "using":
+          while (i < tokens.length && !is(peek(), ";")) i++;
+          i++;
+          continue;
+        case "as":
+          i++;
+          skipType();
+          continue;
+        case "hidden":
+        case "private":
+        case "protected":
+        case "public":
+          i++;
+          continue;
+        case "self":
+        case "me":
+          out.push("this");
+          i++;
+          continue;
+        case "module": {
+          const name = peek(1).text;
+          if (scope() && scope().kind !== "module")
+            fail(token, "a module inside a class or block");
+          scope()?.names.push(name);
+          // The module's own brace opens the function's body.
+          out.push(`const ${name} = (() =>`);
+          pending = { kind: "module", names: [] };
+          i += 2;
+          continue;
+        }
+        case "class": {
+          const name = peek(1).text;
+          if (is(peek(2), "extends"))
+            fail(token, "a class that extends another");
+          if (!scope() || scope().kind !== "module")
+            fail(token, "a class outside a module");
+          scope().names.push(name);
+          out.push(`class ${name}`);
+          pending = { kind: "class" };
+          i += 2;
+          continue;
+        }
+        case "function": {
+          const name = peek(1).text;
+          pending = { kind: "function" };
+          if (scope()?.kind === "class") {
+            out.push(name === "initialize" ? "constructor" : name);
+          } else if (scope()?.kind === "module") {
+            scope().names.push(name);
+            out.push(`function ${name}`);
+          } else {
+            fail(token, "a function outside a module or class");
+          }
+          i += 2;
+          continue;
+        }
+        case "const":
+          if (scope()?.kind === "module") scope().names.push(peek(1).text);
+          out.push("const");
+          i++;
+          continue;
+        case "var":
+          if (scope()?.kind === "class") {
+            // A class field: its name, with any initializer.
+          } else if (scope()?.kind === "module") {
+            fail(token, "a module-level var, which the check can't export");
+          } else {
+            out.push("let");
+          }
+          i++;
+          continue;
+        case "new":
+          if (is(peek(1), "[")) {
+            out.push("__newArray(");
+            brackets.push(true);
+            i += 2;
+            continue;
+          }
+          break;
+        case "and":
+        case "or":
+        case "not":
+        case "has":
+        case "instanceof":
+        case "extends":
+          fail(token, `\`${text}\` is outside the subset this check reads`);
+      }
+      out.push(text);
+      i++;
+      continue;
+    }
+
+    // Punctuation.
+    switch (text) {
+      case "{":
+        scopes.push(typeof pending === "object" ? pending : { kind: "block" });
+        pending = "block";
+        out.push("{");
+        break;
+      case "}": {
+        const closed = scopes.pop();
+        if (!closed) fail(token, "unbalanced }");
+        if (closed.kind === "module") {
+          out.push(`return { ${closed.names.join(", ")} }; })();`);
+        } else {
+          out.push("}");
+        }
+        break;
+      }
+      case "[":
+        brackets.push(false);
+        out.push("[");
+        break;
+      case "]":
+        out.push(brackets.pop() ? ")" : "]");
+        break;
+      case "(":
+        if (is(peek(1), ":")) fail(token, "annotations like (:test)");
+        out.push("(");
+        break;
+      default:
+        out.push(text);
+    }
+    i++;
+  }
+  if (scopes.length) fail(undefined, "unclosed {");
+  return out.join(" ");
+}
+
+// MARK: - The Toybox.Lang methods the port calls
+
+const INT32 = [-(2n ** 31n), 2n ** 31n - 1n];
+const asNumber = (value) => {
+  if (value < INT32[0] || value > INT32[1])
+    throw new RangeError(`${value} overflows a 32-bit Number`);
+  return value;
+};
+
+function installLang() {
+  const define = (proto, name, fn) =>
+    Object.defineProperty(proto, name, { value: fn, configurable: true });
+  const truncate = (x) => {
+    if (!Number.isFinite(x)) throw new RangeError(`toLong() of ${x}`);
+    return BigInt(Math.trunc(x));
+  };
+  define(Number.prototype, "toLong", function () {
+    return truncate(+this);
+  });
+  define(Number.prototype, "toNumber", function () {
+    return asNumber(truncate(+this));
+  });
+  define(Number.prototype, "toDouble", function () {
+    return +this;
+  });
+  define(BigInt.prototype, "toLong", function () {
+    return this.valueOf();
+  });
+  define(BigInt.prototype, "toNumber", function () {
+    return asNumber(this.valueOf());
+  });
+  define(BigInt.prototype, "toDouble", function () {
+    return Number(this.valueOf());
+  });
+  define(BigInt.prototype, "format", function (format) {
+    const match = /^%(0?)(\d*)d$/.exec(format);
+    if (!match) throw new Error(`unsupported format ${format}`);
+    const [, zero, width] = match;
+    const value = this.valueOf();
+    const digits = (value < 0n ? -value : value).toString();
+    const padded = digits.padStart(
+      Math.max(0, Number(width || 0) - (value < 0n ? 1 : 0)),
+      zero ? "0" : " ",
+    );
+    return value < 0n ? `-${padded}` : padded;
+  });
+  define(Array.prototype, "size", function () {
+    return BigInt(this.length);
+  });
+  define(Array.prototype, "add", function (item) {
+    this.push(item);
+    return this;
+  });
+  globalThis.__newArray = (size) => new Array(Number(size)).fill(null);
+}
+
+/** Each file runs as its own script under its own name, so a stack trace
+    reads source/HorizonTime.mc:120. Their top-level consts share one scope. */
+function loadPort() {
+  installLang();
+  for (const path of SOURCES) {
+    const file = path.replace("../", "");
+    vm.runInThisContext(translate(readFileSync(here(path), "utf8"), file), {
+      filename: file,
+    });
+  }
+  return vm.runInThisContext("({ SunCalc, HorizonTime })");
+}
+
+// MARK: - The fixtures
+
+function check() {
+  const { SunCalc, HorizonTime } = loadPort();
+  const fixtures = JSON.parse(readFileSync(FIXTURES, "utf8"));
+  const places = new Map(fixtures.places.map((p) => [p.name, p]));
+  const failures = [];
+  const fail = (what, message) => failures.push(`${what}: ${message}`);
+
+  const close = (got, want) =>
+    got === null || want === null
+      ? got === want
+      : (got > BigInt(want) ? got - BigInt(want) : BigInt(want) - got) <=
+        TOLERANCE_MS;
+
+  for (const c of fixtures.sunTimes) {
+    const place = places.get(c.place);
+    const [sunrise, sunset] = SunCalc.crossings(
+      BigInt(c.at),
+      place.latitude,
+      place.longitude,
+    );
+    if (!close(sunrise, c.sunrise) || !close(sunset, c.sunset))
+      fail(
+        "sun times",
+        `${c.place} at ${c.at}: got ${sunrise}, ${sunset}; want ${c.sunrise}, ${c.sunset}`,
+      );
+  }
+
+  const describe = (r) =>
+    r &&
+    `${r.display} ${r.label} (seconds ${r.seconds}, crossing ${r.crossing}, changesAt ${r.changesAt})`;
+  const matches = (got, want) =>
+    got === null || want === null
+      ? got === want
+      : got.label === want.label &&
+        got.seconds === BigInt(want.seconds) &&
+        got.display === want.display &&
+        close(got.crossing, want.crossing) &&
+        close(got.changesAt, want.changesAt);
+
+  // Each case twice: on a clock that has seen the place's earlier cases, as
+  // a watch's does, and on a fresh one, so the per-day cache can't make an
+  // answer depend on what was asked before it.
+  const clocks = new Map();
+  for (const c of fixtures.readings) {
+    const place = places.get(c.place);
+    if (!clocks.has(c.place))
+      clocks.set(
+        c.place,
+        new HorizonTime.Clock(place.latitude, place.longitude),
+      );
+    const at = BigInt(c.at);
+    for (const [kind, clock] of [
+      ["shared clock", clocks.get(c.place)],
+      ["fresh clock", new HorizonTime.Clock(place.latitude, place.longitude)],
+    ]) {
+      const reading = clock.reading(at);
+      const flipside = clock.flipside(at);
+      if (!matches(reading, c.reading))
+        fail(
+          `readings, ${kind}`,
+          `${c.place} at ${c.at}: got ${describe(reading)}; want ${describe(c.reading && { ...c.reading })}`,
+        );
+      if (!matches(flipside, c.flipside))
+        fail(
+          `flipsides, ${kind}`,
+          `${c.place} at ${c.at}: got ${describe(flipside)}; want ${describe(c.flipside && { ...c.flipside })}`,
+        );
+    }
+  }
+
+  // The two ties the specification settles, which the fixtures, taken half a
+  // second clear of every whole second, never land on: the moment of a
+  // crossing reads 0:00 past it, and the moment both crossings are equally
+  // far reads as elapsed, switching a millisecond later. Taken at each
+  // cycle's own crossings, against the specification's rules rather than its
+  // output.
+  let edges = 0;
+  for (const c of fixtures.sunCycles) {
+    if (!c.cycle) continue;
+    const place = places.get(c.place);
+    const clock = new HorizonTime.Clock(place.latitude, place.longitude);
+    const { sunrise, sunset, nextSunrise } = c.cycle;
+    const expect = (at, label, display, flipLabel) => {
+      edges++;
+      const reading = clock.reading(at);
+      const flipside = clock.flipside(at);
+      const ok =
+        reading?.label === label &&
+        (display === undefined || reading.display === display) &&
+        flipside?.label === flipLabel;
+      if (!ok)
+        fail(
+          "ties",
+          `${c.place} ${c.date} at ${at}: got ${describe(reading)} beside ${describe(flipside)}; want ${display ?? "…"} ${label} beside ${flipLabel}`,
+        );
+    };
+    for (const [start, end, elapsed, countdown] of [
+      [sunrise, sunset, "pastrise", "tilset"],
+      [sunset, nextSunrise, "pastset", "tilrise"],
+    ]) {
+      const [p, n] = [BigInt(start), BigInt(end)];
+      expect(p, elapsed, "0:00", countdown);
+      // Math.floor((p + n) / 2), the last millisecond still nearer p.
+      const midpoint = (p + n) / 2n;
+      expect(midpoint, elapsed, undefined, countdown);
+      expect(midpoint + 1n, countdown, undefined, elapsed);
+
+      // Half a second before the midpoint, both halves change at the switch
+      // unless a minute of their own ticks over first: the reading's minute
+      // counts from p, the flipside's down to n, floored as `seconds` is.
+      edges++;
+      const at = midpoint - 500n;
+      const switchAt = midpoint + 1n;
+      const min = (x, y) => (x < y ? x : y);
+      const readingTick = p + ((at - p) / 60000n + 1n) * 60000n;
+      const flipsideTick = at + ((n - at) % 60000n) + 1n;
+      const reading = clock.reading(at);
+      const flipside = clock.flipside(at);
+      if (
+        reading?.changesAt !== min(readingTick, switchAt) ||
+        flipside?.changesAt !== min(flipsideTick, switchAt)
+      )
+        fail(
+          "ties",
+          `${c.place} ${c.date} at ${at}: got changes at ${reading?.changesAt} and ${flipside?.changesAt}; want ${min(readingTick, switchAt)} and ${min(flipsideTick, switchAt)}`,
+        );
+    }
+  }
+
+  // Guards against the fixtures loading but holding nothing to compare.
+  const labels = new Set(
+    fixtures.readings.flatMap((c) =>
+      [c.reading?.label, c.flipside?.label].filter(Boolean),
+    ),
+  );
+  if (labels.size !== 4) fail("coverage", `labels seen: ${[...labels]}`);
+  if (!fixtures.sunTimes.some((c) => c.sunrise === null))
+    fail("coverage", "no sun times without a sunrise");
+
+  const total = fixtures.sunTimes.length + fixtures.readings.length * 4 + edges;
+  if (failures.length) {
+    console.error(
+      `${failures.length} of ${total} checks differ from the TypeScript. First:\n` +
+        failures
+          .slice(0, 10)
+          .map((f) => `  ${f}`)
+          .join("\n"),
+    );
+    process.exit(1);
+  }
+  console.log(
+    `The watch face's port matches fixtures/horizon-time.json: ` +
+      `${fixtures.sunTimes.length} sun times, and ${fixtures.readings.length} ` +
+      `readings with their flipsides on shared and fresh clocks, ` +
+      `and ${edges} instants on a crossing or around a phase's midpoint.`,
+  );
+}
+
+try {
+  check();
+} catch (error) {
+  if (error instanceof PortError) {
+    console.error(`The check can't read the port: ${error.message}`);
+  } else if (error instanceof TypeError || error instanceof RangeError) {
+    // A BigInt meeting a number, most often: an integer used as a Double
+    // without toDouble(), which Monkey C would quietly promote.
+    const where = /\((source\/[^)]+)\)/.exec(error.stack)?.[1];
+    console.error(
+      `The port broke a numeric rule at ${where ?? "an unknown line"}: ${error.message}`,
+    );
+  } else {
+    throw error;
+  }
+  process.exit(1);
+}
