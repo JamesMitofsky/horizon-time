@@ -43,16 +43,28 @@ and the checks still test.
   colour into a bitmap a quarter the screen's size, one ring for each run
   of a colour, smoothed up into a screen-sized one with `drawBitmap2`,
   repainted only for a new scene (a minute apart), the
-  first of the site's stars, and the clouds drifting by the clock's seconds,
-  each a filled outline traced from the site's image. Watch faces can't
+  first of the site's stars, and the clouds drifting by the clock's seconds
+  where `source/CloudDrift.mc` has them, each a filled outline traced from
+  the site's image. Watch faces can't
   animate, so nothing in it moves faster than a second's step reads.
   Everything still is laid out once, in `layout`, and the clouds' polygons
-  are only slid sideways in place each second, so a second's redraw makes
-  no new objects.
+  are only slid sideways in place each second, and moved to a new row in
+  place when a pass begins, so a second's redraw makes no new objects.
   `source/CloudShapes.mc` holds those outlines, generated from
   `apps/web/src/assets/sky/` by `scripts/cloud-shapes.mjs`
   (`pnpm garmin-clouds`): never edit it by hand, and run that again when
   the site's cloud images change.
+- `source/CloudDrift.mc` is the face's own, not a port: when and where its
+  clouds cross, so that at least two are always at least half in view,
+  which the site's loops (`Sky.Cloud.left`) can't promise a screen driven
+  by the clock. It keeps the site's four clouds' images, sizes, opacities
+  and speeds, adds a fifth, and has each make its passes every 660 s,
+  staggered, each pass on a row hashed from its number: mostly above or
+  below the reading and the clock's time, now and then behind them.
+  `pnpm garmin-check` holds it to that promise on the 965's round screen,
+  with ten seconds to spare, whatever rows the passes take; change a row,
+  a cloud, an offset or the cycle only until it passes. Laying the reading
+  out anew may need its rows moved with it.
 - `source/Paint.mc` — every draw's colour. `setStroke` and `setFill`, which
   alone carry alpha, outlast the draw they were set for and override
   `setColor`, so every draw sets its colour through `Paint.use`.
@@ -118,13 +130,18 @@ Two checks, because Garmin's SDK downloads only behind a Garmin account and
 its tests need its simulator, so neither runs in CI:
 
 - `scripts/check-port.mjs` (`pnpm garmin-check`, and CI) runs
-  `SunCalc.mc`, `HorizonTime.mc` and `Sky.mc` themselves under Node,
-  translated to JavaScript, against every fixture: Horizon Time to the
-  millisecond (V8's `Math` is fdlibm everywhere, so there is nothing to
-  tolerate), plus the ties at crossings and phase midpoints the fixtures
-  never land on, and the sky exactly but where `Sky.mc` notes otherwise
-  (Toybox has no `tanh` or `hypot`). It emulates
-  Monkey C's numbers: integers run as BigInts, Doubles as numbers, and
+  `SunCalc.mc`, `HorizonTime.mc`, `Sky.mc` and `CloudDrift.mc` themselves
+  under Node, translated to JavaScript: the first three against every
+  fixture, Horizon Time to the millisecond (V8's `Math` is the fdlibm the
+  fixtures were written with, and instants are whole milliseconds, so there
+  is nothing to tolerate), plus the ties at crossings and phase midpoints the
+  fixtures never land on, and the sky exactly but where `Sky.mc` notes
+  otherwise (Toybox has no `tanh` or `hypot`) and for the few ulps by which
+  V8's `Math` differs between the machine that wrote `fixtures/sky.json` and
+  the one checking it, the margin the fixtures' own check allows; the last
+  against its promise, measuring the clouds' outlines (`CloudShapes.mc`)
+  against the round screen. It emulates Monkey C's numbers: integers run as
+  BigInts, Doubles as numbers, and
   mixing them without `toDouble()`/`toLong()` throws, so a conversion the
   watch would make silently fails here with its line.
 - `scripts/test-simulator.sh` (`pnpm garmin-test`) runs the Connect IQ unit
@@ -133,9 +150,9 @@ its tests need its simulator, so neither runs in CI:
   within two milliseconds as the Swift port allows, and the sky within a
   step of 255 a colour channel. It's what proves the port compiles and
   that Garmin's VM handles its numbers as the Node check assumes. Run it
-  after changing any of the three files.
+  after changing any of the four files.
 
-The Node check reads only the Monkey C those three files are written in. Keep
+The Node check reads only the Monkey C those four files are written in. Keep
 to it there, or extend the translator in step:
 
 - No Float literals: every decimal is a Double (`1.0d`), every integer
