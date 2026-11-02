@@ -1,0 +1,4 @@
+<drawables>
+    <!-- Drawn at the Forerunner 965's launcher icon size, 65×65. -->
+    <bitmap id="LauncherIcon" filename="launcher_icon.svg"/>
+</drawables>

@@ -1,0 +1,5 @@
+# The watch face as it ships: its source and resources, and nothing from
+# test/. scripts/build.sh and scripts/run-simulator.sh build from this.
+project.manifest = manifest.xml
+base.sourcePath = source
+base.resourcePath = resources
