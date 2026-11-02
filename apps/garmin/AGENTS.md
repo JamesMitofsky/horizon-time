@@ -40,10 +40,15 @@ and the checks still test.
   clouds. Change the TypeScript first, run `pnpm fixtures`, then make it
   follow until `pnpm garmin-check` passes against `fixtures/sky.json`.
 - `source/SkyPainter.mc` draws a `Sky.Scene` awake: the glow as rings of
-  colour into a bitmap, repainted only for a new scene (a minute apart), the
+  colour into a bitmap a quarter the screen's size, one ring for each run
+  of a colour, smoothed up into a screen-sized one with `drawBitmap2`,
+  repainted only for a new scene (a minute apart), the
   first of the site's stars, and the clouds drifting by the clock's seconds,
   each a filled outline traced from the site's image. Watch faces can't
   animate, so nothing in it moves faster than a second's step reads.
+  Everything still is laid out once, in `layout`, and the clouds' polygons
+  are only slid sideways in place each second, so a second's redraw makes
+  no new objects.
   `source/CloudShapes.mc` holds those outlines, generated from
   `apps/web/src/assets/sky/` by `scripts/cloud-shapes.mjs`
   (`pnpm garmin-clouds`): never edit it by hand, and run that again when
@@ -61,13 +66,23 @@ and the checks still test.
   the clock's time and the ring where they sit awake, so nothing jumps as
   the screen sleeps and wakes, all grey on black (the ring's tones swapped, lit
   where it's dark awake: by day the part run, by night the part still to
-  run), with every other row of the screen blanked and the
+  run), with every other row of the screen blanked (in one draw, a
+  pixel-wide column of the rows stretched across the screen) and the
   rows swapped each minute so no pixel is lit two minutes running. Nothing
   moves, so that striping alone keeps it within the rules; anything added
   asleep must stay under it and keep the lit total under a tenth. A face asleep is redrawn
   only on the clock's minute, so there a reading can be up to a minute
   late. Keep any change to the asleep view within those rules.
-- `source/Place.mc` — where the watch is. A face can't turn the GPS on, so
+- The view keeps what it can between redraws: the reading until its
+  `changesAt` or a new pair of crossings (`Clock.bracket` hands back the
+  same array while its pair holds), the ink until a new scene, the clock's
+  text until its minute. `Clock` keeps its list of crossings until one of
+  its three days changes.
+- `source/Place.mc` — where the watch is, looked up twice a day, at 4:00
+  and 16:00 by the watch's clock, and otherwise only with no place yet or
+  after settings change; a lookup that falls due awake waits for the face
+  to sleep, up to an hour, so waking the screen never waits on one. A face
+  can't turn the GPS on, so
   it takes coordinates typed into its settings when they're switched on,
   otherwise the newer of the last GPS fix and the synced weather's place,
   otherwise the last place either gave, from storage. It writes storage

@@ -174,6 +174,8 @@ function translate(source, file) {
         do {
           if (is(peek(), "<")) depth++;
           if (is(peek(), ">")) depth--;
+          // `Array<Array<Double>>` closes two at once, read as a shift.
+          if (is(peek(), ">>")) depth -= 2;
           i++;
         } while (depth > 0 && i < tokens.length);
       }

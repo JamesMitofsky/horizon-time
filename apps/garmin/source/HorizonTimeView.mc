@@ -43,13 +43,36 @@ class HorizonTimeView extends WatchUi.WatchFace {
     const DIM_COLOR = Graphics.COLOR_LT_GRAY;
     // Space between the reading and the clock's time, in pixels.
     const GAP = 8;
-    // How often the place is looked up again while the watch is awake and
-    // redrawing every second, in milliseconds. Asleep, it's every minute.
-    const PLACE_INTERVAL_MS = 60000l;
+    // The place is looked up twice a day, at these hours of the watch's
+    // own clock, 4:00 and 16:00, and otherwise only when there's none yet
+    // or settings change. It comes from the last GPS fix or the phone's
+    // weather, and asking for both, and storage, is the most a redraw can
+    // do, while the wearer rarely moves far enough in half a day to move
+    // the sun's crossings by much.
+    const PLACE_HOURS = [4, 16];
+    // Awake, the face draws at once, so a lookup that's due waits for it to
+    // sleep, so that waking the screen never waits on one, unless it's this
+    // long past due, in milliseconds.
+    const PLACE_OVERDUE_MS = 3600000l;
 
     hidden var _clock as HorizonTime.Clock or Null = null;
     hidden var _placeCheckedAt as Long or Null = null;
     hidden var _asleep as Boolean = false;
+
+    // The reading last shown, the pair of crossings it was counted between
+    // and when it was counted: it stands until it changes, at its
+    // changesAt, or the pair moves on.
+    hidden var _reading as HorizonTime.Reading or Null = null;
+    hidden var _readingEnds as Array<HorizonTime.Crossing> or Null = null;
+    hidden var _readingFrom as Long = 0l;
+    // The clock's time as last drawn, and the minute of the day it's for.
+    hidden var _timeText as String = "";
+    hidden var _timeMinute as Number = -1;
+    // The asleep face's stripes, made once (drawStripes).
+    hidden var _stripes as Graphics.BufferedBitmapReference or Null = null;
+    // The scene the ink was last chosen for, and whether it has been.
+    hidden var _inkScene as Sky.Scene or Null = null;
+    hidden var _inkChosen as Boolean = false;
 
     hidden var _sky as SkyPainter;
     // The sky, worked out once a minute, and the clock and minute it was
@@ -118,11 +141,10 @@ class HorizonTimeView extends WatchUi.WatchFace {
 
         dc.clearClip();
         Paint.use(dc, BACKGROUND, 1.0);
-        dc.setColor(BACKGROUND, BACKGROUND);
-        dc.clear();
 
         var clock = _clock;
         if (_asleep) {
+            clearScreen(dc);
             if (clock != null) {
                 drawAsleep(dc, clock, now);
             }
@@ -131,7 +153,10 @@ class HorizonTimeView extends WatchUi.WatchFace {
 
         var scene = clock != null ? sceneAt(clock, now) : null;
         if (scene != null) {
+            // The sky covers the whole screen, so it's drawn over nothing.
             _sky.draw(dc, scene, now / 1000l);
+        } else {
+            clearScreen(dc);
         }
         chooseInk(scene);
 
@@ -139,18 +164,33 @@ class HorizonTimeView extends WatchUi.WatchFace {
             drawMessage(dc, _noPlace, _noPlaceHint);
             return;
         }
-        var reading = clock.reading(now);
-        if (reading == null) {
+        var ends = clock.bracket(now);
+        if (ends == null) {
             drawMessage(dc, _noCrossing, _noCrossingHint);
             return;
         }
-        drawReading(dc, reading);
+        drawReading(dc, readingAt(now, ends));
         drawTime(dc, _timeColor);
-        // A reading means the sun brackets now, so this does too.
-        var ends = clock.bracket(now);
-        if (ends != null) {
-            _ring.draw(dc, ends[0], ends[1], now, false);
+        _ring.draw(dc, ends[0], ends[1], now, false);
+    }
+
+    hidden function clearScreen(dc as Graphics.Dc) as Void {
+        dc.setColor(BACKGROUND, BACKGROUND);
+        dc.clear();
+    }
+
+    // The reading at `now` between `ends`, from clock.bracket: the last one
+    // counted, while it stands, otherwise counted again.
+    hidden function readingAt(now as Long, ends as Array<HorizonTime.Crossing>) as HorizonTime.Reading {
+        var reading = _reading;
+        if (reading != null && ends == _readingEnds && _readingFrom <= now && now < reading.changesAt) {
+            return reading;
         }
+        reading = HorizonTime.readingBetween(now, ends[0], ends[1]);
+        _reading = reading;
+        _readingEnds = ends;
+        _readingFrom = now;
+        return reading;
     }
 
     function onEnterSleep() as Void {
@@ -168,10 +208,18 @@ class HorizonTimeView extends WatchUi.WatchFace {
         _placeCheckedAt = null;
     }
 
+    // Looks the place up when it's due: at once with none yet or after
+    // settings change, otherwise once each of PLACE_HOURS has passed since
+    // the last lookup, asleep where it can be.
     hidden function refreshPlace(now as Long) as Void {
         var checkedAt = _placeCheckedAt;
-        if (checkedAt != null && now - checkedAt < PLACE_INTERVAL_MS) {
-            return;
+        if (checkedAt != null && _clock != null) {
+            var due = lastPlaceHour(now);
+            // A clock set back past the last lookup makes it due, too.
+            var isDue = checkedAt < due || checkedAt > now;
+            if (!isDue || (!_asleep && now - due < PLACE_OVERDUE_MS)) {
+                return;
+            }
         }
         _placeCheckedAt = now;
 
@@ -187,6 +235,22 @@ class HorizonTimeView extends WatchUi.WatchFace {
         if (clock == null || Place.moved([clock.latitude, clock.longitude], place, 0.0001d)) {
             _clock = new HorizonTime.Clock(place[0], place[1]);
         }
+    }
+
+    // The last of PLACE_HOURS at or before `now`, in Unix milliseconds, by
+    // the watch's clock: read from its time of day, so it follows the watch
+    // into a new time zone or out of summer time with no offset to work out.
+    hidden function lastPlaceHour(now as Long) as Long {
+        var time = System.getClockTime();
+        var midnight = now - ((time.hour * 3600 + time.min * 60 + time.sec) * 1000).toLong();
+        var hours = PLACE_HOURS as Array<Number>;
+        for (var i = hours.size() - 1; i >= 0; i--) {
+            if (time.hour >= hours[i]) {
+                return midnight + hours[i].toLong() * 3600000l;
+            }
+        }
+        // Before the first: the last of yesterday's.
+        return midnight + (hours[hours.size() - 1] - 24).toLong() * 3600000l;
     }
 
     // The sky at `now`, worked out again when the minute or the place has
@@ -208,6 +272,11 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // sky's scheme, and each colour that ink at its alpha over the sky
     // behind the reading, as the site's see-through text composites.
     hidden function chooseInk(scene as Sky.Scene or Null) as Void {
+        if (_inkChosen && scene == _inkScene) {
+            return;
+        }
+        _inkChosen = true;
+        _inkScene = scene;
         var ground = BACKGROUND;
         var isLight = false;
         if (scene != null) {
@@ -227,9 +296,13 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // The clock's time, 24-hour whatever the watch is set to: `07:05`, `19:42`.
     hidden function drawTime(dc as Graphics.Dc, color as Number) as Void {
         var time = System.getClockTime();
-        var text = time.hour.format("%02d") + ":" + time.min.format("%02d");
+        var minute = time.hour * 60 + time.min;
+        if (minute != _timeMinute) {
+            _timeText = time.hour.format("%02d") + ":" + time.min.format("%02d");
+            _timeMinute = minute;
+        }
         Paint.use(dc, color, 1.0);
-        dc.drawText(_width / 2, _timeY, _timeFont, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(_width / 2, _timeY, _timeFont, _timeText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // In place of a reading: what's missing on the reading's line, and what
@@ -246,24 +319,76 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // odd rows one minute and the even the next, so a pixel lit this minute
     // is dark the next. With no reading, nothing is lit.
     hidden function drawAsleep(dc as Graphics.Dc, clock as HorizonTime.Clock, now as Long) as Void {
-        var reading = clock.reading(now);
-        if (reading == null) {
+        var ends = clock.bracket(now);
+        if (ends == null) {
             return;
         }
         Paint.use(dc, DIM_COLOR, 1.0);
-        _dimLine.draw(dc, _width / 2, reading);
+        _dimLine.draw(dc, _width / 2, readingAt(now, ends));
         drawTime(dc, _dimTimeColor);
-        var ends = clock.bracket(now);
-        if (ends != null) {
-            _ring.draw(dc, ends[0], ends[1], now, true);
-        }
+        _ring.draw(dc, ends[0], ends[1], now, true);
 
         var minute = (now / HorizonTime.MINUTE_MS).toNumber();
+        drawStripes(dc, minute % 2);
+    }
+
+    // A black line on every other row of the screen, from row `first`.
+    // They're one draw: a pixel-wide column of the rows, black and clear by
+    // turns, stretched across the screen, from its first row or its second.
+    // With no memory for that, they're drawn line by line.
+    hidden function drawStripes(dc as Graphics.Dc, first as Number) as Void {
         var height = dc.getHeight();
+        var stripes = stripesBitmap(height);
+        if (stripes != null) {
+            var transform = new Graphics.AffineTransform();
+            transform.scale(_width.toFloat(), 1.0);
+            dc.drawBitmap2(0, 0, stripes, {
+                :bitmapY => first,
+                :bitmapHeight => height,
+                :transform => transform,
+                :filterMode => Graphics.FILTER_MODE_POINT
+            });
+            return;
+        }
         Paint.use(dc, BACKGROUND, 1.0);
-        for (var y = minute % 2; y < height; y += 2) {
+        for (var y = first; y < height; y += 2) {
             dc.drawLine(0, y, _width, y);
         }
+    }
+
+    // The stripes' column: a row over the screen's height, black on its
+    // even rows and clear on its odd, made when first wanted and again
+    // whenever the system has taken its memory back, or null.
+    hidden function stripesBitmap(height as Number) as Graphics.BufferedBitmap or Null {
+        var reference = _stripes;
+        var bitmap = reference != null ? reference.get() as Graphics.BufferedBitmap or Null : null;
+        if (bitmap != null && bitmap.isCached()) {
+            return bitmap;
+        }
+        if (bitmap == null) {
+            try {
+                reference = Graphics.createBufferedBitmap({
+                    :width => 1,
+                    :height => height + 1,
+                    :alphaBlending => Graphics.ALPHA_BLENDING_FULL
+                });
+            } catch (error) {
+                return null;
+            }
+            _stripes = reference;
+            bitmap = reference.get() as Graphics.BufferedBitmap or Null;
+            if (bitmap == null) {
+                return null;
+            }
+        }
+        var stripes = bitmap.getDc();
+        stripes.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+        stripes.clear();
+        stripes.setColor(BACKGROUND, BACKGROUND);
+        for (var y = 0; y <= height; y += 2) {
+            stripes.drawPoint(0, y);
+        }
+        return bitmap;
     }
 
     // Unix milliseconds, to the second the watch's clock gives. A reading

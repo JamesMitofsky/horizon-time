@@ -78,6 +78,17 @@ module HorizonTime {
         hidden var _days as Array<Number or Null>;
         hidden var _times as Array<Array<Long or Null> or Null>;
         hidden var _oldest as Number;
+        // The last crossingsAround list and the three day numbers it was
+        // gathered for. A face asks every second, and the list only changes
+        // when one of those days does.
+        hidden var _around as Array<Crossing> or Null;
+        hidden var _aroundFirst as Number;
+        hidden var _aroundMiddle as Number;
+        hidden var _aroundLast as Number;
+        // The last bracket and the list it was found in. Within one list, a
+        // pair holds from its first crossing up to its second.
+        hidden var _ends as Array<Crossing> or Null;
+        hidden var _endsIn as Array<Crossing> or Null;
 
         function initialize(latitude as Double, longitude as Double) {
             self.latitude = latitude;
@@ -85,6 +96,12 @@ module HorizonTime {
             self._days = new [HorizonTime.CACHED_DAYS];
             self._times = new [HorizonTime.CACHED_DAYS];
             self._oldest = 0;
+            self._around = null;
+            self._aroundFirst = 0;
+            self._aroundMiddle = 0;
+            self._aroundLast = 0;
+            self._ends = null;
+            self._endsIn = null;
         }
 
         // Horizon Time at `now`, or null where the sun does not cross the
@@ -94,7 +111,7 @@ module HorizonTime {
             if (ends == null) {
                 return null;
             }
-            return HorizonTime.count(now, ends[0], ends[1], HorizonTime.isNearerPrevious(now, ends[0], ends[1]));
+            return HorizonTime.readingBetween(now, ends[0], ends[1]);
         }
 
         // The other half of the pair, counted from or to the farther of the
@@ -109,9 +126,15 @@ module HorizonTime {
 
         // The crossings either side of `now`, as [previous, next]: the last
         // at or before it and the first after, or null where the sun doesn't
-        // make both within the window.
+        // make both within the window. The same pair is handed back, the
+        // same array, for as long as it holds, so a caller can tell when it
+        // has moved on; it mustn't be changed.
         function bracket(now as Long) as Array<Crossing> or Null {
             var crossings = self.crossingsAround(now);
+            var cached = self._ends;
+            if (cached != null && crossings == self._endsIn && cached[0].at <= now && now < cached[1].at) {
+                return cached;
+            }
             var previous = null as Crossing or Null;
             var next = null as Crossing or Null;
             for (var i = 0; i < crossings.size(); i++) {
@@ -125,16 +148,29 @@ module HorizonTime {
             if (previous == null || next == null) {
                 return null;
             }
-            return [previous, next];
+            var ends = [previous, next];
+            self._ends = ends;
+            self._endsIn = crossings;
+            return ends;
         }
 
         // Every crossing in the three days around `now`, in order. Three
         // because the pair bracketing a moment can straddle a calendar
-        // boundary either way, and a night runs through midnight.
+        // boundary either way, and a night runs through midnight. Gathered
+        // again only when one of the three days changes; it mustn't be
+        // changed.
         function crossingsAround(now as Long) as Array<Crossing> {
+            var first = SunCalc.dayNumber(now - HorizonTime.DAY_MS, self.longitude);
+            var middle = SunCalc.dayNumber(now, self.longitude);
+            var last = SunCalc.dayNumber(now + HorizonTime.DAY_MS, self.longitude);
+            var cached = self._around;
+            if (cached != null && first == self._aroundFirst && middle == self._aroundMiddle && last == self._aroundLast) {
+                return cached;
+            }
+            var days = [first, middle, last];
             var all = [] as Array<Crossing>;
-            for (var offset = -1; offset <= 1; offset++) {
-                var times = self.timesOn(SunCalc.dayNumber(now + offset * HorizonTime.DAY_MS, self.longitude));
+            for (var i = 0; i < 3; i++) {
+                var times = self.timesOn(days[i]);
                 // Taken into locals, which Monkey C's type checker narrows
                 // after a null test, as it doesn't an array's elements.
                 var sunrise = times[0];
@@ -146,6 +182,10 @@ module HorizonTime {
                     HorizonTime.insertInOrder(all, new Crossing(sunset, false));
                 }
             }
+            self._around = all;
+            self._aroundFirst = first;
+            self._aroundMiddle = middle;
+            self._aroundLast = last;
             return all;
         }
 
@@ -162,6 +202,13 @@ module HorizonTime {
             self._oldest = (self._oldest + 1) % HorizonTime.CACHED_DAYS;
             return times;
         }
+    }
+
+    // Horizon Time at `now` between the crossings that bracket it, as
+    // Clock.bracket gives them: what Clock.reading answers, for a caller
+    // that already holds the pair.
+    function readingBetween(now as Long, previous as Crossing, next as Crossing) as Reading {
+        return HorizonTime.count(now, previous, next, HorizonTime.isNearerPrevious(now, previous, next));
     }
 
     // Adds `crossing` to `list`, keeping it sorted by time. Equal times keep

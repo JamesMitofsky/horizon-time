@@ -17,5 +17,5 @@ start_simulator
 # monkeydo's exit status doesn't say whether the tests passed; its summary
 # line does.
 log="$GARMIN_DIR/build/tests.log"
-"$SDK_BIN/monkeydo" "$GARMIN_DIR/build/HorizonTimeTests.prg" "$DEVICE" -t | tee "$log"
+"$SDK_BIN/monkeydo" "$GARMIN_DIR/build/HorizonTimeTests.prg" "$DEVICE" -t | tee "$log" || true
 grep -q '^PASSED' "$log"

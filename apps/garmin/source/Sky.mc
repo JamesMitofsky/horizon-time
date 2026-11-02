@@ -112,25 +112,41 @@ module Sky {
         var y = 1.0d - altitude / 90.0d;
         var reach = hypot(larger(x, 1.0d - x), larger(y, 1.0d - y));
 
-        var tint = tintAt(seen(altitude, hypot(focusX - x, focusY - y) / reach));
+        // Each keyframe's colour in OKLab, and the glow's sharpness through
+        // tanh, the same for every sample, so worked out once for all of them.
+        var labs = keyframeLabs();
+        var edge = tanh(GLOW_SHARPNESS);
+        var tint = tintAt(seen(altitude, hypot(focusX - x, focusY - y) / reach, edge), labs);
         var rgb = linearSrgb(tint);
         var glow = new [GLOW_STOPS] as Array<Number>;
         for (var i = 0; i < GLOW_STOPS; i++) {
-            glow[i] = hexColor(linearSrgb(tintAt(seen(altitude, i.toDouble() / (GLOW_STOPS - 1).toDouble()))));
+            glow[i] = hexColor(linearSrgb(tintAt(seen(altitude, i.toDouble() / (GLOW_STOPS - 1).toDouble(), edge), labs)));
         }
         return new Scene(luminance(rgb) >= SCHEME_TURN, hexColor(rgb), glow, x, y, reach, tint[3], tint[4]);
     }
 
     // The elevation the sky is painted as `distance` out from the sun, 0 at
     // its place and 1 at the screen's farthest corner: raised near the sun
-    // and lowered far from it, by GLOW_SPREAD at most.
-    function seen(altitude as Double, distance as Double) as Double {
-        return altitude + GLOW_SPREAD * (tanh(GLOW_SHARPNESS * Math.cos(SunCalc.PI * distance)) / tanh(GLOW_SHARPNESS));
+    // and lowered far from it, by GLOW_SPREAD at most. `edge` is
+    // tanh(GLOW_SHARPNESS).
+    function seen(altitude as Double, distance as Double, edge as Double) as Double {
+        return altitude + GLOW_SPREAD * (tanh(GLOW_SHARPNESS * Math.cos(SunCalc.PI * distance)) / edge);
+    }
+
+    // Each keyframe's colour in OKLab, in KEYFRAMES' order.
+    function keyframeLabs() as Array<Array<Double>> {
+        var labs = [] as Array<Array<Double>>;
+        for (var i = 0; i < KEYFRAMES.size(); i++) {
+            var k = KEYFRAMES[i];
+            labs.add(oklab(k[1], k[2], k[3]));
+        }
+        return labs;
     }
 
     // The colour, in OKLab, cloud cover and starlight the sky has at a
-    // solar elevation, as [l, a, b, clouds, stars].
-    function tintAt(elevation as Double) as Array<Double> {
+    // solar elevation, as [l, a, b, clouds, stars], from the keyframes'
+    // colours in OKLab, `labs` (keyframeLabs).
+    function tintAt(elevation as Double, labs as Array<Array<Double>>) as Array<Double> {
         var last = KEYFRAMES.size() - 1;
         var upper = -1;
         for (var i = 0; i <= last; i++) {
@@ -139,23 +155,25 @@ module Sky {
                 break;
             }
         }
-        var from;
-        var to;
+        var fromIndex;
+        var toIndex;
         var held = true;
         if (upper == -1) {
-            from = KEYFRAMES[last];
-            to = from;
+            fromIndex = last;
+            toIndex = last;
         } else if (upper == 0) {
-            from = KEYFRAMES[0];
-            to = from;
+            fromIndex = 0;
+            toIndex = 0;
         } else {
-            from = KEYFRAMES[upper - 1];
-            to = KEYFRAMES[upper];
+            fromIndex = upper - 1;
+            toIndex = upper;
             held = false;
         }
+        var from = KEYFRAMES[fromIndex];
+        var to = KEYFRAMES[toIndex];
         var t = held ? 0.0d : (elevation - from[0]) / (to[0] - from[0]);
-        var a = oklab(from[1], from[2], from[3]);
-        var b = oklab(to[1], to[2], to[3]);
+        var a = labs[fromIndex];
+        var b = labs[toIndex];
         return [
             lerp(a[0], b[0], t),
             lerp(a[1], b[1], t),
