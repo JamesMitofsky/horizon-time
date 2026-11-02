@@ -5,10 +5,10 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.WatchUi;
 
-// The face: Horizon Time, large, with its label's initials beneath, `5:18`
-// over `PS`, and beneath that the clock's time, 24-hour, in smaller grey
+// The face: Horizon Time, large, with its label's initials beside it,
+// `5:18 PS`, and beneath that the clock's time, 24-hour, in smaller grey
 // type. The initials are the iOS app's: PR, TS, PS and TR for pastrise,
-// tilset, pastset and tilrise.
+// tilset, pastset and tilrise. ReadingLine lays the reading's line out.
 //
 // Laid out from the screen's size and its fonts' heights, so it fits the
 // Forerunner 955's 260×260 and the 965's 454×454 alike. Awake, both show
@@ -32,22 +32,25 @@ import Toybox.WatchUi;
 // Asleep, that reading can be up to a minute late; awake, the face redraws
 // every second.
 class HorizonTimeView extends WatchUi.WatchFace {
-    const DIGITS_FONT = Graphics.FONT_NUMBER_THAI_HOT;
+    // The reading's digits, the largest of these that fits.
+    const DIGITS_FONTS = [Graphics.FONT_NUMBER_THAI_HOT, Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_MEDIUM] as Array<Graphics.FontDefinition>;
     const LABEL_FONT = Graphics.FONT_MEDIUM;
     const TIME_FONT = Graphics.FONT_SMALL;
     const BACKGROUND = Graphics.COLOR_BLACK;
     const READING_COLOR = Graphics.COLOR_WHITE;
     const TIME_COLOR = Graphics.COLOR_LT_GRAY;
     // The reading asleep on a screen that burns in.
-    const DIM_DIGITS_FONT = Graphics.FONT_NUMBER_MEDIUM;
+    const DIM_DIGITS_FONTS = [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD] as Array<Graphics.FontDefinition>;
     const DIM_LABEL_FONT = Graphics.FONT_SMALL;
     const DIM_COLOR = Graphics.COLOR_LT_GRAY;
     // The dim reading's drift, in pixels either way: one step a minute
     // around this many positions.
     const DRIFT = 12;
     const DRIFT_STEPS = 8;
-    // Space between the label and the clock's time, in pixels.
+    // Space between the reading and the clock's time, in pixels.
     const GAP = 8;
+    // Space kept clear at the reading's ends, in pixels.
+    const MARGIN = 16;
     // How often the place is looked up again while the watch is awake and
     // redrawing every second, in milliseconds. Asleep, it's every minute.
     const PLACE_INTERVAL_MS = 60000l;
@@ -65,15 +68,9 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _asleep as Boolean = false;
 
     hidden var _width as Number = 0;
-    hidden var _readingTop as Number = 0;
-    hidden var _readingHeight as Number = 0;
-    hidden var _digitsY as Number = 0;
-    hidden var _labelY as Number = 0;
+    hidden var _line as ReadingLine;
+    hidden var _dimLine as ReadingLine;
     hidden var _timeY as Number = 0;
-    hidden var _dimTop as Number = 0;
-    hidden var _dimHeight as Number = 0;
-    hidden var _dimDigitsY as Number = 0;
-    hidden var _dimLabelY as Number = 0;
 
     hidden var _noPlace as String;
     hidden var _noPlaceHint as String;
@@ -82,6 +79,8 @@ class HorizonTimeView extends WatchUi.WatchFace {
 
     function initialize() {
         WatchFace.initialize();
+        _line = new ReadingLine(LABEL_FONT);
+        _dimLine = new ReadingLine(DIM_LABEL_FONT);
         _partialUpdates = WatchUi.WatchFace has :onPartialUpdate;
         var settings = System.getDeviceSettings();
         _burnIn = (settings has :requiresBurnInProtection) && settings.requiresBurnInProtection;
@@ -91,27 +90,16 @@ class HorizonTimeView extends WatchUi.WatchFace {
         _noCrossingHint = WatchUi.loadResource(Rez.Strings.NoCrossingHint) as String;
     }
 
-    // Stacks the three lines and centres the stack. The reading's two lines
-    // share one band, so a partial update can repaint it alone.
+    // Stacks the reading over the clock's time and centres the stack. The
+    // reading has its own band, so a partial update can repaint it alone.
+    // Asleep on a screen that burns in, the dim reading is centred alone,
+    // with room to drift.
     function onLayout(dc as Graphics.Dc) as Void {
         _width = dc.getWidth();
-        var digits = dc.getFontHeight(DIGITS_FONT);
-        var label = dc.getFontHeight(LABEL_FONT);
         var time = dc.getFontHeight(TIME_FONT);
-        var top = (dc.getHeight() - (digits + label + GAP + time)) / 2;
-
-        _readingTop = top;
-        _readingHeight = digits + label;
-        _digitsY = top + digits / 2;
-        _labelY = top + digits + label / 2;
-        _timeY = top + digits + label + GAP + time / 2;
-
-        var dimDigits = dc.getFontHeight(DIM_DIGITS_FONT);
-        var dimLabel = dc.getFontHeight(DIM_LABEL_FONT);
-        _dimHeight = dimDigits + dimLabel;
-        _dimTop = (dc.getHeight() - _dimHeight) / 2;
-        _dimDigitsY = _dimTop + dimDigits / 2;
-        _dimLabelY = _dimTop + dimDigits + dimLabel / 2;
+        _line.fit(dc, DIGITS_FONTS, GAP + time, MARGIN);
+        _timeY = _line.top + _line.height + GAP + time / 2;
+        _dimLine.fit(dc, DIM_DIGITS_FONTS, 0, MARGIN + 2 * DRIFT);
     }
 
     // Every minute asleep, every second awake.
@@ -166,8 +154,8 @@ class HorizonTimeView extends WatchUi.WatchFace {
             reading = clock.reading(now);
             _reading = reading;
             if (reading != null) {
-                dc.setClip(0, _readingTop, _width, _readingHeight);
-                clearBand(dc, _readingTop, _readingHeight);
+                dc.setClip(0, _line.top, _width, _line.height);
+                clearBand(dc, _line.top, _line.height);
                 drawReading(dc, reading);
             }
         }
@@ -218,10 +206,8 @@ class HorizonTimeView extends WatchUi.WatchFace {
     }
 
     hidden function drawReading(dc as Graphics.Dc, reading as HorizonTime.Reading) as Void {
-        var center = _width / 2;
         dc.setColor(READING_COLOR, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(center, _digitsY, DIGITS_FONT, reading.display, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(center, _labelY, LABEL_FONT, initials(reading), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        _line.draw(dc, _width / 2, 0, reading);
     }
 
     // The clock's time, 24-hour whatever the watch is set to: `07:05`, `19:42`.
@@ -232,20 +218,11 @@ class HorizonTimeView extends WatchUi.WatchFace {
         dc.drawText(_width / 2, _timeY, TIME_FONT, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // The label's initials, from which way it counts and which crossing it
-    // names, so a partial update compares no strings.
-    hidden function initials(reading as HorizonTime.Reading) as String {
-        if (reading.isElapsed) {
-            return reading.isSunrise ? "PR" : "PS";
-        }
-        return reading.isSunrise ? "TR" : "TS";
-    }
-
-    // In place of a reading: what's missing on the label's line, and what to
-    // do about it on the clock's time's.
+    // In place of a reading: what's missing on the reading's line, and what
+    // to do about it on the clock's time's.
     hidden function drawMessage(dc as Graphics.Dc, message as String, hint as String) as Void {
         dc.setColor(READING_COLOR, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(_width / 2, _labelY, LABEL_FONT, message, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(_width / 2, _line.middle(), LABEL_FONT, message, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.setColor(TIME_COLOR, Graphics.COLOR_TRANSPARENT);
         dc.drawText(_width / 2, _timeY, TIME_FONT, hint, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
@@ -259,15 +236,13 @@ class HorizonTimeView extends WatchUi.WatchFace {
         var angle = Math.PI * 2 * step / DRIFT_STEPS;
         var dx = (DRIFT * Math.cos(angle)).toNumber();
         var dy = (DRIFT * Math.sin(angle)).toNumber();
-        var x = _width / 2 + dx;
 
         dc.setColor(DIM_COLOR, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, _dimDigitsY + dy, DIM_DIGITS_FONT, reading.display, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(x, _dimLabelY + dy, DIM_LABEL_FONT, initials(reading), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        _dimLine.draw(dc, _width / 2 + dx, dy, reading);
 
         dc.setColor(BACKGROUND, BACKGROUND);
-        var top = _dimTop - DRIFT;
-        var bottom = _dimTop + _dimHeight + DRIFT;
+        var top = _dimLine.top - DRIFT;
+        var bottom = _dimLine.top + _dimLine.height + DRIFT;
         var y = top + ((top + minute) % 2);
         while (y < bottom) {
             dc.drawLine(0, y, _width, y);
