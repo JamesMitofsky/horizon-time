@@ -24,7 +24,13 @@
  * on, and saved as PNG when that fits its budget, else as the best JPEG that
  * does.
  */
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import {
@@ -1470,6 +1476,65 @@ async function photoImages() {
 }
 
 /* ── Run ────────────────────────────────────────────────────────────────── */
+
+/**
+ * With STORE_EDITOR=1, only the bundle the fitting tool loads, in
+ * build/store/editor/: each moment's face as the photos take it (unclipped,
+ * no ring) at twice the screen's size, the photos, and their fits as
+ * PHOTOS has them, and the tool itself (editor.html), which lets a person
+ * do the last of a fit by hand and gives each fit back in PHOTOS' own
+ * shape, both as code to copy and in its own database.
+ */
+if (process.env.STORE_EDITOR) {
+  const dir = OUT + "editor/";
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir + "faces", { recursive: true });
+  mkdirSync(dir + "photos", { recursive: true });
+  for (const moment of Object.keys(MOMENTS) as Moment[]) {
+    const face = drawFace({
+      at: TIMES[moment],
+      place: PLACE,
+      zone: ZONE,
+      unclipped: true,
+      ring: false,
+    });
+    const size = SCREEN * 2;
+    await sharp(
+      Buffer.from(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${SCREEN} ${SCREEN}">${face.svg}</svg>`,
+      ),
+    )
+      .flatten({ background: "#000" })
+      .png()
+      .toFile(`${dir}faces/${moment}.png`);
+  }
+  const photos: Record<string, unknown> = {};
+  for (const name of Object.keys(PHOTOS) as PhotoName[]) {
+    if (!(await hasPhoto(name))) continue;
+    copyFileSync(`${PHOTO_DIR}${name}.png`, `${dir}photos/${name}.png`);
+    photos[name] = PHOTOS[name];
+  }
+  writeFileSync(
+    dir + "config.json",
+    JSON.stringify(
+      {
+        screen: SCREEN,
+        moments: Object.fromEntries(
+          (Object.keys(MOMENTS) as Moment[]).map((moment) => {
+            const reading = horizonTime(TIMES[moment], PLACE)!;
+            return [moment, `${reading.display} ${reading.label}`];
+          }),
+        ),
+        photos,
+      },
+      null,
+      2,
+    ),
+  );
+  copyFileSync(here("editor.html"), dir + "index.html");
+  console.log(`The fitting tool's bundle is in ${dir}`);
+  process.exit(0);
+}
 
 for (const dir of ["hero", "cover", "screen", "svg"]) {
   rmSync(OUT + dir, { recursive: true, force: true });

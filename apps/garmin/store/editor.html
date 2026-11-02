@@ -1,0 +1,1128 @@
+<title>Watch Photo Fitting</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a photo editor's two panes, the picture on the left on a neutral
+   ground so its colours read true, the controls in a column on the right;
+   stacked on a phone. One dark neutral look on purpose: judging a screen's
+   grade needs the same ground every time. */
+:root {
+  --ground: #16171a;
+  --panel: #1e2024;
+  --raised: #272a30;
+  --line: #34383f;
+  --text: #e6e7ea;
+  --muted: #9a9fa8;
+  --accent: #f0b97a;
+  --accent-ink: #1b1308;
+  --matte: #ff3fd0;
+  --ok: #7fd1a0;
+  --warn: #f2c66b;
+  --display: "Nunito", "Nunito Sans", system-ui, sans-serif;
+  --body: "Nunito Sans", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--ground);
+  color: var(--text);
+  font: 14px/1.45 var(--body);
+}
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.toolbar .spacer { flex: 1; }
+.viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  background:
+    repeating-conic-gradient(#1b1c20 0% 25%, #191a1d 0% 50%) 0 0 / 24px 24px;
+}
+.surface { position: relative; margin: 24px; display: inline-block; }
+.surface canvas, .surface svg { display: block; }
+.surface svg { position: absolute; inset: 0; overflow: visible; touch-action: none; }
+#view { image-rendering: pixelated; }
+.panel {
+  overflow-y: auto;
+  background: var(--panel);
+  padding-block: 12px 32px;
+  padding-left: 16px;
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+h1 {
+  font: 800 18px/1.2 var(--display);
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+.lede { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+legend {
+  font: 600 11px/1 var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding: 0 6px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 70px;
+  gap: 8px;
+  align-items: center;
+}
+.row label { color: var(--muted); font-size: 12.5px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); }
+.row input[type="number"], select, .row input[type="color"] {
+  width: 100%;
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: 12px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.row input[type="color"] { height: 28px; padding: 2px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+select { font: 13px var(--body); padding: 6px 8px; }
+.toolbar select { width: auto; max-width: 100%; }
+button, .file {
+  font: 600 13px var(--body);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  min-height: 32px;
+}
+button:hover, .file:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible, input:focus-visible, .file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.file { position: relative; display: inline-flex; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.status { font: 12px var(--mono); color: var(--muted); min-height: 1.4em; }
+.status.ok { color: var(--ok); }
+.status.warn { color: var(--warn); }
+.occluders { display: flex; flex-direction: column; gap: 6px; }
+.occluder { display: flex; gap: 8px; align-items: center; font: 12px var(--mono); color: var(--muted); }
+.occluder span { flex: 1; }
+textarea {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  background: var(--ground);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 11.5px/1.5 var(--mono);
+  padding: 8px;
+}
+details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.zoom { font: 12px var(--mono); color: var(--muted); min-width: 44px; text-align: right; }
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; grid-template-rows: 60vh auto; height: auto; }
+  .stage { height: 60vh; }
+  .stage { border-right: 0; border-bottom: 1px solid var(--line); min-height: 60vh; }
+  .panel { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="app">
+  <section class="stage" aria-label="Photo">
+    <div class="toolbar">
+      <select id="photo" aria-label="Photo"></select>
+      <select id="moment" aria-label="Face shown"></select>
+      <span class="spacer"></span>
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <span class="zoom" id="zoomLabel">fit</span>
+      <button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="zoomFit">Fit</button>
+      <button id="toggleOutline" aria-pressed="true">Outline</button>
+      <button id="toggleMatte" aria-pressed="false">Matte</button>
+      <button id="toggleOriginal" aria-pressed="false">Original</button>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="surface" id="surface">
+        <canvas id="view"></canvas>
+        <svg id="overlay" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Controls">
+    <div>
+      <h1>Watch Photo Fitting</h1>
+      <p class="lede">Drag the centre, the two radius handles and the turn handle on the photo. Everything else is below. Changes save as you go.</p>
+    </div>
+
+    <fieldset>
+      <legend>Fit</legend>
+      <div id="fitRows"></div>
+      <p class="hint">Turn is the angle of the watch's own text, clockwise from horizontal.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>In front of the screen</legend>
+      <div class="occluders" id="occluders"></div>
+      <div class="actions">
+        <button id="addOccluder" aria-pressed="false">Trace a shape</button>
+        <button id="finishOccluder" hidden>Finish shape</button>
+      </div>
+      <p class="hint" id="occluderHint">Trace a sleeve, thumb or strap that sits in front of the glass: click points round it, then Finish.</p>
+      <div id="featherRow"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Grade</legend>
+      <div class="pair">
+        <div class="row" style="grid-template-columns: 1fr 44px"><label for="black">Black</label><input type="color" id="black"></div>
+        <div class="row" style="grid-template-columns: 1fr 44px"><label for="white">White</label><input type="color" id="white"></div>
+      </div>
+      <div id="gradeRows"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Texture</legend>
+      <div id="textureRows"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Glare</legend>
+      <div class="row" style="grid-template-columns: 88px 44px 1fr"><label for="glareColor">Colour</label><input type="color" id="glareColor"><span></span></div>
+      <div id="glareRows"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Glow</legend>
+      <div id="glowRows"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Keep and share</legend>
+      <div class="actions">
+        <button class="primary" id="copyCode">Copy as code</button>
+        <button id="saveImage">Save image</button>
+        <button id="reset">Reset to Claude's fit</button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+      <details>
+        <summary>This photo's fit, as code</summary>
+        <textarea id="code" readonly aria-label="Fit as code"></textarea>
+      </details>
+    </fieldset>
+
+    <fieldset>
+      <legend>Another photo</legend>
+      <label class="file">Add a photo…<input type="file" id="upload" accept="image/png,image/jpeg,image/webp"></label>
+      <p class="hint" id="uploadHint">PNG, JPEG or WebP. It's kept with this page, so Claude can fit it too.</p>
+    </fieldset>
+  </aside>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ── State ───────────────────────────────────────────────────────────────
+  let config = null;            // the generator's bundle: faces, photos, fits
+  const photos = {};            // name -> { src, size, fit, base (Claude's fit), custom }
+  const images = {};            // src -> HTMLImageElement
+  let current = null;           // photo name
+  let zoom = 0;                 // 0 = fit
+  let showOutline = true, showMatte = false, showOriginal = false;
+  let tracing = null;           // points of a shape being traced
+  let db = null, downloads = null, assets = null;
+  const S = 454;
+
+  const $ = (id) => document.getElementById(id);
+  const status = (text, kind = "") => { const el = $("status"); el.textContent = text; el.className = "status " + kind; };
+
+  // ── Controls ────────────────────────────────────────────────────────────
+  // Each control: [path in the fit, label, min, max, step]
+  const CONTROLS = {
+    fitRows: [
+      ["screen.ellipse.cx", "Centre x", 0, 2000, 0.25],
+      ["screen.ellipse.cy", "Centre y", 0, 2000, 0.25],
+      ["screen.ellipse.rx", "Radius", 5, 600, 0.25],
+      ["screen.ellipse.ry", "Radius across", 5, 600, 0.25],
+      ["screen.ellipse.tilt", "Tilt", -90, 90, 0.25],
+      ["screen.turn", "Turn", -180, 180, 0.25],
+    ],
+    featherRow: [["screen.feather", "Edge softness", 0, 6, 0.1]],
+    gradeRows: [
+      ["grade.gamma", "Contrast", 0.5, 2, 0.01],
+      ["grade.saturation", "Saturation", 0, 1.5, 0.01],
+      ["grade.softness", "Softness", 0, 4, 0.05],
+      ["grade.margin", "Edge fade", 0, 0.2, 0.005],
+    ],
+    textureRows: [
+      ["grade.grain", "Grain", 0, 5, 0.05],
+      ["grade.grainSize", "Grain size", 0.3, 3, 0.05],
+      ["grade.jpeg", "JPEG quality", 0, 100, 1],
+    ],
+    glareRows: [
+      ["grade.glare.from", "From", 0, 360, 1],
+      ["grade.glare.strength", "Strength", 0, 1, 0.01],
+      ["grade.glare.reach", "Reach", 0, 1, 0.01],
+      ["grade.glare.streak", "Streak", 0, 1, 0.01],
+      ["grade.glare.streakAt", "Streak at", -1, 1, 0.01],
+      ["grade.glare.streakWidth", "Streak width", 0.01, 0.5, 0.005],
+      ["grade.sheen", "Sheen", 0, 0.5, 0.005],
+    ],
+    glowRows: [
+      ["grade.glow", "Glow", 0, 1, 0.01],
+      ["grade.glowRadius", "Glow reach", 0, 12, 0.1],
+      ["grade.unglow", "Old glow out", 0, 3, 0.05],
+      ["grade.unglowRadius", "Old glow reach", 0, 12, 0.1],
+    ],
+  };
+
+  const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  const setPath = (obj, path, value) => {
+    const keys = path.split(".");
+    let o = obj;
+    for (const k of keys.slice(0, -1)) o = o[k] ?? (o[k] = {});
+    o[keys.at(-1)] = value;
+  };
+
+  function buildControls() {
+    for (const [box, list] of Object.entries(CONTROLS)) {
+      const root = $(box);
+      for (const [path, label, min, max, step] of list) {
+        const id = "c-" + path.replaceAll(".", "-");
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<label for="${id}"></label><input type="range" id="${id}-r" min="${min}" max="${max}" step="${step}" aria-hidden="true" tabindex="-1"><input type="number" id="${id}" min="${min}" max="${max}" step="${step}">`;
+        row.querySelector("label").textContent = label;
+        const range = row.querySelector('input[type="range"]');
+        const number = row.querySelector('input[type="number"]');
+        const apply = (v) => {
+          if (!current || !Number.isFinite(v)) return;
+          setPath(photos[current].fit, path, v);
+          changed();
+        };
+        range.addEventListener("input", () => { number.value = range.value; apply(+range.value); });
+        number.addEventListener("input", () => { range.value = number.value; apply(+number.value); });
+        root.append(row);
+      }
+    }
+    const color = (id, path) => $(id).addEventListener("input", () => {
+      if (!current) return;
+      setPath(photos[current].fit, path, hexToRgb($(id).value));
+      changed();
+    });
+    color("black", "grade.black");
+    color("white", "grade.white");
+    color("glareColor", "grade.glare.color");
+  }
+
+  function syncControls() {
+    const fit = photos[current].fit;
+    const [w, h] = photos[current].size;
+    for (const list of Object.values(CONTROLS)) {
+      for (const [path] of list) {
+        const id = "c-" + path.replaceAll(".", "-");
+        const v = getPath(fit, path) ?? 0;
+        const range = $(id + "-r");
+        if (path.endsWith(".cx")) range.max = w;
+        if (path.endsWith(".cy")) range.max = h;
+        if (path.endsWith(".rx") || path.endsWith(".ry")) range.max = Math.max(w, h) / 2;
+        range.value = v;
+        $(id).value = +(+v).toFixed(3);
+      }
+    }
+    $("black").value = rgbToHex(fit.grade.black);
+    $("white").value = rgbToHex(fit.grade.white);
+    $("glareColor").value = rgbToHex(fit.grade.glare?.color ?? [255, 255, 255]);
+    renderOccluders();
+  }
+
+  const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const rgbToHex = (rgb) => "#" + rgb.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
+
+  // ── A fit, filled out with defaults ─────────────────────────────────────
+  function complete(fit, size) {
+    const f = structuredClone(fit);
+    f.screen ??= {};
+    f.screen.ellipse ??= { cx: size[0] / 2, cy: size[1] / 2, rx: Math.min(...size) / 6, ry: Math.min(...size) / 6, tilt: 0 };
+    f.screen.turn ??= 0;
+    f.screen.occluders ??= [];
+    f.screen.feather ??= 0.8;
+    f.moment ??= "afternoon";
+    const g = (f.grade ??= {});
+    g.black ??= [10, 12, 16];
+    g.white ??= [200, 204, 210];
+    g.gamma ??= 1;
+    g.saturation ??= 1;
+    g.softness ??= 0.8;
+    g.grain ??= 1;
+    g.grainSize ??= 0.55;
+    g.sheen ??= 0;
+    g.margin ??= 0;
+    g.jpeg ??= 0;
+    g.glow ??= 0;
+    g.glowRadius ??= 0;
+    g.unglow ??= 0;
+    g.unglowRadius ??= 0;
+    g.glare ??= { color: [255, 255, 255], from: 0, strength: 0, reach: 0.35 };
+    g.glare.streak ??= 0;
+    g.glare.streakAt ??= 0.35;
+    g.glare.streakWidth ??= 0.08;
+    return f;
+  }
+
+  // ── Images ──────────────────────────────────────────────────────────────
+  function load(src) {
+    if (!images[src]) {
+      images[src] = new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Couldn't load " + src));
+        img.src = src;
+      });
+    }
+    return images[src];
+  }
+
+  // ── Blur: three box passes, as close to a Gaussian as the eye can tell ──
+  function boxes(sigma) {
+    const n = 3;
+    const wIdeal = Math.sqrt((12 * sigma * sigma) / n + 1);
+    let wl = Math.floor(wIdeal);
+    if (wl % 2 === 0) wl--;
+    const wu = wl + 2;
+    const m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+    return Array.from({ length: n }, (_, i) => (i < m ? wl : wu));
+  }
+  function boxPass(src, dst, w, h, r, horizontal) {
+    const lines = horizontal ? h : w;
+    const len = horizontal ? w : h;
+    const step = horizontal ? 1 : w;
+    const span = 2 * r + 1;
+    for (let l = 0; l < lines; l++) {
+      const base = horizontal ? l * w : l;
+      let acc = 0;
+      for (let i = -r - 1; i < r; i++) acc += src[base + Math.min(len - 1, Math.max(0, i)) * step];
+      for (let i = 0; i < len; i++) {
+        acc += src[base + Math.min(len - 1, i + r) * step] - src[base + Math.max(0, i - r - 1) * step];
+        dst[base + i * step] = acc / span;
+      }
+    }
+  }
+  /** Blurs each of `planes` (Float32Arrays, w×h) by `sigma`, in place. */
+  function blur(planes, w, h, sigma) {
+    if (!(sigma > 0.25)) return planes;
+    const tmp = new Float32Array(w * h);
+    for (const plane of planes) {
+      for (const size of boxes(sigma)) {
+        const r = (size - 1) / 2;
+        boxPass(plane, tmp, w, h, r, true);
+        boxPass(tmp, plane, w, h, r, false);
+      }
+    }
+    return planes;
+  }
+
+  // ── The composite: photo.ts's steps, in the browser ─────────────────────
+  const rad = (d) => (d * Math.PI) / 180;
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  /** The face's square (0–S each way) to the photo: the screen's circle
+      onto the ellipse, its horizontal along the watch's text. */
+  function placement(fit) {
+    const e = fit.screen.ellipse;
+    // The ellipse's parameter pointing along the text, as photo.ts finds it.
+    const t = rad(-e.tilt), turn = rad(fit.screen.turn);
+    const dx = Math.cos(turn), dy = Math.sin(turn);
+    const ux = dx * Math.cos(t) - dy * Math.sin(t);
+    const uy = dx * Math.sin(t) + dy * Math.cos(t);
+    const theta = Math.atan2(uy / e.ry, ux / e.rx);
+    return new DOMMatrix()
+      .translate(e.cx, e.cy)
+      .rotate(e.tilt)
+      .scale(e.rx, e.ry)
+      .rotate((theta * 180) / Math.PI)
+      .scale(2 / S)
+      .translate(-S / 2, -S / 2);
+  }
+
+  const noiseCache = new Map();
+  function measuredNoise(photoData, W, H, e) {
+    const key = [W, H, e.cx, e.cy, e.rx, e.ry, e.tilt].map((v) => Math.round(v)).join(",");
+    if (noiseCache.has(key)) return noiseCache.get(key);
+    const reach = Math.max(e.rx, e.ry) * 1.6 + 6;
+    const x0 = Math.max(0, Math.floor(e.cx - reach)), y0 = Math.max(0, Math.floor(e.cy - reach));
+    const x1 = Math.min(W, Math.ceil(e.cx + reach)), y1 = Math.min(H, Math.ceil(e.cy + reach));
+    const w = x1 - x0, h = y1 - y0;
+    const planes = [0, 1, 2].map(() => new Float32Array(w * h));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = ((y0 + y) * W + x0 + x) * 4;
+      for (let c = 0; c < 3; c++) planes[c][y * w + x] = photoData[p + c];
+    }
+    const soft = blur(planes.map((p) => p.slice()), w, h, 1.2);
+    const diffs = [[], [], []];
+    const t = rad(-e.tilt);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = x0 + x - e.cx, dy = y0 + y - e.cy;
+      const u = dx * Math.cos(t) - dy * Math.sin(t), v = dx * Math.sin(t) + dy * Math.cos(t);
+      const r = Math.hypot(u / e.rx, v / e.ry);
+      if (r < 1.2 || r > 1.6) continue;
+      const i = y * w + x;
+      for (let c = 0; c < 3; c++) diffs[c].push(Math.abs(planes[c][i] - soft[c][i]));
+    }
+    const sigma = diffs.map((d) => { d.sort((a, b) => a - b); return 1.4826 * (d[d.length >> 1] ?? 0); });
+    noiseCache.set(key, sigma);
+    return sigma;
+  }
+
+  const grainCache = new Map();
+  function grainField(w, h, size) {
+    const key = `${w}x${h}@${size}`;
+    if (grainCache.has(key)) return grainCache.get(key);
+    let seed = 0x6a7e;
+    const next = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, next()))) * Math.cos(2 * Math.PI * next());
+    const planes = [0, 1, 2].map(() => new Float32Array(w * h));
+    for (let i = 0; i < w * h; i++) {
+      const shared = gauss();
+      for (let c = 0; c < 3; c++) planes[c][i] = shared * 0.85 + gauss() * 0.35;
+    }
+    blur(planes, w, h, size);
+    for (const p of planes) {
+      let sum = 0, sq = 0;
+      for (const v of p) { sum += v; sq += v * v; }
+      const mean = sum / p.length, sd = Math.sqrt(sq / p.length - mean * mean) || 1;
+      for (let i = 0; i < p.length; i++) p[i] = (p[i] - mean) / sd;
+    }
+    grainCache.set(key, planes);
+    return planes;
+  }
+
+  /** The photo with the face in it: a canvas the photo's size, and the
+      matte, for the overlay. */
+  async function compose(photoImg, faceImg, fit) {
+    const W = photoImg.naturalWidth, H = photoImg.naturalHeight;
+    const out = document.createElement("canvas");
+    out.width = W; out.height = H;
+    const octx = out.getContext("2d", { willReadFrequently: true });
+    octx.drawImage(photoImg, 0, 0);
+    const e = fit.screen.ellipse, g = fit.grade;
+
+    const reach = Math.max(e.rx, e.ry) + Math.max(g.glowRadius || 0, g.unglowRadius || 0) * 3 + 4;
+    const x0 = Math.max(0, Math.floor(e.cx - reach)), y0 = Math.max(0, Math.floor(e.cy - reach));
+    const x1 = Math.min(W, Math.ceil(e.cx + reach)), y1 = Math.min(H, Math.ceil(e.cy + reach));
+    const w = x1 - x0, h = y1 - y0;
+    if (w <= 0 || h <= 0) return { canvas: out, matte: null };
+
+    // 1. The matte: the ellipse, less the shapes in front, feathered.
+    const mc = new OffscreenCanvas(w, h);
+    const mctx = mc.getContext("2d", { willReadFrequently: true });
+    mctx.translate(-x0, -y0);
+    mctx.fillStyle = "#fff";
+    mctx.beginPath();
+    mctx.ellipse(e.cx, e.cy, e.rx, e.ry, rad(e.tilt), 0, Math.PI * 2);
+    mctx.fill();
+    const matte = new Float32Array(w * h);
+    const md = mctx.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < w * h; i++) matte[i] = md[i * 4 + 3] / 255;
+    if (fit.screen.occluders.length) {
+      const oc = new OffscreenCanvas(w, h);
+      const octx2 = oc.getContext("2d", { willReadFrequently: true });
+      octx2.translate(-x0, -y0);
+      octx2.fillStyle = "#fff";
+      for (const shape of fit.screen.occluders) {
+        if (shape.length < 3) continue;
+        octx2.beginPath();
+        shape.forEach(([x, y], i) => (i ? octx2.lineTo(x, y) : octx2.moveTo(x, y)));
+        octx2.closePath();
+        octx2.fill();
+      }
+      const od = octx2.getImageData(0, 0, w, h).data;
+      const front = new Float32Array(w * h);
+      for (let i = 0; i < w * h; i++) front[i] = od[i * 4 + 3] / 255;
+      blur([front], w, h, Math.max(0.3, fit.screen.feather));
+      for (let i = 0; i < w * h; i++) matte[i] *= 1 - Math.min(1, front[i]);
+    }
+
+    // 2. The placement: the face drawn through the ellipse's affine.
+    const m = placement(fit);
+    const fc = new OffscreenCanvas(w, h);
+    const fctx = fc.getContext("2d", { willReadFrequently: true });
+    fctx.imageSmoothingEnabled = true;
+    fctx.imageSmoothingQuality = "high";
+    fctx.fillStyle = "#000";
+    fctx.fillRect(0, 0, w, h);
+    fctx.setTransform(new DOMMatrix().translate(-x0, -y0).multiply(m));
+    fctx.drawImage(faceImg, 0, 0, S, S);
+    const fd = fctx.getImageData(0, 0, w, h).data;
+
+    // 3. The grade.
+    const sat = g.saturation, gamma = g.gamma;
+    const layer = [0, 1, 2].map(() => new Float32Array(w * h));
+    for (let i = 0; i < w * h; i++) {
+      const r = fd[i * 4] / 255, gg = fd[i * 4 + 1] / 255, b = fd[i * 4 + 2] / 255;
+      const luma = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+      const v = [r, gg, b];
+      for (let c = 0; c < 3; c++) {
+        const s = Math.max(0, luma + (v[c] - luma) * sat);
+        const t = Math.pow(Math.min(1, s), gamma);
+        layer[c][i] = g.black[c] + (g.white[c] - g.black[c]) * t;
+      }
+    }
+    blur(layer, w, h, g.softness);
+
+    const photoData = octx.getImageData(0, 0, W, H);
+    const pd = photoData.data;
+
+    // The old screen's bloom, out of the dark round it.
+    if (g.unglow > 0 && g.unglowRadius > 0) {
+      const old = [0, 1, 2].map(() => new Float32Array(w * h));
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, p = ((y0 + y) * W + x0 + x) * 4;
+        for (let c = 0; c < 3; c++) old[c][i] = pd[p + c] * matte[i];
+      }
+      blur(old, w, h, g.unglowRadius);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, p = ((y0 + y) * W + x0 + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          const v = pd[p + c] - old[c][i] * g.unglow;
+          pd[p + c] = Math.max(Math.min(pd[p + c], g.black[c]), v);
+        }
+      }
+    }
+
+    // The new screen's glow.
+    let glow = null;
+    if (g.glow > 0 && g.glowRadius > 0) {
+      glow = layer.map((plane) => { const q = new Float32Array(w * h); for (let i = 0; i < w * h; i++) q[i] = plane[i] * matte[i]; return q; });
+      blur(glow, w, h, g.glowRadius);
+    }
+
+    const sigma = measuredNoise(pd, W, H, e);
+    const noise = grainField(w, h, g.grainSize);
+    const inv = m.inverse();
+    const glare = g.glare;
+    const toward = [Math.sin(rad(glare.from)), -Math.cos(rad(glare.from))];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, a = matte[i];
+      const p = ((y0 + y) * W + x0 + x) * 4;
+      let shine = 0, lift = 1, reflect = 0;
+      if (a > 0) {
+        const px = x0 + x + 0.5, py = y0 + y + 0.5;
+        const fx = inv.a * px + inv.c * py + inv.e, fy = inv.b * px + inv.d * py + inv.f;
+        shine = g.sheen * 255 * (1 - smooth(0.1, 0.6, (fx + fy) / (2 * S)));
+        const edge = Math.hypot(fx - S / 2, fy - S / 2) / (S / 2);
+        lift = 1 - smooth(1 - g.margin, 1, edge);
+        const t = ((fx - S / 2) * toward[0] + (fy - S / 2) * toward[1]) / (S / 2);
+        reflect = glare.strength * smooth(1 - 2 * glare.reach, 1, t) +
+          (glare.streak || 0) * Math.exp(-(((t - glare.streakAt) / glare.streakWidth) ** 2));
+      }
+      for (let c = 0; c < 3; c++) {
+        const lit = g.black[c] + (layer[c][i] - g.black[c]) * lift;
+        let shone = lit + shine * (1 - lit / 255);
+        if (reflect > 0) {
+          const k = Math.min(1, reflect) * (glare.color[c] / 255);
+          shone = 255 - (255 - shone) * (1 - k);
+        }
+        const grained = shone + noise[c][i] * sigma[c] * g.grain;
+        let value = pd[p + c] * (1 - a) + grained * a;
+        if (glow) {
+          const k = (glow[c][i] * g.glow) / 255;
+          value = 255 - (255 - value) * (1 - k);
+        }
+        pd[p + c] = Math.max(0, Math.min(255, Math.round(value)));
+      }
+    }
+    octx.putImageData(photoData, 0, 0);
+
+    // The photo's compression, within the matte.
+    if (g.jpeg > 0) {
+      const box = new OffscreenCanvas(w, h);
+      box.getContext("2d").drawImage(out, x0, y0, w, h, 0, 0, w, h);
+      const blob = await box.convertToBlob({ type: "image/jpeg", quality: g.jpeg / 100 });
+      const bmp = await createImageBitmap(blob);
+      const back = new OffscreenCanvas(w, h);
+      const bctx = back.getContext("2d", { willReadFrequently: true });
+      bctx.drawImage(bmp, 0, 0);
+      const sq = bctx.getImageData(0, 0, w, h).data;
+      const now = octx.getImageData(x0, y0, w, h);
+      for (let i = 0; i < w * h; i++) {
+        const a = Math.min(1, matte[i] * 1.5);
+        if (a <= 0) continue;
+        for (let c = 0; c < 3; c++) now.data[i * 4 + c] = Math.round(now.data[i * 4 + c] * (1 - a) + sq[i * 4 + c] * a);
+      }
+      octx.putImageData(now, x0, y0);
+    }
+    return { canvas: out, matte: { data: matte, x0, y0, w, h } };
+  }
+
+  // ── Drawing the view ────────────────────────────────────────────────────
+  let rendering = false, again = false, lastMatte = null;
+  async function render() {
+    if (!current) return;
+    if (rendering) { again = true; return; }
+    rendering = true;
+    try {
+      do {
+        again = false;
+        const photo = photos[current];
+        const [pimg, fimg] = await Promise.all([load(photo.src), load("faces/" + photo.fit.moment + ".png")]);
+        const view = $("view");
+        const W = pimg.naturalWidth, H = pimg.naturalHeight;
+        if (view.width !== W || view.height !== H) { view.width = W; view.height = H; layout(); }
+        const ctx = view.getContext("2d");
+        if (showOriginal) {
+          ctx.drawImage(pimg, 0, 0);
+        } else {
+          const { canvas, matte } = await compose(pimg, fimg, photo.fit);
+          lastMatte = matte;
+          ctx.drawImage(canvas, 0, 0);
+          if (showMatte && matte) {
+            const id = ctx.getImageData(matte.x0, matte.y0, matte.w, matte.h);
+            for (let i = 0; i < matte.w * matte.h; i++) {
+              const a = matte.data[i] * 0.55;
+              id.data[i * 4] = id.data[i * 4] * (1 - a) + 255 * a;
+              id.data[i * 4 + 1] = id.data[i * 4 + 1] * (1 - a) + 63 * a;
+              id.data[i * 4 + 2] = id.data[i * 4 + 2] * (1 - a) + 208 * a;
+            }
+            ctx.putImageData(id, matte.x0, matte.y0);
+          }
+        }
+        drawOverlay();
+      } while (again);
+    } catch (err) {
+      status(err.message, "warn");
+    } finally {
+      rendering = false;
+    }
+  }
+
+  function layout() {
+    const view = $("view"), svg = $("overlay"), vp = $("viewport");
+    const W = view.width, H = view.height;
+    const fitZoom = Math.min((vp.clientWidth - 48) / W, (vp.clientHeight - 48) / H);
+    const z = zoom || Math.max(0.1, fitZoom);
+    view.style.width = W * z + "px";
+    view.style.height = H * z + "px";
+    svg.setAttribute("width", W * z);
+    svg.setAttribute("height", H * z);
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    $("zoomLabel").textContent = zoom ? zoom + "×" : "fit";
+    drawOverlay();
+  }
+  function scale() { return $("view").getBoundingClientRect().width / $("view").width || 1; }
+
+  function zoomTo(z) {
+    const vp = $("viewport");
+    const e = photos[current].fit.screen.ellipse;
+    zoom = z;
+    layout();
+    const k = scale();
+    vp.scrollLeft = e.cx * k + 24 - vp.clientWidth / 2;
+    vp.scrollTop = e.cy * k + 24 - vp.clientHeight / 2;
+  }
+
+  // ── The overlay: the ellipse, its handles, the shapes in front ──────────
+  const NS = "http://www.w3.org/2000/svg";
+  function handles(fit) {
+    const e = fit.screen.ellipse, t = rad(e.tilt), turn = rad(fit.screen.turn);
+    return {
+      centre: [e.cx, e.cy],
+      rx: [e.cx + e.rx * Math.cos(t), e.cy + e.rx * Math.sin(t)],
+      ry: [e.cx - e.ry * Math.sin(t), e.cy + e.ry * Math.cos(t)],
+      turn: [e.cx + 0.55 * Math.min(e.rx, e.ry) * Math.cos(turn), e.cy + 0.55 * Math.min(e.rx, e.ry) * Math.sin(turn)],
+    };
+  }
+  function drawOverlay() {
+    const svg = $("overlay");
+    svg.replaceChildren();
+    if (!current) return;
+    const fit = photos[current].fit;
+    const k = scale();
+    const r = 6 / k, stroke = 1.5 / k;
+    const el = (name, attrs) => { const n = document.createElementNS(NS, name); for (const [a, v] of Object.entries(attrs)) n.setAttribute(a, v); svg.append(n); return n; };
+    for (const [si, shape] of fit.screen.occluders.entries()) {
+      if (!showOutline) break;
+      el("polygon", { points: shape.map((p) => p.join(",")).join(" "), fill: "rgba(240,185,122,0.12)", stroke: "#f0b97a", "stroke-width": stroke, "stroke-dasharray": `${4 / k} ${3 / k}` });
+      shape.forEach(([x, y], pi) => el("circle", { cx: x, cy: y, r: r * 0.7, fill: "#f0b97a", "data-handle": `occ:${si}:${pi}`, style: "cursor: move" }));
+    }
+    if (tracing) {
+      if (tracing.length) el("polyline", { points: tracing.map((p) => p.join(",")).join(" "), fill: "none", stroke: "#f0b97a", "stroke-width": stroke });
+      tracing.forEach(([x, y]) => el("circle", { cx: x, cy: y, r: r * 0.6, fill: "#f0b97a" }));
+    }
+    if (!showOutline) return;
+    const e = fit.screen.ellipse;
+    el("ellipse", { cx: e.cx, cy: e.cy, rx: e.rx, ry: e.ry, transform: `rotate(${e.tilt} ${e.cx} ${e.cy})`, fill: "none", stroke: "#fff", "stroke-opacity": 0.9, "stroke-width": stroke });
+    el("ellipse", { cx: e.cx, cy: e.cy, rx: e.rx, ry: e.ry, transform: `rotate(${e.tilt} ${e.cx} ${e.cy})`, fill: "none", stroke: "#000", "stroke-opacity": 0.6, "stroke-width": stroke, "stroke-dasharray": `${3 / k} ${3 / k}` });
+    const h = handles(fit);
+    el("line", { x1: e.cx, y1: e.cy, x2: h.turn[0], y2: h.turn[1], stroke: "#7fd1a0", "stroke-width": stroke });
+    for (const [name, [x, y]] of Object.entries(h)) {
+      const fill = name === "turn" ? "#7fd1a0" : name === "centre" ? "#fff" : "#f0b97a";
+      el("circle", { cx: x, cy: y, r, fill, stroke: "#000", "stroke-width": stroke, "data-handle": name, style: "cursor: grab" }).append(Object.assign(document.createElementNS(NS, "title"), { textContent: { centre: "Move", rx: "Radius and tilt", ry: "Radius across", turn: "Turn" }[name] }));
+    }
+  }
+
+  function toPhoto(evt) {
+    const pt = new DOMPoint(evt.clientX, evt.clientY).matrixTransform($("overlay").getScreenCTM().inverse());
+    return [pt.x, pt.y];
+  }
+
+  let drag = null;
+  $("overlay").addEventListener("pointerdown", (evt) => {
+    if (!current) return;
+    const fit = photos[current].fit;
+    if (tracing) {
+      tracing.push(toPhoto(evt).map((v) => +v.toFixed(2)));
+      drawOverlay();
+      return;
+    }
+    const name = evt.target.getAttribute?.("data-handle");
+    if (!name) return;
+    evt.preventDefault();
+    $("overlay").setPointerCapture(evt.pointerId);
+    drag = { name, start: toPhoto(evt), from: structuredClone(fit.screen) };
+  });
+  $("overlay").addEventListener("pointermove", (evt) => {
+    if (!drag) return;
+    const fit = photos[current].fit, e = fit.screen.ellipse;
+    const [x, y] = toPhoto(evt);
+    const r2 = (v) => +v.toFixed(2);
+    if (drag.name === "centre") {
+      e.cx = r2(drag.from.ellipse.cx + x - drag.start[0]);
+      e.cy = r2(drag.from.ellipse.cy + y - drag.start[1]);
+    } else if (drag.name === "rx") {
+      e.rx = r2(Math.max(3, Math.hypot(x - e.cx, y - e.cy)));
+      e.tilt = r2((Math.atan2(y - e.cy, x - e.cx) * 180) / Math.PI);
+      if (e.tilt > 90) e.tilt -= 180;
+      if (e.tilt < -90) e.tilt += 180;
+    } else if (drag.name === "ry") {
+      const t = rad(e.tilt);
+      e.ry = r2(Math.max(3, Math.abs(-(x - e.cx) * Math.sin(t) + (y - e.cy) * Math.cos(t))));
+    } else if (drag.name === "turn") {
+      fit.screen.turn = r2((Math.atan2(y - e.cy, x - e.cx) * 180) / Math.PI);
+    } else if (drag.name.startsWith("occ:")) {
+      const [, si, pi] = drag.name.split(":").map(Number);
+      fit.screen.occluders[si][pi] = [r2(x), r2(y)];
+    }
+    syncControls();
+    changed();
+  });
+  const endDrag = () => { drag = null; };
+  $("overlay").addEventListener("pointerup", endDrag);
+  $("overlay").addEventListener("pointercancel", endDrag);
+
+  // Arrow keys nudge the ellipse by a tenth of a pixel, Shift by a pixel.
+  window.addEventListener("keydown", (evt) => {
+    if (!current || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName ?? "")) return;
+    const e = photos[current].fit.screen.ellipse;
+    const step = evt.shiftKey ? 1 : 0.1;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (moves[evt.key]) {
+      evt.preventDefault();
+      e.cx = +(e.cx + moves[evt.key][0]).toFixed(2);
+      e.cy = +(e.cy + moves[evt.key][1]).toFixed(2);
+      syncControls();
+      changed();
+    } else if (evt.key === "Enter" && tracing) {
+      finishTracing();
+    } else if (evt.key === "Escape" && tracing) {
+      tracing = null; setTracing(false); drawOverlay();
+    }
+  });
+
+  // ── Shapes in front ─────────────────────────────────────────────────────
+  function renderOccluders() {
+    const list = $("occluders");
+    list.replaceChildren();
+    photos[current].fit.screen.occluders.forEach((shape, i) => {
+      const row = document.createElement("div");
+      row.className = "occluder";
+      const label = document.createElement("span");
+      label.textContent = `Shape ${i + 1} · ${shape.length} points`;
+      const del = document.createElement("button");
+      del.textContent = "Remove";
+      del.addEventListener("click", () => { photos[current].fit.screen.occluders.splice(i, 1); renderOccluders(); changed(); });
+      row.append(label, del);
+      list.append(row);
+    });
+  }
+  function setTracing(on) {
+    $("addOccluder").setAttribute("aria-pressed", String(on));
+    $("finishOccluder").hidden = !on;
+    $("occluderHint").textContent = on
+      ? "Click round the shape's edge on the photo. Enter or Finish closes it, Esc cancels."
+      : "Trace a sleeve, thumb or strap that sits in front of the glass: click points round it, then Finish.";
+  }
+  function finishTracing() {
+    if (tracing && tracing.length >= 3) {
+      photos[current].fit.screen.occluders.push(tracing);
+      renderOccluders();
+      changed();
+    }
+    tracing = null;
+    setTracing(false);
+    drawOverlay();
+  }
+  $("addOccluder").addEventListener("click", () => {
+    if (tracing) { finishTracing(); return; }
+    tracing = [];
+    setTracing(true);
+    drawOverlay();
+  });
+  $("finishOccluder").addEventListener("click", finishTracing);
+
+  // ── Code ────────────────────────────────────────────────────────────────
+  const num = (v) => +(+v).toFixed(2);
+  function code(name) {
+    const p = photos[name], f = p.fit, g = f.grade, e = f.screen.ellipse;
+    const arr = (a) => `[${a.map((v) => num(v)).join(", ")}]`;
+    const lines = [];
+    if (p.custom) lines.push(`  // Added in the fitting tool: asset ${p.custom.asset}, ${p.size.join("×")}.`);
+    lines.push(`  ${/^[a-z_$][\w$]*$/i.test(name) ? name : JSON.stringify(name)}: {`);
+    lines.push(`    size: [${p.size.join(", ")}],`);
+    lines.push(`    screen: {`);
+    lines.push(`      ellipse: { cx: ${num(e.cx)}, cy: ${num(e.cy)}, rx: ${num(e.rx)}, ry: ${num(e.ry)}, tilt: ${num(e.tilt)} },`);
+    lines.push(`      turn: ${num(f.screen.turn)},`);
+    if (f.screen.occluders.length) {
+      lines.push(`      occluders: [`);
+      for (const shape of f.screen.occluders) lines.push(`        [${shape.map(arr).join(", ")}],`);
+      lines.push(`      ],`);
+      lines.push(`      feather: ${num(f.screen.feather)},`);
+    }
+    lines.push(`    },`);
+    lines.push(`    moment: ${JSON.stringify(f.moment)},`);
+    lines.push(`    grade: {`);
+    lines.push(`      black: ${arr(g.black)},`);
+    lines.push(`      white: ${arr(g.white)},`);
+    for (const key of ["gamma", "saturation", "softness", "grain", "grainSize", "sheen", "margin", "jpeg", "glow", "glowRadius", "unglow", "unglowRadius"]) {
+      if (g[key] !== undefined && !(key !== "gamma" && key !== "saturation" && g[key] === 0)) lines.push(`      ${key}: ${num(g[key])},`);
+    }
+    const gl = g.glare;
+    if (gl && (gl.strength > 0 || gl.streak > 0)) {
+      lines.push(`      glare: {`);
+      lines.push(`        color: ${arr(gl.color)},`);
+      for (const key of ["from", "strength", "reach", "streak", "streakAt", "streakWidth"]) {
+        if (gl[key] !== undefined && !(key.startsWith("streak") && !gl.streak)) lines.push(`        ${key}: ${num(gl[key])},`);
+      }
+      lines.push(`      },`);
+    }
+    lines.push(`    },`);
+    lines.push(`  },`);
+    return lines.join("\n");
+  }
+
+  // ── Saving ──────────────────────────────────────────────────────────────
+  let saveTimer = 0;
+  function changed() {
+    $("code").value = code(current);
+    render();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 1200);
+    status("Unsaved changes…");
+  }
+  async function save() {
+    if (!db) { status("Changes aren't kept: this view can't save.", "warn"); return; }
+    const name = current;
+    try {
+      await db.collection("fits").doc(name).set({ fit: photos[name].fit, savedAt: new Date().toISOString() });
+      if (name === current) status("Saved", "ok");
+    } catch (err) {
+      status(err?.code === "not_granted" ? "Only people who can edit this page can save fits." : "Couldn't save: " + (err?.message ?? err), "warn");
+    }
+  }
+
+  $("copyCode").addEventListener("click", () => {
+    const text = code(current);
+    $("code").value = text;
+    const fallback = () => { const d = $("code").closest("details"); d.open = true; $("code").focus(); $("code").select(); status("Select all and copy the code below.", "warn"); };
+    try {
+      navigator.clipboard.writeText(text).then(() => status("Copied this photo's fit as code", "ok"), fallback);
+    } catch { fallback(); }
+  });
+
+  $("saveImage").addEventListener("click", async () => {
+    if (!downloads) { status("Saving images isn't available in this view.", "warn"); return; }
+    const photo = photos[current];
+    try {
+      const [pimg, fimg] = await Promise.all([load(photo.src), load("faces/" + photo.fit.moment + ".png")]);
+      const { canvas } = await compose(pimg, fimg, photo.fit);
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+      await downloads.save({ filename: `${current}-${photo.fit.moment}.png`, data: blob });
+      status("Image saved", "ok");
+    } catch (err) {
+      if (err?.code === "declined") status("Not saved");
+      else status("Couldn't save the image: " + (err?.message ?? err), "warn");
+    }
+  });
+
+  $("reset").addEventListener("click", () => {
+    const p = photos[current];
+    p.fit = complete(p.base, p.size);
+    syncControls();
+    changed();
+    status("Back to Claude's fit");
+  });
+
+  // ── Adding a photo ──────────────────────────────────────────────────────
+  $("upload").addEventListener("change", async () => {
+    const file = $("upload").files?.[0];
+    $("upload").value = "";
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = await load(url).catch(() => null);
+    if (!img) { status("That file isn't an image this browser can open.", "warn"); return; }
+    const name = (file.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "photo").slice(0, 40);
+    const size = [img.naturalWidth, img.naturalHeight];
+    let src = url, custom = { asset: "not kept", name: file.name };
+    if (assets && db) {
+      try {
+        status("Keeping the photo with this page…");
+        const up = await assets.upload(file);
+        src = up.url;
+        custom = { asset: up.id, name: file.name };
+        await db.collection("photos").doc(name).set({ name, file: file.name, asset: up.id, size });
+        images[src] = Promise.resolve(img);
+      } catch (err) {
+        status("Couldn't keep the photo, so it's only here until you reload: " + (err?.message ?? err), "warn");
+      }
+    } else {
+      status("This view can't keep photos, so it's only here until you reload.", "warn");
+    }
+    addPhoto(name, { src, size, base: {}, custom });
+    choose(name);
+  });
+
+  function addPhoto(name, { src, size, base, custom = null, saved = null }) {
+    photos[name] = { src, size, base, custom, fit: complete(saved ?? base, size) };
+    if (![...$("photo").options].some((o) => o.value === name)) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = custom ? `${name} (added)` : name;
+      $("photo").append(o);
+    }
+  }
+
+  function choose(name) {
+    current = name;
+    $("photo").value = name;
+    $("moment").value = photos[name].fit.moment;
+    tracing = null;
+    setTracing(false);
+    syncControls();
+    $("code").value = code(name);
+    zoom = 0;
+    render().then(layout);
+  }
+  $("photo").addEventListener("change", () => choose($("photo").value));
+  $("moment").addEventListener("change", () => { photos[current].fit.moment = $("moment").value; changed(); });
+
+  // ── View toggles ────────────────────────────────────────────────────────
+  const toggle = (id, get, set) => $(id).addEventListener("click", () => { set(!get()); $(id).setAttribute("aria-pressed", String(get())); render(); });
+  toggle("toggleOutline", () => showOutline, (v) => (showOutline = v));
+  toggle("toggleMatte", () => showMatte, (v) => (showMatte = v));
+  toggle("toggleOriginal", () => showOriginal, (v) => (showOriginal = v));
+  const ZOOMS = [1, 2, 3, 4, 6, 8, 12];
+  $("zoomIn").addEventListener("click", () => zoomTo(ZOOMS.find((z) => z > (zoom || scale())) ?? 12));
+  $("zoomOut").addEventListener("click", () => { const z = [...ZOOMS].reverse().find((z) => z < (zoom || scale())); z ? zoomTo(z) : (zoom = 0, layout()); });
+  $("zoomFit").addEventListener("click", () => { zoom = 0; layout(); });
+  window.addEventListener("resize", () => { if (!zoom) layout(); });
+
+  // ── Start ───────────────────────────────────────────────────────────────
+  async function start() {
+    buildControls();
+    try {
+      config = await (await fetch("config.json")).json();
+    } catch {
+      status("Couldn't load the photos' fits.", "warn");
+      return;
+    }
+    for (const [moment, reading] of Object.entries(config.moments)) {
+      const o = document.createElement("option");
+      o.value = moment;
+      o.textContent = `${moment} · ${reading}`;
+      $("moment").append(o);
+    }
+    for (const [name, fit] of Object.entries(config.photos)) {
+      addPhoto(name, { src: `photos/${name}.png`, size: fit.size, base: fit });
+    }
+    choose(Object.keys(config.photos)[0]);
+    status("Loading saved fits…");
+
+    // Capabilities arrive later; the tool works without them.
+    const claude = window.claude;
+    const [dbNs, dl, as] = await Promise.all([
+      claude?.use?.("db").catch(() => null) ?? null,
+      claude?.use?.("downloads").catch(() => null) ?? null,
+      claude?.use?.("assets").catch(() => null) ?? null,
+    ]);
+    db = dbNs; downloads = dl; assets = as;
+    if (!downloads) $("saveImage").hidden = true;
+    if (!assets) $("uploadHint").textContent = "PNG, JPEG or WebP. In this view it stays only until you reload.";
+    if (!db) { status("This view can't save fits; Copy as code still works.", "warn"); return; }
+    try {
+      const added = await db.collection("photos").get();
+      for (const doc of added.docs) {
+        const d = doc.data();
+        if (!d?.asset) continue;
+        addPhoto(d.name, { src: "/_blob/" + d.asset, size: d.size, base: {}, custom: { asset: d.asset, name: d.file } });
+      }
+      const fits = await db.collection("fits").get();
+      for (const doc of fits.docs) {
+        const d = doc.data();
+        const name = doc.id ?? d?.name;
+        if (d?.fit && photos[name]) photos[name].fit = complete(d.fit, photos[name].size);
+      }
+      choose(current);
+      status(fits.docs.length ? "Loaded your saved fits" : "Ready", "ok");
+    } catch (err) {
+      status("Couldn't load saved fits: " + (err?.message ?? err), "warn");
+    }
+  }
+  start();
+})();
+</script>
