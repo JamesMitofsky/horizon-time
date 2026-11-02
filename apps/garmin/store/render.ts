@@ -647,18 +647,14 @@ async function heroes() {
     ],
   });
 
-  // A whole sun cycle: four screens across a sky going from day to night.
+  // A whole sun cycle: four screens across a sky going from day to night,
+  // and nothing else: no name, no words.
   {
-    const cycle: { moment: Moment; label: keyof typeof LABEL_NAMES }[] = [
-      { moment: "sunrise", label: "pastrise" },
-      { moment: "afternoon", label: "tilset" },
-      { moment: "dusk", label: "pastset" },
-      { moment: "night", label: "tilrise" },
-    ];
+    const cycle: Moment[] = ["sunrise", "afternoon", "dusk", "night"];
     const width = HW / cycle.length;
     const body = [
       skies(
-        cycle.map(({ moment }, i) => ({
+        cycle.map((moment, i) => ({
           at: TIMES[moment],
           from: i * width,
           to: (i + 1) * width,
@@ -687,53 +683,12 @@ async function heroes() {
         })),
         HH,
         220,
-        {
-          starScale: 1.4,
-          starDensity: 3,
-          clear: [
-            { x: 900, y: 70, w: 520, h: 60 },
-            { x: 0, y: 580, w: HW, h: 90 },
-          ],
-        },
+        { starScale: 1.4, starDensity: 3 },
       ),
     ];
-    const day = inkFor(TIMES.sunrise, { x: 0.5, y: 0.2 });
-    const night = inkFor(TIMES.night, { x: 0.5, y: 0.2 });
-    body.push(
-      mark(82, 92, 44),
-      text("Horizon Time", 122, 107, { size: 30, weight: 800, fill: day.ink }),
-      text("Your day, sunrise to sunrise.", 60, 172, {
-        size: 46,
-        weight: 800,
-        fill: day.ink,
-      }),
-      text("Four counts, one for each part of the day.", 1380, 107, {
-        size: 24,
-        weight: 600,
-        anchor: "end",
-        fill: night.soft,
-        opacity: night.softOpacity,
-      }),
-    );
-    cycle.forEach(({ moment, label }, i) => {
-      const f = face(moment);
-      const x = width * (i + 0.5);
-      const ink = inkFor(TIMES[moment], { x: 0.5, y: 0.9 });
+    cycle.forEach((moment, i) => {
       body.push(
-        place(bareScreen(f), x, 410, 0.56),
-        text(LABEL_NAMES[label], x, 614, {
-          size: 28,
-          weight: 800,
-          anchor: "middle",
-          fill: ink.ink,
-        }),
-        text(inWords(f).replace(/^.* (since|until)/, "$1"), x, 650, {
-          size: 20,
-          weight: 600,
-          anchor: "middle",
-          fill: ink.soft,
-          opacity: ink.softOpacity,
-        }),
+        place(bareScreen(face(moment)), width * (i + 0.5), HH / 2, 0.56),
       );
     });
     await save("hero/4-cycle", HW, HH, body.join(""), HERO_BUDGET);
