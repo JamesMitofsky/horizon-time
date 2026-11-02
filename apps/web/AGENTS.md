@@ -45,6 +45,13 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
   (`horizon-moment-calendar.ts`), and the viewer's location
   (`viewer-location.svelte.ts`; on the server, `request-location.ts`).
 - Horizon Time itself is `@horizon-time/core` (`packages/horizon-time`).
+- Offsets are named against GMT — `GMT+9`, `GMT−3:30`, `GMT` — by
+  `gmtOffsetName` (`src/lib/zoned-time.ts`), at the instant on screen since
+  daylight saving moves them; never by `Intl`'s offset names, which say `UTC`
+  in some locales. A zone that keeps no place's clock (`UTC`, `Etc/GMT+5`) is
+  named by that offset too (`src/lib/time-zone-name.ts`). UTC is left only
+  where a standard or API names the timescale itself: iCalendar's `Z` stamps,
+  `Date.UTC`, `getTimezoneOffset`.
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
 - `src/lib/sky.ts` is also the specification for the iOS widget's sky:
