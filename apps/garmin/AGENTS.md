@@ -6,9 +6,12 @@ layout and checks are in the root `AGENTS.md`.
 
 The face shows the reading large, its label's initials beside it (`PR`,
 `TS`, `PS`, `TR`, as the iOS app's gutter has them), and the clock's time,
-24-hour, beneath that in thinner ink. Around the edge, a ring fills
-clockwise from six as the phase under way runs, sunrise to sunset by
-day and sunset to sunrise by night (`source/PhaseRing.mc`). Awake, all of
+24-hour, beneath that in thinner ink. Around the edge, a ring turns
+over clockwise from six as the phase under way runs: white sweeping over
+black from sunrise to sunset, black over white from sunset to sunrise, so
+each crossing finds it whole in one tone and it never resets
+(`source/PhaseRing.mc`). Its white and black are its own, not the ink,
+which turns in mid-twilight. Awake, all of
 it sits on the site's sky for the moment and place: its glow, its stars
 and its clouds. It leaves out the flipside, which the port still computes
 and the checks still test.

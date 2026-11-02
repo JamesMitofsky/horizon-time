@@ -1,15 +1,24 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 
-// A ring around the screen's edge that fills clockwise from six o'clock
-// as the phase under way runs: sunrise to sunset by day, sunset to sunrise
-// by night. It's empty at a crossing and full at the next, so half full
-// marks the phase's midpoint, where the reading turns from counting up to
-// counting down.
+// A ring around the screen's edge, light and dark, that turns over
+// clockwise from six o'clock as the phase under way runs: by day, sunrise to
+// sunset, light sweeps over a ring left all dark by the night; by night,
+// sunset to sunrise, dark sweeps over a ring left all light by the day. So
+// it never empties: each crossing finds it whole in one tone, and the next
+// phase starts sweeping in the other. Halfway round marks the phase's
+// midpoint, where the reading turns from counting up to counting down.
+//
+// Its tones are white and black, not the face's ink, which turns in the
+// middle of twilight rather than at a crossing and would jump the ring there.
 class PhaseRing {
-    // Six o'clock, where the fill starts, in drawArc's degrees:
+    // Six o'clock, where the sweep starts, in drawArc's degrees:
     // counterclockwise from three.
     const START = 270;
+    const LIGHT = Graphics.COLOR_WHITE;
+    const DARK = Graphics.COLOR_BLACK;
+    // As the site's ink is, a little see-through over the sky.
+    const ALPHA = 0.96;
 
     // How far in from the screen's edge the ring reaches, in pixels, so the
     // face can keep the rest of its drawing inside it.
@@ -41,19 +50,20 @@ class PhaseRing {
         inset = _thickness;
     }
 
-    // Draws the ring for `now`, between the crossings either side of it, in
-    // `ink`, 0xRRGGBB: its fill at `fillAlpha` and its track at
-    // `trackAlpha`, see-through over whatever is behind.
-    function draw(dc as Graphics.Dc, previous as HorizonTime.Crossing, next as HorizonTime.Crossing, now as Long, ink as Number, fillAlpha as Float, trackAlpha as Float) as Void {
+    // Draws the ring for `now`, between the crossings either side of it:
+    // the tone the phase before ended in, whole, and the phase's own tone
+    // swept over it as far as the phase has run.
+    function draw(dc as Graphics.Dc, previous as HorizonTime.Crossing, next as HorizonTime.Crossing, now as Long) as Void {
         var fraction = (now - previous.at).toDouble() / (next.at - previous.at).toDouble();
         var sweep = 360.0d * fraction;
+        var isDay = previous.isSunrise;
 
         dc.setAntiAlias(true);
         dc.setPenWidth(_thickness);
-        Paint.use(dc, ink, trackAlpha);
+        Paint.use(dc, isDay ? DARK : LIGHT, ALPHA);
         dc.drawCircle(_centerX, _centerY, _radius);
 
-        Paint.use(dc, ink, fillAlpha);
+        Paint.use(dc, isDay ? LIGHT : DARK, ALPHA);
         if (sweep >= 360.0d) {
             dc.drawCircle(_centerX, _centerY, _radius);
         } else if (sweep >= 0.5d) {

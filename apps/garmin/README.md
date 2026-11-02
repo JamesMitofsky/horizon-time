@@ -6,8 +6,9 @@ clock's time in 24 hours, `19:42`. The initials are the iOS app's: `PR`,
 `TS`, `PS` and `TR` for pastrise, tilset, pastset and tilrise. A day runs
 from one sunrise to the next, and the face counts from the crossing just
 passed until the next is nearer, then down to that. A ring around the edge
-fills clockwise from six o'clock as the day runs from sunrise to sunset, then
-again as the night runs from sunset to sunrise. Awake, it all sits on the
+turns from dark to light, clockwise from six o'clock, as the day runs from
+sunrise to sunset, then back from light to dark as the night runs to sunrise,
+so it never empties and starts over. Awake, it all sits on the
 website's sky for that moment and place: blue by day, warm round sunrise and
 sunset, rose and violet through twilight, deep at night with stars, and its
 clouds drifting across.

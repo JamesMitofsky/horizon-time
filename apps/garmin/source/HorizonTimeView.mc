@@ -9,8 +9,8 @@ import Toybox.WatchUi;
 // `5:18 PS`, and beneath that the clock's time, 24-hour, in smaller grey
 // type. The initials are the iOS app's: PR, TS, PS and TR for pastrise,
 // tilset, pastset and tilrise. ReadingLine lays the reading's line out.
-// Around the screen's edge, PhaseRing fills as the day or night under way
-// runs, from sunrise to sunset or sunset to sunrise.
+// Around the screen's edge, PhaseRing turns from dark to light as the day
+// runs, sunrise to sunset, and from light to dark as the night does.
 //
 // Made for the Forerunner 965's 454×454 AMOLED screen, and laid out from
 // the screen's size and its fonts' heights.
@@ -18,8 +18,8 @@ import Toybox.WatchUi;
 // Awake, it's drawn over the site's sky for the moment and place
 // (SkyPainter), and in its ink: black while the sky behind the reading is
 // pale enough for dark text, white after, as the site's text turns. The
-// clock's time is the same ink thinned, as the site's secondary text is,
-// and the ring's track fainter still. With no place to paint a sky for,
+// clock's time is the same ink thinned, as the site's secondary text is.
+// The ring keeps its own white and black. With no place to paint a sky for,
 // it's white on black.
 //
 // Asleep, the screen is either off or, with always-on display, guarded
@@ -42,8 +42,6 @@ class HorizonTimeView extends WatchUi.WatchFace {
     const INK_ALPHA = 0.96;
     const MUTED_LIGHT_ALPHA = 0.55;
     const MUTED_DARK_ALPHA = 0.62;
-    // The ring's unfilled track, in the ink.
-    const TRACK_ALPHA = 0.3;
     // The reading asleep on a screen that burns in.
     const DIM_DIGITS_FONTS = [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD] as Array<Graphics.FontDefinition>;
     const DIM_LABEL_FONT = Graphics.FONT_SMALL;
@@ -70,9 +68,8 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _scene as Sky.Scene or Null = null;
     hidden var _sceneClock as HorizonTime.Clock or Null = null;
     hidden var _sceneMinute as Long = -1l;
-    // The awake face's ink for this redraw: the reading's colour, the
-    // clock's time's, and the ink itself, for the ring.
-    hidden var _ink as Number = Graphics.COLOR_WHITE;
+    // The awake face's ink for this redraw: the reading's colour and the
+    // clock's time's.
     hidden var _readingColor as Number = Graphics.COLOR_WHITE;
     hidden var _timeColor as Number = Graphics.COLOR_LT_GRAY;
 
@@ -151,7 +148,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
         // A reading means the sun brackets now, so this does too.
         var ends = clock.bracket(now);
         if (ends != null) {
-            _ring.draw(dc, ends[0], ends[1], now, _ink, INK_ALPHA, TRACK_ALPHA);
+            _ring.draw(dc, ends[0], ends[1], now);
         }
     }
 
@@ -216,9 +213,9 @@ class HorizonTimeView extends WatchUi.WatchFace {
             ground = scene.color;
             isLight = scene.isLight;
         }
-        _ink = isLight ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE;
-        _readingColor = Paint.mix(ground, _ink, INK_ALPHA);
-        _timeColor = Paint.mix(ground, _ink, isLight ? MUTED_LIGHT_ALPHA : MUTED_DARK_ALPHA);
+        var ink = isLight ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE;
+        _readingColor = Paint.mix(ground, ink, INK_ALPHA);
+        _timeColor = Paint.mix(ground, ink, isLight ? MUTED_LIGHT_ALPHA : MUTED_DARK_ALPHA);
     }
 
     hidden function drawReading(dc as Graphics.Dc, reading as HorizonTime.Reading) as Void {
