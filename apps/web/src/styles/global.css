@@ -105,6 +105,14 @@
   padding-inline: --spacing(5);
 }
 
+/* The same column widened, for a page drawn across the screen rather than
+   read down it: a calendar's seven days want more room than a line of text
+   does. */
+@utility page-column-wide {
+  @apply page-column;
+  max-width: 80rem;
+}
+
 /* What every button shares, whatever its weight — layout, focus ring and
    disabled state — whether it is a <button> or an <a>. Utilities rather than
    components, because their call sites are split between Astro and Svelte.

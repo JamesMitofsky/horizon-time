@@ -5,6 +5,7 @@
     parseLocalDate,
     toLocalDateValue,
   } from "@/lib/local-date";
+  import { firstDayOfWeek } from "@/lib/week-start";
 
   /* An always-open month grid for picking one date, in place of a native
      `<input type="date">`, whose calendar only exists while its popup is open.
@@ -42,21 +43,8 @@
 
   const locale = new Intl.DateTimeFormat().resolvedOptions().locale;
 
-  /** The locale's first day of the week, as `Date#getDay` counts (0 = Sunday).
-      `Intl.Locale#getWeekInfo` isn't in every engine yet (older engines
-      exposed it as a `weekInfo` getter), so this falls back to Sunday. */
-  const firstDay = (() => {
-    try {
-      const l = new Intl.Locale(locale) as unknown as {
-        getWeekInfo?: () => { firstDay: number };
-        weekInfo?: { firstDay: number };
-      };
-      // `firstDay` counts ISO-style, 1 = Monday through 7 = Sunday.
-      return ((l.getWeekInfo?.() ?? l.weekInfo)?.firstDay ?? 7) % 7;
-    } catch {
-      return 0;
-    }
-  })();
+  /** The locale's first day of the week, as `Date#getDay` counts. */
+  const firstDay = firstDayOfWeek(locale);
   /** How many days into its displayed week a date falls. */
   const column = (d: Date) => (d.getDay() - firstDay + 7) % 7;
 

@@ -12,6 +12,9 @@ export const NOW_PATH = "/";
 export const NOW_IMAGE_PATH = "/now.png";
 /** The converter, for working out a moment to share. Static. */
 export const PLAN_PATH = "/plan";
+/** Weeks of the sun's days around today, where the reader is, as one wave
+    through sunrise and sunset. Static. */
+export const MONTHS_VISUALIZED_PATH = "/months-visualized";
 /** One shared moment, as a link from the planner names it. Rendered on demand,
     because a link preview is built from the HTML a crawler fetches, and only a
     server can put this moment's own image into it. */
