@@ -9,7 +9,8 @@ parts:
 
 - **The app** is the face, full-screen: the reading over the site's sky as
   it stands where you are, with a ring round the edge of the screen that
-  fills through the day in black, then through the night in white. With
+  fills through the day in black, then through the night in white (from
+  watchOS 26, which lets the ring follow the screen's own corners). With
   your wrist down it dims to grey on black. To keep it up longer once you
   lower your wrist, set Settings → General → Return to Clock to a longer
   time.

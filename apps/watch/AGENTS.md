@@ -39,7 +39,10 @@ e.g. by calling the app a face in its strings.
   - `FaceView.swift` is the face: the reading large, its label beneath and
     its flipside beneath that, over the site's sky, with a ring round the
     screen's edge filling clockwise from six through the phase under way,
-    black by day and white by night, as the Garmin face's ring does. The
+    black by day and white by night, as the Garmin face's ring does. It's a
+    `ConcentricRectangle`, the only thing that knows the display's corners,
+    so there's no ring before watchOS 26: a guessed radius leaves the gap
+    uneven where it turns. The
     system draws the clock's time over every app, so the face doesn't. It
     redraws at each instant either reading changes (`FaceSchedule`), not
     every second: nothing on it moves faster than a minute. In Always On

@@ -137,49 +137,40 @@ extension TextColors {
 /// under way runs and starting again empty at each crossing, as the Garmin
 /// face's does. What the phase has yet to run isn't drawn, so the sky shows
 /// through it.
+///
+/// It keeps an even distance from the display's own rounded corners, which
+/// only `ConcentricRectangle` knows: watchOS doesn't publish a display's
+/// corner radius, and any guess at one leaves the gap visibly uneven where
+/// the ring turns. So there's no ring before watchOS 26, which brought it.
 struct PhaseRing: View {
   let progress: Double
   let color: Color
 
   var body: some View {
-    GeometryReader { geometry in
-      let lineWidth = max(geometry.size.width * 0.03, 4)
-      ScreenEdge(cornerRadius: geometry.size.width * Self.cornerRadius)
-        .trim(from: 0, to: progress)
-        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+    if #available(watchOS 26, *) {
+      GeometryReader { geometry in
+        let lineWidth = max(geometry.size.width * 0.03, 4)
+        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .butt)
+        let end = Self.sixOClock + progress
+        // From six round to the path's own end, then on from its start when
+        // the phase is more than three quarters through.
+        ZStack {
+          ConcentricRectangle()
+            .trim(from: Self.sixOClock, to: min(end, 1))
+            .stroke(color, style: style)
+          ConcentricRectangle()
+            .trim(from: 0, to: max(end - 1, 0))
+            .stroke(color, style: style)
+        }
         .padding(lineWidth / 2 + 1)
+      }
     }
   }
 
-  /// The ring's corners, as a fraction of the screen's width: rounder than
-  /// any Apple Watch display's own corners, so the screen never clips the
-  /// ring where it turns.
-  private static let cornerRadius = 0.28
-}
-
-/// The screen's outline as one path, from the middle of the bottom edge
-/// round clockwise and back, so trimming it fills from six.
-struct ScreenEdge: Shape {
-  let cornerRadius: CGFloat
-
-  func path(in rect: CGRect) -> Path {
-    let radius = min(cornerRadius, rect.width / 2, rect.height / 2)
-    let bottomLeft = CGPoint(x: rect.minX, y: rect.maxY)
-    let topLeft = CGPoint(x: rect.minX, y: rect.minY)
-    let topRight = CGPoint(x: rect.maxX, y: rect.minY)
-    let bottomRight = CGPoint(x: rect.maxX, y: rect.maxY)
-    let start = CGPoint(x: rect.midX, y: rect.maxY)
-    var path = Path()
-    path.move(to: start)
-    // Clockwise on screen, where y runs down: left along the bottom, up the
-    // left side, right along the top, down the right side.
-    path.addArc(tangent1End: bottomLeft, tangent2End: topLeft, radius: radius)
-    path.addArc(tangent1End: topLeft, tangent2End: topRight, radius: radius)
-    path.addArc(tangent1End: topRight, tangent2End: bottomRight, radius: radius)
-    path.addArc(tangent1End: bottomRight, tangent2End: start, radius: radius)
-    path.addLine(to: start)
-    return path
-  }
+  /// Where six o'clock is along the shape's outline, which starts at three
+  /// and runs clockwise. A rounded rectangle is symmetric about both axes,
+  /// so three to six is a quarter of the way round whatever its corners.
+  private static let sixOClock = 0.25
 }
 
 /// Before there's a place: asking, finding, or turned away.
