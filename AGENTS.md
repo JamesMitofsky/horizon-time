@@ -9,7 +9,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   an XcodeGen spec. Its Horizon Time is a Swift port tested against the
   fixtures below; the site skips deploying for commits that only touch it.
 - `apps/garmin/` — Horizon Time for Garmin, a Connect IQ watch face in
-  Monkey C made for the Forerunner 965. Its Horizon Time is another
+  Monkey C for Garmin's round AMOLED watches, first made for the
+  Forerunner 965. Its Horizon Time is another
   port tested against the fixtures below: under Node in CI, since Garmin's
   SDK can't run there, and in Garmin's simulator by hand. The site skips
   deploying for commits that only touch it, too.

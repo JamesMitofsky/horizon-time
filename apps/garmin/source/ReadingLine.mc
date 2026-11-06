@@ -5,8 +5,9 @@ import Toybox.Lang;
 // smaller, on the same baseline, the two centred together, `5:18 PS`. The
 // face draws one awake and another, dimmer and smaller, asleep.
 //
-// Its fonts are the face's own (scripts/fonts.mjs), sized for the
-// Forerunner 965 so the widest reading fits where the face places it.
+// Its fonts are the face's own (scripts/fonts.mjs), sized for each screen
+// so the widest reading fits where the face places it, which that script
+// checks by laying the line out as place does.
 class ReadingLine {
     const INITIALS = ["PR", "TS", "PS", "TR"];
 

@@ -6,18 +6,21 @@
 #   CIQ_SDK                the SDK's folder; otherwise the one the SDK
 #                          Manager last made current, otherwise monkeyc on PATH
 #   GARMIN_DEVELOPER_KEY   the key, in DER (default ~/.garmin/developer_key.der)
-#   DEVICE                 a Connect IQ product id; otherwise manifest.xml's,
-#                          the Forerunner 965 (fr965)
+#   DEVICE                 a Connect IQ product id from manifest.xml, such
+#                          as venu3s or fr265; otherwise the Forerunner 965
+#                          (fr965), the watch the face was first made for
 
 GARMIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KEY="${GARMIN_DEVELOPER_KEY:-$HOME/.garmin/developer_key.der}"
 
-# The watch the face is made for, manifest.xml's one product.
-manifest_product() {
-  sed -n 's/.*<iq:product id="\([^"]*\)".*/\1/p' "$GARMIN_DIR/manifest.xml"
-}
+DEVICE="${DEVICE:-fr965}"
 
-DEVICE="${DEVICE:-$(manifest_product)}"
+# The face builds only for the watches manifest.xml lists, each with fonts
+# for its screen; catch a typo here rather than in monkeyc's error.
+if ! grep -q "<iq:product id=\"$DEVICE\"/>" "$GARMIN_DIR/manifest.xml"; then
+  echo "DEVICE=$DEVICE isn't one of the watches in manifest.xml." >&2
+  exit 1
+fi
 
 find_sdk() {
   if [ -n "${CIQ_SDK:-}" ]; then
@@ -47,7 +50,8 @@ if ! SDK="$(find_sdk)" || [ ! -x "$SDK/bin/monkeyc" ]; then
   cat >&2 <<'MESSAGE'
 Can't find the Connect IQ SDK. Install it with Garmin's SDK Manager
 (https://developer.garmin.com/connect-iq/sdk/), download an SDK and the
-Forerunner 965 device in it, or point CIQ_SDK at the SDK's folder.
+devices you'll build for in it (the Forerunner 965 is the default), or point
+CIQ_SDK at the SDK's folder.
 MESSAGE
   exit 1
 fi

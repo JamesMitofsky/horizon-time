@@ -25,9 +25,10 @@
  * and libm behave: scripts/test-simulator.sh runs the port's Connect IQ unit
  * tests against a sample of the same fixtures in Garmin's simulator for that.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { DEVICES, WIDTHS, resourcesFor } from "./devices.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const SOURCES = [
@@ -37,6 +38,7 @@ const SOURCES = [
   "../source/CloudDrift.mc",
 ];
 const CLOUD_SHAPES = here("../source/CloudShapes.mc");
+const MANIFEST = here("../manifest.xml");
 const FIXTURES = here("../../../fixtures/horizon-time.json");
 const SKY_FIXTURES = here("../../../fixtures/sky.json");
 
@@ -71,14 +73,14 @@ const STAR_TOLERANCE = 0.005 + 1e-9;
     fails here. It is no wider, so a real departure still shows. */
 const SKY_ULP_TOLERANCE = 1e-12;
 
-/** The face's clouds (source/CloudDrift.mc) on the Forerunner 965's round
-    screen, 454 pixels across: at every second, at least MIN_IN_VIEW of them
+/** The face's clouds (source/CloudDrift.mc) on each round screen it's made
+    for (scripts/devices.mjs): at every second, at least MIN_IN_VIEW of them
     have at least IN_VIEW of their outline's pixels inside the ring, a
     fortieth of the screen thick (source/PhaseRing.mc), and that still holds
     with every pass's time in view cut by MIN_SLACK seconds at each end, so
-    no tweak can leave the promise hanging on a pixel's rounding. */
-const SCREEN = 454;
-const RING = Math.floor(SCREEN / 40);
+    no tweak can leave the promise hanging on a pixel's rounding. The drift
+    is laid out in percentages of the screen, so only that rounding differs
+    from one screen to the next. */
 const MIN_IN_VIEW = 2;
 const IN_VIEW = 0.5;
 const MIN_SLACK = 10;
@@ -783,9 +785,11 @@ function insidePolygon(points, x, y) {
     and counts those through the cycle, which every pass repeats. Then it
     runs the clock itself through a few cycles as the face does, to be sure
     the face draws what was counted. */
-function checkDrift({ CloudDrift }) {
+function checkDrift({ CloudDrift }, SCREEN) {
+  const RING = Math.max(4, Math.floor(SCREEN / 40));
   const failures = [];
-  const fail = (what, message) => failures.push(`${what}: ${message}`);
+  const fail = (what, message) =>
+    failures.push(`${what}, on a ${SCREEN}-pixel screen: ${message}`);
   const outlines = cloudOutlines();
   const tracks = CloudDrift.tracks();
   const cycle = Number(CloudDrift.CYCLE);
@@ -924,20 +928,79 @@ function checkDrift({ CloudDrift }) {
   return {
     failures,
     total: tracks.length + seconds,
+    clouds: tracks.length,
+    cycle,
+    slack,
+  };
+}
+
+/** The clouds' promise on every screen the face is made for. */
+function checkDrifts(port) {
+  const runs = WIDTHS.map((width) => checkDrift(port, width));
+  const { clouds, cycle } = runs[0];
+  const slack = Math.min(...runs.map((r) => r.slack));
+  return {
+    failures: runs.flatMap((r) => r.failures),
+    total: runs.reduce((sum, r) => sum + r.total, 0),
     summary:
-      `the face's ${tracks.length} clouds keep ${MIN_IN_VIEW} in view ` +
-      `through each ${cycle} s cycle with ${slack} s to spare`,
+      `the face's ${clouds} clouds keep ${MIN_IN_VIEW} in view ` +
+      `through each ${cycle} s cycle on each of its ${WIDTHS.length} screens ` +
+      `with at least ${slack} s to spare`,
+  };
+}
+
+/** The watches manifest.xml builds for are the ones scripts/devices.mjs
+    lays the face out for, once each, and each one's screen has the fonts
+    scripts/fonts.mjs writes for it, so no watch builds without them. */
+function checkDevices() {
+  const failures = [];
+  const fail = (what, message) => failures.push(`${what}: ${message}`);
+  const products = [
+    ...readFileSync(MANIFEST, "utf8").matchAll(
+      /<iq:product id="([^"]+)"\s*\/>/g,
+    ),
+  ].map(([, id]) => id);
+  const listed = DEVICES.map((d) => d.id);
+  for (const id of products)
+    if (!listed.includes(id))
+      fail(
+        "devices",
+        `manifest.xml builds for ${id}, which scripts/devices.mjs doesn't list`,
+      );
+  for (const id of listed)
+    if (!products.includes(id))
+      fail(
+        "devices",
+        `scripts/devices.mjs lists ${id}, which manifest.xml doesn't build for`,
+      );
+  for (const ids of [products, listed])
+    for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
+      fail("devices", `${id} is listed twice`);
+  for (const width of WIDTHS) {
+    const fonts = here(`../${resourcesFor(width)}/fonts/fonts.xml`);
+    if (!existsSync(fonts))
+      fail("fonts", `no ${resourcesFor(width)}/fonts/; run pnpm garmin-fonts`);
+  }
+  return {
+    failures,
+    total: products.length + WIDTHS.length,
+    summary: `its ${products.length} watches, on ${WIDTHS.length} screens, each with its fonts`,
   };
 }
 
 function check() {
   const port = loadPort();
-  const results = [checkHorizonTime(port), checkSky(port), checkDrift(port)];
+  const results = [
+    checkHorizonTime(port),
+    checkSky(port),
+    checkDrifts(port),
+    checkDevices(),
+  ];
   const failures = results.flatMap((r) => r.failures);
   if (failures.length) {
     const total = results.reduce((sum, r) => sum + r.total, 0);
     console.error(
-      `${failures.length} of ${total} checks differ from the TypeScript. First:\n` +
+      `${failures.length} of ${total} checks fail. First:\n` +
         failures
           .slice(0, 10)
           .map((f) => `  ${f}`)

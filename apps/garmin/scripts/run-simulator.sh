@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # pnpm garmin: builds this checkout's watch face and runs it in the
-# simulator, on the Forerunner 965 (see sdk.sh). The build goes to build/HorizonTime-sim.prg, so it
-# never replaces the release build pnpm garmin-build makes for the watch.
+# simulator, on the Forerunner 965 or the watch DEVICE names (see sdk.sh):
+# DEVICE=fr265s pnpm garmin. The build goes to build/HorizonTime-sim.prg, so
+# it never replaces a release build pnpm garmin-build makes for a watch.
 #
 # The simulator has no GPS fix, so give the face a place under File → Edit
 # Persistent Storage → Edit Application.Properties data, with

@@ -11,9 +11,11 @@ import Toybox.WatchUi;
 // Around the screen's edge, PhaseRing fills in dark as the day runs,
 // sunrise to sunset, and light as the night does.
 //
-// Made for the Forerunner 965's 454×454 AMOLED screen, and laid out from
-// the screen's size and its fonts' heights. Its fonts are Nunito, rounded,
-// the site's Mulish's sibling, made for that screen by scripts/fonts.mjs.
+// Made for round AMOLED screens (scripts/devices.mjs), first the Forerunner
+// 965's, 454 pixels across, and laid out from the screen's size and its
+// fonts' heights, so it keeps the 965's proportions on each. Its fonts are
+// Nunito, rounded, the site's Mulish's sibling, made for each screen's size
+// by scripts/fonts.mjs, which checks the widest reading fits on it.
 //
 // Awake, it's drawn over the site's sky for the moment and place
 // (SkyPainter), and in its ink: black while the sky behind the reading is
@@ -41,8 +43,11 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // The reading asleep on a screen that burns in. The clock's time beneath
     // it is this grey thinned as the ink is over a dark sky.
     const DIM_COLOR = Graphics.COLOR_LT_GRAY;
-    // Space between the reading and the clock's time, in pixels.
+    // Space between the reading and the clock's time, in pixels on the 965's
+    // screen, REFERENCE_WIDTH across, and scaled to others' widths, as
+    // scripts/fonts.mjs scales the fonts and lays them out.
     const GAP = 8;
+    const REFERENCE_WIDTH = 454;
     // The place is looked up twice a day, at these hours of the watch's
     // own clock, 4:00 and 16:00, and otherwise only when there's none yet
     // or settings change. It comes from the last GPS fix or the phone's
@@ -97,6 +102,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _dimLine as ReadingLine;
     hidden var _ring as PhaseRing;
     hidden var _timeY as Number = 0;
+    hidden var _gap as Number = 0;
 
     hidden var _noPlace as String;
     hidden var _noPlaceHint as String;
@@ -123,14 +129,15 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // so it stays put as the screen turns off and on.
     function onLayout(dc as Graphics.Dc) as Void {
         _width = dc.getWidth();
+        _gap = GAP * _width / REFERENCE_WIDTH;
         _ring.layout(dc);
         _sky.layout(dc);
         var time = dc.getFontHeight(_timeFont);
         // The reading's middle, with the clock's time beneath it: half the
         // time and its gap above the screen's.
-        var middle = (dc.getHeight() - (GAP + time)) / 2;
+        var middle = (dc.getHeight() - (_gap + time)) / 2;
         _line.place(dc, middle);
-        _timeY = _line.top + _line.height + GAP + time / 2;
+        _timeY = _line.top + _line.height + _gap + time / 2;
         _dimLine.place(dc, middle);
     }
 
