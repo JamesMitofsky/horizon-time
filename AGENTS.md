@@ -31,7 +31,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   allowing the few ulps by which platform libms differ, so a file generated
   on a Mac passes on Linux and only a change to the spec fails it.
 - `scripts/` — checks that hold across the whole repository, run by
-  `pnpm check`.
+  `pnpm check`: raster images are WebP, and the Apple Watch faces the site
+  and the iOS app share match their files.
 - `.github/workflows/ios.yml` — the Swift tests on Linux for changes to the
   app or the fixtures, and macOS builds of the iOS app and the watch app,
   started by hand.

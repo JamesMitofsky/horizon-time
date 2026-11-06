@@ -20,6 +20,12 @@ export const SHARED_PATH = "/shared";
 export const SHARED_IMAGE_PATH = `${SHARED_PATH}.png`;
 /** That moment as a calendar file. */
 export const SHARED_CALENDAR_PATH = `${SHARED_PATH}.ics`;
+/** Horizon Time on Apple Watch, and the watch faces to add. Static. */
+export const APPLE_WATCH_PATH = "/apple-watch";
+/** Where those faces' `.watchface` files are served from (public/watch-faces).
+    vercel.json gives them the MIME type Safari installs a face by, so it names
+    this path too. */
+export const WATCH_FACES_PATH = "/watch-faces";
 /** The reader's rough place, from their IP (pages/api/approximate-location).
     Fetched by every live page's island, and preloaded from its head
     (Base.astro) so the lookup is out before the island's script is. */

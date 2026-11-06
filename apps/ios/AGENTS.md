@@ -82,6 +82,14 @@ relative to `apps/ios/`.
     widget both read it.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
   `LocationModel` (CoreLocation, reduced accuracy), and the views.
+- `HorizonCalendar/WatchFaces.swift` — the Apple Watch faces the app
+  offers under Settings, where `WCSession` says a watch is paired (as Apple
+  asks): Apple's own faces set up with the watch app's complications, added
+  with ClockKit's `CLKWatchFaceLibrary`, each shown with its preview and
+  Apple's badge (the asset catalog's `AddAppleWatchFace`). They're the
+  site's, from the site's files (`apps/web/src/assets/watch-faces`, and the
+  faces in `public/watch-faces`), which `project.yml` copies in; the watch
+  app's README says how to add one.
 - `HorizonTimeWidget/` — the widget extension: Horizon Time over the site's
   sky on the Home Screen, and in the system's tint on the Lock Screen.
   StandBy removes the sky, as it does every widget's background, and draws

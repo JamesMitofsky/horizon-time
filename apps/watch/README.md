@@ -69,6 +69,53 @@ watch app to the App Store, for Any iOS Device, and upload it from the
 Organizer. Its App Store record needs creating first, for
 `com.ordinaryshapes.horizontime`.
 
+## Sharing faces
+
+Apple won't let us draw a face, but it does let us hand out one of its own,
+set up with Horizon Time's complications, as a `.watchface` file
+([Apple's guide](https://developer.apple.com/documentation/clockkit/sharing-an-apple-watch-face)).
+The iOS app offers them under Settings → Apple Watch Faces, where an Apple
+Watch is paired, and the site at `/apple-watch`. Adding one offers to
+install this app if it isn't there yet.
+
+The complications on a shared face have to come from an App Store or
+TestFlight build: a face exported with a build from Xcode won't add. So
+first install the watch app from TestFlight, then for each face:
+
+1. On the iPhone, in the Watch app (or in the watchOS simulator), set up the
+   face with Horizon Time's complications, then share it by **email** to
+   yourself. Email is the only way that sends Apple's preview with the face.
+2. Save the attachment as `apps/web/public/watch-faces/<id>.watchface`,
+   where `<id>` is the face's name in lowercase words joined by hyphens,
+   e.g. `modular-ultra`.
+3. Convert the preview to WebP, beside the list:
+   `cwebp -lossless preview.png -o apps/web/src/assets/watch-faces/<id>.webp`.
+4. Add it to `apps/web/src/assets/watch-faces/watch-faces.json`, in the
+   order to show it:
+
+   ```json
+   {
+     "id": "modular-ultra",
+     "name": "Modular Ultra",
+     "watches": "Apple Watch Ultra"
+   }
+   ```
+
+Some faces are on only some watches, so offer at least one that every
+watch has, such as Modular, beside any that aren't.
+
+With the first face, add Apple's Add Apple Watch Face badge, which Apple
+asks every face be offered with. It's in
+[Apple's design resources](https://developer.apple.com/design/resources/)
+(`Glyph-Add-Apple-Watch-Face.dmg`, which asks you to accept Apple's licence
+before it opens). Its vector badge goes to
+`apps/web/src/assets/add-apple-watch-face.svg`, and into the iOS app's
+asset catalog as an image set named `AddAppleWatchFace`, with Preserve
+Vector Data on.
+
+`pnpm check` (`scripts/check-watch-faces.mjs`, run before every commit too)
+fails until the list, the files and the badges agree.
+
 ## Testing
 
 Its Horizon Time is HorizonTimeKit's, the iOS app's, whose tests check it

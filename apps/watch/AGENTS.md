@@ -9,7 +9,10 @@ Apple doesn't let anyone else make a watch face, and still didn't in watchOS
 27, so the face is made from the two things it does allow: the app, which
 is the face full-screen while it's open, and complications, which put the
 reading on the system's own faces. Nothing here should pretend otherwise,
-e.g. by calling the app a face in its strings.
+e.g. by calling the app a face in its strings. What Apple does let anyone
+share is one of its own faces set up with these complications: the iOS app
+and the site offer some, and the README's Sharing faces says how to add
+one.
 
 - `project.yml` — the XcodeGen spec. The `.xcodeproj` is generated and
   ignored, so add files on disk and never edit a project file. Three

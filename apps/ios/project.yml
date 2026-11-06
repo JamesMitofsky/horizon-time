@@ -27,6 +27,14 @@ targets:
     platform: iOS
     sources:
       - HorizonCalendar
+      # The Apple Watch faces the site offers, from the site's own files, so
+      # the two offer the same ones (HorizonCalendar/WatchFaces.swift): the
+      # list and previews, then the faces, which there may be none of yet.
+      - path: ../web/src/assets/watch-faces
+        buildPhase: resources
+      - path: ../web/public/watch-faces
+        buildPhase: resources
+        optional: true
     dependencies:
       - package: HorizonTimeKit
       # Embedded in the app, as an app extension has to be.
