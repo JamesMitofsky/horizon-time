@@ -19,6 +19,7 @@
     "ios": "apps/ios/scripts/run-simulator.sh",
     "ios-perso-device": "apps/ios/scripts/run-device.sh",
     "ios-upload": "UPLOAD=1 apps/ios/scripts/build-ipa.sh",
+    "watch": "apps/watch/scripts/run-simulator.sh",
     "garmin": "apps/garmin/scripts/run-simulator.sh",
     "garmin-watch": "node apps/garmin/scripts/watch.mjs",
     "garmin-test": "apps/garmin/scripts/test-simulator.sh",

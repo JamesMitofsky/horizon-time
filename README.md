@@ -7,6 +7,7 @@ crosses the horizon where you are.
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | [`apps/web`](apps/web)                           | The site: Horizon Time now, and a planner for sharing a moment in it.                      |
 | [`apps/ios`](apps/ios)                           | Horizon Time & Calendar, an iOS app: your Apple Calendar with each day sunrise to sunrise. |
+| [`apps/watch`](apps/watch)                       | Horizon Time for Apple Watch: the reading over the sky, and complications for any face.    |
 | [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.           |
 
 ## Development

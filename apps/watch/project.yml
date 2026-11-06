@@ -1,0 +1,145 @@
+# XcodeGen spec for the watch app: `xcodegen` here writes HorizonTimeWatch.xcodeproj,
+# which is not committed (see the root .gitignore). Run it again after adding
+# or removing files.
+#
+# A watch-only app, laid out as Xcode's own Watch App template lays one out
+# (developer.apple.com/documentation/watchos-apps/creating-independent-watchos-apps):
+#
+#   HorizonTime               an iOS stub with no code: it carries the root
+#                             bundle ID and packages the watch app for the
+#                             App Store. Nothing installs on the iPhone.
+#   HorizonTimeWatch          the app, a single watchOS target (no WatchKit
+#                             extension), embedded in the stub's Watch folder.
+#   HorizonTimeComplications  the WidgetKit extension: complications on the
+#                             system's faces and a card in the Smart Stack.
+#
+# Bundle IDs nest, as embedding requires: com.ordinaryshapes.horizontime,
+# then .watchkitapp, then .complications. They're the app's identity in the
+# App Store, so they never change.
+name: HorizonTimeWatch
+options:
+  bundleIdPrefix: com.ordinaryshapes
+  deploymentTarget:
+    # watchOS 10 runs on every watch from the Series 4 on, as watchOS 9 does,
+    # so it costs no watch and brings the Smart Stack's container backgrounds
+    # and Observation. Xcode 27, which the App Store requires from April 2027,
+    # can't target older than watchOS 9 or debug on older than 10. See the
+    # README before raising it.
+    watchOS: "10.0"
+    # The stub's, which runs nothing.
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # As the iOS app: Swift 5 mode with complete concurrency checking, so
+    # data-race problems surface as warnings. HorizonTimeKit is in Swift 6.
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    # The team that signs App Store builds, the iOS app's.
+    DEVELOPMENT_TEAM: 4328AG5SK7
+    CODE_SIGN_STYLE: Automatic
+packages:
+  HorizonTimeKit:
+    path: ../ios/HorizonTimeKit
+targets:
+  HorizonTime:
+    type: application.watchapp2-container
+    platform: iOS
+    dependencies:
+      # Into "Embed Watch Content", at $(CONTENTS_FOLDER_PATH)/Watch.
+      - target: HorizonTimeWatch
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizontime
+        PRODUCT_NAME: HorizonTime
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Stub/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+
+  HorizonTimeWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - HorizonTimeWatch
+      - Shared
+      # The iOS widget's sky, drawn the same way here, and the site's images
+      # it's drawn from, so none of the three drift apart.
+      - path: ../ios/HorizonTimeWidget/SkyBackground.swift
+      - path: ../web/src/assets/sky/cloud-1.webp
+        buildPhase: resources
+      - path: ../web/src/assets/sky/cloud-3.webp
+        buildPhase: resources
+      - path: ../web/src/assets/sky/paper-noise.webp
+        buildPhase: resources
+    dependencies:
+      - package: HorizonTimeKit
+      - target: HorizonTimeComplications
+        embed: true
+      - sdk: WidgetKit.framework
+    # The App Group the app shares the last place with its complications
+    # through. It's the iOS app's, which HorizonTimeKit names: an App Group
+    # belongs to the team, not to one app, and the watch keeps its own
+    # container of it, never the iPhone's.
+    entitlements:
+      path: HorizonTimeWatch/HorizonTimeWatch.entitlements
+      # XcodeGen writes the file from these on every run, so they're the
+      # source of truth.
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ordinaryshapes.horizoncalendar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizontime.watchkitapp
+        PRODUCT_NAME: HorizonTimeWatch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The generated Info.plist with the keys in HorizonTimeWatch/Info.plist
+        # (watch-only, location) merged in.
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: HorizonTimeWatch/Info.plist
+
+  HorizonTimeComplications:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - HorizonTimeComplications
+      - Shared
+      - path: ../ios/HorizonTimeWidget/SkyBackground.swift
+      - path: ../web/src/assets/sky/cloud-1.webp
+        buildPhase: resources
+      - path: ../web/src/assets/sky/cloud-3.webp
+        buildPhase: resources
+      - path: ../web/src/assets/sky/paper-noise.webp
+        buildPhase: resources
+    dependencies:
+      - package: HorizonTimeKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: HorizonTimeComplications/HorizonTimeComplications.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.ordinaryshapes.horizoncalendar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ordinaryshapes.horizontime.watchkitapp.complications
+        PRODUCT_NAME: HorizonTimeComplications
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: HorizonTimeComplications/Info.plist
+schemes:
+  # Runs the watch app in a watch simulator.
+  HorizonTimeWatch:
+    build:
+      targets:
+        HorizonTimeWatch: all
+    run:
+      config: Debug
+  # Archives the stub, with the watch app inside, for App Store Connect.
+  HorizonTime:
+    build:
+      targets:
+        HorizonTime: all
+    archive:
+      config: Release
