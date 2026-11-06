@@ -1,0 +1,39 @@
+name: Wear OS
+
+on:
+  pull_request:
+    paths:
+      - "apps/wear/**"
+      - "fixtures/**"
+      - ".github/workflows/wear.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/wear/**"
+      - "fixtures/**"
+      - ".github/workflows/wear.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  # The Kotlin port of Horizon Time and the sky against the TypeScript's
+  # fixtures, which is plain Kotlin on the JVM, then the app and the face
+  # built from it, with the Android SDK GitHub's Ubuntu image comes with.
+  # Nothing here runs them: that takes a watch or its emulator.
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/wear
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test the port against the fixtures
+        run: ./gradlew :core:test
+      - name: Build the app and the face
+        run: ./gradlew :app:assembleDebug :face:assembleDebug

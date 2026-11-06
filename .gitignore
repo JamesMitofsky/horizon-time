@@ -42,3 +42,8 @@ apps/garmin/build/
 *.der
 .build/
 .swiftpm/
+# the Wear OS app's Gradle state and builds, and its local SDK path
+apps/wear/.gradle/
+apps/wear/.kotlin/
+apps/wear/**/build/
+apps/wear/local.properties

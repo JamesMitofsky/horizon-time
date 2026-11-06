@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="watch_face_name">Horizon Time</string>
+  <string name="sky">Sky</string>
+  <string name="reading">Reading</string>
+  <string name="flipside">Flipside</string>
+</resources>
