@@ -1,5 +1,7 @@
 # The watch face as it ships: its source and resources, and nothing from
 # test/. scripts/build.sh and scripts/run-simulator.sh build from this.
+# Each watch also takes resources-round-<w>x<h>/, its screen's fonts, which
+# the SDK's default.jungle adds after resources/ for a watch of that screen.
 project.manifest = manifest.xml
 base.sourcePath = source
 base.resourcePath = resources

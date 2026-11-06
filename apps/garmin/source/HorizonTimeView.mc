@@ -11,9 +11,11 @@ import Toybox.WatchUi;
 // Around the screen's edge, PhaseRing fills in dark as the day runs,
 // sunrise to sunset, and light as the night does.
 //
-// Made for the Forerunner 965's 454×454 AMOLED screen, and laid out from
-// the screen's size and its fonts' heights. Its fonts are Nunito, rounded,
-// the site's Mulish's sibling, made for that screen by scripts/fonts.mjs.
+// Made for round AMOLED screens (scripts/devices.mjs), first the Forerunner
+// 965's, 454 pixels across, and laid out from the screen's size and its
+// fonts' heights, so it keeps the 965's proportions on each. Its fonts are
+// Nunito, rounded, the site's Mulish's sibling, made for each screen's size
+// by scripts/fonts.mjs, which checks the widest reading fits on it.
 //
 // Awake, it's drawn over the site's sky for the moment and place
 // (SkyPainter), and in its ink: black while the sky behind the reading is
@@ -21,6 +23,10 @@ import Toybox.WatchUi;
 // clock's time is the same ink thinned, as the site's secondary text is.
 // The ring keeps its own black and white. With no place to paint a sky for,
 // it's white on black.
+//
+// It writes no words. With no reading to show, for want of a place or on a
+// day the sun doesn't both rise and set, it shows the clock's time alone,
+// where it always sits.
 //
 // Asleep, the screen is either off or, with always-on display, guarded
 // against burn-in: no more than a tenth of its pixels lit, and none lit for
@@ -41,8 +47,11 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // The reading asleep on a screen that burns in. The clock's time beneath
     // it is this grey thinned as the ink is over a dark sky.
     const DIM_COLOR = Graphics.COLOR_LT_GRAY;
-    // Space between the reading and the clock's time, in pixels.
+    // Space between the reading and the clock's time, in pixels on the 965's
+    // screen, REFERENCE_WIDTH across, and scaled to others' widths, as
+    // scripts/fonts.mjs scales the fonts and lays them out.
     const GAP = 8;
+    const REFERENCE_WIDTH = 454;
     // The place is looked up twice a day, at these hours of the watch's
     // own clock, 4:00 and 16:00, and otherwise only when there's none yet
     // or settings change. It comes from the last GPS fix or the phone's
@@ -87,9 +96,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // The clock's time's colour asleep.
     hidden var _dimTimeColor as Number;
 
-    // The reading's initials and a message in its place; the clock's time,
-    // a message's hint, and the reading's initials asleep.
-    hidden var _labelFont as Graphics.FontType;
+    // The clock's time, and the reading's initials asleep.
     hidden var _timeFont as Graphics.FontType;
 
     hidden var _width as Number = 0;
@@ -97,25 +104,16 @@ class HorizonTimeView extends WatchUi.WatchFace {
     hidden var _dimLine as ReadingLine;
     hidden var _ring as PhaseRing;
     hidden var _timeY as Number = 0;
-
-    hidden var _noPlace as String;
-    hidden var _noPlaceHint as String;
-    hidden var _noCrossing as String;
-    hidden var _noCrossingHint as String;
+    hidden var _gap as Number = 0;
 
     function initialize() {
         WatchFace.initialize();
-        _labelFont = WatchUi.loadResource(Rez.Fonts.ReadingLabel) as WatchUi.FontResource;
         _timeFont = WatchUi.loadResource(Rez.Fonts.Time) as WatchUi.FontResource;
-        _line = new ReadingLine(WatchUi.loadResource(Rez.Fonts.ReadingDigits) as WatchUi.FontResource, _labelFont);
+        _line = new ReadingLine(WatchUi.loadResource(Rez.Fonts.ReadingDigits) as WatchUi.FontResource, WatchUi.loadResource(Rez.Fonts.ReadingLabel) as WatchUi.FontResource);
         _dimLine = new ReadingLine(WatchUi.loadResource(Rez.Fonts.DimDigits) as WatchUi.FontResource, _timeFont);
         _ring = new PhaseRing();
         _sky = new SkyPainter();
         _dimTimeColor = Paint.mix(BACKGROUND, DIM_COLOR, MUTED_DARK_ALPHA / INK_ALPHA);
-        _noPlace = WatchUi.loadResource(Rez.Strings.NoPlace) as String;
-        _noPlaceHint = WatchUi.loadResource(Rez.Strings.NoPlaceHint) as String;
-        _noCrossing = WatchUi.loadResource(Rez.Strings.NoCrossing) as String;
-        _noCrossingHint = WatchUi.loadResource(Rez.Strings.NoCrossingHint) as String;
     }
 
     // Stacks the reading over the clock's time, inside the ring, and centres
@@ -123,14 +121,15 @@ class HorizonTimeView extends WatchUi.WatchFace {
     // so it stays put as the screen turns off and on.
     function onLayout(dc as Graphics.Dc) as Void {
         _width = dc.getWidth();
+        _gap = GAP * _width / REFERENCE_WIDTH;
         _ring.layout(dc);
         _sky.layout(dc);
         var time = dc.getFontHeight(_timeFont);
         // The reading's middle, with the clock's time beneath it: half the
         // time and its gap above the screen's.
-        var middle = (dc.getHeight() - (GAP + time)) / 2;
+        var middle = (dc.getHeight() - (_gap + time)) / 2;
         _line.place(dc, middle);
-        _timeY = _line.top + _line.height + GAP + time / 2;
+        _timeY = _line.top + _line.height + _gap + time / 2;
         _dimLine.place(dc, middle);
     }
 
@@ -145,9 +144,7 @@ class HorizonTimeView extends WatchUi.WatchFace {
         var clock = _clock;
         if (_asleep) {
             clearScreen(dc);
-            if (clock != null) {
-                drawAsleep(dc, clock, now);
-            }
+            drawAsleep(dc, clock, now);
             return;
         }
 
@@ -160,13 +157,9 @@ class HorizonTimeView extends WatchUi.WatchFace {
         }
         chooseInk(scene);
 
-        if (clock == null) {
-            drawMessage(dc, _noPlace, _noPlaceHint);
-            return;
-        }
-        var ends = clock.bracket(now);
+        var ends = clock != null ? clock.bracket(now) : null;
         if (ends == null) {
-            drawMessage(dc, _noCrossing, _noCrossingHint);
+            drawTime(dc, _timeColor);
             return;
         }
         drawReading(dc, readingAt(now, ends));
@@ -305,28 +298,18 @@ class HorizonTimeView extends WatchUi.WatchFace {
         dc.drawText(_width / 2, _timeY, _timeFont, _timeText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // In place of a reading: what's missing on the reading's line, and what
-    // to do about it on the clock's time's.
-    hidden function drawMessage(dc as Graphics.Dc, message as String, hint as String) as Void {
-        Paint.use(dc, _readingColor, 1.0);
-        dc.drawText(_width / 2, _line.middle(), _labelFont, message, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        Paint.use(dc, _timeColor, 1.0);
-        dc.drawText(_width / 2, _timeY, _timeFont, hint, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-    }
-
     // The face asleep: the reading, the clock's time and the ring, grey, and
     // striped over the whole screen by a black line on every other row, the
     // odd rows one minute and the even the next, so a pixel lit this minute
-    // is dark the next. With no reading, nothing is lit.
-    hidden function drawAsleep(dc as Graphics.Dc, clock as HorizonTime.Clock, now as Long) as Void {
-        var ends = clock.bracket(now);
-        if (ends == null) {
-            return;
+    // is dark the next. With no reading, the clock's time alone.
+    hidden function drawAsleep(dc as Graphics.Dc, clock as HorizonTime.Clock or Null, now as Long) as Void {
+        var ends = clock != null ? clock.bracket(now) : null;
+        if (ends != null) {
+            Paint.use(dc, DIM_COLOR, 1.0);
+            _dimLine.draw(dc, _width / 2, readingAt(now, ends));
+            _ring.draw(dc, ends[0], ends[1], now, true);
         }
-        Paint.use(dc, DIM_COLOR, 1.0);
-        _dimLine.draw(dc, _width / 2, readingAt(now, ends));
         drawTime(dc, _dimTimeColor);
-        _ring.draw(dc, ends[0], ends[1], now, true);
 
         var minute = (now / HorizonTime.MINUTE_MS).toNumber();
         drawStripes(dc, minute % 2);

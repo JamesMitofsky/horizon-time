@@ -1,12 +1,6 @@
 <strings>
     <string id="AppName">Horizon Time</string>
 
-    <!-- On the face, in place of a reading. -->
-    <string id="NoPlace">no location</string>
-    <string id="NoPlaceHint">start a GPS activity</string>
-    <string id="NoCrossing">no crossing</string>
-    <string id="NoCrossingHint">the sun stays up or down</string>
-
     <!-- Settings, in the Connect IQ app on the phone. -->
     <string id="UseManualLocationTitle">Use the coordinates below</string>
     <string id="LatitudeTitle">Latitude</string>

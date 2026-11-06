@@ -1,8 +1,9 @@
 /**
  * pnpm garmin-watch: pnpm garmin, again each time the face's code changes.
  * The simulator can't hot reload (it runs a compiled .prg), so on every save
- * under source/ or resources/, or to manifest.xml or monkey.jungle, this
- * rebuilds the face and loads it into the open simulator. A save during a
+ * under source/, resources/ or a screen's resources-…/, or to manifest.xml
+ * or monkey.jungle, this rebuilds the face and loads it into the open
+ * simulator, on the watch DEVICE names, as pnpm garmin does. A save during a
  * build stops that build and starts again from the newer code.
  *
  *   pnpm garmin-watch
@@ -19,12 +20,13 @@ const RUN = fileURLToPath(new URL("run-simulator.sh", import.meta.url));
 // waits this long for the rest before building, in milliseconds.
 const SETTLE_MS = 200;
 
-// What goes into the build: everything monkey.jungle reads.
+// What goes into the build: everything monkey.jungle reads, the
+// resources-round-<w>x<h>/ folders the compiler adds for a screen among it.
 const watched = (path) =>
   path === "manifest.xml" ||
   path === "monkey.jungle" ||
   path.startsWith("source/") ||
-  path.startsWith("resources/");
+  /^resources(-[^/]+)?\//.test(path);
 
 // Editors' swap, backup and temporary files, which never reach the build.
 const scratch = (path) => {

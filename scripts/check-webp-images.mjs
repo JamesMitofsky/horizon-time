@@ -29,8 +29,9 @@ const EXEMPT = [
   // watchOS: the same, for the watch app.
   /^apps\/watch\/.*\.xcassets\/AppIcon\.appiconset\/[^/]+\.png$/,
   // Garmin: Connect IQ's resource compiler reads a bitmap font's glyphs from
-  // BMFont PNG pages only (written by apps/garmin/scripts/fonts.mjs).
-  /^apps\/garmin\/resources\/fonts\/[^/]+\.png$/,
+  // BMFont PNG pages only (written by apps/garmin/scripts/fonts.mjs, one
+  // set for each screen, into resources-round-<w>x<h>/fonts/).
+  /^apps\/garmin\/resources-round-\d+x\d+\/fonts\/[^/]+\.png$/,
 ];
 
 const staged = process.argv.includes("--staged");

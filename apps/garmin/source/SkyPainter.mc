@@ -39,7 +39,9 @@ class SkyPainter {
     // would be two or three; this many fill the face as a night sky.
     const STAR_COUNT = 20;
     // Screen pixels to each of the site's CSS pixels, for a star's size: about
-    // the 965's pixel density against a phone's CSS pixel.
+    // the 965's pixel density against a phone's CSS pixel. A star keeps
+    // this size in pixels on every screen, a point of light being the size
+    // it is, where the rest of the sky scales with the screen.
     const STAR_SCALE = 1.5;
     // A star dimmer than this, of 255, isn't drawn.
     const STAR_MIN_ALPHA = 4;

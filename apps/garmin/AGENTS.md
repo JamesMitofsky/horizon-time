@@ -1,8 +1,10 @@
 # AGENTS.md — the Garmin watch face
 
-Horizon Time for Garmin, a Connect IQ watch face in Monkey C, made for the
-Forerunner 965 and only it. Paths below are relative to `apps/garmin/`; the repository's
-layout and checks are in the root `AGENTS.md`.
+Horizon Time for Garmin, a Connect IQ watch face in Monkey C for Garmin's
+watches with round AMOLED screens, first made for the Forerunner 965 and
+laid out in proportion on the rest. Paths below are relative to
+`apps/garmin/`; the repository's layout and checks are in the root
+`AGENTS.md`.
 
 The face shows the reading large, its label's initials beside it (`PR`,
 `TS`, `PS`, `TR`, as the iOS app's gutter has them), and the clock's time,
@@ -16,13 +18,26 @@ it sits on the site's sky for the moment and place: its glow, its stars
 and its clouds. It leaves out the flipside, which the port still computes
 and the checks still test.
 
-- `manifest.xml` — a watch face for `fr965`, a 454×454 AMOLED screen. Its
+- `scripts/devices.mjs` — the watches the face is made for, every one with
+  a round AMOLED screen and Connect IQ 5 or later, and each one's screen
+  (360, 390, 416, 454 or 466 pixels across), from the SDK's device files;
+  and why MIP, rectangular and semi-octagonal screens and the Instinct
+  Crossover's real hands are left out. `manifest.xml` lists the same
+  watches, which `pnpm garmin-check` holds it to. A watch with one of those
+  screens needs only its line in each; a new size needs `pnpm garmin-fonts`
+  as well, and the clouds' check passes on it or the size waits. Its
   application id is the face's identity on the watch and in the Store, so
-  it never changes. The face is laid out and coloured for that screen
-  alone; build and test for it, and nothing else.
-- `monkey.jungle` builds the face from `source/` and `resources/`;
-  `test.jungle` adds `test/` and the generated `build/fixtures/`, so no test
-  code reaches the watch.
+  it never changes.
+- Everything is laid out from the screen's width: the ring a fortieth of
+  it, the gap under the reading and the fonts scaled from the 965's, the
+  stars' places and the clouds' sizes, rows and drift in percentages of
+  it. Only the stars' sizes stay in pixels. Keep it so: a new pixel
+  constant in the layout is the 965's, and scales by
+  `width / REFERENCE_WIDTH` as `GAP` does.
+- `monkey.jungle` builds the face from `source/` and `resources/`, and, as
+  the SDK's `default.jungle` adds for each watch, its screen's
+  `resources-round-<w>x<h>/`; `test.jungle` adds `test/` and the generated
+  `build/fixtures/`, so no test code reaches the watch.
 - `source/SunCalc.mc` and `source/HorizonTime.mc` port
   `packages/horizon-time/src/horizon-time.ts`, which is the specification,
   and only its reading and flipside. Change the TypeScript first, run
@@ -61,8 +76,8 @@ and the checks still test.
   and speeds, adds a fifth, and has each make its passes every 660 s,
   staggered, each pass on a row hashed from its number: mostly above or
   below the reading and the clock's time, now and then behind them.
-  `pnpm garmin-check` holds it to that promise on the 965's round screen,
-  with ten seconds to spare, whatever rows the passes take; change a row,
+  `pnpm garmin-check` holds it to that promise on each round screen the
+  face is made for, with ten seconds to spare, whatever rows the passes take; change a row,
   a cloud, an offset or the cycle only until it passes. Laying the reading
   out anew may need its rows moved with it.
 - `source/Paint.mc` — every draw's colour. `setStroke` and `setFill`, which
@@ -71,7 +86,10 @@ and the checks still test.
 - `source/HorizonTimeView.mc` — the face. Awake, it redraws every second
   over the sky, in the site's ink: black under a sky pale enough for dark
   text, white after, its colours that ink composited over the sky behind
-  the reading. With no place, it's white on black. Asleep with always-on
+  the reading. With no place, it's white on black. It writes no words:
+  with no reading to show, for want of a place or on a day the sun doesn't
+  both rise and set, it shows the clock's time alone, where it always sits,
+  awake and asleep. Keep the face free of copy. Asleep with always-on
   display, the screen is
   `requiresBurnInProtection`: no more than a tenth of its pixels lit and
   none for over three minutes. There the face keeps the reading (smaller),
@@ -99,16 +117,22 @@ and the checks still test.
   otherwise the newer of the last GPS fix and the synced weather's place,
   otherwise the last place either gave, from storage. It writes storage
   only when the place moves.
-- `resources/fonts/` — the face's fonts: Nunito, rounded, the site's
-  Mulish's sibling, as Connect IQ bitmap fonts (BMFont), each at one size
-  for the 965 and holding only the characters it draws, the face's strings
-  among them. `scripts/fonts.mjs` (`pnpm garmin-fonts`) writes them from
+- `resources-round-<w>x<h>/fonts/` — the face's fonts, one set for each
+  screen: Nunito, rounded, the site's Mulish's sibling, as Connect IQ
+  bitmap fonts (BMFont), each holding only the characters it draws (digits
+  and the reading's initials), at the 965's size scaled by the screen's
+  width. `scripts/fonts.mjs` (`pnpm garmin-fonts`) writes them from
   `@fontsource/nunito`: never edit them by hand, and run it again when the
-  sizes or weights in it, or `resources/strings/strings.xml`, change. A
-  font's line is its glyphs' ink, so the face lays out what it draws. The
-  reading's size is the largest that fits inside the ring; a bigger one
-  needs that arithmetic, in the script's comment, done again.
-- `resources/` — strings, the settings (a place to type in), and the
+  sizes, weights or characters in it, or a screen in `scripts/devices.mjs`,
+  change. A font's line is its glyphs' ink,
+  so the face lays out what it draws. The script lays the face out as the
+  view does on each screen and fails unless the widest reading, awake and
+  asleep, and the clock's time fit inside the ring with 16 of the 965's
+  pixels to spare, scaled. Change the layout in `HorizonTimeView.onLayout`,
+  `ReadingLine.place` or `PhaseRing.layout` and change its copy there too.
+- `resources/` — strings (the face's name and its settings' labels, both
+  shown on the phone, not on the face), the settings (a place to type in),
+  and the
   launcher icon, the site's favicon mark (`apps/web/public/favicon.svg`)
   without its dark-mode style. Keep the two in step.
 
@@ -128,7 +152,9 @@ its tests need its simulator, so neither runs in CI:
   V8's `Math` differs between the machine that wrote `fixtures/sky.json` and
   the one checking it, the margin the fixtures' own check allows; the last
   against its promise, measuring the clouds' outlines (`CloudShapes.mc`)
-  against the round screen. It emulates Monkey C's numbers: integers run as
+  against each round screen. It also holds `manifest.xml`'s watches to
+  `scripts/devices.mjs`, and checks each of their screens has its fonts.
+  It emulates Monkey C's numbers: integers run as
   BigInts, Doubles as numbers, and
   mixing them without `toDouble()`/`toLong()` throws, so a conversion the
   watch would make silently fails here with its line.
@@ -158,7 +184,11 @@ to it there, or extend the translator in step:
 ## Running it
 
 `pnpm garmin` builds this checkout and runs it in the simulator, on the
-965, into `build/HorizonTime-sim.prg`, and `pnpm garmin-watch` does so again on
-every save (`scripts/watch.mjs`); `pnpm garmin-build` makes a release `.prg` to sideload, and
-`IQ=1 pnpm garmin-build` the Store's `.iq`. All of them find the SDK through
-`scripts/sdk.sh`; the README has the setup.
+965 or the watch `DEVICE` names (`DEVICE=fr265s pnpm garmin`), into
+`build/HorizonTime-sim.prg`, and `pnpm garmin-watch` does so again on every
+save (`scripts/watch.mjs`); `pnpm garmin-build` makes a release `.prg` for
+one watch to sideload, `build/HorizonTime-<device>.prg`, and
+`IQ=1 pnpm garmin-build` the Store's `.iq`, for every watch. All of them
+find the SDK and the device through `scripts/sdk.sh`; the README has the
+setup. A change to the layout is worth a look in the simulator on the
+smallest screen (`fr265s`) and the largest (`fenix9pro51mm`) as well as the 965.
