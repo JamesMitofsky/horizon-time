@@ -26,6 +26,8 @@ const BANNED = new Set([
 const EXEMPT = [
   // iOS: asset catalogs compile app icons from PNG only.
   /^apps\/ios\/.*\.xcassets\/AppIcon\.appiconset\/[^/]+\.png$/,
+  // watchOS: the same, for the watch app.
+  /^apps\/watch\/.*\.xcassets\/AppIcon\.appiconset\/[^/]+\.png$/,
   // Garmin: Connect IQ's resource compiler reads a bitmap font's glyphs from
   // BMFont PNG pages only (written by apps/garmin/scripts/fonts.mjs).
   /^apps\/garmin\/resources\/fonts\/[^/]+\.png$/,

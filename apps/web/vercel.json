@@ -1,4 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "bash ../../scripts/vercel-ignore-build.sh"
+  "ignoreCommand": "bash ../../scripts/vercel-ignore-build.sh",
+  "headers": [
+    {
+      "source": "/watch-faces/:face.watchface",
+      "headers": [
+        { "key": "Content-Type", "value": "application/vnd.apple.watchface" }
+      ]
+    }
+  ]
 }

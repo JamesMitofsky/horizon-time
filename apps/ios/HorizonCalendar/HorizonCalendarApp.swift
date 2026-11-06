@@ -4,6 +4,7 @@ import SwiftUI
 struct HorizonCalendarApp: App {
   @State private var store = CalendarStore()
   @State private var location = LocationModel()
+  @State private var watch = WatchPairing()
   @Environment(\.scenePhase) private var scenePhase
 
   var body: some Scene {
@@ -11,6 +12,7 @@ struct HorizonCalendarApp: App {
       RootView()
         .environment(store)
         .environment(location)
+        .environment(watch)
     }
     .onChange(of: scenePhase) { _, phase in
       // Back from Settings, or from somewhere else entirely.

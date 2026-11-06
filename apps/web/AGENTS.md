@@ -40,6 +40,14 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
   the location lookup); the zone lookup's map (`time-zone-at.ts`) is loaded
   on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
   that read links, so neither gates a live page's first reading.
+- `/apple-watch` is the watch app's page, offering Apple Watch faces: Apple's
+  own, set up with the watch app's complications, listed in
+  `src/assets/watch-faces/watch-faces.json` beside their previews, with the
+  faces themselves in `public/watch-faces`, which `vercel.json` serves as
+  `application/vnd.apple.watchface` so Safari offers to add them
+  (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
+  root `scripts/check-watch-faces.mjs` holds the list to them;
+  `apps/watch/README.md` says how to add one.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location

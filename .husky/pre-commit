@@ -1,4 +1,5 @@
 set -e
 
 node scripts/check-webp-images.mjs --staged
+node scripts/check-watch-faces.mjs
 pnpm --silent check:fixtures

@@ -193,11 +193,20 @@ struct SparkleShape: Shape {
   }
 }
 
-/// The site's sky images, decoded from the WebP files in the widget's bundle
-/// and kept for as long as the widget's process is.
+/// The site's sky images, decoded from the files in the widget's bundle and
+/// kept for as long as the widget's process is.
 @MainActor
 enum SkyImages {
   private static var cache: [String: UIImage] = [:]
+
+  /// The site's WebP files on iOS. watchOS's ImageIO opens WebP but can't
+  /// decode it, so the watch's build converts them to PNG
+  /// (`apps/watch/scripts/sky-images.sh`).
+  #if os(watchOS)
+    private static let fileExtension = "png"
+  #else
+    private static let fileExtension = "webp"
+  #endif
 
   /// `name` at one point to each of its pixels, as the site's CSS draws it,
   /// or, given `pixelWidth`, scaled down to that many pixels across. Images
@@ -206,7 +215,7 @@ enum SkyImages {
   static func image(_ name: String, pixelWidth: Int? = nil) -> UIImage? {
     let key = "\(name)@\(pixelWidth ?? 0)"
     if let cached = cache[key] { return cached }
-    guard let url = Bundle.main.url(forResource: name, withExtension: "webp"),
+    guard let url = Bundle.main.url(forResource: name, withExtension: fileExtension),
       let source = CGImageSourceCreateWithURL(url as CFURL, nil)
     else { return nil }
     let decoded: CGImage?

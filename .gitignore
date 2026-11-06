@@ -34,6 +34,8 @@ xcuserdata/
 DerivedData/
 # archives, exported .ipa files and their export options from local builds
 apps/ios/build/
+# the watch app's simulator builds
+apps/watch/build/
 # the watch face's builds, and the fixture tests generated for each
 apps/garmin/build/
 # Connect IQ developer keys, which sign every watch face build

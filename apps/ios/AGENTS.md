@@ -6,7 +6,9 @@ relative to `apps/ios/`.
 - `project.yml` — XcodeGen spec. The `.xcodeproj` is generated and ignored,
   so add files on disk and never edit a project file.
 - `HorizonTimeKit/` — a local Swift package with no dependency beyond
-  Foundation, so `swift test` runs it on Linux:
+  Foundation, so `swift test` runs it on Linux. The watch app
+  (`apps/watch`) is built on it too, so it supports watchOS 10, and a change
+  to its API is a change to both apps:
   - `SunCalc.swift` and `HorizonTime.swift` port
     `packages/horizon-time/src/horizon-time.ts`, which is the specification.
     Change the TypeScript first, run `pnpm fixtures`, then make the Swift
@@ -66,6 +68,9 @@ relative to `apps/ios/`.
     appearance (`DayTimeline.tint`): all light under dark text in Light
     Mode, darkening from day to night, and all dark under light text in
     Dark Mode, lightening from a near-black day to a grey-blue night.
+  - `SunPhase.swift` is the daytime or nighttime an instant falls in, and
+    how far through it is: the widgets' ring and wave, and the watch face's
+    ring, are drawn through it.
   - `TimelineLayout.swift` places overlapping events in columns, and
     `HiddenCalendars.swift` is the persisted calendar picker state.
   - `Sky.swift` ports the site's sky, `apps/web/src/lib/sky.ts`, which is
@@ -77,6 +82,14 @@ relative to `apps/ios/`.
     widget both read it.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
   `LocationModel` (CoreLocation, reduced accuracy), and the views.
+- `HorizonCalendar/WatchFaces.swift` — the Apple Watch faces the app
+  offers under Settings, where `WCSession` says a watch is paired (as Apple
+  asks): Apple's own faces set up with the watch app's complications, added
+  with ClockKit's `CLKWatchFaceLibrary`, each shown with its preview and
+  Apple's badge (the asset catalog's `AddAppleWatchFace`). They're the
+  site's, from the site's files (`apps/web/src/assets/watch-faces`, and the
+  faces in `public/watch-faces`), which `project.yml` copies in; the watch
+  app's README says how to add one.
 - `HorizonTimeWidget/` — the widget extension: Horizon Time over the site's
   sky on the Home Screen, and in the system's tint on the Lock Screen.
   StandBy removes the sky, as it does every widget's background, and draws
@@ -93,6 +106,10 @@ relative to `apps/ios/`.
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
   in from `apps/web/src/assets/sky` by `project.yml`.
+  - `SkyBackground.swift` draws the sky, and is compiled into the watch
+    app's targets too, so it may use only what watchOS also has: SwiftUI,
+    `UIImage` and ImageIO, no other UIKit. Build the watch app (the `iOS`
+    workflow's `watch-macos` job) after changing it.
   - `HorizonWaveWidget.swift` is a second widget, for StandBy and, in the
     rectangular family, the Lock Screen: the sun's cycle as one cycle of a
     sine, on black in StandBy, with a mark on the horizon at the
@@ -111,7 +128,7 @@ relative to `apps/ios/`.
   `UPLOAD=1` (`pnpm ios-upload`), uploads to App Store Connect. `Info.plist` declares no
   non-exempt encryption; revisit that if the app adds networking or crypto.
 - App icons are PNG, which the repository's webp check exempts for asset
-  catalogs only. The app's is drawn from `AppIcon.svg`, the site's favicon
-  mark on a background, by `scripts/render-app-icon.mjs`: edit the SVG, run
-  the script, and commit both, keeping the mark in step with
-  `apps/web/public/favicon.svg`.
+  catalogs only. The app's, and the watch app's, are drawn from
+  `AppIcon.svg`, the site's favicon mark on a background, by
+  `scripts/render-app-icon.mjs`: edit the SVG, run the script, and commit
+  them all, keeping the mark in step with `apps/web/public/favicon.svg`.

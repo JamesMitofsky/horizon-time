@@ -39,28 +39,6 @@ struct HorizonEntry: TimelineEntry {
   }
 }
 
-/// One half of a sun cycle: daytime, sunrise to sunset, or nighttime, sunset
-/// to the next sunrise.
-struct SunPhase {
-  let start: Date
-  let end: Date
-  let startCrossing: HorizonCrossing
-  let endCrossing: HorizonCrossing
-
-  init(_ cycle: SunCycle, at date: Date) {
-    let isDaytime = date < cycle.sunset
-    start = isDaytime ? cycle.sunrise : cycle.sunset
-    end = isDaytime ? cycle.sunset : cycle.nextSunrise
-    startCrossing = isDaytime ? .sunrise : .sunset
-    endCrossing = isDaytime ? .sunset : .sunrise
-  }
-
-  /// How far through the phase `date` is, 0–1.
-  func progress(at date: Date) -> Double {
-    min(max(date.timeIntervalSince(start) / end.timeIntervalSince(start), 0), 1)
-  }
-}
-
 struct HorizonProvider: TimelineProvider {
   /// Where the widget gallery shows the widget's look before the person's
   /// own place is known.

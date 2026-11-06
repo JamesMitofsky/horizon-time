@@ -27,7 +27,7 @@ with a mark where the sun crosses it and a dot for now.
 
 ## Building
 
-Needs Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 brew install xcodegen
