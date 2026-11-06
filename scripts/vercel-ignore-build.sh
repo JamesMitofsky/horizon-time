@@ -4,7 +4,7 @@
 #
 # Skips only when every file changed since the last deployment lives in a
 # project the site doesn't build from (the iOS app, the Apple Watch app, the
-# Garmin watch face).
+# Garmin watch face, the Wear OS app).
 # Written as "skip when nothing outside these paths changed" rather than
 # "build when the site's paths changed", so a new shared directory deploys by
 # default instead of silently never deploying.
@@ -16,7 +16,7 @@
 # fails, and a failure builds.
 set -uo pipefail
 
-SITE_INDEPENDENT='^apps/(ios|watch|garmin)/'
+SITE_INDEPENDENT='^apps/(ios|watch|garmin|wear)/'
 
 base="${VERCEL_GIT_PREVIOUS_SHA:-}"
 [ -n "$base" ] || exit 1
