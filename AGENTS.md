@@ -20,6 +20,12 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   port tested against the fixtures below: under Node in CI, since Garmin's
   SDK can't run there, and in Garmin's simulator by hand. The site skips
   deploying for commits that only touch it, too.
+- `apps/wear/` — Horizon Time for Wear OS, Galaxy and Pixel Watches: a
+  Kotlin app serving the readings and the sky as complications, and a watch
+  face in Watch Face Format, which has no code, that draws them, for Wear
+  OS 6 and later, built with Gradle. Its Horizon Time is a Kotlin port tested
+  against the fixtures below, on the JVM in CI. The site skips deploying for
+  commits that only touch it.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package
@@ -27,7 +33,7 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   by hand. `pnpm check` fails when it's out of date, so a change to the spec
   forces a fixture update, which in turn fails any port that hasn't followed.
   `fixtures/sky.json` does the same for the site's sky, which the iOS
-  widget and the watch face port. Its check compares the values rather than the file's text,
+  widget, the Garmin face and the Wear OS app port. Its check compares the values rather than the file's text,
   allowing the few ulps by which platform libms differ, so a file generated
   on a Mac passes on Linux and only a change to the spec fails it.
 - `scripts/` — checks that hold across the whole repository, run by
@@ -37,6 +43,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   started by hand.
 - `.github/workflows/garmin.yml` — the watch face's port against the
   fixtures, for changes to the face or the fixtures.
+- `.github/workflows/wear.yml` — the Wear OS port against the fixtures, and
+  builds of its app and face, for changes to them or the fixtures.
 
 Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc` and the
 lockfile. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.

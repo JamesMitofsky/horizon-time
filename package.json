@@ -27,6 +27,8 @@
     "garmin-build": "apps/garmin/scripts/build.sh",
     "garmin-clouds": "node apps/garmin/scripts/cloud-shapes.mjs",
     "garmin-fonts": "node apps/garmin/scripts/fonts.mjs",
+    "wear": "apps/wear/scripts/run-device.sh",
+    "wear-check": "apps/wear/gradlew -p apps/wear :core:test",
     "prepare": "husky",
     "check:cities": "pnpm --filter @horizon-time/web cities:check"
   },
