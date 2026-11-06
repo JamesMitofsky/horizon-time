@@ -113,13 +113,15 @@ abstract class ReadingsDataSource : SuspendingTimelineComplicationDataSourceServ
   }
 
   /**
-   * The ring's colour, then the ink's. With no place, or no phase, the face
-   * sits on black, so the ink is the one for black, and there's no ring.
+   * The ring's colour, then the ink's. With no place the face sits on black,
+   * so the ink is the one for black. With no phase there's no ring, since
+   * its progress is 0, but its colour must still be one: the face reads the
+   * ramp as text, and a colour with no alpha (`#0`) spoils the whole ramp.
    */
   private fun colors(moment: Moment): IntArray {
-    val place = moment.place ?: return intArrayOf(0, Ink.ON_BLACK)
-    val ring = moment.phase?.let(Ring::of) ?: 0
-    return intArrayOf(ring, Ink.of(Sky.at(moment.instant, place, TextArea.focus)))
+    val place = moment.place ?: return intArrayOf(Ink.ON_BLACK, Ink.ON_BLACK)
+    val ink = Ink.of(Sky.at(moment.instant, place, TextArea.focus))
+    return intArrayOf(moment.phase?.let(Ring::of) ?: ink, ink)
   }
 
   private companion object {

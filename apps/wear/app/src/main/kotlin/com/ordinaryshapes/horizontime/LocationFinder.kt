@@ -28,21 +28,26 @@ class LocationFinder(private val context: Context) {
       PackageManager.PERMISSION_GRANTED
 
   /**
-   * A fix, from the fused provider, which takes it from the phone when one is
-   * near and costs less: a recent one if it has one, otherwise a new one.
-   * Saved, and the complications told, when the place has moved. Null
-   * without permission or a fix.
+   * A fix from the fused provider: a recent one if it has one, otherwise a
+   * new one, first the cheap way, from the phone or Wi-Fi, then, with
+   * neither in reach, from the watch's own GPS, which approximate access
+   * still allows and blurs. Saved, and the complications told, when the
+   * place has moved. Null without permission or a fix.
    */
   @SuppressLint("MissingPermission")
   suspend fun find(): HorizonCoordinates? {
     if (!hasPermission()) return null
     val client = LocationServices.getFusedLocationProviderClient(context)
-    val request =
+    fun request(priority: Int) =
       CurrentLocationRequest.Builder()
-        .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+        .setPriority(priority)
         .setMaxUpdateAgeMillis(MAX_AGE_MS)
+        .setDurationMillis(TIMEOUT_MS)
         .build()
-    val location = client.getCurrentLocation(request, null).await() ?: client.lastLocation.await()
+    val location =
+      client.getCurrentLocation(request(Priority.PRIORITY_BALANCED_POWER_ACCURACY), null).await()
+        ?: client.getCurrentLocation(request(Priority.PRIORITY_HIGH_ACCURACY), null).await()
+        ?: client.lastLocation.await()
     val place = location?.let { HorizonCoordinates(it.latitude, it.longitude) } ?: return null
     if (PlaceStore(context).write(place, location.time)) Complications.requestUpdateAll(context)
     return place
@@ -51,5 +56,8 @@ class LocationFinder(private val context: Context) {
   private companion object {
     /** How old a fix the provider may hand back rather than take a new one. */
     const val MAX_AGE_MS = 30 * 60_000L
+
+    /** How long each way of finding a fix is given before the next is tried. */
+    const val TIMEOUT_MS = 30_000L
   }
 }

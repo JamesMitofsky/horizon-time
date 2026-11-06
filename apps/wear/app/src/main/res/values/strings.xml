@@ -13,6 +13,8 @@
   <string name="allow_location">Allow location</string>
   <string name="location_denied">To let it, allow Horizon Time to use your location in Settings, under Apps.</string>
   <string name="finding_place">Finding where you are…</string>
+  <string name="place_not_found">Couldn’t find where you are. Near a window, or with your phone nearby, it’s quicker.</string>
+  <string name="try_again">Try again</string>
   <string name="no_crossing">The sun doesn’t cross the horizon here now.</string>
 
   <string name="past_sunrise">%1$s past sunrise</string>

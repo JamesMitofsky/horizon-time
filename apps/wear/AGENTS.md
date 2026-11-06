@@ -39,10 +39,13 @@ face can take them.
     minute. As a ranged value, for the face, the value is the phase's
     progress and the colours are the ring's, then the ink's, which the face
     reads by index; as short or long text, for any other face, the reading
-    alone. `SkyDataSource` is a photo of the sky, painted small (a
-    complication crosses to the system in one Binder transaction, about a
-    megabyte) and scaled up by the face; the sky moves slowly enough for the
-    system's five minutes.
+    alone. Every colour in the ramp must have some alpha: the face reads it
+    as text, and `#0` spoils the whole ramp, so nothing draws.
+    `SkyDataSource` is a photo of the sky, painted small (a complication
+    crosses to the system in one Binder transaction, about a megabyte) and
+    scaled up by the face; the sky moves slowly enough for the system's five
+    minutes. Its manifest names the type by its old name, `LARGE_IMAGE`: the
+    system reads `PHOTO_IMAGE` there as no type and never binds it.
   - `SkyPainter.kt` paints the sky as the iOS widget's `SkyBackground.swift`
     does, from the site's own images: the build copies
     `apps/web/src/assets/sky/*.webp` into generated drawables (`skyImages`
@@ -52,7 +55,11 @@ face can take them.
     when it moves. A complication is served in the background, and location
     there needs the background permission, which only Settings grants and
     Play asks a reason for, so the complications read the place the app last
-    found, as the Apple Watch's do. Tapping any of them opens the app.
+    found, as the Apple Watch's do. Tapping any of them opens the app, and
+    opening it asks the complications to refresh. It asks the cheap way
+    first (phone, Wi-Fi), then the watch's own GPS; with approximate access
+    alone the emulator gives neither, so on an emulator write a place with
+    `run-as` into the debug app's `files/place.json` instead.
   - `Face.kt` draws the face's design in the app, from the same `Moment`,
     `Ink`, `Ring` and `TextArea` (`Style.kt`) the complications use.
 - `face/` — the face, `com.ordinaryshapes.horizontime.watchfacepush.face`:
@@ -71,5 +78,10 @@ face can take them.
 fixtures, plus the ties at crossings and midpoints, and `changesAt`, that
 they never land on. The `Wear OS` workflow runs it and builds both APKs on
 Linux. Nothing checks the face's XML or runs either APK in CI: install them
-with `pnpm wear` on an emulator or a watch after changing anything in `app/`
-or `face/`, and watch `adb logcat` for the face's parse errors.
+with `pnpm wear` on an emulator (a Wear OS 6 image, Large Round) or a watch
+after changing anything in `app/` or `face/`, and read `adb logcat` for
+`DWF:` lines, the system's face renderer, which logs each slot's data
+(`WearComplicationProvider`) and anything it can't parse, and
+`WearServices`, which logs providers it won't bind. Look at it awake by day
+and by night, and asleep (`adb shell input keyevent KEYCODE_SLEEP`), where
+Play allows no more than 15% of its pixels lit.

@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.ordinaryshapes.horizontime.complications.Complications
 
 /**
  * The app: the face's design full-screen, once it knows where the watch is,
@@ -42,13 +44,27 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     setContent { MaterialTheme { HorizonTimeApp() } }
   }
+
+  /**
+   * Each time the app comes to the front, the complications are asked to
+   * refresh, as the place may have moved since they last read it, or the
+   * app been updated. The system drops asks that come too often.
+   */
+  override fun onStart() {
+    super.onStart()
+    Complications.requestUpdateAll(this)
+  }
 }
 
-/** Whether the app may use the watch's location. */
-enum class Access {
-  UNDETERMINED,
-  GRANTED,
+/** Where finding the watch's place has got to, before there's a place to show. */
+enum class Search {
+  /** Not yet allowed to look. */
+  ASKING,
+  /** Turned away: only Settings can allow it now. */
   DENIED,
+  FINDING,
+  /** Allowed, but no fix came. */
+  NOT_FOUND,
 }
 
 @Composable
@@ -56,65 +72,68 @@ private fun HorizonTimeApp() {
   val context = LocalContext.current
   val finder = remember { LocationFinder(context) }
   var place by remember { mutableStateOf(PlaceStore(context).read()) }
-  var access by remember {
-    mutableStateOf(if (finder.hasPermission()) Access.GRANTED else Access.UNDETERMINED)
-  }
+  var search by remember { mutableStateOf(Search.ASKING) }
+  /** Bumped to look again: by being allowed, or by asking to retry. */
+  var attempt by remember { mutableIntStateOf(0) }
   val request =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      access = if (granted) Access.GRANTED else Access.DENIED
+      if (granted) attempt++ else search = Search.DENIED
     }
 
-  // A fresh fix each time the app comes to the front, and a look at whether
-  // access was granted in Settings meanwhile.
+  // A fresh fix each time the app comes to the front, which is also when
+  // access granted in Settings meanwhile shows up.
   val lifecycle = LocalLifecycleOwner.current.lifecycle
-  LaunchedEffect(lifecycle) {
+  LaunchedEffect(lifecycle, attempt) {
     lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-      if (finder.hasPermission()) {
-        access = Access.GRANTED
-        place = finder.find() ?: place
-      }
+      if (!finder.hasPermission()) return@repeatOnLifecycle
+      search = Search.FINDING
+      val found = finder.find()
+      if (found != null) place = found
+      search = if (found != null) Search.FINDING else Search.NOT_FOUND
     }
-  }
-  LaunchedEffect(access) {
-    if (access == Access.GRANTED) place = finder.find() ?: place
   }
 
   val found = place
   if (found != null) {
     Face(place = found, modifier = Modifier.fillMaxSize())
   } else {
-    PlaceNeeded(access) { request.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+    PlaceNeeded(
+      search,
+      onAllow = { request.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+      onRetry = { attempt++ },
+    )
   }
 }
 
-/** Before there's a place: asking, finding, or turned away. */
+/** Before there's a place: asking, finding, turned away, or come back empty. */
 @Composable
-private fun PlaceNeeded(access: Access, onAllow: () -> Unit) {
+private fun PlaceNeeded(search: Search, onAllow: () -> Unit, onRetry: () -> Unit) {
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
   ) {
     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
-    when (access) {
-      Access.UNDETERMINED -> {
-        Text(
-          stringResource(R.string.place_needed),
-          style = MaterialTheme.typography.bodySmall,
-          textAlign = TextAlign.Center,
-        )
+    when (search) {
+      Search.ASKING -> {
+        Note(stringResource(R.string.place_needed))
         Button(onClick = onAllow) { Text(stringResource(R.string.allow_location)) }
       }
-      Access.GRANTED -> {
+      Search.FINDING -> {
         CircularProgressIndicator()
-        Text(stringResource(R.string.finding_place), style = MaterialTheme.typography.bodySmall)
+        Note(stringResource(R.string.finding_place))
       }
-      Access.DENIED ->
-        Text(
-          stringResource(R.string.place_needed) + " " + stringResource(R.string.location_denied),
-          style = MaterialTheme.typography.bodySmall,
-          textAlign = TextAlign.Center,
-        )
+      Search.DENIED ->
+        Note(stringResource(R.string.place_needed) + " " + stringResource(R.string.location_denied))
+      Search.NOT_FOUND -> {
+        Note(stringResource(R.string.place_not_found))
+        Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+      }
     }
   }
+}
+
+@Composable
+private fun Note(text: String) {
+  Text(text, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
 }

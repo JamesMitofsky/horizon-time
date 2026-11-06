@@ -75,9 +75,11 @@
       <intent-filter>
         <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
       </intent-filter>
+      <!-- A photo, under its old name here: the system reads PHOTO_IMAGE in a
+           manifest as no type at all. -->
       <meta-data
         android:name="android.support.wearable.complications.SUPPORTED_TYPES"
-        android:value="PHOTO_IMAGE" />
+        android:value="LARGE_IMAGE" />
       <meta-data
         android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
         android:value="300" />
