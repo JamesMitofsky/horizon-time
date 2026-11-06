@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Horizon Time's mark, apps/web/public/favicon.svg without its dark-mode
+     style: a circle in three layers, golden hour over twilight over night.
+     Keep the two in step. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="48dp"
+  android:height="48dp"
+  android:viewportWidth="32"
+  android:viewportHeight="32">
+  <path
+    android:fillColor="#e59b94"
+    android:pathData="M16,1a15,15 0,1 1,0 30a15,15 0,1 1,0 -30Z" />
+  <path
+    android:fillColor="#fad18a"
+    android:pathData="M1.858,11A15,15 0,0 1,30.142 11Z" />
+  <path
+    android:fillColor="#6778aa"
+    android:pathData="M30.142,21A15,15 0,0 1,1.858 21Z" />
+</vector>

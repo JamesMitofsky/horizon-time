@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Horizon Time</string>
+  <string name="reading_complication">Horizon Time</string>
+  <string name="flipside_complication">Horizon Time flipside</string>
+  <string name="sky_complication">Horizon Time sky</string>
+
+  <!-- In a complication's title, where a label would be. -->
+  <string name="no_place_title">open app</string>
+  <string name="no_crossing_title">no crossing</string>
+
+  <string name="place_needed">Horizon Time counts from sunrise and sunset where you are.</string>
+  <string name="allow_location">Allow location</string>
+  <string name="location_denied">To let it, allow Horizon Time to use your location in Settings, under Apps.</string>
+  <string name="finding_place">Finding where you are…</string>
+  <string name="no_crossing">The sun doesn’t cross the horizon here now.</string>
+
+  <string name="past_sunrise">%1$s past sunrise</string>
+  <string name="past_sunset">%1$s past sunset</string>
+  <string name="until_sunrise">%1$s until sunrise</string>
+  <string name="until_sunset">%1$s until sunset</string>
+</resources>

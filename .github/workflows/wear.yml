@@ -18,8 +18,10 @@ permissions:
 
 jobs:
   # The Kotlin port of Horizon Time and the sky against the TypeScript's
-  # fixtures. It's plain Kotlin on the JVM, so it needs only a JDK.
-  core:
+  # fixtures, which is plain Kotlin on the JVM, then the app and the face
+  # built from it, with the Android SDK GitHub's Ubuntu image comes with.
+  # Nothing here runs them: that takes a watch or its emulator.
+  build:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,3 +35,5 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Test the port against the fixtures
         run: ./gradlew :core:test
+      - name: Build the app and the face
+        run: ./gradlew :app:assembleDebug :face:assembleDebug

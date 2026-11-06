@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The face in the system's picker: a night sky with the ring a third of the
+     way round from six. Watch Face Format can't draw its complications
+     here, so this stands in for them until it's a screenshot of the face. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:aapt="http://schemas.android.com/aapt"
+  android:width="225dp"
+  android:height="225dp"
+  android:viewportWidth="450"
+  android:viewportHeight="450">
+  <path android:pathData="M225,0a225,225 0,1 1,0 450a225,225 0,1 1,0 -450Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+        android:type="radial"
+        android:centerX="320"
+        android:centerY="560"
+        android:gradientRadius="560"
+        android:startColor="#3a2f5c"
+        android:endColor="#02040f" />
+    </aapt:attr>
+  </path>
+  <!-- From six round to ten, clockwise. -->
+  <path
+    android:pathData="M225,442A217,217 0,0 1,37.07 116.5"
+    android:strokeWidth="14"
+    android:strokeColor="#e6ffffff" />
+</vector>

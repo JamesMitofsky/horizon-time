@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Not editable: every slot is the app's, so there's nothing to change. -->
+<WatchFaceInfo>
+  <Preview value="@drawable/preview" />
+  <Editable value="false" />
+</WatchFaceInfo>
