@@ -22,6 +22,9 @@ export const SHARED_IMAGE_PATH = `${SHARED_PATH}.png`;
 export const SHARED_CALENDAR_PATH = `${SHARED_PATH}.ics`;
 /** Horizon Time on Apple Watch, and the watch faces to add. Static. */
 export const APPLE_WATCH_PATH = "/apple-watch";
+/** The iOS app, Horizon Time & Calendar: where to get it, and how it works
+    out daylight and twilight. Static. */
+export const IOS_APP_PATH = "/ios-app";
 /** Where those faces' `.watchface` files are served from (public/watch-faces).
     vercel.json gives them the MIME type Safari installs a face by, so it names
     this path too. */
