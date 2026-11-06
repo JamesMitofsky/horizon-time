@@ -65,15 +65,24 @@ targets:
     sources:
       - HorizonTimeWatch
       - Shared
-      # The iOS widget's sky, drawn the same way here, and the site's images
-      # it's drawn from, so none of the three drift apart.
+      # The iOS widget's sky, drawn the same way here, from the site's images
+      # (*skyImages), so none of the three drift apart.
       - path: ../ios/HorizonTimeWidget/SkyBackground.swift
-      - path: ../web/src/assets/sky/cloud-1.webp
-        buildPhase: resources
-      - path: ../web/src/assets/sky/cloud-3.webp
-        buildPhase: resources
-      - path: ../web/src/assets/sky/paper-noise.webp
-        buildPhase: resources
+    preBuildScripts:
+      - &skyImages
+        # The site's sky images, as PNG: watchOS can't decode WebP. See the
+        # script.
+        name: Sky images
+        script: '"$SRCROOT/scripts/sky-images.sh"'
+        inputFiles:
+          - $(SRCROOT)/scripts/sky-images.sh
+          - $(SRCROOT)/../web/src/assets/sky/cloud-1.webp
+          - $(SRCROOT)/../web/src/assets/sky/cloud-3.webp
+          - $(SRCROOT)/../web/src/assets/sky/paper-noise.webp
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/cloud-1.png
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/cloud-3.png
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/paper-noise.png
     dependencies:
       - package: HorizonTimeKit
       - target: HorizonTimeComplications
@@ -107,12 +116,8 @@ targets:
       - HorizonTimeComplications
       - Shared
       - path: ../ios/HorizonTimeWidget/SkyBackground.swift
-      - path: ../web/src/assets/sky/cloud-1.webp
-        buildPhase: resources
-      - path: ../web/src/assets/sky/cloud-3.webp
-        buildPhase: resources
-      - path: ../web/src/assets/sky/paper-noise.webp
-        buildPhase: resources
+    preBuildScripts:
+      - *skyImages
     dependencies:
       - package: HorizonTimeKit
       - sdk: WidgetKit.framework

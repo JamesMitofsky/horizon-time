@@ -28,9 +28,11 @@ e.g. by calling the app a face in its strings.
   Group, which the kit names: a group belongs to the team, and the watch
   keeps its own container of it.
 - `../ios/HorizonTimeWidget/SkyBackground.swift` is compiled into both watch
-  targets, with the site's images beside it, so the watch's sky is the iOS
-  widget's and the site's. It may use only what watchOS has too: SwiftUI,
-  `UIImage` and ImageIO, no other UIKit.
+  targets, so the watch's sky is the iOS widget's and the site's. It may
+  use only what watchOS has too: SwiftUI, `UIImage` and ImageIO, no other
+  UIKit. watchOS's ImageIO can't decode WebP, so a build phase of both
+  targets, `scripts/sky-images.sh`, converts the site's images to PNG into
+  each bundle: the site's files stay the only copy.
 - `Shared/` is compiled into both watch targets: `Moment`, the reading, its
   flipside and the phase at one instant, and the type and colours.
 - `HorizonTimeWatch/` — the app.
