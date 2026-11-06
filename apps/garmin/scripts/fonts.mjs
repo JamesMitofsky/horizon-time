@@ -4,8 +4,8 @@
  * characters it draws, in one set for each screen the face is made for
  * (scripts/devices.mjs), into that screen's resources-round-<w>x<h>/fonts/.
  * The compiler takes a watch's from the folder named for its screen, so each
- * watch carries only its own. Run it again whenever the sizes or weights
- * below, a screen, or the face's strings change, and commit what it writes.
+ * watch carries only its own. Run it again whenever the sizes, weights or
+ * characters below or a screen change, and commit what it writes.
  *
  *   pnpm garmin-fonts
  *
@@ -36,20 +36,10 @@ const require = createRequire(import.meta.url);
 const sharp = createRequire(here("../../web/package.json"))("sharp");
 
 const GARMIN_DIR = here("../");
-const STRINGS = here("../resources/strings/strings.xml");
 
 const DIGITS = "0123456789:";
 /** The label's initials (ReadingLine.INITIALS). */
 const INITIALS = "PRST";
-
-/** The face's strings, by id. */
-const strings = Object.fromEntries(
-  [
-    ...readFileSync(STRINGS, "utf8").matchAll(
-      /<string id="(\w+)">([^<]*)<\/string>/g,
-    ),
-  ].map(([, id, text]) => [id, text]),
-);
 
 /**
  * Each font: its resource id, Nunito's weight, its size in pixels to the em
@@ -73,20 +63,18 @@ const FONTS = [
     text: DIGITS,
   },
   {
-    // The reading's initials beside it, awake, and a message in its place.
+    // The reading's initials beside it, awake.
     id: "ReadingLabel",
     weight: 700,
     size: 50,
-    text: INITIALS + " " + strings.NoPlace + strings.NoCrossing,
+    text: INITIALS + " ",
   },
   {
-    // The clock's time, awake and asleep; the reading's initials asleep; a
-    // message's hint.
+    // The clock's time, awake and asleep, and the reading's initials asleep.
     id: "Time",
     weight: 600,
     size: 42,
-    text:
-      DIGITS + INITIALS + " " + strings.NoPlaceHint + strings.NoCrossingHint,
+    text: DIGITS + INITIALS + " ",
   },
   {
     // The reading, asleep: smaller, and lighter, for fewer lit pixels.
@@ -342,10 +330,6 @@ const leastSpare = (width) => (16 * width) / REFERENCE_WIDTH;
  * reading is four of the widest digit about a colon, as the most a reading
  * reads is two places of hours and two of minutes, beside the widest
  * initials, and the widest clock's time the same in its font.
- *
- * Each message in a reading's place, and its hint in the clock's time's, is
- * checked the same way but only warned of, since what decides whether it
- * fits is its wording in resources/strings/strings.xml.
  */
 function fitFace(width, fonts) {
   const font = Object.fromEntries(fonts.map((f) => [f.id, measure(f)]));
@@ -381,28 +365,6 @@ function fitFace(width, fonts) {
   console.log(
     `  The reading and the clock's time fit inside the ring, with at least ${Math.min(...lines.map(spareOf)).toFixed(1)} pixels to spare.`,
   );
-
-  const { reading, time } = layoutFor(
-    width,
-    font.ReadingDigits,
-    font.ReadingLabel,
-    font.Time,
-  );
-  for (const [id, measured, band] of [
-    ["NoPlace", font.ReadingLabel, reading],
-    ["NoPlaceHint", font.Time, time],
-    ["NoCrossing", font.ReadingLabel, reading],
-    ["NoCrossingHint", font.Time, time],
-  ]) {
-    const spare = spareOf([id, widthOf(measured, strings[id]), band]);
-    if (spare < leastSpare(width)) {
-      console.warn(
-        spare < 0
-          ? `  Warning: "${strings[id]}" (${id}) runs ${(-spare).toFixed(0)} pixels past the inside of the ring; shorten it.`
-          : `  Warning: "${strings[id]}" (${id}) leaves ${spare.toFixed(0)} pixels inside the ring, under the ${leastSpare(width).toFixed(0)} it needs; shorten it.`,
-      );
-    }
-  }
 }
 
 for (const width of WIDTHS) {

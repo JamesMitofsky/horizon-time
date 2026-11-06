@@ -24,8 +24,9 @@ It needs to know roughly where you are, and a watch face can't turn the GPS
 on. It uses the watch's last GPS fix or the place of the weather your phone
 last synced, whichever is newer, so after a flight it's right once either
 catches up. To read a fixed place instead, type its coordinates into the
-face's settings in the Connect IQ app on your phone. Past the polar circles,
-on days the sun doesn't both rise and set, it says so instead of reading.
+face's settings in the Connect IQ app on your phone. Until it has a place,
+and past the polar circles on days the sun doesn't both rise and set, it
+shows the clock's time alone.
 
 ## Watches
 
@@ -71,7 +72,7 @@ All run from the repository root. Each is explained in a section below.
 | `pnpm garmin-check`  | Check the port against the fixtures, under Node              |
 | `pnpm garmin-test`   | Run the unit tests in the simulator                          |
 | `pnpm garmin-clouds` | Trace the clouds again, after the site's cloud images change |
-| `pnpm garmin-fonts`  | Make the fonts again, after a size, a screen or a string     |
+| `pnpm garmin-fonts`  | Make the fonts again, after a size or a screen changes       |
 
 ## Running
 
@@ -93,8 +94,8 @@ The simulator runs a compiled build, so it can't reload code in place;
 `pnpm garmin-watch` rebuilds the face and loads it into the open simulator
 each time a file under `source/` or `resources/` is saved.
 
-The simulator has no GPS fix to give, so the face starts at "no location":
-give it a place under File → Edit Persistent Storage → Edit
+The simulator has no GPS fix to give, so the face starts with the clock's
+time alone: give it a place under File → Edit Persistent Storage → Edit
 Application.Properties data, with `UseManualLocation` on. Settings → Low
 Power Mode puts the face to sleep, into its always-on view. The simulator's build is
 `build/HorizonTime-sim.prg`, so it never replaces the one for the watch.
@@ -147,6 +148,5 @@ pnpm garmin-fonts   # resources-round-*/fonts/, from @fontsource/nunito
 The clouds are outlines traced from the website's cloud images: trace them
 again when those change. The fonts are Nunito, drawn as Connect IQ bitmap
 fonts holding only the characters the face draws, one set for each screen:
-make them again after changing a size or weight in `scripts/fonts.mjs`, a
-screen in `scripts/devices.mjs`, or any text in
-`resources/strings/strings.xml`.
+make them again after changing a size, weight or character in
+`scripts/fonts.mjs`, or a screen in `scripts/devices.mjs`.

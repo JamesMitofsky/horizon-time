@@ -86,7 +86,10 @@ and the checks still test.
 - `source/HorizonTimeView.mc` — the face. Awake, it redraws every second
   over the sky, in the site's ink: black under a sky pale enough for dark
   text, white after, its colours that ink composited over the sky behind
-  the reading. With no place, it's white on black. Asleep with always-on
+  the reading. With no place, it's white on black. It writes no words:
+  with no reading to show, for want of a place or on a day the sun doesn't
+  both rise and set, it shows the clock's time alone, where it always sits,
+  awake and asleep. Keep the face free of copy. Asleep with always-on
   display, the screen is
   `requiresBurnInProtection`: no more than a tenth of its pixels lit and
   none for over three minutes. There the face keeps the reading (smaller),
@@ -116,19 +119,20 @@ and the checks still test.
   only when the place moves.
 - `resources-round-<w>x<h>/fonts/` — the face's fonts, one set for each
   screen: Nunito, rounded, the site's Mulish's sibling, as Connect IQ
-  bitmap fonts (BMFont), each holding only the characters it draws, the
-  face's strings among them, at the 965's size scaled by the screen's
+  bitmap fonts (BMFont), each holding only the characters it draws (digits
+  and the reading's initials), at the 965's size scaled by the screen's
   width. `scripts/fonts.mjs` (`pnpm garmin-fonts`) writes them from
   `@fontsource/nunito`: never edit them by hand, and run it again when the
-  sizes or weights in it, a screen in `scripts/devices.mjs`, or
-  `resources/strings/strings.xml` change. A font's line is its glyphs' ink,
+  sizes, weights or characters in it, or a screen in `scripts/devices.mjs`,
+  change. A font's line is its glyphs' ink,
   so the face lays out what it draws. The script lays the face out as the
   view does on each screen and fails unless the widest reading, awake and
   asleep, and the clock's time fit inside the ring with 16 of the 965's
-  pixels to spare, scaled; it warns of a message or hint that doesn't, which
-  its wording decides. Change the layout in `HorizonTimeView.onLayout`,
+  pixels to spare, scaled. Change the layout in `HorizonTimeView.onLayout`,
   `ReadingLine.place` or `PhaseRing.layout` and change its copy there too.
-- `resources/` — strings, the settings (a place to type in), and the
+- `resources/` — strings (the face's name and its settings' labels, both
+  shown on the phone, not on the face), the settings (a place to type in),
+  and the
   launcher icon, the site's favicon mark (`apps/web/public/favicon.svg`)
   without its dark-mode style. Keep the two in step.
 

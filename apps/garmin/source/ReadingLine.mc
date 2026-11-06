@@ -40,11 +40,6 @@ class ReadingLine {
         top = middle - height / 2;
     }
 
-    // The line's middle, for a message drawn in its place.
-    function middle() as Number {
-        return top + height / 2;
-    }
-
     // Draws the reading centred on `x`, in the colour set.
     function draw(dc as Graphics.Dc, x as Number, reading as HorizonTime.Reading) as Void {
         var digits = reading.display;
