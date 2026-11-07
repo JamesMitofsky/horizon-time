@@ -1,5 +1,6 @@
 packages:
   - "apps/web"
+  - "apps/app-store"
   - "packages/*"
 allowBuilds:
   sharp: true

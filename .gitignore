@@ -38,6 +38,8 @@ apps/ios/build/
 apps/watch/build/
 # the watch face's builds, and the fixture tests generated for each
 apps/garmin/build/
+# the App Store artwork, rendered from apps/app-store's sources
+apps/app-store/out/
 # Connect IQ developer keys, which sign every watch face build
 *.der
 .build/
