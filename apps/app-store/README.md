@@ -14,25 +14,20 @@ works them out. The app on each screen shows the moment its sky does.
 
 ## The sets
 
-**Sun Cycle**, the default. The gallery is the day. Each screenshot is a
-window of it, painted in the sky of its moment, and the sun's real path
-through that day runs across the tops of all of them unbroken, with the sun
-where it stands in each. Swiped through, it runs sunrise to sunrise:
+**Sun Cycle**, the default. One day in two screenshots, one by day and
+one by night, each painted in the sky of its moment. The sun's real path
+through that day runs across the tops of both unbroken, with the sun where
+it stands in each. The day frame spans sunrise to sunset and the night
+frame sunset to the next sunrise, so the seam between them falls at sunset:
 
-| #   | Moment             | Shows                     | Says                                       |
-| --- | ------------------ | ------------------------- | ------------------------------------------ |
-| 1   | 07:52, sunrise     | The day view              | Your day begins at sunrise.                |
-| 2   | 10:52              | The gutter, under a loupe | Every hour, counted from the horizon.      |
-| 3   | 13:38, past midday | An event's reading, loupe | At midday, the count turns.                |
-| 4   | 18:52, golden hour | The week                  | Seven days, each in its own light.         |
-| 5   | 19:46, twilight    | The widgets               | The sky as it stands, on your Home Screen. |
-| 6   | 23:05, night       | The Lock Screen           | How long until sunrise, at a glance.       |
-| 7   | 03:10, deep night  | StandBy                   | Through the night, a wave to the morning.  |
-| 8   | 06:50, dawn        | The day view, Dark Mode   | Reads your calendar. Never writes to it.   |
+| #   | Moment       | Shows                                    | Says                                 |
+| --- | ------------ | ---------------------------------------- | ------------------------------------ |
+| 1   | 10:52, day   | The day view, with a loupe on the gutter | Your day begins at sunrise.          |
+| 2   | 23:05, night | The Lock Screen                          | How long until sunrise, at a glance. |
 
-The iPad set is the same day in five windows, and the Apple Watch set the
-face itself through six moments, with nothing round it, as App Store
-Connect asks of watch screenshots.
+The iPad set pairs the week by day with the widgets by night, and the Apple
+Watch set is the face itself at midday and at night, with nothing round it,
+as App Store Connect asks of watch screenshots.
 
 **Almanac**, the alternate, is for running against Sun Cycle as a product
 page optimisation treatment. It sets the app's screens as the plates of an

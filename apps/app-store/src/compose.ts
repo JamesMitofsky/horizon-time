@@ -114,27 +114,45 @@ export interface PathOptions {
   labels?: boolean;
   /** Bleed past the frame's edges, so the curve meets its neighbours'. */
   frameHeight: number;
+  /** The stretch of the day each frame spans, in order, where they aren't
+      equal windows of the gallery's day (`DAY_AND_NIGHT`). */
+  windows?: [start: number, end: number][];
 }
+
+/** A gallery of two frames, the first the day and the second the night:
+    the seam between them falls at sunset, and their outer edges at the
+    sunrises either side. */
+export const DAY_AND_NIGHT: [number, number][] = (() => {
+  const day = cycleOn(DATE);
+  return [
+    [+day.sunrise, +day.sunset],
+    [+day.sunset, +day.nextSunrise],
+  ];
+})();
 
 /** The sun's elevation through the gallery's day, as a hairline, with the
     horizon ruled across and the sun where it stands at `now`: the part of
     one long curve that falls in this frame. */
 export function sunPath(o: PathOptions) {
   const c = ink(o.sky);
-  const total = o.width * o.count;
-  const xOf = (t: number) =>
-    ((t - GALLERY_START) / GALLERY_SPAN) * total - o.index * o.width;
+  // The stretch of the day this frame spans, from its left edge to its
+  // right. The curve runs on past both edges at the same scale, to meet its
+  // neighbours'.
+  const [start, end] = o.windows?.[o.index] ?? [
+    GALLERY_START + (o.index * GALLERY_SPAN) / o.count,
+    GALLERY_START + ((o.index + 1) * GALLERY_SPAN) / o.count,
+  ];
+  const perPixel = (end - start) / o.width;
+  const xOf = (t: number) => (t - start) / perPixel;
   const yOf = (alt: number) =>
     o.top +
     ((ALTITUDE_RANGE.max - alt) / (ALTITUDE_RANGE.max - ALTITUDE_RANGE.min)) *
       o.height;
   const alt = (t: number) =>
     getPosition(new Date(t), PLACE.latitude, PLACE.longitude).altitude;
-  const step = (GALLERY_SPAN / total) * 2;
-  const from =
-    GALLERY_START + (o.index * o.width - 20) * (GALLERY_SPAN / total);
-  const to =
-    GALLERY_START + ((o.index + 1) * o.width + 20) * (GALLERY_SPAN / total);
+  const step = perPixel * 2;
+  const from = start - 20 * perPixel;
+  const to = end + 20 * perPixel;
   const points: string[] = [];
   for (let t = from; t <= to; t += step)
     points.push(`${xOf(t).toFixed(1)},${yOf(alt(t)).toFixed(1)}`);
@@ -155,7 +173,16 @@ export function sunPath(o: PathOptions) {
     ];
     for (const [t, name] of named) {
       const x = xOf(t);
-      if (x < -60 || x > o.width + 60) continue;
+      if (x < -1 || x > o.width + 1) continue;
+      // A name near an edge is set inside it rather than centred on its
+      // mark, so a crossing at a seam is named in full on both sides.
+      const edge = 46;
+      const align =
+        x < edge
+          ? `left:${Math.max(4 - x, 4)}px;text-align:left`
+          : x > o.width - edge
+            ? `right:${Math.max(4 - (o.width - x), 4)}px;text-align:right`
+            : "left:0;transform:translateX(-50%);text-align:center";
       const crossing = name === "Sunrise" || name === "Sunset";
       const y = crossing ? horizon : yOf(alt(t));
       // Crossings are named above the horizon; midday under the curve's
@@ -164,7 +191,7 @@ export function sunPath(o: PathOptions) {
       const above = crossing || name === "Midnight";
       marks.push(`<div style="position:absolute;left:${x}px;top:${y}px;width:0;height:0">
         <div style="position:absolute;left:-0.5px;${above ? `bottom:${crossing ? 0 : 6}px;height:${crossing ? 18 : 10}px` : `top:6px;height:10px`};width:1px;background:${c.faint}"></div>
-        <div style="position:absolute;left:0;transform:translateX(-50%);${above ? `bottom:${crossing ? 24 : 20}px` : "top:20px"};font:500 7.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:${c.soft};white-space:nowrap;text-align:center">${name}<br><span style="color:${c.faint};letter-spacing:.06em">${clock(new Date(t))}</span></div>
+        <div style="position:absolute;${align};${above ? `bottom:${crossing ? 24 : 20}px` : "top:20px"};font:500 7.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:${c.soft};white-space:nowrap">${name}<br><span style="color:${c.faint};letter-spacing:.06em">${clock(new Date(t))}</span></div>
       </div>`);
     }
   }
@@ -183,12 +210,6 @@ export function sunPath(o: PathOptions) {
     ${sun}
   </div>`;
 }
-
-/** The window of the gallery's day a frame covers. */
-export const windowOf = (index: number, count: number) => ({
-  start: GALLERY_START + (index * GALLERY_SPAN) / count,
-  end: GALLERY_START + ((index + 1) * GALLERY_SPAN) / count,
-});
 
 /* ── Type ───────────────────────────────────────────────────────────────── */
 
