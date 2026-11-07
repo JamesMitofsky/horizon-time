@@ -1,6 +1,9 @@
 # AGENTS.md — the iOS app
 
-SwiftUI, iOS 18+, bundle ID `com.ordinaryshapes.horizoncalendar`. Paths below are
+SwiftUI, iOS 18+ built with the iOS 27 SDK (Xcode 27), bundle ID
+`com.ordinaryshapes.horizoncalendar`. The deployment target and the SDK are
+separate: raise the SDK with each Xcode, and the target only to drop devices
+on purpose (the README's Which devices says why). Paths below are
 relative to `apps/ios/`.
 
 - `project.yml` — XcodeGen spec. The `.xcodeproj` is generated and ignored,

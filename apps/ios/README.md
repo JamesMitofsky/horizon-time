@@ -25,9 +25,21 @@ A second widget, Horizon Wave, is made for StandBy and the Lock Screen, where
 it's two blocks wide: it draws the day and night as a wave through the horizon,
 with a mark where the sun crosses it and a dot for now.
 
+## Which devices
+
+iOS 18 or later, on iPhone and iPad, built with the newest SDK, iOS 27's from
+Xcode 27. The two are separate settings. The SDK decides which APIs the app
+can call and how the newest iOS treats it: an app built with an older SDK runs
+on iOS 27 in compatibility with the iOS it was built for. The deployment
+target (`deploymentTarget` in `project.yml`) decides the oldest iOS it
+installs on, and Xcode 27 can ship to iOS 15 at the oldest and debug on iOS 17
+at the oldest ([Xcode support](https://developer.apple.com/support/xcode/)),
+so building with it costs no one. Anything newer than iOS 18 goes behind
+`if #available`, as the bar's Liquid Glass does for iOS 26.
+
 ## Building
 
-Needs Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs Xcode 27 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 brew install xcodegen
@@ -63,7 +75,9 @@ pnpm ios-upload    # UPLOAD=1 apps/ios/scripts/build-ipa.sh
 ```
 
 Archives the app and uploads it to App Store Connect for TestFlight, signed with
-the Apple account in Xcode → Settings → Accounts. Without `UPLOAD=1` it only
+the Apple account in Xcode → Settings → Accounts. It stops before archiving if
+the selected Xcode's iOS SDK is older than iOS 27's, so nothing ships built for
+an older iOS. Without `UPLOAD=1` it only
 writes an `.ipa` to `apps/ios/build/`. Each run takes a new build number from
 the date and time; the version is `MARKETING_VERSION` in `project.yml`.
 
