@@ -7,7 +7,11 @@ import { ClientRouter } from "astro:transitions";
 import PageSky from "@/components/islands/PageSky.svelte";
 import { siteDescription, siteName } from "@/constants";
 import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
-import { STAND_IN_SKY, type PageSkySource } from "@/lib/page-sky.svelte";
+import {
+  STAND_IN_SKY,
+  isFoundInBrowser,
+  type PageSkySource,
+} from "@/lib/page-sky.svelte";
 import skyGuess from "@/lib/sky-guess-inline?inline-script";
 import { APPROXIMATE_LOCATION_PATH, NOW_IMAGE_PATH } from "@/lib/routes";
 import { skyAt, type SkyScheme } from "@/lib/sky";
@@ -38,13 +42,13 @@ interface Props {
   /** Set true on pages that should not be indexed (e.g. the 404). */
   noindex?: boolean;
   /** The scheme of the sky the page is drawn under, where that is known on
-      the server, so the page is in it before any script runs. A live page
-      opens in the stand-in sky's (lib/page-sky); a page with no sky carries
-      none, and its sky sets one once there is one (Sky.svelte). */
+      the server, so the page is in it before any script runs. A page whose
+      sky is found in the browser opens in the stand-in sky's (lib/page-sky). */
   scheme?: SkyScheme;
   /** What the page's sky is drawn for (lib/page-sky): a moment known here,
       `"live"` where the page's island works its moment out in the browser,
-      or nothing for a page with no sky. */
+      or `"now"`, now where the reader is, for every page that names no moment
+      of its own. */
   sky?: PageSkySource;
 }
 
@@ -52,15 +56,16 @@ const {
   title,
   description = siteDescription,
   noindex = false,
-  sky,
+  sky = "now",
 } = Astro.props;
 
-/* A live page is drawn under the stand-in sky until it knows its own
-   (PageSky.svelte), so it opens in that sky's scheme — what the page is in
-   where the guess below never runs, and what the guess then overrides. */
+/* A page whose sky is found in the browser is drawn under the stand-in sky
+   until it knows its own (PageSky.svelte), so it opens in that sky's scheme —
+   what the page is in where the guess below never runs, and what the guess
+   then overrides. */
 const scheme =
   Astro.props.scheme ??
-  (sky === "live"
+  (isFoundInBrowser(sky)
     ? skyAt(STAND_IN_SKY.at, STAND_IN_SKY.place).scheme
     : undefined);
 
@@ -92,14 +97,15 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {
-      /* A live page's first paint is a guess at the reader's sky from their
-         clock and zone (lib/sky-guess), made here, before the body and the
+      /* The first paint of a page whose sky is found in the browser is a
+         guess at the reader's sky from their clock and zone (lib/sky-guess),
+         made here, before the body and the
          stand-in sky in it are parsed; the sky found for real then eases in
          over it. Inline and blocking by design: a script fetched or deferred
          would run after the paint it is meant to shape. Bundled with the sky
          it draws, so the guess is the same sky as the page's, not a second
          reading of it. */
-      sky === "live" && <script is:inline set:html={skyGuess} />
+      isFoundInBrowser(sky) && <script is:inline set:html={skyGuess} />
     }
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonical} />
@@ -139,23 +145,26 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
       ))
     }
     {
-      /* The paper's grain over the sky (Sky.svelte), named in a style
+      (
+        /* The paper's grain over the sky (Sky.svelte), named in a style
          attribute, which the browser's preload scanner doesn't read: without
          this it is fetched only once the sky is laid out, and the sky paints
          plain for a moment before the grain lands on it. */
-      sky && <link rel="preload" as="image" href={paperNoise.src} />
+        <link rel="preload" as="image" href={paperNoise.src} />
+      )
     }
     {
-      /* A live page's island looks the reader's rough place up by their IP
-         before it can show a reading (lib/viewer-location). Started here, the
-         lookup is out before the island's script has even been fetched, and
+      /* A page whose sky is found in the browser looks the reader's rough
+         place up by their IP — its island, before it can show a reading, or
+         else the sky itself (lib/viewer-location). Started here, the
+         lookup is out before the script that asks for it has even been fetched, and
          is waiting for it by the time it asks. One request, not two: the
          browser hands a preloaded response to the first fetch that matches
          it, which this does, `crossorigin` and all — `fetch()` sends a
          same-origin request as CORS, and a preload without `crossorigin`
          would not be one. A reader whose device the site may already locate
          doesn't use it, which costs one small request. */
-      sky === "live" && (
+      isFoundInBrowser(sky) && (
         <link
           rel="preload"
           as="fetch"

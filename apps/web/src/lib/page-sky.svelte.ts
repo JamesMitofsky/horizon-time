@@ -1,10 +1,11 @@
 /**
- * What the page's sky is drawn for. Every page says so to its sky
- * (PageSky.svelte): a moment known on the server, `"live"` for one worked out
- * in the browser, or nothing for a page with no sky. The sky outlives the
- * pages it is drawn behind — the site navigates without reloading, and keeps
- * the sky up from one page to the next (Base.astro) — so a live page's island
- * hands its moment over here rather than drawing a sky of its own.
+ * What the page's sky is drawn for. Every page has one, and says so to it
+ * (PageSky.svelte): a moment known on the server, `"live"` for one its island
+ * works out in the browser, or `"now"`, the default, for now where the reader
+ * is, which the sky works out itself. The sky outlives the pages it is drawn
+ * behind — the site navigates without reloading, and keeps the sky up from
+ * one page to the next (Base.astro) — so a live page's island hands its
+ * moment over here rather than drawing a sky of its own.
  */
 import type { HorizonCoordinates } from "@horizon-time/core";
 
@@ -14,10 +15,19 @@ export interface SkyMoment {
   place: HorizonCoordinates;
 }
 
-export type PageSkySource = SkyMoment | "live";
+export type PageSkySource = SkyMoment | "live" | "now";
 
-/** The sky a live page opens under before it knows its moment, and keeps
-    where it never finds one: plain day — high noon on the equator, at the
+/** Whether the sky's moment is found in the browser, where the reader is,
+    rather than known on the server: such a page opens under the stand-in,
+    guessed at from the head (Base.astro), and its own sky eases in once the
+    place is found. */
+export const isFoundInBrowser = (
+  source: PageSkySource,
+): source is "live" | "now" => source === "live" || source === "now";
+
+/** The sky a page opens under before it knows its moment, where that's
+    found in the browser (`isFoundInBrowser`), and keeps where it never finds
+    one: plain day — high noon on the equator, at the
     equinox, where the sun stands near the zenith and the sky is its daytime
     blue, with no glow to say which way the sun is. Drawn on the server, so
     the page is in a sky from its first paint rather than on a plain ground
