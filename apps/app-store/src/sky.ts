@@ -20,7 +20,7 @@ import { getPosition } from "suncalc";
 import cloud1 from "../../web/src/assets/sky/cloud-1.webp";
 import cloud3 from "../../web/src/assets/sky/cloud-3.webp";
 import paperNoise from "../../web/src/assets/sky/paper-noise.webp";
-import { DATE, PLACE } from "./model.ts";
+import { DATE, PLACE, cycleOn } from "./model.ts";
 
 export { skyAt, type Sky };
 
@@ -144,6 +144,56 @@ function skyColourAt(elevation: number) {
     holds one pale blue all day. */
 const DEEP_DAY = [112, 164, 222];
 
+/** How far the base sky's clock is moved, in hours, at its most: by day,
+    higher in a frame it shows a moment further from noon, lower down one
+    nearer it, and by night the dark reaches down from the top, by up to
+    this much, and not at all at `ARCH_LEVEL`, as a fraction of the frame's
+    height. So the colours follow the arch of the sun's path: a dome of day
+    round noon with the warm band curving up over it into its corners. */
+const ARCH_HOURS = 3.1;
+const ARCH_LEVEL = 0.75;
+
+/** The weights the base sky is averaged with, over moments `BLUR_STEP`
+    apart either side: a bell curve about an hour and a quarter wide, since
+    the light changes fastest where the sun is near the horizon, and a
+    frame's width there would otherwise hold the whole of a dusk. */
+const BLUR_STEP = 15 * 60_000;
+const BLUR = (() => {
+  const raw = Array.from({ length: 13 }, (_, i) =>
+    Math.exp(-(((i - 6) / 3.2) ** 2)),
+  );
+  const sum = raw.reduce((a, b) => a + b, 0);
+  return raw.map((v) => v / sum);
+})();
+
+/** The sun's height at any moment, from a table every five minutes, since
+    the base sky asks for it at every point. */
+const HEIGHT_STEP = 5 * 60_000;
+const heights = new Map<number, number>();
+function heightAt(moment: number) {
+  const i = Math.floor(moment / HEIGHT_STEP);
+  const at = (k: number) => {
+    let v = heights.get(k);
+    if (v === undefined) {
+      v = getPosition(
+        new Date(k * HEIGHT_STEP),
+        PLACE.latitude,
+        PLACE.longitude,
+      ).altitude;
+      heights.set(k, v);
+    }
+    return v;
+  };
+  const f = moment / HEIGHT_STEP - i;
+  return at(i) + (at(i + 1) - at(i)) * f;
+}
+
+/** Solar noon at the gallery's place on its day. */
+const NOON = (() => {
+  const day = cycleOn(DATE);
+  return (+day.sunrise + +day.sunset) / 2;
+})();
+
 /** The gallery's sky at a point, in pixels across the gallery and down the
     frame, as sRGB 0–255, and how much starlight shows there.
 
@@ -158,17 +208,29 @@ const DEEP_DAY = [112, 164, 222];
 export function fieldAt(field: SkyField, gx: number, gy: number) {
   const { width: w, height: h } = field;
   const moment = field.start + (gx / (w * field.count)) * field.span;
-  const elevation = getPosition(
-    new Date(moment),
-    PLACE.latitude,
-    PLACE.longitude,
-  ).altitude;
-  let colour = skyColourAt(elevation - 3);
+  const elevation = heightAt(moment);
+  // The clock moved by height in the frame: away from noon higher up.
+  const phase = (2 * Math.PI * (moment - NOON)) / 86_400_000;
+  // Most halfway between noon and each crossing, and none at noon, at the
+  // crossings or at midnight, so the dome rounds over the day without
+  // pulling night into the sunrise and sunset frames: by night the other
+  // way round, the dark high up and the glow kept low.
+  const bend = 2 * Math.sin(phase) * Math.abs(Math.cos(phase));
+  const shifted =
+    moment + bend * ARCH_HOURS * 3_600_000 * (ARCH_LEVEL - gy / h);
+  let colour = [0, 0, 0];
+  for (let i = 0; i < BLUR.length; i++) {
+    const c = skyColourAt(
+      heightAt(shifted + (i - (BLUR.length >> 1)) * BLUR_STEP) - 3,
+    );
+    for (let k = 0; k < 3; k++) colour[k] += c[k] * BLUR[i];
+  }
+  const seen = heightAt(shifted);
   // By day, deeper overhead, as a real sky is.
-  const day = Math.min(1, Math.max(0, (elevation - 6) / 12));
+  const day = Math.min(1, Math.max(0, (seen - 6) / 12));
   const overhead = 0.5 - 0.35 * (gy / h);
   colour = colour.map((v, k) => v + (DEEP_DAY[k] - v) * day * overhead);
-  const stars = Math.min(1, Math.max(0, (-elevation - 6) / 10));
+  const stars = Math.min(1, Math.max(0, (-seen - 6) / 10));
 
   for (const sun of field.suns) {
     const r = Math.hypot((gx - sun.x) / w, (gy - sun.y) / w);

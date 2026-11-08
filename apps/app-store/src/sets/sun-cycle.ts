@@ -23,7 +23,6 @@ import {
 import {
   GALLERY_SPAN,
   GALLERY_START,
-  headline,
   ink,
   kicker,
   phone,
@@ -35,13 +34,16 @@ import {
 const c = cycleOn(DATE);
 const NEXT: CalendarDate = addDays(DATE, 1);
 
+/** Where the phone's top sits, and the iPad's, as fractions of the frame's
+    height: below the sun's path, with nothing between them. */
+const PHONE_TOP = 0.36;
+const TABLET_TOP = 0.31;
+
 interface Moment {
   slug: string;
   /** The moment, which must fall in this frame's window of the day. */
   now: number;
-  title: string;
-  line: string;
-  /** What the frame shows below its words, at the frame's width. */
+  /** What the frame shows below the sun's path, at the frame's width. */
   body: (now: number, w: number, h: number) => string;
 }
 
@@ -80,51 +82,43 @@ export const MOMENTS: Moment[] = [
   {
     slug: "01-sunrise",
     now: +c.sunrise + 15 * MINUTE,
-    title: "Your day begins at *sunrise.*",
-    line: "Your calendar, laid out from one sunrise to the next.",
     body: (now, w, h) =>
       screenFor(
         dayScreen({ date: DATE, now, top: +c.sunrise - 70 * MINUTE }),
         w,
-        h * 0.45,
+        h * PHONE_TOP,
       ),
   },
   {
     slug: "02-day",
     now: at(DATE, 13, 38),
-    title: "Every hour, counted from *the horizon.*",
-    line: "Up from sunrise, then down to sunset: the count turns at midday, with the clock beneath.",
     body: (now, w, h) => {
       const top = at(DATE, 11, 20);
       const screen = dayScreen({ date: DATE, now, top });
       // The gutter at midday, where `PR` gives way to `TS`.
       const fy = 149 + ((+midday(c) - top) / HOUR) * 60;
-      return `${screenFor(screen, w, h * 0.45)}
-        ${loupe(screen, 46, fy, 1.4, w * 0.42, w, h * 0.45, 1, w * 0.06)}`;
+      return `${screenFor(screen, w, h * PHONE_TOP)}
+        ${loupe(screen, 46, fy, 1.4, w * 0.42, w, h * PHONE_TOP, 1, w * 0.06)}`;
     },
   },
   {
     slug: "03-week",
     now: +c.sunset - 30 * MINUTE,
-    title: "Seven days, each in *its own light.*",
-    line: "Golden hour, twilight and night, shaded as they fall where you are.",
     body: (now, w, h) =>
       screenFor(
         weekScreen({ date: DATE, now, top: at(DATE, 13, 10) }),
         w,
-        h * 0.45,
+        h * PHONE_TOP,
       ),
   },
   {
     slug: "04-widgets",
     now: +c.sunset + 40 * MINUTE,
-    title: "The sky as it stands, *on your Home Screen.*",
-    line: "Widgets paint the sky where you are: sun, clouds and stars.",
     body: (now, w, h) => {
       const k = (w * 0.74) / WIDGET_SIZE.large[0];
       const small = (w * 0.74 - 16) / 2;
       const ks = small / WIDGET_SIZE.small[0];
-      return `<div style="position:absolute;left:${w * 0.13}px;top:${h * 0.45}px;display:flex;flex-direction:column;gap:16px">
+      return `<div style="position:absolute;left:${w * 0.13}px;top:${h * PHONE_TOP}px;display:flex;flex-direction:column;gap:16px">
         <div style="width:${364 * k}px;height:${382 * k}px"><div style="transform:scale(${k});transform-origin:0 0">${skyWidget("large", now)}</div></div>
         <div style="display:flex;gap:16px">
           <div style="width:${small}px;height:${small}px"><div style="transform:scale(${ks});transform-origin:0 0">${skyWidget("small", now)}</div></div>
@@ -136,20 +130,16 @@ export const MOMENTS: Moment[] = [
   {
     slug: "05-night",
     now: at(NEXT, 0, 45),
-    title: "How long *until sunrise,* at a glance.",
-    line: "On the Lock Screen, a ring fills through the night as the count runs down to morning.",
-    body: (now, w, h) => screenFor(lockScreen(now), w, h * 0.45),
+    body: (now, w, h) => screenFor(lockScreen(now), w, h * PHONE_TOP),
   },
   {
     slug: "06-privacy",
     now: at(NEXT, 6, 50),
-    title: "Reads your calendar. *Never writes to it.*",
-    line: "Your approximate location is enough, and it never leaves your iPhone.",
     body: (now, w, h) =>
       screenFor(
         dayScreen({ date: NEXT, now, look: "dark", top: at(NEXT, 4, 40) }),
         w,
-        h * 0.45,
+        h * PHONE_TOP,
       ),
   },
 ];
@@ -215,14 +205,14 @@ export function sunCycleFrames(
   h: number,
   scale: number,
 ): Frame[] {
-  const PATH = { top: h * 0.088, height: h * 0.135 };
+  const PATH = { top: h * 0.085, height: h * 0.22 };
   const lit = litFrames(
     MOMENTS,
     w,
     h,
     PATH,
     { x: 0.3, y: 0.31 },
-    { left: 0.07, top: 0.27, right: 0.8, bottom: 0.4 },
+    { left: 0.05, top: 0.03, right: 0.95, bottom: 0.3 },
   );
 
   return MOMENTS.map((m, index) => ({
@@ -238,10 +228,6 @@ export function sunCycleFrames(
         ${skyHTML(sky, { width: w, height: h, grain: 1, field })}
         ${sunPath({ index, count: MOMENTS.length, width: w, ...PATH, now: m.now, sky, frameHeight: h, neighbours: skies })}
         <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.045}px">${kicker(m.now, c.soft, c.faint)}</div>
-        <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.27}px">
-          ${headline(m.title, w * 0.094, c.text)}
-          <div style="margin-top:${h * 0.014}px;font:400 ${w * 0.0315}px/1.42 var(--sf);color:${c.soft};max-width:${w * 0.8}px;text-wrap:pretty">${m.line}</div>
-        </div>
         ${m.body(m.now, w, h)}
       </div>`;
     },
@@ -254,8 +240,6 @@ const IPAD: Moment[] = [
   {
     slug: "01-sunrise",
     now: +c.sunrise + 15 * MINUTE,
-    title: "Your day begins at *sunrise.*",
-    line: "Your calendar, laid out from one sunrise to the next, every hour told from the horizon.",
     body: (now, w, h) =>
       tabletOn(
         dayScreen({
@@ -273,8 +257,6 @@ const IPAD: Moment[] = [
   {
     slug: "02-midday",
     now: at(DATE, 13, 38),
-    title: "At midday, the count *turns.*",
-    line: "Up from sunrise, then down to sunset. Each event shows its start both ways, and on the clock.",
     body: (now, w, h) =>
       tabletOn(
         dayScreen({
@@ -292,8 +274,6 @@ const IPAD: Moment[] = [
   {
     slug: "03-week",
     now: +c.sunset - 30 * MINUTE,
-    title: "Seven days, each in *its own light.*",
-    line: "Golden hour, twilight and night, shaded as they fall where you are, so you can watch the days draw in.",
     body: (now, w, h) =>
       tabletOn(
         weekScreen({
@@ -312,14 +292,12 @@ const IPAD: Moment[] = [
   {
     slug: "04-widgets",
     now: at(DATE, 23, 5),
-    title: "The sky as it stands, *on your Home Screen.*",
-    line: "Widgets paint the sky where you are, stars and all, with the reading and its flipside.",
     body: (now, w, h) => {
       const k = (w * 0.48) / WIDGET_SIZE.large[0];
       const small = (w * 0.36 - 20) / 2;
       const ks = small / WIDGET_SIZE.small[0];
       const km = (w * 0.36) / WIDGET_SIZE.medium[0];
-      return `<div style="position:absolute;left:${w * 0.07}px;top:${h * 0.43}px;display:flex;gap:20px;align-items:flex-start">
+      return `<div style="position:absolute;left:${w * 0.07}px;top:${h * TABLET_TOP}px;display:flex;gap:20px;align-items:flex-start">
         <div style="width:${364 * k}px;height:${382 * k}px"><div style="transform:scale(${k});transform-origin:0 0">${skyWidget("large", now)}</div></div>
         <div style="display:flex;flex-direction:column;gap:20px">
           <div style="width:${364 * km}px;height:${170 * km}px"><div style="transform:scale(${km});transform-origin:0 0">${skyWidget("medium", now)}</div></div>
@@ -334,8 +312,6 @@ const IPAD: Moment[] = [
   {
     slug: "05-privacy",
     now: at(NEXT, 6, 50),
-    title: "Reads your calendar. *Never writes to it.*",
-    line: "Your approximate location is enough to find the sun, and it never leaves your iPad.",
     body: (now, w, h) =>
       tabletOn(
         weekScreen({
@@ -355,7 +331,7 @@ const IPAD: Moment[] = [
 ];
 
 const tabletOn = (screen: string, w: number, h: number) =>
-  `<div style="position:absolute;left:${w * 0.07}px;top:${h * 0.43}px">${tablet(screen, w * 0.86)}</div>`;
+  `<div style="position:absolute;left:${w * 0.07}px;top:${h * TABLET_TOP}px">${tablet(screen, w * 0.86)}</div>`;
 
 export function ipadFrames(
   dir: string,
@@ -363,14 +339,14 @@ export function ipadFrames(
   h: number,
   scale: number,
 ): Frame[] {
-  const PATH = { top: h * 0.085, height: h * 0.11 };
+  const PATH = { top: h * 0.08, height: h * 0.18 };
   const lit = litFrames(
     IPAD,
     w,
     h,
     PATH,
     { x: 0.25, y: 0.28 },
-    { left: 0.07, top: 0.25, right: 0.93, bottom: 0.34 },
+    { left: 0.05, top: 0.03, right: 0.95, bottom: 0.26 },
   );
   return IPAD.map((m, index) => ({
     file: `${dir}/${m.slug}`,
@@ -385,10 +361,6 @@ export function ipadFrames(
         ${skyHTML(sky, { width: w, height: h, grain: 1, field })}
         ${sunPath({ index, count: IPAD.length, width: w, ...PATH, now: m.now, sky, frameHeight: h, neighbours: skies })}
         <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.04}px">${kicker(m.now, c.soft, c.faint, 11)}</div>
-        <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.25}px;display:flex;gap:${w * 0.05}px;align-items:flex-end">
-          <div style="flex:1.25">${headline(m.title, w * 0.062, c.text)}</div>
-          <div style="flex:1;font:400 ${w * 0.0185}px/1.45 var(--sf);color:${c.soft};padding-bottom:${w * 0.008}px;text-wrap:pretty">${m.line}</div>
-        </div>
         ${m.body(m.now, w, h)}
       </div>`;
     },

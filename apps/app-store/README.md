@@ -15,29 +15,35 @@ works them out. The app on each screen shows the moment its sky does.
 ## The sets
 
 **Sun Cycle**, the default. The gallery is the day. Each screenshot is a
-window of it, painted in the sky of its moment, and the sun's real path
-through that day runs across the tops of all of them unbroken, with the sun
-where it stands in each. The sky behind them is one sky across the whole
-gallery, worked out point by point (`fieldAt` in `src/sky.ts`): under
-everything, the colour of the gallery's own clock, changing smoothly from
-left to right, and over it each frame's sun lighting the sky round where
-it's drawn, in the site's colours for a sun that high, with a halo of its
-own. So the light comes from the suns, a low sun's glow carries over into
-the next screenshot, and the colour runs on across every gap. Each part of
-the day has one frame, so swiped through, it runs sunrise to sunrise:
+window of it, with no words but the clock and the reading at its head: the
+sun's real path through that day runs across the tops of all of them
+unbroken, with the sun where it stands in each, and the app below it shows
+that same moment.
 
-| #   | Moment             | Shows                                  | Says                                       |
-| --- | ------------------ | -------------------------------------- | ------------------------------------------ |
-| 1   | 07:52, sunrise     | The day view                           | Your day begins at sunrise.                |
-| 2   | 13:38, day         | The day view, a loupe on midday's turn | Every hour, counted from the horizon.      |
-| 3   | 18:52, golden hour | The week                               | Seven days, each in its own light.         |
-| 4   | 20:02, twilight    | The widgets                            | The sky as it stands, on your Home Screen. |
-| 5   | 00:45, night       | The Lock Screen                        | How long until sunrise, at a glance.       |
-| 6   | 06:50, dawn        | The day view, Dark Mode                | Reads your calendar. Never writes to it.   |
+The sky behind them is one sky across the whole gallery, worked out point
+by point (`fieldAt` in `src/sky.ts`). Under everything is the colour of the
+gallery's own clock, softened over the hours either side and bent by height
+in the frame, so the colours follow the arch of the sun's path: a dome of
+day round noon, with the warm band curving up over it into its corners.
+Over it, each frame's sun lights the sky round where it's drawn, in the
+site's colours for a sun that high, with a halo of its own. So the light
+comes from the suns, a low sun's glow carries over into the next
+screenshot, and the colour runs on across every gap. Each part of the day
+has one frame, so swiped through, it runs sunrise to sunrise:
+
+| #   | Moment             | Shows                                  |
+| --- | ------------------ | -------------------------------------- |
+| 1   | 07:52, sunrise     | The day view                           |
+| 2   | 13:38, day         | The day view, a loupe on midday's turn |
+| 3   | 18:52, golden hour | The week                               |
+| 4   | 20:02, twilight    | The widgets                            |
+| 5   | 00:45, night       | The Lock Screen                        |
+| 6   | 06:50, dawn        | The day view, Dark Mode                |
 
 The iPad set is the same day in five windows, and the Apple Watch set the
 face itself through five moments, sunrise to night, with nothing round it,
-as App Store Connect asks of watch screenshots.
+as App Store Connect asks of watch screenshots. What each frame is for, in
+words, is the store copy's job (`metadata.md`).
 
 **Almanac**, the alternate, is for running against Sun Cycle as a product
 page optimisation treatment. It sets the app's screens as the plates of an
