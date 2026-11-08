@@ -14,7 +14,7 @@ import {
   midday,
   readingsAt,
 } from "./model.ts";
-import type { Sky } from "./sky.ts";
+import { EDGE_REACH, type Sky } from "./sky.ts";
 
 /** Ink for a frame's own type over its sky. */
 export function ink(sky: Sky) {
@@ -115,6 +115,23 @@ export interface PathOptions {
   labels?: boolean;
   /** Bleed past the frame's edges, so the curve meets its neighbours'. */
   frameHeight: number;
+  /** The skies of the screenshots either side, which the line's colour
+      meets halfway at each seam, as the sky does (`seamBetween`). */
+  neighbours?: { left?: Sky; right?: Sky };
+}
+
+/** Two CSS colours, `#rrggbb` or `rgba(…)`, mixed. */
+function mixColor(a: string, b: string, t: number) {
+  const parse = (c: string) =>
+    c.startsWith("#")
+      ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat(1)
+      : c
+          .replace(/[^\d.,]/g, "")
+          .split(",")
+          .map(Number);
+  const [x, y] = [parse(a), parse(b)];
+  const m = x.map((v, i) => v + (y[i] - v) * t);
+  return `rgba(${m.slice(0, 3).map(Math.round).join(",")},${m[3].toFixed(3)})`;
 }
 
 /** The sun's elevation through the gallery's day, as a hairline, with the
@@ -122,6 +139,22 @@ export interface PathOptions {
     one long curve that falls in this frame. */
 export function sunPath(o: PathOptions) {
   const c = ink(o.sky);
+  // Each line's colour, its own across the middle of the frame and halfway
+  // to its neighbour's at each seam.
+  const across = (key: "soft" | "hair") => {
+    const left = o.neighbours?.left
+      ? mixColor(c[key], ink(o.neighbours.left)[key], 0.5)
+      : c[key];
+    const right = o.neighbours?.right
+      ? mixColor(c[key], ink(o.neighbours.right)[key], 0.5)
+      : c[key];
+    return [
+      [0, left],
+      [EDGE_REACH, c[key]],
+      [1 - EDGE_REACH, c[key]],
+      [1, right],
+    ] as [number, string][];
+  };
   // The stretch of the day this frame spans, from its left edge to its
   // right. The curve runs on past both edges at the same scale, to meet its
   // neighbours'.
@@ -189,8 +222,19 @@ export function sunPath(o: PathOptions) {
     : `<div style="position:absolute;left:${sx - 6}px;top:${sy - 6}px;width:12px;height:12px;border-radius:50%;border:1.5px solid ${c.text};background:transparent;box-shadow:0 0 18px 2px rgba(255,255,255,.15)"></div>`;
 
   return `<div style="position:absolute;inset:0;pointer-events:none">
-    <div style="position:absolute;left:0;top:${horizon - 0.5}px;width:${o.width}px;height:1px;background:${c.hair}"></div>
-    <svg width="${o.width}" height="${o.frameHeight}" style="position:absolute;inset:0;overflow:visible"><polyline points="${points.join(" ")}" fill="none" stroke="${c.soft}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div style="position:absolute;left:0;top:${horizon - 0.5}px;width:${o.width}px;height:1px;background:linear-gradient(to right, ${across(
+      "hair",
+    )
+      .map(([at, colour]) => `${colour} ${at * 100}%`)
+      .join(", ")})"></div>
+    <svg width="${o.width}" height="${o.frameHeight}" style="position:absolute;inset:0;overflow:visible">
+      <defs><linearGradient id="sun-path" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${o.width}" y2="0">${across(
+        "soft",
+      )
+        .map(([at, colour]) => `<stop offset="${at}" stop-color="${colour}"/>`)
+        .join("")}</linearGradient></defs>
+      <polyline points="${points.join(" ")}" fill="none" stroke="url(#sun-path)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
     ${marks.join("")}
     ${sun}
   </div>`;

@@ -17,8 +17,10 @@ works them out. The app on each screen shows the moment its sky does.
 **Sun Cycle**, the default. The gallery is the day. Each screenshot is a
 window of it, painted in the sky of its moment, and the sun's real path
 through that day runs across the tops of all of them unbroken, with the sun
-where it stands in each. Each part of the day has one frame, so swiped
-through, it runs sunrise to sunrise:
+where it stands in each. At each seam the two neighbours' skies meet
+halfway, in the same colour on both sides, so the colour runs on across
+the gap between screenshots instead of cutting. Each part of the day has
+one frame, so swiped through, it runs sunrise to sunrise:
 
 | #   | Moment             | Shows                                  | Says                                       |
 | --- | ------------------ | -------------------------------------- | ------------------------------------------ |

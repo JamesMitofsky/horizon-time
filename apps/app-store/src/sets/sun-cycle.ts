@@ -10,7 +10,7 @@
 import type { CalendarDate } from "@horizon-time/core";
 import type { Frame } from "../frame.ts";
 import { DATE, HOUR, MINUTE, addDays, at, cycleOn, midday } from "../model.ts";
-import { skyFor, skyHTML } from "../sky.ts";
+import { seamBetween, skyFor, skyHTML, type Sky } from "../sky.ts";
 import {
   dayScreen,
   lockScreen,
@@ -144,6 +144,23 @@ export const MOMENTS: Moment[] = [
   },
 ];
 
+/** Where a frame meets the ones either side: the sky it turns into at each
+    seam, halfway to its neighbour's, so the colour runs on across the gap
+    between screenshots rather than cutting, and those neighbours' skies for
+    the sun's path to meet halfway too. The first frame's left edge and the
+    last's right are left as they are, since nothing sits beyond them. */
+function seams(skies: Sky[], index: number) {
+  const left = skies[index - 1];
+  const right = skies[index + 1];
+  return {
+    edges: {
+      left: left && seamBetween(left, skies[index]),
+      right: right && seamBetween(skies[index], right),
+    },
+    neighbours: { left, right },
+  };
+}
+
 /** The set at a display size, in points. */
 export function sunCycleFrames(
   dir: string,
@@ -151,18 +168,22 @@ export function sunCycleFrames(
   h: number,
   scale: number,
 ): Frame[] {
+  const skies = MOMENTS.map((m) =>
+    skyFor(new Date(m.now), { x: 0.5, y: 0.28 }),
+  );
   return MOMENTS.map((m, index) => ({
     file: `${dir}/${m.slug}`,
     width: w,
     height: h,
     scale,
     html: () => {
-      const sky = skyFor(new Date(m.now), { x: 0.5, y: 0.28 });
+      const sky = skies[index];
+      const { edges, neighbours } = seams(skies, index);
       const c = ink(sky);
       const pad = w * 0.068;
       return `<div style="position:relative;width:${w}px;height:${h}px;overflow:hidden">
-        ${skyHTML(sky, { width: w, height: h, grain: 1 })}
-        ${sunPath({ index, count: MOMENTS.length, width: w, top: h * 0.088, height: h * 0.135, now: m.now, sky, frameHeight: h })}
+        ${skyHTML(sky, { width: w, height: h, grain: 1, edges })}
+        ${sunPath({ index, count: MOMENTS.length, width: w, top: h * 0.088, height: h * 0.135, now: m.now, sky, frameHeight: h, neighbours })}
         <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.045}px">${kicker(m.now, c.soft, c.faint)}</div>
         <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.27}px">
           ${headline(m.title, w * 0.094, c.text)}
@@ -289,18 +310,20 @@ export function ipadFrames(
   h: number,
   scale: number,
 ): Frame[] {
+  const skies = IPAD.map((m) => skyFor(new Date(m.now), { x: 0.4, y: 0.25 }));
   return IPAD.map((m, index) => ({
     file: `${dir}/${m.slug}`,
     width: w,
     height: h,
     scale,
     html: () => {
-      const sky = skyFor(new Date(m.now), { x: 0.4, y: 0.25 });
+      const sky = skies[index];
+      const { edges, neighbours } = seams(skies, index);
       const c = ink(sky);
       const pad = w * 0.07;
       return `<div style="position:relative;width:${w}px;height:${h}px;overflow:hidden">
-        ${skyHTML(sky, { width: w, height: h, grain: 1 })}
-        ${sunPath({ index, count: IPAD.length, width: w, top: h * 0.085, height: h * 0.11, now: m.now, sky, frameHeight: h })}
+        ${skyHTML(sky, { width: w, height: h, grain: 1, edges })}
+        ${sunPath({ index, count: IPAD.length, width: w, top: h * 0.085, height: h * 0.11, now: m.now, sky, frameHeight: h, neighbours })}
         <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.04}px">${kicker(m.now, c.soft, c.faint, 11)}</div>
         <div style="position:absolute;left:${pad}px;right:${pad}px;top:${h * 0.25}px;display:flex;gap:${w * 0.05}px;align-items:flex-end">
           <div style="flex:1.25">${headline(m.title, w * 0.062, c.text)}</div>
