@@ -68,15 +68,16 @@ export function tablet(screen: string, width: number) {
 
 /* ── The sun's path ─────────────────────────────────────────────────────── */
 
-/** The day the gallery spans: from 07:00, a little before sunrise, round to
-    07:00 the next morning, cut into as many equal windows as there are
-    screenshots. */
+/** The day the gallery spans: from 07:20, a little before sunrise, round to
+    07:20 the next morning, cut into as many equal windows as there are
+    screenshots. Each frame's moment must fall in its own window, well
+    clear of its edges, so its sun isn't drawn at a seam. */
 export const GALLERY_START = Date.UTC(
   DATE.year,
   DATE.month - 1,
   DATE.day,
   5,
-  0,
+  20,
 );
 export const GALLERY_SPAN = 24 * HOUR;
 
@@ -114,21 +115,7 @@ export interface PathOptions {
   labels?: boolean;
   /** Bleed past the frame's edges, so the curve meets its neighbours'. */
   frameHeight: number;
-  /** The stretch of the day each frame spans, in order, where they aren't
-      equal windows of the gallery's day (`DAY_AND_NIGHT`). */
-  windows?: [start: number, end: number][];
 }
-
-/** A gallery of two frames, the first the day and the second the night:
-    the seam between them falls at sunset, and their outer edges at the
-    sunrises either side. */
-export const DAY_AND_NIGHT: [number, number][] = (() => {
-  const day = cycleOn(DATE);
-  return [
-    [+day.sunrise, +day.sunset],
-    [+day.sunset, +day.nextSunrise],
-  ];
-})();
 
 /** The sun's elevation through the gallery's day, as a hairline, with the
     horizon ruled across and the sun where it stands at `now`: the part of
@@ -138,10 +125,8 @@ export function sunPath(o: PathOptions) {
   // The stretch of the day this frame spans, from its left edge to its
   // right. The curve runs on past both edges at the same scale, to meet its
   // neighbours'.
-  const [start, end] = o.windows?.[o.index] ?? [
-    GALLERY_START + (o.index * GALLERY_SPAN) / o.count,
-    GALLERY_START + ((o.index + 1) * GALLERY_SPAN) / o.count,
-  ];
+  const start = GALLERY_START + (o.index * GALLERY_SPAN) / o.count;
+  const end = GALLERY_START + ((o.index + 1) * GALLERY_SPAN) / o.count;
   const perPixel = (end - start) / o.width;
   const xOf = (t: number) => (t - start) / perPixel;
   const yOf = (alt: number) =>
