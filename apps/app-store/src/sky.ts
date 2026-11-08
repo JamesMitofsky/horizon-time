@@ -16,10 +16,11 @@ import {
   starCount,
   type Sky,
 } from "../../web/src/lib/sky.ts";
+import { getPosition } from "suncalc";
 import cloud1 from "../../web/src/assets/sky/cloud-1.webp";
 import cloud3 from "../../web/src/assets/sky/cloud-3.webp";
 import paperNoise from "../../web/src/assets/sky/paper-noise.webp";
-import { PLACE } from "./model.ts";
+import { DATE, PLACE } from "./model.ts";
 
 export { skyAt, type Sky };
 
@@ -40,80 +41,211 @@ export interface SkyOptions {
   /** The box's own size, for how many stars it holds. */
   width: number;
   height: number;
-  /** What the sky turns into at its left and right edges, where it meets a
-      neighbouring screenshot's (`seamBetween`). */
-  edges?: { left?: SkyEdge; right?: SkyEdge };
+  /** The whole gallery's sky, when this box is one screenshot of it: its
+      light computed point by point from every frame's sun (`SkyField`). */
+  field?: SkyField;
 }
 
-/** The sky at a seam between two screenshots: one column of colour, the
-    same all the way across, top to bottom, and how much starlight shows. A
-    column, because both frames have to paint exactly the same thing at the
-    seam, and a glow is centred differently in each. */
-export interface SkyEdge {
-  stops: string[];
-  stars: number;
+/** One frame's sun, for the gallery's sky: its sky as the site paints it at
+    that moment, where it's drawn, in pixels across the whole gallery (`x`)
+    and down the frame (`y`), and how high it stands, in degrees. */
+export interface FieldSun {
+  sky: Sky;
+  x: number;
+  y: number;
+  /** Its `x` within its own frame. */
+  local: number;
+  altitude: number;
 }
 
-/** How many colours a column is sampled at, top to bottom. */
-const COLUMN_STOPS = 24;
+/** The gallery's sky, and which frame of it this box shows: `offset`
+    pixels across, `width` by `height`. The gallery is a day, `span`
+    milliseconds from `start`, across `count` frames, as the sun's path
+    draws it. */
+export interface SkyField {
+  suns: FieldSun[];
+  offset: number;
+  width: number;
+  height: number;
+  start: number;
+  span: number;
+  count: number;
+}
 
-/** The colours down one vertical line of a sky's glow, at `x` across it. */
-export function skyColumn(sky: Sky, x = 0.5): string[] {
-  const { x: cx, y: cy, reach } = sky.glowCentre;
-  return Array.from({ length: COLUMN_STOPS }, (_, i) => {
-    const y = i / (COLUMN_STOPS - 1);
-    // The glow's ellipse has its radii in fractions of the width and of
-    // the height, so distance here is in those fractions too.
-    const t = Math.min(1, Math.hypot(x - cx, y - cy) / reach);
-    const at = t * (sky.glow.length - 1);
-    const i0 = Math.floor(at);
-    return mixHex(
-      sky.glow[i0],
-      sky.glow[Math.min(i0 + 1, sky.glow.length - 1)],
-      at - i0,
+/** How far into the frame a neighbour's colour reaches, for what's drawn
+    over the sky rather than in it (the sun's path), as a fraction of its
+    width. */
+export const EDGE_REACH = 0.3;
+
+/** The sun's own light round it, by its height: white-gold by day, warm
+    at the crossings, a faint rose through twilight, and none once it's
+    dark. Its colour and strength, as [altitude, r, g, b, alpha]. */
+const BLOOM: [number, number, number, number, number][] = [
+  [-10, 255, 160, 150, 0],
+  [-5, 255, 170, 150, 0.25],
+  [-0.8, 255, 196, 140, 0.6],
+  [6, 255, 226, 175, 0.7],
+  [18, 255, 250, 236, 0.75],
+];
+
+function bloomAt(altitude: number) {
+  const i = Math.max(0, BLOOM.findIndex(([a]) => a > altitude) - 1);
+  const a = BLOOM[i];
+  const b = BLOOM[Math.min(i + 1, BLOOM.length - 1)];
+  const t =
+    b[0] === a[0]
+      ? 0
+      : Math.min(1, Math.max(0, (altitude - a[0]) / (b[0] - a[0])));
+  const [r, g, bl, alpha] = [1, 2, 3, 4].map((j) => a[j] + (b[j] - a[j]) * t);
+  return { rgb: [r, g, bl], alpha };
+}
+
+const rgbOf = (hex: string) =>
+  [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** The sky's colour with the sun at any height, read from the site's own
+    sky (`skyAt`), whose glow is painted with the sun at its true height
+    halfway out from it: sampled through the gallery's day, every minute,
+    and kept by height. */
+const BY_ELEVATION: { elevation: number; rgb: number[] }[] = (() => {
+  const start = Date.UTC(DATE.year, DATE.month - 1, DATE.day);
+  const rows: { elevation: number; rgb: number[] }[] = [];
+  for (let t = start; t <= start + 24 * 3_600_000; t += 60_000) {
+    const sky = skyAt(new Date(t), PLACE);
+    const elevation = getPosition(
+      new Date(t),
+      PLACE.latitude,
+      PLACE.longitude,
+    ).altitude;
+    rows.push({ elevation, rgb: rgbOf(sky.glow[(sky.glow.length - 1) / 2]) });
+  }
+  return rows.sort((a, b) => a.elevation - b.elevation);
+})();
+
+function skyColourAt(elevation: number) {
+  const rows = BY_ELEVATION;
+  if (elevation <= rows[0].elevation) return rows[0].rgb;
+  if (elevation >= rows[rows.length - 1].elevation)
+    return rows[rows.length - 1].rgb;
+  let lo = 0;
+  let hi = rows.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (rows[mid].elevation <= elevation) lo = mid;
+    else hi = mid;
+  }
+  const t =
+    (elevation - rows[lo].elevation) /
+    (rows[hi].elevation - rows[lo].elevation || 1);
+  return rows[lo].rgb.map((v, k) => v + (rows[hi].rgb[k] - v) * t);
+}
+
+/** A deeper blue the day sky goes toward overhead, where the site's sky
+    holds one pale blue all day. */
+const DEEP_DAY = [112, 164, 222];
+
+/** The gallery's sky at a point, in pixels across the gallery and down the
+    frame, as sRGB 0–255, and how much starlight shows there.
+
+    Two layers. Under everything, the sky of the gallery's own clock: each
+    point across the gallery is a moment of the day, as the sun's path has
+    it, painted as the site paints the sky a little away from the sun. It
+    changes only from left to right, smoothly, so frames meet without a
+    seam. Over it, each frame's sun lights the sky round where it's drawn:
+    its glow, in the site's colour for the sky beside a sun that high, and
+    its own bloom. Both are worked out from the same point in the gallery,
+    whichever frame is drawing it, so two frames agree where they meet. */
+export function fieldAt(field: SkyField, gx: number, gy: number) {
+  const { width: w, height: h } = field;
+  const moment = field.start + (gx / (w * field.count)) * field.span;
+  const elevation = getPosition(
+    new Date(moment),
+    PLACE.latitude,
+    PLACE.longitude,
+  ).altitude;
+  let colour = skyColourAt(elevation - 3);
+  // By day, deeper overhead, as a real sky is.
+  const day = Math.min(1, Math.max(0, (elevation - 6) / 12));
+  const overhead = 0.5 - 0.35 * (gy / h);
+  colour = colour.map((v, k) => v + (DEEP_DAY[k] - v) * day * overhead);
+  const stars = Math.min(1, Math.max(0, (-elevation - 6) / 10));
+
+  for (const sun of field.suns) {
+    const r = Math.hypot((gx - sun.x) / w, (gy - sun.y) / w);
+    // The sky beside the sun: as the site paints it right round a sun,
+    // a little higher than it stands, but never past the warm colours of
+    // a sun at the horizon while it's low.
+    const near = skyColourAt(
+      Math.min(sun.altitude + 4, Math.max(sun.altitude, 1)),
     );
-  });
+    const reach = 0.95;
+    const glow =
+      0.85 *
+      Math.exp(-((r / reach) ** 2)) *
+      Math.min(1, Math.max(0, (sun.altitude + 14) / 8));
+    colour = colour.map((v, k) => v + (near[k] - v) * glow);
+    // Then the sun's own light: a bright core and a wide, soft halo.
+    const { rgb, alpha } = bloomAt(sun.altitude);
+    if (alpha < 0.01) continue;
+    const strength = Math.min(
+      0.92,
+      alpha * (0.7 * Math.exp(-r / 0.06) + 0.5 * Math.exp(-r / 0.45)),
+    );
+    colour = colour.map((v, k) => v + (rgb[k] - v) * strength);
+  }
+  return { colour, stars };
 }
 
-/** The seam between two screenshots' skies: halfway between them, so each
-    frame only goes half the way toward its neighbour at its edge, and the
-    two meet in the same colour. */
-export function seamBetween(a: Sky, b: Sky): SkyEdge {
-  const ca = skyColumn(a);
-  const cb = skyColumn(b);
+/** Whether text over an area of the frame reads better dark or light: the
+    site's own turn, at the average light of the gallery's sky across the
+    area (its left, top, right and bottom, in the frame's pixels), since a
+    line of text crosses the light round a sun. */
+export function fieldScheme(
+  field: SkyField,
+  area: { left: number; top: number; right: number; bottom: number },
+): Sky["scheme"] {
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i <= 6; i++)
+    for (let j = 0; j <= 3; j++) {
+      const x = area.left + ((area.right - area.left) * i) / 6;
+      const y = area.top + ((area.bottom - area.top) * j) / 3;
+      const { colour } = fieldAt(field, field.offset + x, y);
+      const linear = colour.map((c) => {
+        const v = c / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      sum += 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+      count++;
+    }
+  return sum / count >= Math.sqrt(0.05 * 1.05) - 0.05 ? "light" : "dark";
+}
+
+/** The frame of the gallery's sky this box shows, as an image: worked out
+    every `step` pixels, since the light is smooth, and scaled up. */
+function fieldImage(field: SkyField, step = 3) {
+  const cols = Math.ceil(field.width / step) + 1;
+  const rows = Math.ceil(field.height / step) + 1;
+  const canvas = document.createElement("canvas");
+  canvas.width = cols;
+  canvas.height = rows;
+  const context = canvas.getContext("2d")!;
+  const image = context.createImageData(cols, rows);
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) {
+      const { colour } = fieldAt(field, field.offset + i * step, j * step);
+      const o = (j * cols + i) * 4;
+      image.data[o] = colour[0];
+      image.data[o + 1] = colour[1];
+      image.data[o + 2] = colour[2];
+      image.data[o + 3] = 255;
+    }
+  context.putImageData(image, 0, 0);
   return {
-    stops: ca.map((c, i) => mixHex(c, cb[i], 0.5)),
-    stars: (a.stars + b.stars) / 2,
+    url: canvas.toDataURL("image/png"),
+    size: `${cols * step}px ${rows * step}px`,
   };
 }
-
-/** Two `#rrggbb` colours mixed in sRGB, as a CSS gradient mixes them. */
-export function mixHex(a: string, b: string, t: number) {
-  const ch = (hex: string, i: number) =>
-    parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
-  return `#${[0, 1, 2]
-    .map((i) =>
-      Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
-}
-
-/** How far into the frame an edge's sky reaches, as a fraction of its
-    width: the frame is its own sky beyond it. */
-export const EDGE_REACH = 0.26;
-
-/** A mask that's whole at the `side` edge and fades to nothing at
-    `EDGE_REACH`, along an eased curve so there's no line where it ends. */
-const edgeMask = (side: "left" | "right") => {
-  const stops = Array.from({ length: 9 }, (_, k) => {
-    const p = k / 8;
-    const alpha = 1 - p * p * (3 - 2 * p);
-    return `rgba(0,0,0,${alpha.toFixed(3)}) ${(p * EDGE_REACH * 100).toFixed(2)}%`;
-  });
-  return `linear-gradient(to ${side === "left" ? "right" : "left"}, ${stops.join(", ")})`;
-};
 
 export function skyFor(at: Date, focus = { x: 0.5, y: 0.5 }): Sky {
   return skyAt(at, PLACE, focus);
@@ -128,12 +260,15 @@ export function skyHTML(sky: Sky, options: SkyOptions): string {
     drift = 0,
     twinkle = 0,
     clouds = true,
+    field,
   } = options;
-  const centre = glowPercents(sky.glowCentre);
-  const ground = `background-color:${sky.color};background-image:url(${paperNoise}),${glowGradient(
-    sky.glow,
-    centre,
-  )};background-size:${128 * grain}px ${128 * grain}px, 100% 100%;background-repeat:repeat,no-repeat`;
+  const noise = `url(${paperNoise}) 0 0 / ${128 * grain}px ${128 * grain}px repeat`;
+  const ground = field
+    ? (() => {
+        const image = fieldImage(field);
+        return `background:${noise}, url(${image.url}) 0 0 / ${image.size} no-repeat, ${sky.color}`;
+      })()
+    : `background:${noise}, ${glowGradient(sky.glow, glowPercents(sky.glowCentre))}, ${sky.color}`;
 
   const drifted = (cloud: (typeof CLOUDS)[number]) => {
     const span = 145 - -45;
@@ -147,7 +282,17 @@ export function skyHTML(sky: Sky, options: SkyOptions): string {
           `<img src="${IMAGES[cloud.image]}" style="position:absolute;left:${drifted(cloud)}%;top:${cloud.top}%;width:${cloud.width}%;filter:brightness(0)">`,
       ).join("")
     : "";
-  const stars = starsHTML(sky.stars, { width, height, grain, twinkle }, cover);
+  // In the gallery's sky, each star shows as much as the sky where it is
+  // lets it, so starlight fades across a seam as the colour does.
+  const level = field
+    ? (left: number, top: number) =>
+        fieldAt(
+          field,
+          field.offset + (left / 100) * width,
+          (top / 100) * height,
+        ).stars
+    : () => sky.stars;
+  const stars = starsHTML(level, { width, height, grain, twinkle }, cover);
 
   const cloudLayer = clouds
     ? CLOUDS.map(
@@ -155,30 +300,15 @@ export function skyHTML(sky: Sky, options: SkyOptions): string {
           `<img src="${IMAGES[cloud.image]}" style="position:absolute;left:${drifted(cloud)}%;top:${cloud.top}%;width:${cloud.width}%;opacity:${cloud.opacity * sky.clouds}">`,
       ).join("")
     : "";
-
-  // Over the frame's own sky, each edge's, fading in toward that edge; the
-  // clouds fade out there, since a cloud cut by one frame's edge isn't
-  // carried on into the next.
-  const edge = (side: "left" | "right", e?: SkyEdge) => {
-    if (!e) return "";
-    const mask = edgeMask(side);
-    const edgeStars = starsHTML(e.stars, { width, height, grain, twinkle }, "");
-    return `<div style="position:absolute;inset:0;-webkit-mask-image:${mask};mask-image:${mask}">
-      <div style="position:absolute;inset:0;background-color:${e.stops[Math.floor(e.stops.length / 2)]};background-image:url(${paperNoise}),linear-gradient(180deg, ${e.stops.join(", ")});background-size:${128 * grain}px ${128 * grain}px, 100% 100%;background-repeat:repeat,no-repeat"></div>
-      ${edgeStars ? `<div style="position:absolute;inset:0;background:#000;mix-blend-mode:screen">${edgeStars}</div>` : ""}
-    </div>`;
-  };
-  const left = options.edges?.left;
-  const right = options.edges?.right;
-  const cloudMask =
-    left || right
-      ? `linear-gradient(to right, ${left ? "transparent 0%, #000 12%" : "#000 0%"}, ${right ? "#000 88%, transparent 100%" : "#000 100%"})`
-      : "";
+  // The clouds fade out at a frame's edges in the gallery, since a cloud
+  // cut by one frame isn't carried on into the next.
+  const cloudMask = field
+    ? "linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%)"
+    : "";
 
   return `<div class="sky" style="position:absolute;inset:0;overflow:hidden">
     <div style="position:absolute;inset:0;${ground}"></div>
     ${stars ? `<div style="position:absolute;inset:0;background:#000;mix-blend-mode:screen">${stars}</div>` : ""}
-    ${edge("left", left)}${edge("right", right)}
     ${cloudLayer ? `<div style="position:absolute;inset:0;${cloudMask ? `-webkit-mask-image:${cloudMask};mask-image:${cloudMask}` : ""}">${cloudLayer}</div>` : ""}
   </div>`;
 }
@@ -186,14 +316,17 @@ export function skyHTML(sky: Sky, options: SkyOptions): string {
 /** The stars at `level` of their full-night brightness, over `cover`: the
     clouds in black, hiding the stars behind them. */
 function starsHTML(
-  level: number,
+  level: (left: number, top: number) => number,
   o: { width: number; height: number; grain: number; twinkle: number },
   cover: string,
 ) {
-  if (level <= 0.001) return "";
+  const shown = STARS.slice(0, starCount(o.width, o.height))
+    .map((star) => ({ star, level: level(star.left, star.top) }))
+    .filter(({ level }) => level > 0.001);
+  if (shown.length === 0) return "";
   return (
-    STARS.slice(0, starCount(o.width, o.height))
-      .map((star) => {
+    shown
+      .map(({ star, level }) => {
         const size = star.size * o.grain;
         const flicker = twinkleAt(star, o.twinkle);
         const body = star.sparkle

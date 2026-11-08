@@ -116,7 +116,7 @@ export interface PathOptions {
   /** Bleed past the frame's edges, so the curve meets its neighbours'. */
   frameHeight: number;
   /** The skies of the screenshots either side, which the line's colour
-      meets halfway at each seam, as the sky does (`seamBetween`). */
+      meets halfway at each seam, as the sky's light does. */
   neighbours?: { left?: Sky; right?: Sky };
 }
 
@@ -132,6 +132,35 @@ function mixColor(a: string, b: string, t: number) {
   const [x, y] = [parse(a), parse(b)];
   const m = x.map((v, i) => v + (y[i] - v) * t);
   return `rgba(${m.slice(0, 3).map(Math.round).join(",")},${m[3].toFixed(3)})`;
+}
+
+/** Where `sunPath` draws the sun in frame `index` of `count`, in the
+    frame's pixels, and how high it stands, in degrees: the place the sky's
+    light comes from. */
+export function sunPlace(o: {
+  index: number;
+  count: number;
+  width: number;
+  top: number;
+  height: number;
+  now: number;
+}) {
+  const start = GALLERY_START + (o.index * GALLERY_SPAN) / o.count;
+  const end = GALLERY_START + ((o.index + 1) * GALLERY_SPAN) / o.count;
+  const altitude = getPosition(
+    new Date(o.now),
+    PLACE.latitude,
+    PLACE.longitude,
+  ).altitude;
+  return {
+    x: ((o.now - start) / (end - start)) * o.width,
+    y:
+      o.top +
+      ((ALTITUDE_RANGE.max - altitude) /
+        (ALTITUDE_RANGE.max - ALTITUDE_RANGE.min)) *
+        o.height,
+    altitude,
+  };
 }
 
 /** The sun's elevation through the gallery's day, as a hairline, with the
@@ -214,8 +243,7 @@ export function sunPath(o: PathOptions) {
     }
   }
 
-  const sx = xOf(o.now);
-  const sy = yOf(alt(o.now));
+  const { x: sx, y: sy } = sunPlace(o);
   const up = alt(o.now) > -0.833;
   const sun = up
     ? `<div style="position:absolute;left:${sx - 7}px;top:${sy - 7}px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 40% 35%, #fff6dc, #fbc96f 60%, #f0a35e);box-shadow:0 0 0 4px rgba(255,214,140,.25), 0 0 26px 8px rgba(255,200,120,.45)"></div>`

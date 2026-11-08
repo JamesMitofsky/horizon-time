@@ -17,10 +17,14 @@ works them out. The app on each screen shows the moment its sky does.
 **Sun Cycle**, the default. The gallery is the day. Each screenshot is a
 window of it, painted in the sky of its moment, and the sun's real path
 through that day runs across the tops of all of them unbroken, with the sun
-where it stands in each. At each seam the two neighbours' skies meet
-halfway, in the same colour on both sides, so the colour runs on across
-the gap between screenshots instead of cutting. Each part of the day has
-one frame, so swiped through, it runs sunrise to sunrise:
+where it stands in each. The sky behind them is one sky across the whole
+gallery, worked out point by point (`fieldAt` in `src/sky.ts`): under
+everything, the colour of the gallery's own clock, changing smoothly from
+left to right, and over it each frame's sun lighting the sky round where
+it's drawn, in the site's colours for a sun that high, with a halo of its
+own. So the light comes from the suns, a low sun's glow carries over into
+the next screenshot, and the colour runs on across every gap. Each part of
+the day has one frame, so swiped through, it runs sunrise to sunrise:
 
 | #   | Moment             | Shows                                  | Says                                       |
 | --- | ------------------ | -------------------------------------- | ------------------------------------------ |
