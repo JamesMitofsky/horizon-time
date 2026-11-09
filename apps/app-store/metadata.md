@@ -92,15 +92,16 @@ A separate App Store record, `com.ordinaryshapes.horizontime`.
 
 ## App Preview
 
-One film, `sun-cycle/app-preview/app-preview.mp4`, for the iPhone listing.
-Upload it to the 6.9" display class; App Store Connect offers it to the
-smaller ones. Its poster frame is the default, at five seconds
-(`poster-5s.png`), where the phone is in and the reading is up. Apple Watch
-listings take no previews.
+**Not ready: don't upload it.** The draft film is in
+`still-unfinished-marketing-assets/app-preview/`, and that folder's README
+says what's left. Once finished, it's one film for the iPhone listing,
+uploaded to the 6.9" display class, which App Store Connect offers to the
+smaller ones, with its poster frame the default at five seconds. Apple
+Watch listings take no previews.
 
 ## Product page optimisation
 
-Sun Cycle is the default set. Almanac (`almanac/`) is made to run against it
+Sun Cycle is the default set. Almanac (`assets/almanac/`) is made to run against it
 as a treatment in App Store Connect → Product Page Optimization: the same
 claims, explained rather than shown, for people who read before they tap. The
 test answers whether the gallery should sell the feeling of the day or the

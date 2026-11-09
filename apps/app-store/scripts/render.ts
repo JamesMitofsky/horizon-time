@@ -1,10 +1,13 @@
 /**
- * Renders the App Store artwork into `out/`: every still as a PNG with no
- * alpha channel, as App Store Connect asks, and with `--video` the App
- * Preview, frame by frame, encoded by ffmpeg to Apple's specification.
+ * Renders the App Store artwork into the committed folders `src/frames.ts`
+ * names (`assets/`, and `still-unfinished-marketing-assets/` for what's
+ * not ready): every still as a PNG with no alpha channel, as App Store
+ * Connect asks, and with `--video` the App Preview, frame by frame, encoded
+ * by ffmpeg to Apple's specification. `out/` holds only the page it draws
+ * on and a small WebP of each still for looking through.
  *
  *   pnpm app-store                  # every still
- *   pnpm app-store iphone-69        # only files whose path contains this
+ *   pnpm app-store iphone-6.9       # only files whose path contains this
  *   pnpm app-store --video          # the App Preview too
  */
 import { build } from "esbuild";
@@ -101,7 +104,7 @@ async function main() {
     await page.setViewportSize({ width: frame.width, height: frame.height });
     await page.evaluate((file) => window.draw(file, 0), frame.file);
     const shot = await page.locator("#root").screenshot({ type: "png" });
-    const target = join(OUT, `${frame.file}.png`);
+    const target = join(ROOT, `${frame.file}.png`);
     await mkdir(dirname(target), { recursive: true });
     await sharp(shot).removeAlpha().png({ compressionLevel: 9 }).toFile(target);
     // A small copy for looking through, beside the gallery's.
@@ -134,9 +137,9 @@ async function renderVideo(
 ) {
   const fps = 30;
   const count = Math.round(frame.duration! * fps);
-  const target = join(OUT, `${frame.file}.mp4`);
+  const target = join(ROOT, `${frame.file}.mp4`);
   await mkdir(dirname(target), { recursive: true });
-  const audio = join(OUT, `${frame.file}.wav`);
+  const audio = join(STAGE, "soundtrack.wav");
   await soundtrack(audio, frame.duration!);
   await page.setViewportSize({ width: frame.width, height: frame.height });
   const ffmpeg = spawn(
