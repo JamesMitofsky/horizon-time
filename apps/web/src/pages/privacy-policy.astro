@@ -1,0 +1,294 @@
+---
+/** What the site and the apps learn about a reader, and what becomes of it —
+    the policy every App Store listing links to. It describes what the code
+    does, so it changes when that does: a new permission, a new service, or
+    anything sent anywhere new means a new version of this page and a new
+    effective date. What it rests on: the apps' Info.plist usage strings and
+    location models (apps/ios, apps/watch), the calendar store
+    (apps/ios/HorizonCalendar/CalendarStore.swift), the Garmin face's place
+    (apps/garmin/source/Place.mc), and the site's location
+    (lib/viewer-location.svelte.ts, lib/request-location.ts), its storage
+    (lib/remembered-place.ts, lib/kept-time-zones.ts), its links
+    (lib/coordinates.ts) and its analytics (Base.astro). */
+import ProsePage from "@/components/ProsePage.astro";
+import ProseSection from "@/components/ProseSection.astro";
+import SupportEmail from "@/components/SupportEmail.astro";
+import { operatorName } from "@/constants";
+import { NOW_PATH } from "@/lib/routes";
+
+const siteHost = new URL(NOW_PATH, Astro.site).host;
+---
+
+<ProsePage
+  title="Privacy Policy"
+  heading="Privacy Policy"
+  description="What Horizon Time's website and its iPhone, Apple Watch and Garmin apps learn about you, what it's used for, and how to take it back."
+  effective="2026-11-10"
+  noindex
+>
+  <p>
+    I&apos;m {operatorName}, and I make Horizon Time: this website, at <a
+      href={NOW_PATH}>{siteHost}</a
+    >; Horizon Time &amp; Calendar, for iPhone and iPad; Horizon Time, for Apple
+    Watch; and the Horizon Time watch face for Garmin watches. This policy says
+    what each of them learns about you, what it&apos;s used for, where it goes,
+    and how to take it back.
+  </p>
+
+  <ProseSection heading="In short" id="in-short">
+    <ul>
+      <li>
+        There are no accounts, no advertising and no tracking. None of your data
+        is sold or shared.
+      </li>
+      <li>
+        The apps send nothing about you to me or to anyone else. What they learn
+        stays on your device.
+      </li>
+      <li>
+        Horizon Time counts from sunrise and sunset where you are, so it needs
+        to know roughly where that is. The apps work it out on your device. The
+        website guesses it from your IP address unless you let it use your
+        device&apos;s location, and keeps no record of it on its server.
+      </li>
+    </ul>
+  </ProseSection>
+
+  <ProseSection heading="Your location" id="location">
+    <p>
+      A few kilometres is all Horizon Time needs: sunrise moves by about four
+      minutes for every degree you travel east or west. Here&apos;s how each
+      part of it finds your place, and what it does with it.
+    </p>
+
+    <h3>On iPhone, iPad and Apple Watch</h3>
+    <p>
+      Horizon Time &amp; Calendar and Horizon Time for Apple Watch ask for your
+      location only while you&apos;re using them, and ask for your approximate
+      location, accurate to a few kilometres, rather than your precise one. The
+      iPhone and iPad widgets can find your place themselves if you allow your
+      location while using the app or widgets; the Apple Watch complications use
+      the place the watch app last found.
+    </p>
+    <p>
+      Sunrise and sunset are worked out on the device itself. The last place
+      found is saved on the device, in storage the app shares only with its own
+      widgets or complications, so it opens straight away and they have a place
+      to draw for. It is never sent to me or to anyone else, and it is never
+      used for advertising. Your device finds the place using Apple&apos;s
+      Location Services, which Apple runs under its own privacy policy.
+    </p>
+
+    <h3>On Garmin watches</h3>
+    <p>
+      A watch face can&apos;t turn on the watch&apos;s GPS, so the Horizon Time
+      face reads the place the watch already has: its last GPS fix, or the place
+      of the weather your phone last synced to it. Instead, you can type in
+      coordinates in the face&apos;s settings in Garmin&apos;s Connect IQ app.
+      Either way, the face works out sunrise and sunset on the watch and keeps
+      the last place there. Settings you type in reach the watch through
+      Garmin&apos;s Connect IQ app, under Garmin&apos;s privacy policy.
+    </p>
+
+    <h3>On this website</h3>
+    <p>
+      When a page shows Horizon Time where you are, it first asks the
+      site&apos;s server for your rough location, which comes from your IP
+      address: Vercel, which hosts the site, looks up the city your address
+      belongs to as the request arrives, and the server hands that straight back
+      to your browser without keeping it. The image a link to the site previews
+      as is drawn from the same rough guess, made from the address of whoever
+      fetches it.
+    </p>
+    <p>
+      If you choose <strong>Use your location</strong>, your browser asks
+      whether to let the site use your device&apos;s location. If you allow it,
+      the site rounds it to about a kilometre and uses it in your browser; it
+      isn&apos;t sent to the site&apos;s server unless you share a moment (see
+      below).
+    </p>
+    <p>
+      So your next visit opens on your own sky, your browser keeps the last
+      place you were located at, rounded to about a kilometre, and the cities
+      you add to the planner, in its storage for this site. They stay in your
+      browser. If you later refuse the site your location in your browser, it
+      forgets the places it kept.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Your calendars" id="calendars">
+    <p>
+      Horizon Time &amp; Calendar shows the events in your calendars, laid out
+      from one sunrise to the next. With your permission, it reads your events
+      on your device to show them. Apple calls that permission full access, but
+      the app only ever reads: it never changes your events, and never copies
+      them off your device or sends them anywhere. The calendars you choose to
+      hide are remembered on your device, by their names and identifiers.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Shared moments" id="shared-moments">
+    <p>
+      The website&apos;s planner can share a moment as a link. The link itself
+      carries the moment: its time, its time zone, and its place, rounded to
+      about a kilometre. Anyone you send it to can see those, and so can the
+      apps that preview links, such as Messages or Slack, which fetch the page
+      to build the preview. The site builds the page, its preview image and its
+      calendar file from the link each time it&apos;s opened, and keeps no copy.
+      Adding the moment to Google Calendar opens Google Calendar with the moment
+      filled in, under Google&apos;s privacy policy.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Analytics and logs" id="analytics">
+    <p>
+      The website counts its visits with Vercel Web Analytics, which sets no
+      cookies and doesn&apos;t follow you across other sites. For each page
+      viewed, it records the page&apos;s address and the page you came from,
+      your approximate location (country, region and city), and your browser,
+      operating system and kind of device. It tells visits apart by a hash of
+      the request that is discarded after 24 hours, and I see only totals. A
+      shared moment&apos;s page address includes the moment its link carries.
+    </p>
+    <p>
+      Like any host, Vercel also keeps short-lived logs of the requests it
+      serves, including IP addresses and the addresses requested, to run and
+      secure the site.
+    </p>
+    <p>
+      The apps contain no analytics, crash-reporting or advertising code. If
+      you&apos;ve chosen in your device&apos;s settings to share analytics with
+      app developers, Apple may give me crash reports and usage statistics that
+      don&apos;t identify you. That sharing is Apple&apos;s, under Apple&apos;s
+      privacy policy, and you can turn it off in Settings → Privacy &amp;
+      Security → Analytics &amp; Improvements.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Cookies" id="cookies">
+    <p>
+      The website sets no cookies. Its browser storage, described above, holds
+      only the places and cities it reads Horizon Time for, never anything that
+      identifies you.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="What Horizon Time doesn't do" id="does-not">
+    <p>
+      There are no accounts, no advertising, no notifications and no purchases.
+      Nothing reads your health or fitness data, contacts or photos. No data is
+      sold, given to data brokers, used for advertising, or used to track you
+      across other companies&apos; apps and websites.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Who else is involved" id="third-parties">
+    <ul>
+      <li>
+        <strong>Apple</strong> distributes the iPhone, iPad and Apple Watch apps,
+        and runs Location Services and Calendar on your device.
+      </li>
+      <li>
+        <strong>Garmin</strong> distributes the watch face through its Connect IQ
+        Store, and carries its settings and your weather to your watch.
+      </li>
+      <li>
+        <strong>Vercel</strong> hosts the website, finds the rough location of each
+        request&apos;s IP address, and runs its analytics.
+      </li>
+      <li>
+        <strong>Google</strong>, only if you choose to add a moment to Google
+        Calendar.
+      </li>
+    </ul>
+    <p>
+      The apps share no data with any of them, or with anyone. Vercel receives
+      what the website sends it only to run the site for me, and handles it
+      under <a href="https://vercel.com/legal/privacy-policy"
+        >its privacy policy</a
+      >. The others handle what you give them when you use their services under
+      their own: <a href="https://www.apple.com/legal/privacy/">Apple&apos;s</a
+      >, <a href="https://www.garmin.com/privacy/">Garmin&apos;s</a> and <a
+        href="https://policies.google.com/privacy">Google&apos;s</a
+      >.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="How long it's kept" id="retention">
+    <ul>
+      <li>
+        <strong>In the apps</strong>, the last place and your choices stay on
+        your device until you delete the app, which deletes them too. Like
+        anything an app keeps, they&apos;re included in your device&apos;s
+        backups.
+      </li>
+      <li>
+        <strong>On a Garmin watch</strong>, the last place stays on the watch
+        until you remove the face.
+      </li>
+      <li>
+        <strong>On the website</strong>, your browser keeps its places and
+        cities until you clear the site&apos;s data. The site&apos;s server
+        keeps nothing about you; the analytics&apos; visit hash is discarded
+        after 24 hours, leaving only totals; and Vercel keeps its request logs
+        for the short time its service sets.
+      </li>
+    </ul>
+  </ProseSection>
+
+  <ProseSection heading="Your choices" id="your-choices">
+    <p>
+      You can take back any permission at any time, and the apps and site carry
+      on without it, asking again only when you choose to give it.
+    </p>
+    <ul>
+      <li>
+        <strong>iPhone and iPad:</strong> Settings → Privacy &amp; Security → Location
+        Services, or → Calendars, then Horizon Time &amp; Calendar.
+      </li>
+      <li>
+        <strong>Apple Watch:</strong> on the watch, Settings → Privacy &amp; Security
+        → Location Services, then Horizon Time.
+      </li>
+      <li>
+        <strong>Garmin:</strong> turn off the typed-in place in the face&apos;s settings
+        in the Connect IQ app, or remove the face.
+      </li>
+      <li>
+        <strong>The website:</strong> block its use of your location in your browser&apos;s
+        settings for the site, which also makes it forget the places it kept, and
+        clear the site&apos;s data to remove the planner&apos;s cities. A content
+        blocker can block the analytics.
+      </li>
+    </ul>
+    <p>
+      Deleting an app deletes everything it kept. Since I hold nothing that
+      identifies you, there&apos;s usually nothing on my side to delete — but if
+      you have a question or a request about your data, including under laws
+      such as the GDPR or the CCPA, email me at <SupportEmail /> and I&apos;ll answer
+      within a month.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Children" id="children">
+    <p>
+      Horizon Time isn&apos;t directed at children, and none of it collects
+      personal information from anyone, children included.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Changes to this policy" id="changes">
+    <p>
+      This policy took effect on the date at the top of this page. If it
+      changes, the new version will be posted here with its new date, and a
+      significant change will be noted on this site before it takes effect.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Contact" id="contact">
+    <p>
+      For any question about this policy or your data, email me at <SupportEmail
+      />.
+    </p>
+  </ProseSection>
+</ProsePage>

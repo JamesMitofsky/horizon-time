@@ -1,0 +1,87 @@
+---
+/** Support: how to reach me, and answers to what readers ask — the support
+    link on every App Store listing, which has to offer a way to reach the
+    developer. The answers name the apps' own screens and settings, so a
+    change to one of those is a change here too. */
+import ProsePage from "@/components/ProsePage.astro";
+import ProseSection from "@/components/ProseSection.astro";
+import SupportEmail from "@/components/SupportEmail.astro";
+import { APPLE_WATCH_PATH, PRIVACY_POLICY_PATH } from "@/lib/routes";
+---
+
+<ProsePage
+  title="Support"
+  heading="Support"
+  description="Get help with Horizon Time on the web, iPhone, Apple Watch and Garmin: answers to common questions, and how to reach me."
+>
+  <p>
+    A question, a bug, or an idea for Horizon Time on the web, iPhone, Apple
+    Watch or a Garmin watch? Here&apos;s how to get help.
+  </p>
+
+  <ProseSection heading="Contact me" id="contact">
+    <p>
+      Email me at <SupportEmail />. I read every message. Say which you&apos;re
+      using — the website, Horizon Time &amp; Calendar on iPhone or iPad,
+      Horizon Time on Apple Watch, or the Garmin watch face — along with your
+      device and its software version, what you did, and what happened compared
+      with what you expected. A screenshot helps.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Common questions" id="questions">
+    <h3>Why isn&apos;t there a reading?</h3>
+    <p>
+      Horizon Time counts from sunrise and sunset where you are, so it needs
+      your rough location. On iPhone, iPad or Apple Watch, allow it in Settings
+      → Privacy &amp; Security → Location Services. On the website, choose <strong
+        >Use your location</strong
+      >, or let the site guess from your IP address, which places you wherever
+      your VPN does if you use one. A Garmin watch face can&apos;t turn on the
+      GPS, so it uses the watch&apos;s last GPS fix or the place of the weather
+      your phone last synced: record an activity outdoors, sync with your phone,
+      or type your coordinates into the face&apos;s settings in the Connect IQ
+      app.
+    </p>
+    <p>
+      Inside the polar circles, there are days when the sun doesn&apos;t both
+      rise and set. With no crossing to count from, there&apos;s no Horizon Time
+      on those days: you&apos;ll see a note saying so, or the clock&apos;s time
+      alone.
+    </p>
+
+    <h3>Why don&apos;t my events appear in Horizon Time &amp; Calendar?</h3>
+    <p>
+      Allow the app to read your calendars in Settings → Privacy &amp; Security
+      → Calendars. Then check that the calendar isn&apos;t hidden, under the
+      More menu (•••) → Settings → Calendars in the app. All-day events
+      aren&apos;t shown, since the app&apos;s days run from sunrise to sunrise
+      rather than from midnight. The app only reads your calendars; to change an
+      event, use the Calendar app.
+    </p>
+
+    <h3>Why is my widget or complication showing an old place?</h3>
+    <p>
+      On iPhone and iPad, allow location while using the app or widgets, so the
+      widget can find your place itself; otherwise it uses the place the app
+      last found, so open the app after you travel. Apple Watch complications
+      always use the place the watch app last found: open Horizon Time on your
+      watch once you arrive.
+    </p>
+
+    <h3>How do I add a Horizon Time watch face?</h3>
+    <p>
+      Open <a href={APPLE_WATCH_PATH}>the Apple Watch page</a> on the iPhone your
+      watch is paired with and choose a face, or find them in Horizon Time &amp; Calendar
+      under the More menu (•••) → Settings → Apple Watch Faces.
+    </p>
+
+    <h3>How do I delete my data?</h3>
+    <p>
+      Apart from the website&apos;s short-lived analytics and request logs,
+      Horizon Time keeps what it knows about you only on your own devices. The <a
+        href={`${PRIVACY_POLICY_PATH}#your-choices`}>privacy policy</a
+      > says how to remove it, and how to take back any permission.
+    </p>
+  </ProseSection>
+</ProsePage>
