@@ -7,6 +7,7 @@ import ProsePage from "@/components/ProsePage.astro";
 import ProseSection from "@/components/ProseSection.astro";
 import SupportEmail from "@/components/SupportEmail.astro";
 import { APPLE_WATCH_PATH, PRIVACY_POLICY_PATH } from "@/lib/routes";
+import { watchFaceOffer } from "@/lib/watch-faces";
 ---
 
 <ProsePage
@@ -69,12 +70,21 @@ import { APPLE_WATCH_PATH, PRIVACY_POLICY_PATH } from "@/lib/routes";
       watch once you arrive.
     </p>
 
-    <h3>How do I add a Horizon Time watch face?</h3>
-    <p>
-      Open <a href={APPLE_WATCH_PATH}>the Apple Watch page</a> on the iPhone your
-      watch is paired with and choose a face, or find them in Horizon Time &amp; Calendar
-      under the More menu (•••) → Settings → Apple Watch Faces.
-    </p>
+    {
+      /* Only once there are faces to add (lib/watch-faces): until then the
+         Apple Watch page offers none, and the app's Settings has no entry. */
+      watchFaceOffer && (
+        <>
+          <h3>How do I add a Horizon Time watch face?</h3>
+          <p>
+            Open <a href={APPLE_WATCH_PATH}>the Apple Watch page</a> on the
+            iPhone your watch is paired with and choose a face, or find them in
+            Horizon Time &amp; Calendar under the More menu (•••) → Settings →
+            Apple Watch Faces.
+          </p>
+        </>
+      )
+    }
 
     <h3>How do I delete my data?</h3>
     <p>
