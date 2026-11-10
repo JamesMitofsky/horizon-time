@@ -1,0 +1,51 @@
+---
+/**
+ * The foot of every page, rendered once by Base.astro so no page can be
+ * without it: Paragonday Systems' credit, and under it the pages every page
+ * has to reach — the privacy policy, the terms and support, which the App
+ * Store listings link to as well. Nobody comes to the site for those, so they
+ * sit here, small and in the muted ink, rather than in the nav. All three are
+ * listed on every page, the one being read among them, so the row never
+ * shifts from page to page.
+ */
+import ParagondayCredit from "@/components/ParagondayCredit.svelte";
+import {
+  HELP_PATH,
+  PRIVACY_POLICY_PATH,
+  TERMS_OF_SERVICE_PATH,
+} from "@/lib/routes";
+
+const LINKS = [
+  { href: PRIVACY_POLICY_PATH, text: "Privacy Policy" },
+  { href: TERMS_OF_SERVICE_PATH, text: "Terms of Service" },
+  { href: HELP_PATH, text: "Support" },
+];
+
+const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
+---
+
+<footer
+  class="page-column flex flex-col items-center gap-2 pt-6 pb-8 text-center md:pb-12"
+>
+  <ParagondayCredit />
+  <nav aria-label="Policies and support">
+    <ul
+      class="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted"
+    >
+      {
+        LINKS.map(({ href, text }, i) => (
+          <li class="flex items-center gap-x-3">
+            {i > 0 && <span aria-hidden="true">·</span>}
+            <a
+              href={href}
+              aria-current={href === here ? "page" : undefined}
+              class="font-medium text-muted transition-colors hover:text-ink"
+            >
+              {text}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</footer>
