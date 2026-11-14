@@ -77,6 +77,46 @@ final class CalendarStore {
     return eventStore.events(matching: predicate).filter { !$0.isAllDay }
   }
 
+  /// When an event runs and which calendar it's in, all the year view
+  /// draws of it.
+  struct EventTime: Sendable {
+    let start: Date
+    let end: Date
+    let calendarID: String
+  }
+
+  /// The events `events(in:)` would give for `interval`, reduced to their
+  /// times and calendars, and read off the main actor. A year of a busy
+  /// calendar takes EventKit a while, and `events(matching:)` blocks the
+  /// thread it's called on, so Apple's documentation suggests calling it
+  /// from another one rather than the main thread.
+  func eventTimes(in interval: DateInterval) async -> [EventTime] {
+    guard access == .granted else { return [] }
+    let visible = calendars.filter { isVisible($0) }
+    // As in `events(in:)`: nothing visible means no events.
+    guard !visible.isEmpty else { return [] }
+    let query = UncheckedSendable(
+      value: (
+        store: eventStore,
+        predicate: eventStore.predicateForEvents(
+          withStart: interval.start, end: interval.end, calendars: visible)
+      ))
+    return await Task.detached(priority: .userInitiated) {
+      query.value.store.events(matching: query.value.predicate)
+        .filter { !$0.isAllDay }
+        .compactMap { event in
+          guard let start = event.startDate else { return nil }
+          return EventTime(
+            start: start, end: event.endDate ?? start, calendarID: event.calendar?.calendarIdentifier ?? "")
+        }
+    }.value
+  }
+
+  /// The colour of the calendar called `id`, among those the store has.
+  func color(ofCalendar id: String) -> Color? {
+    calendars.first { $0.calendarIdentifier == id }?.color
+  }
+
   private func storeChanged() {
     reloadCalendars()
     revision += 1
@@ -109,4 +149,11 @@ extension EKCalendar {
   var color: Color {
     cgColor.map { Color(cgColor: $0) } ?? .accentColor
   }
+}
+
+/// A value handed to another thread although its type doesn't say it can
+/// be: here the event store and a query of it, which Apple's documentation
+/// for `events(matching:)` has run on a thread other than the main one.
+private struct UncheckedSendable<Value>: @unchecked Sendable {
+  let value: Value
 }

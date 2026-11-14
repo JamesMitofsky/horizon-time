@@ -2,8 +2,8 @@ import EventKit
 import HorizonTimeKit
 import SwiftUI
 
-/// The calendar, a day at a time or a week at a time, each running from the
-/// middle of one night to the middle of the next, paged sideways with a
+/// The calendar, a day, a week or a year at a time, each day running from
+/// the middle of one night to the middle of the next, paged sideways with a
 /// swipe.
 struct DayScreen: View {
   let coordinates: HorizonCoordinates
@@ -11,9 +11,9 @@ struct DayScreen: View {
   @Environment(CalendarStore.self) private var store
   /// The event whose details are open, nil while none is.
   @State private var selection: EKEvent?
-  /// A day at a time or a week, which the bar's menu changes.
+  /// A day at a time, a week or a year, which the bar's menu changes.
   @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
-  /// The date paged to, carried from one span to the other so switching
+  /// The date paged to, carried from one span to another so switching
   /// keeps the person's place: nil while that's today, so a screen left
   /// open overnight comes back to the new one.
   @State private var focus: CalendarDate?
@@ -55,6 +55,19 @@ struct DayScreen: View {
               },
               onSelect: { selection = $0 }
             )
+          case .year:
+            YearPager(
+              today: today,
+              opening: focus ?? today,
+              pageFrame: pageFrame,
+              coordinates: coordinates,
+              now: now,
+              onShow: { show(yearOf: $0, today: today) },
+              onOpen: { date in
+                focus = date == today ? nil : date
+                span = .day
+              }
+            )
           }
         } else {
           // Something that appears, so the change below runs on it.
@@ -84,12 +97,25 @@ struct DayScreen: View {
       focus = start
     }
   }
+
+  /// Keeps the day paged to while its year is in view, as a week does;
+  /// otherwise today, where the year holds it, or the year's first day.
+  private func show(yearOf start: CalendarDate, today: CalendarDate) {
+    if today.year == start.year {
+      focus = nil
+    } else if let focus, focus.year == start.year {
+      return
+    } else {
+      focus = start
+    }
+  }
 }
 
 /// How much of the calendar a page shows.
 enum CalendarSpan: String, CaseIterable {
   case day
   case week
+  case year
 
   /// Where the app keeps the person's choice.
   static let defaultsKey = "calendarSpan"
@@ -290,6 +316,7 @@ struct CalendarBar<Summary: View>: ViewModifier {
         Picker("View", selection: $span) {
           Label("Day", systemImage: "rectangle.portrait").tag(CalendarSpan.day)
           Label("Week", systemImage: "rectangle.split.3x1").tag(CalendarSpan.week)
+          Label("Year", systemImage: "calendar").tag(CalendarSpan.year)
         }
         .pickerStyle(.inline)
         Button {
@@ -577,9 +604,17 @@ struct PageMetrics {
   let overhang: CGFloat
 }
 
+/// The pages a pager slides between (`PagerPosition.move`): which dates are
+/// pages, and the page beside each.
+protocol PagerPages {
+  func contains(_ page: CalendarDate) -> Bool
+  /// The page after `page`, or the one before where `later` is false.
+  func page(beside page: CalendarDate, later: Bool) -> CalendarDate
+}
+
 /// Dates a fixed number of days apart, a day or a week, each worked out
 /// when it's asked for, so a span of years costs nothing to make.
-struct DateSpan: RandomAccessCollection {
+struct DateSpan: RandomAccessCollection, PagerPages {
   let start: CalendarDate
   let count: Int
   /// Days from each date to the next.
@@ -595,6 +630,10 @@ struct DateSpan: RandomAccessCollection {
   func contains(_ date: CalendarDate) -> Bool {
     let days = date.days(since: start)
     return days >= 0 && days < count * step && days % step == 0
+  }
+
+  func page(beside page: CalendarDate, later: Bool) -> CalendarDate {
+    page.adding(days: later ? step : -step)
   }
 }
 
@@ -638,7 +677,7 @@ extension Binding where Value == PagerPosition {
   /// as though it were the next page: in from the trailing side if it's
   /// later, the leading side if it's earlier.
   @MainActor
-  func move(to target: CalendarDate, from current: CalendarDate, within pages: DateSpan) {
+  func move(to target: CalendarDate, from current: CalendarDate, within pages: some PagerPages) {
     guard pages.contains(target), target != current else { return }
     // Already sliding, as when the day rolls over partway through, the
     // scroll view is between pages: set it down where it's going.
@@ -646,7 +685,7 @@ extension Binding where Value == PagerPosition {
       wrappedValue = PagerPosition(target)
       return
     }
-    let beside = current.adding(days: target > current ? pages.step : -pages.step)
+    let beside = pages.page(beside: current, later: target > current)
     // At either end of the pages, there's no page beside to slide.
     guard pages.contains(beside) else {
       wrappedValue.page = target
