@@ -27,6 +27,9 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   (`pnpm fixtures`) for other implementations to test against. Never edit it
   by hand. `pnpm check` fails when it's out of date, so a change to the spec
   forces a fixture update, which in turn fails any port that hasn't followed.
+  `fixtures/seasons.json` does the same for the equinoxes and solstices
+  (`@horizon-time/core/seasons`), which the iOS app ports to mark them on
+  its calendar, as the site's planner marks them on its own.
   `fixtures/sky.json` does the same for the site's sky, which the iOS
   widget and the watch face port. Its check compares the values rather than the file's text,
   allowing the few ulps by which platform libms differ, so a file generated

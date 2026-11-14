@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/horizon-time.ts"
+    ".": "./src/horizon-time.ts",
+    "./seasons": "./src/seasons.ts"
   },
   "scripts": {
-    "fixtures": "node scripts/fixtures.ts",
-    "fixtures:check": "node scripts/fixtures.ts --check"
+    "fixtures": "node scripts/fixtures.ts && node scripts/seasons-fixtures.ts",
+    "fixtures:check": "node scripts/fixtures.ts --check && node scripts/seasons-fixtures.ts --check"
   },
   "dependencies": {
     "suncalc": "^2.0.2"

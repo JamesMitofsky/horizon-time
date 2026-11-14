@@ -27,6 +27,7 @@
   import type { CityIndex } from "@/lib/cities";
   import { SHARED_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
+  import { seasonMarksAround } from "@/lib/season-marks";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
   import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
@@ -143,6 +144,14 @@
   /** The planner's date, as `YYYY-MM-DD` in its own zone: the calendar's,
       and the day the slider spans. */
   let date = $state("");
+  /** The equinoxes and solstices around the planner's date, on the dates
+      they fall on in its zone, named for its place's hemisphere. Worked out
+      again only when the year, zone or hemisphere changes. */
+  const seasonYear = $derived(Number(date.slice(0, 4)));
+  const latitude = $derived(here.place?.latitude ?? null);
+  const seasonMarks = $derived(
+    seasonMarksAround(seasonYear, timeZone, latitude),
+  );
   /* Held as an instant rather than an `HH:MM` string, because on the day
      clocks fall back that string names two moments: the slider has to be
      able to sit in either 1:30 AM. */
@@ -496,6 +505,7 @@
   <div class="min-w-0 sm:w-xs">
     <MonthCalendar
       value={date}
+      marks={seasonMarks}
       today={zonedFields(currentMinute, timeZone).date}
       onselect={setDate}
     />

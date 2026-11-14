@@ -268,6 +268,7 @@ struct TimelineColumn: View {
         boundaries(width: width)
         middays(width: width)
         eventLayer(width: width - leading - 2 * eventInset)
+        seasonLines(width: width)
         nowLine(width: width)
       }
     }
@@ -388,6 +389,32 @@ struct TimelineColumn: View {
     }
   }
 
+  /// Each equinox and solstice the frame shows, at its instant: a line of
+  /// its own colour across the events, over them, with a tag at its trailing
+  /// end naming it and its clock time, or in a week's narrow column only its
+  /// symbol. One that's another day's is drawn back as its events are.
+  private func seasonLines(width: CGFloat) -> some View {
+    ForEach(model.seasons) { season in
+      let line = y(season.instant)
+      ZStack(alignment: .topLeading) {
+        Rectangle()
+          .fill(SeasonMarkStyle.color)
+          .frame(width: max(0, width - leading), height: 1.5)
+          .offset(x: leading, y: line - 0.75)
+        // Centred on the line by a frame of no height, which the tag
+        // overflows evenly above and below, so the stack's top stays the
+        // line's and the offsets place both alike.
+        SeasonTag(season: season, isCompact: isCompact)
+          .frame(width: max(0, width - leading - 2), height: 0, alignment: .trailing)
+          .offset(x: leading, y: line)
+      }
+      .opacity(season.isOutsideSpan ? 0.5 : 1)
+      .allowsHitTesting(false)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(season.spoken)
+    }
+  }
+
   @ViewBuilder private func nowLine(width: CGFloat) -> some View {
     if nowSpan.start <= now && now < nowSpan.end {
       // The line spans exactly from `leading` to the far edge, the dot
@@ -430,6 +457,8 @@ extension DayTimeline {
     let middays: [Midday]
     let events: [EventItem]
     let placements: [ObjectIdentifier: TimelineLayout.Placement]
+    /// The equinoxes and solstices the frame shows.
+    let seasons: [SeasonItem]
 
     /// Events shorter than this are drawn as if they were this long.
     static let minimumEventDuration: TimeInterval = 20 * 60
@@ -459,6 +488,21 @@ extension DayTimeline {
       let instant: Date
       let name: String
       var id: Date { instant }
+    }
+
+    /// An equinox or solstice as the timeline draws it, named and timed once.
+    struct SeasonItem: Identifiable {
+      let instant: Date
+      let mark: SeasonMark
+      /// Its clock time, e.g. `15:45`.
+      let clock: String
+      /// Another day's: its instant is in the frame but not in this day's
+      /// span.
+      let isOutsideSpan: Bool
+      var id: Date { instant }
+
+      /// What VoiceOver reads for its line, e.g. `Spring equinox at 15:45`.
+      var spoken: String { "\(mark.name) at \(clock)" }
     }
 
     /// An event as the timeline draws it, read from EventKit once. The
@@ -533,6 +577,15 @@ extension DayTimeline {
       }
       self.boundaries = boundaries
       middays = cycles.map(\.midday).filter(isShown).map { Midday(instant: $0, clock: clockTime($0)) }
+      // Each frame holds the ends of the days either side, so a mark there
+      // shows on their pages too, drawn back on all but its own.
+      seasons = Seasons.within(extent).map { event in
+        SeasonItem(
+          instant: event.instant,
+          mark: SeasonMark(event.mark, latitude: coordinates.latitude),
+          clock: clockTime(event.instant),
+          isOutsideSpan: !(span.start <= event.instant && event.instant < span.end))
+      }
 
       self.events = events.map { event in
         let start = event.startDate ?? extent.start
