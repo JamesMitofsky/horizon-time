@@ -38,6 +38,7 @@ import type { HocketPlayer } from "./hocket-player.js";
 import type { SkyMoment } from "../page-sky.svelte";
 import { afterPageLoad } from "../after-page-load";
 import { songPresence } from "./sunset-song";
+import { arrange, SPEED } from "./arrangement";
 
 /** Where turning the music off is remembered. */
 const OFF_KEY = "music-off";
@@ -203,10 +204,11 @@ function play() {
     return;
   }
   loadPlayer()
-    .then(({ HocketPlayer, KELP_PROCESSION }) => {
-      player ??= new HocketPlayer(KELP_PROCESSION, {
+    .then(({ HocketPlayer, KELP_PROCESSION, decodeHocketCode }) => {
+      player ??= new HocketPlayer(arrange(decodeHocketCode(KELP_PROCESSION)), {
         context: ctx,
         destination: fader!,
+        speed: SPEED,
         daylight: presence,
       });
       return startPlayer(player);
