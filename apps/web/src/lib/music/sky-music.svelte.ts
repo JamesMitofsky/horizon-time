@@ -49,6 +49,10 @@ export const MUSIC_SWITCH_ATTR = "data-music-switch";
 /** How long the song takes to fade in or out. */
 const FADE_MS = 600;
 
+/** The level the song fades up to, as a gain on the player's own output:
+    about 8 dB under it, to sit behind the page rather than over it. */
+const VOLUME = 0.4;
+
 /** How long after a stop's fade has begun the context is suspended, once
     the player has stopped and its drone has died away, so a silent song
     spends no power. */
@@ -223,7 +227,7 @@ async function startPlayer(p: HocketPlayer) {
   /* Turned off while starting, which the player doesn't know about. */
   if (!enabled) return stop();
   playing = context?.state === "running";
-  fadeTo(1);
+  fadeTo(VOLUME);
 }
 
 function stop() {

@@ -32,7 +32,7 @@
 <button
   type="button"
   {...{ [MUSIC_SWITCH_ATTR]: "" }}
-  class="switch -m-1.5 p-1.5 text-muted transition-colors hover:text-ink {className}"
+  class="switch -mx-2 -my-3 p-2 text-ink transition-opacity hover:opacity-70 {className}"
   class:off={!on}
   class:animate
   aria-label={on ? "Turn the music off" : "Play the music"}
@@ -42,11 +42,11 @@
 >
   <svg
     viewBox="0 0 24 24"
-    width="22"
-    height="22"
+    width="28"
+    height="28"
     fill="none"
     stroke="currentColor"
-    stroke-width="1.5"
+    stroke-width="1.6"
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
@@ -58,20 +58,24 @@
     />
     <path d="M9.6 18.3c.1-4.2.3-8.6.5-13" />
     <path d="M10.1 5.3c2 .6 3.7 1.5 4.3 3.1.4 1.1.2 2.2-.5 3.1" />
-    <!-- Its sound, while on. -->
-    <path class="ripple" d="M16.9 11.3c.8.8.9 2 .3 2.9" />
-    <path class="ripple" d="M18.9 9.4c1.6 1.6 1.8 4.4.4 6.3" />
+    <!-- Its sound, while on, pulsing out from the note. -->
+    <g class="ripples">
+      <path class="ripple" d="M16.9 11.3c.8.8.9 2 .3 2.9" />
+      <path class="ripple" d="M18.9 9.4c1.6 1.6 1.8 4.4.4 6.3" />
+    </g>
     <!-- The stroke through it, while off. -->
     <path class="strike" pathLength="1" d="M4.1 5.2c5 4.4 10.1 9.3 15.5 14.6" />
   </svg>
 </button>
 
 <style>
+  /* In the page's full ink rather than the nav's thinned ink, so it reads
+     as the one control on the line; its padding is a fingertip's room to
+     tap, taken back by its margins so the nav's line keeps its height. */
   .switch {
     display: inline-flex;
     align-items: center;
     cursor: pointer;
-    /* Room to tap without the nav growing taller. */
     touch-action: manipulation;
   }
 
@@ -88,15 +92,44 @@
   }
 
   /* The ripples die away rather than being rubbed out. */
-  .off .ripple {
+  .off .ripples {
     opacity: 0;
+  }
+
+  /* While the song plays, each ripple swells out from the note and ebbs
+     back, the outer one after the inner, as sound spreads; stilled while
+     the song is silent, where they aren't seen. */
+  .ripple {
+    transform-box: fill-box;
+    transform-origin: left center;
+    animation: ripple 1.8s ease-in-out infinite;
+  }
+
+  .ripple + .ripple {
+    animation-delay: 0.3s;
+  }
+
+  .off .ripple {
+    animation-play-state: paused;
+  }
+
+  @keyframes ripple {
+    0%,
+    100% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    50% {
+      opacity: 0.35;
+      transform: translateX(0.8px);
+    }
   }
 
   .animate .strike {
     transition: stroke-dashoffset 320ms cubic-bezier(0.6, 0, 0.3, 1);
   }
 
-  .animate .ripple {
+  .animate .ripples {
     transition: opacity 220ms ease-out;
   }
 
@@ -105,7 +138,7 @@
     transition-delay: 120ms;
   }
 
-  .animate:not(.off) .ripple {
+  .animate:not(.off) .ripples {
     transition-delay: 220ms;
   }
 </style>
