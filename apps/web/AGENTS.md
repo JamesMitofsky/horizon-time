@@ -60,6 +60,13 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
   named by that offset too (`src/lib/time-zone-name.ts`). UTC is left only
   where a standard or API names the timescale itself: iCalendar's `Z` stamps,
   `Date.UTC`, `getTimezoneOffset`.
+- `src/lib/music/` — the site's music, Kelp Procession, played by
+  `hocket-player.js`, vendored whole from Hocket Walk's export (no edits,
+  left out of Prettier; a new export replaces it). One player for the visit
+  (`sky-music.svelte.ts`), toggled from the nav and fetched only on the first
+  click; it follows the moment the sky is drawn for (`PageSky.svelte`), and
+  `sunset-song.ts` thins it to its drone through the last 40 minutes tilset
+  and fills it back in by 30 pastset.
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
 - `src/lib/sky.ts` is also the specification for the iOS widget's sky:
