@@ -65,6 +65,7 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
   left out of Prettier; a new export replaces it). One player for the visit
   (`sky-music.svelte.ts`): on unless the reader turns it off with the nav's
   hand-drawn switch (`SkyMusicToggle.svelte`, remembered on the device),
+  which shows whether it can be heard rather than whether it is meant to,
   starting at their first gesture, since browsers allow audio no sooner, and
   fading in and out however it starts or stops. It
   follows the moment the sky is drawn for (`PageSky.svelte`), and

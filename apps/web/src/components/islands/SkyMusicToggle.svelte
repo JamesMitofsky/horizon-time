@@ -3,19 +3,21 @@
   import { MUSIC_SWITCH_ATTR, skyMusic } from "@/lib/music/sky-music.svelte";
 
   /**
-   * The music's off switch (lib/music), drawn as a pen sketch: a note with
-   * its sound rippling off it while the music is on, and a stroke dashed
-   * through it, drawn in as a hand would, once it is off. In each page's
-   * nav, while the music carries on across pages; mounting it is what lets
-   * the music start, so it never plays on a page without its switch.
+   * The music's switch (lib/music), drawn as a pen sketch: a note with its
+   * sound rippling off it while the song can be heard, and a stroke dashed
+   * through it, drawn in as a hand would, while it can't — turned off, or
+   * not yet let start by the browser, which waits for the reader's first
+   * tap on an iPhone or iPad. In each page's nav, while the music carries
+   * on across pages; mounting it is what lets the music start, so it never
+   * plays on a page without its switch.
    */
   let { class: className = "" }: { class?: string } = $props();
 
-  /* Drawn on, as the server draws it, until mounted, so the markup matches
-     what the server sent; it reads the reader's choice once mounted. Moves
-     are drawn only from the frame after, so a remembered off is simply off
-     when the page opens rather than struck through before the reader's
-     eyes. */
+  /* Drawn silent, as the server draws it, until mounted, so the markup
+     matches what the server sent; it reads the music once mounted. Moves
+     are drawn only from the frame after, so a page opened while the song
+     plays shows it playing rather than drawing the ripples in; the song
+     starting, or stopping, after that draws its change. */
   let mounted = $state(false);
   let animate = $state(false);
   onMount(() => {
@@ -24,7 +26,7 @@
     const frame = requestAnimationFrame(() => (animate = true));
     return () => cancelAnimationFrame(frame);
   });
-  const on = $derived(mounted ? skyMusic.enabled : true);
+  const on = $derived(mounted && skyMusic.playing);
 </script>
 
 <button
@@ -33,9 +35,9 @@
   class="switch -m-1.5 p-1.5 text-muted transition-colors hover:text-ink {className}"
   class:off={!on}
   class:animate
-  aria-label={on ? "Turn the music off" : "Turn the music on"}
+  aria-label={on ? "Turn the music off" : "Play the music"}
   aria-pressed={on}
-  title={on ? "Music on" : "Music off"}
+  title={on ? "Music playing" : "Music off"}
   onclick={() => skyMusic.toggle()}
 >
   <svg

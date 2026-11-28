@@ -7,9 +7,15 @@
  * On unless the reader has turned it off, which is remembered on the device.
  * Browsers start audio only from a gesture, so a page with the music's
  * switch arms it (`arm`), and it starts at the reader's first press, tap or
- * key there — or at once, where the browser already allows audio. A press
- * of the switch itself is left out, so turning the music off before it has
- * started never starts it.
+ * key there — or at once, where the browser already allows audio. Safari,
+ * on an iPhone or iPad, never allows it sooner.
+ *
+ * The switch shows whether the song can be heard (`playing`), not whether
+ * it is meant to play: until a gesture lets it start, it is silent, and the
+ * switch says so. So a press of the switch starts a silent song — it is a
+ * gesture too — and stops one that is playing, which is what the reader
+ * sees it offer either way. Its press is left out of the gestures that
+ * start the song, so the two never both act on it.
  *
  * The audio context is made after the page has loaded and resumed within the
  * gesture's handler, since Safari counts a gesture only while its handler
@@ -51,7 +57,10 @@ const SUSPEND_AFTER_MS = 3000;
 /** Events that let a page start audio, across browsers. */
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
 
+/** Whether the song is meant to play: the reader's choice. */
 let enabled = $state(true);
+/** Whether it can be heard: started, and the browser letting it play. */
+let playing = $state(false);
 let armed = false;
 let presence = 1;
 let context: AudioContext | null = null;
@@ -63,10 +72,10 @@ let stopTimer: ReturnType<typeof setTimeout> | undefined;
 let suspendTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const skyMusic = {
-  /** Whether the music is on, as the reader has it: true while it waits for
-      a gesture to start, too. */
-  get enabled() {
-    return enabled;
+  /** Whether the song can be heard: false while it waits for a gesture to
+      let it start, and from the moment a stop begins its fade. */
+  get playing() {
+    return playing;
   },
 
   /** Reads the reader's choice and, unless it is off, starts the music at
@@ -89,9 +98,11 @@ export const skyMusic = {
     });
   },
 
-  /** Turns the music off, or back on. Call from the switch's click. */
+  /** Stops the song where it is playing, else starts it, remembering the
+      choice. Call from the switch's click, which is the gesture a silent
+      song may be waiting on. */
   toggle() {
-    enabled = !enabled;
+    enabled = !playing;
     writeOff(!enabled);
     if (enabled) play();
     else stop();
@@ -133,8 +144,17 @@ function makeContext() {
   fader = context.createGain();
   fader.gain.value = 0;
   fader.connect(context.destination);
+  /* Follows the context, which moves on its own: Chrome makes one
+     suspended and lets it run a moment later where audio is allowed
+     without a gesture, which starts the song here rather than relying on
+     having caught it running; and Safari suspends it when the page goes to
+     the background, and the switch shows the song silent until it runs
+     again. */
   context.onstatechange = () => {
-    if (context?.state === "running") stopListening();
+    const running = context?.state === "running";
+    if (running) stopListening();
+    if (running && enabled && !player?.playing) play();
+    playing = running && enabled && !!player?.playing;
   };
   return true;
 }
@@ -202,10 +222,12 @@ async function startPlayer(p: HocketPlayer) {
   await p.start();
   /* Turned off while starting, which the player doesn't know about. */
   if (!enabled) return stop();
+  playing = context?.state === "running";
   fadeTo(1);
 }
 
 function stop() {
+  playing = false;
   clearTimeout(stopTimer);
   clearTimeout(suspendTimer);
   fadeTo(0);
