@@ -21,6 +21,12 @@
  * while the switches on each page come and go. The sky tells it the moment
  * it is drawn for (PageSky.svelte), so on the planner the song follows the
  * moment being planned, as the sky does.
+ *
+ * However it starts or stops — at the first gesture, at once, or from the
+ * switch — the song fades in and out (`FADE_MS`), through a gain of its own
+ * between the player and the speakers. A stop fades first and only then
+ * stops the player, so the song dies away mid-phrase rather than being cut,
+ * and turning it back on during the fade just brings it back up.
  */
 import type { HocketPlayer } from "./hocket-player.js";
 import type { SkyMoment } from "../page-sky.svelte";
@@ -34,9 +40,13 @@ const OFF_KEY = "music-off";
     that starts it. */
 export const MUSIC_SWITCH_ATTR = "data-music-switch";
 
-/** How long after stopping the context is suspended, once the drone's fade
-    and the reverb's tail have run out, so a silent song spends no power. */
-const SUSPEND_AFTER_MS = 4000;
+/** How long the song takes to fade in or out. */
+const FADE_MS = 600;
+
+/** How long after a stop's fade has begun the context is suspended, once
+    the player has stopped and its drone has died away, so a silent song
+    spends no power. */
+const SUSPEND_AFTER_MS = 3000;
 
 /** Events that let a page start audio, across browsers. */
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
@@ -45,8 +55,11 @@ let enabled = $state(true);
 let armed = false;
 let presence = 1;
 let context: AudioContext | null = null;
+/** The song's fade, between the player and the speakers. */
+let fader: GainNode | null = null;
 let player: HocketPlayer | null = null;
 let playerModule: Promise<typeof import("./hocket-player.js")> | null = null;
+let stopTimer: ReturnType<typeof setTimeout> | undefined;
 let suspendTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const skyMusic = {
@@ -111,20 +124,44 @@ function stopListening() {
 const loadPlayer = () => (playerModule ??= import("./hocket-player.js"));
 
 function makeContext() {
+  if (context) return true;
   try {
-    context ??= new AudioContext({ latencyHint: "interactive" });
-    context.onstatechange = () => {
-      if (context?.state === "running") stopListening();
-    };
-    return true;
+    context = new AudioContext({ latencyHint: "interactive" });
   } catch {
     return false;
   }
+  fader = context.createGain();
+  fader.gain.value = 0;
+  fader.connect(context.destination);
+  context.onstatechange = () => {
+    if (context?.state === "running") stopListening();
+  };
+  return true;
+}
+
+/** Fades the song to `level` from wherever it stands, even partway through
+    another fade. */
+function fadeTo(level: number) {
+  if (!context || !fader) return;
+  const gain = fader.gain;
+  const now = context.currentTime;
+  /* Pinned where it is now, which a ramp needs to start from: it runs from
+     the last event before it, and a fade long finished would otherwise be
+     that event, leaving this one all but over before it begins. The fade
+     under way, if any, is held first (`cancelAndHoldAtTime`, which Firefox
+     lacks), so cutting it short can't snap the gain back to where it
+     began. */
+  const at = gain.value;
+  if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+  else gain.cancelScheduledValues(now);
+  gain.setValueAtTime(at, now);
+  gain.linearRampToValueAtTime(level, now + FADE_MS / 1000);
 }
 
 /** Starts the song: at once where the player has loaded, as it has by the
     time most readers first touch the page. */
 function play() {
+  clearTimeout(stopTimer);
   clearTimeout(suspendTimer);
   if (!makeContext()) return;
   const ctx = context!;
@@ -145,6 +182,7 @@ function play() {
     .then(({ HocketPlayer, KELP_PROCESSION }) => {
       player ??= new HocketPlayer(KELP_PROCESSION, {
         context: ctx,
+        destination: fader!,
         daylight: presence,
       });
       return startPlayer(player);
@@ -159,14 +197,21 @@ function play() {
 async function startPlayer(p: HocketPlayer) {
   if (!enabled) return;
   p.setDaylight(presence);
+  /* Returns at once where the player is still going: turned back on while
+     fading out, before the stop had stopped it. */
   await p.start();
   /* Turned off while starting, which the player doesn't know about. */
-  if (!enabled) stop();
+  if (!enabled) return stop();
+  fadeTo(1);
 }
 
 function stop() {
-  player?.stop();
+  clearTimeout(stopTimer);
   clearTimeout(suspendTimer);
+  fadeTo(0);
+  stopTimer = setTimeout(() => {
+    if (!enabled) player?.stop();
+  }, FADE_MS);
   suspendTimer = setTimeout(() => {
     if (!enabled) void context?.suspend();
   }, SUSPEND_AFTER_MS);
