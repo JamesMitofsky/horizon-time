@@ -1,0 +1,62 @@
+name: Android
+
+on:
+  pull_request:
+    paths:
+      - "apps/android/**"
+      - "apps/web/src/assets/sky/**"
+      - "fixtures/**"
+      - ".github/workflows/android.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/android/**"
+      - "apps/web/src/assets/sky/**"
+      - "fixtures/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+# Gradle comes from the setup action at the version the wrapper's properties
+# name, so the build runs the same Gradle whether or not the wrapper's script
+# has been generated and committed yet.
+env:
+  GRADLE_VERSION: "9.9.3"
+
+jobs:
+  # The Kotlin port of Horizon Time against the TypeScript's fixtures, plus
+  # the rest of the kit's tests. A plain JVM library, so a JDK suffices.
+  kit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Test the kit
+        working-directory: apps/android
+        run: gradle :horizontimekit:test
+
+  # The app and its widgets. GitHub's Ubuntu image has the Android SDK, and
+  # the Android Gradle plugin downloads the platform the build names if the
+  # image lacks it. It also reads the site's sky images, so a change to those
+  # is built here too.
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+      - name: Build the app
+        working-directory: apps/android
+        run: gradle :app:assembleDebug

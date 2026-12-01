@@ -57,9 +57,8 @@ struct WeekPager: View {
     self.onSelect = onSelect
     // Read only when the pager is first made, as the day pager's are.
     let first = opening.startOfWeek(firstWeekday: Calendar.current.firstWeekday)
-    _weeks = State(
-      initialValue: DateSpan(start: first.adding(days: -7 * Self.reach), count: 2 * Self.reach + 1, step: 7))
-    _position = State(initialValue: PagerPosition(first))
+    weeks = DateSpan(start: first.adding(days: -7 * Self.reach), count: 2 * Self.reach + 1, step: 7)
+    position = PagerPosition(first)
   }
 
   var body: some View {
