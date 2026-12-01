@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Horizon Time &amp; Calendar</string>
+  <string name="widget_horizon_time">Horizon Time</string>
+  <string name="widget_horizon_time_description">The time since or until sunrise or sunset where you are, over the sky as it stands.</string>
+  <string name="widget_horizon_wave">Horizon Wave</string>
+  <string name="widget_horizon_wave_description">Day and night as a wave through the horizon, with a dot for now.</string>
+</resources>

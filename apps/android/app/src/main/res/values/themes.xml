@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Only the window behind Compose, before its first frame: the platform's
+       own theme in the device's appearance, so the app needs no AppCompat. -->
+  <style name="Theme.HorizonCalendar" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@android:color/white</item>
+  </style>
+</resources>

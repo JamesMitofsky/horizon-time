@@ -38,6 +38,15 @@ apps/ios/build/
 apps/watch/build/
 # the watch face's builds, and the fixture tests generated for each
 apps/garmin/build/
+# the Android app's Gradle state and builds, and the SDK path Android Studio
+# writes for this machine
+apps/android/.gradle/
+apps/android/.kotlin/
+apps/android/build/
+apps/android/*/build/
+apps/android/local.properties
+apps/android/.idea/
+*.iml
 # Connect IQ developer keys, which sign every watch face build
 *.der
 .build/
