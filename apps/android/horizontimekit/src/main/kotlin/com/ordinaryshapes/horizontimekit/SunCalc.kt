@@ -94,7 +94,7 @@ object SunCalc {
     val d = toDays(atMs)
     val c = sunCoords(toDaysTT(d))
     val h = siderealTime(d, lw) - c.ra
-    return altitude(h, phi, c.dec) / RAD
+    return altitudeOf(h, phi, c.dec) / RAD
   }
 
   // Date conversions
@@ -154,7 +154,7 @@ object SunCalc {
     // The position series run on Terrestrial Time, sidereal time on UT.
     val c = sunCoords(toDaysTT(d))
     val hourAngle = siderealTime(d, lw) - c.ra
-    val h = altitude(hourAngle, phi, c.dec)
+    val h = altitudeOf(hourAngle, phi, c.dec)
     return Position((h + astroRefraction(h)) / RAD, azimuth(hourAngle, phi, c.dec))
   }
 
@@ -171,7 +171,13 @@ object SunCalc {
     return 0.0002967 / tan(h + 0.00312536 / (h + 0.08901179))
   }
 
-  private fun altitude(h: Double, phi: Double, dec: Double): Double =
+  /**
+   * suncalc's `altitude(H, phi, dec)`, in radians. Swift tells it from the
+   * public `altitude(atMs:latitude:longitude:)` by its argument labels;
+   * Kotlin overloads by type alone, where the two are the same, so it has a
+   * name of its own here.
+   */
+  private fun altitudeOf(h: Double, phi: Double, dec: Double): Double =
     asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(h))
 
   private fun siderealTime(d: Double, lw: Double): Double =
@@ -244,7 +250,7 @@ object SunCalc {
     for (i in 0 until 2) {
       val c = sunCoords(toDaysTT(d))
       val h = wrapPi(siderealTime(d, lw) - c.ra)
-      val altitude = altitude(h, phi, c.dec)
+      val altitude = altitudeOf(h, phi, c.dec)
       val sinH = cos(phi) * cos(c.dec) * sin(h)
       if (abs(sinH) < 1e-6) break
       d += (altitude - h0) / (2 * Math.PI * sinH)
