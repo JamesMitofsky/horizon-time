@@ -91,7 +91,27 @@ enum LockScreenWallpaper {
 
   /// Fraction of the screen height from the top edge down to just above the
   /// bottom Lock Screen widget row (above flashlight and camera).
-  static let lowWidgetZoneFraction: CGFloat = 0.77
+  static let lowWidgetZoneFraction: CGFloat = 0.7762
+
+  /// Height in points of the band behind the widgets: half of the 172pt
+  /// two-row band it started as.
+  static let widgetRowHeightPoints: CGFloat = 82
+
+  /// How far the band sits in from each side of the screen, and the curve of
+  /// its corners, as fractions of the screen's width: the Lock Screen's
+  /// widget outline (about 21pt in and 20pt round on a 402pt-wide screen).
+  static let widgetInsetFraction: CGFloat = 0.0532
+  static let widgetCornerFraction: CGFloat = 0.05
+
+  /// Fraction of the screen height one widget row takes on this device, so
+  /// the band below the clock is exactly as tall as the widgets in it.
+  @MainActor static func widgetRowFraction() -> CGFloat {
+    let screen = UIApplication.shared.connectedScenes.lazy
+      .compactMap { ($0 as? UIWindowScene)?.screen }
+      .first
+    guard let bounds = screen?.bounds, bounds.height > 0 else { return 0.0892 }
+    return widgetRowHeightPoints / max(bounds.width, bounds.height)
+  }
 
   /// The size of this device's Lock Screen in pixels: the screen's own
   /// pixels on iPhone, portrait. An iPad's Lock Screen turns with it, so
@@ -152,9 +172,9 @@ enum LockScreenWallpaper {
   }
 
   /// A PNG of `size` pixels, tagged sRGB, with `topColor` across the top
-  /// `splitFraction` (the clock zone) and `bottomColor` below it (the
-  /// widget and background zone) with continuous rounded top corners
-  /// matching `cornerRadius` pixels.
+  /// `splitFraction` (the clock zone) and below `endFraction` (when `< 1`),
+  /// and `bottomColor` across the widget zone between them with continuous
+  /// rounded corners matching `cornerRadius` pixels.
   ///
   /// The pixels are written as bytes rather than filled through Core
   /// Graphics, which would carry the colour through floating point and
@@ -163,6 +183,7 @@ enum LockScreenWallpaper {
     _ topColor: SkyColor,
     below bottomColor: SkyColor,
     splitFraction: CGFloat = clockZoneFraction,
+    endFraction: CGFloat = 1,
     cornerRadius: CGFloat = 0,
     size: CGSize
   ) -> Data? {
@@ -175,6 +196,7 @@ enum LockScreenWallpaper {
       let pixels = context.data
     else { return nil }
     let splitY = min(max(Int((CGFloat(height) * splitFraction).rounded()), 0), height)
+    let endY = min(max(Int((CGFloat(height) * endFraction).rounded()), splitY), height)
     let topRow = [UInt8]((0..<width).flatMap { _ in [topColor.red, topColor.green, topColor.blue, 255] })
     let bottomRow =
       bottomColor == topColor
@@ -185,25 +207,62 @@ enum LockScreenWallpaper {
         (pixels + y * context.bytesPerRow).copyMemory(
           from: source.baseAddress!, byteCount: source.count)
       }
+      for y in endY..<height {
+        (pixels + y * context.bytesPerRow).copyMemory(
+          from: source.baseAddress!, byteCount: source.count)
+      }
     }
     bottomRow.withUnsafeBytes { source in
-      for y in splitY..<height {
+      for y in splitY..<endY {
         (pixels + y * context.bytesPerRow).copyMemory(
           from: source.baseAddress!, byteCount: source.count)
       }
     }
 
-    // Apply continuous corner rounding along the top of the bottom zone.
-    // A continuous squircle extends ~1.53x the nominal radius along each edge.
-    let radius = min(cornerRadius, CGFloat(width) / 2, CGFloat(height - splitY) / 1.6)
-    let curveRows = min(Int((radius * 1.6).rounded()), height - splitY)
-    if radius > 0, curveRows > 0, topColor != bottomColor,
+    // A band between two zones is drawn as a card inset from the screen's
+    // edges, following the curve of the widgets it sits behind, rather than
+    // running edge to edge. Its interior is a flat fill, so the colour stays
+    // exact; only the antialiased rim blends.
+    let boxed = endY < height && topColor != bottomColor
+    if boxed {
+      topRow.withUnsafeBytes { source in
+        for y in splitY..<endY {
+          (pixels + y * context.bytesPerRow).copyMemory(
+            from: source.baseAddress!, byteCount: source.count)
+        }
+      }
+      let inset = (CGFloat(width) * widgetInsetFraction).rounded()
+      let boxRadius = (CGFloat(width) * widgetCornerFraction).rounded()
+      // Core Graphics' origin is the bottom-left corner.
+      let rect = CGRect(
+        x: inset, y: CGFloat(height - endY), width: CGFloat(width) - inset * 2,
+        height: CGFloat(endY - splitY))
+      context.setFillColor(
+        CGColor(
+          colorSpace: srgb,
+          components: [
+            CGFloat(bottomColor.red) / 255, CGFloat(bottomColor.green) / 255,
+            CGFloat(bottomColor.blue) / 255, 1,
+          ])!)
+      context.addPath(UIBezierPath(roundedRect: rect, cornerRadius: boxRadius).cgPath)
+      context.fillPath()
+    }
+
+    // Apply continuous corner rounding along the top (and bottom, when
+    // banded) of the widget zone. A continuous squircle extends ~1.53x the
+    // nominal radius along each edge.
+    let bandHeight = endY - splitY
+    let hasBottomEdge = endY < height
+    let maxCornerExtent = hasBottomEdge ? CGFloat(bandHeight) / 3.2 : CGFloat(bandHeight) / 1.6
+    let radius = min(cornerRadius, CGFloat(width) / 2, maxCornerExtent)
+    let curveRows = min(Int((radius * 1.6).rounded()), hasBottomEdge ? bandHeight / 2 : bandHeight)
+    if radius > 0, curveRows > 0, topColor != bottomColor, !boxed,
       let maskBytes = cornerMask(width: width, height: curveRows, radius: radius)
     {
-      for dy in 0..<curveRows {
-        let rowPtr = (pixels + (splitY + dy) * context.bytesPerRow)
+      func blendMaskRow(targetY: Int, maskRow: Int) {
+        let rowPtr = (pixels + targetY * context.bytesPerRow)
           .assumingMemoryBound(to: UInt8.self)
-        let maskOffset = dy * width
+        let maskOffset = maskRow * width
         for x in 0..<width {
           let alpha = maskBytes[maskOffset + x]
           if alpha == 255 { continue }
@@ -219,6 +278,13 @@ enum LockScreenWallpaper {
             p[1] = UInt8((Int(bottomColor.green) * a + Int(topColor.green) * inv + 127) / 255)
             p[2] = UInt8((Int(bottomColor.blue) * a + Int(topColor.blue) * inv + 127) / 255)
           }
+        }
+      }
+
+      for dy in 0..<curveRows {
+        blendMaskRow(targetY: splitY + dy, maskRow: dy)
+        if hasBottomEdge {
+          blendMaskRow(targetY: endY - 1 - dy, maskRow: dy)
         }
       }
     }
@@ -285,6 +351,7 @@ enum LockScreenWallpaper {
     _ topColor: SkyColor,
     below bottomColor: SkyColor,
     splitFraction: CGFloat = clockZoneFraction,
+    endFraction: CGFloat = 1,
     cornerRadius: CGFloat = 0,
     size: CGSize
   ) async throws {
@@ -295,7 +362,7 @@ enum LockScreenWallpaper {
     let png = await Task.detached(priority: .userInitiated) {
       Self.png(
         topColor, below: bottomColor, splitFraction: splitFraction,
-        cornerRadius: cornerRadius, size: size)
+        endFraction: endFraction, cornerRadius: cornerRadius, size: size)
     }.value
     guard let png else { throw SaveError.unrenderable }
     try await PHPhotoLibrary.shared().performChanges {
@@ -327,6 +394,13 @@ struct LockScreenWallpaperView: View {
       case .low: LockScreenWallpaper.lowWidgetZoneFraction
       }
     }
+
+    func endFraction(rowFraction: CGFloat) -> CGFloat {
+      switch self {
+      case .high: 1
+      case .low: splitFraction + rowFraction
+      }
+    }
   }
 
   /// `0xrrggbb`. Black by default so OLED pixels in the clock zone turn off.
@@ -334,10 +408,11 @@ struct LockScreenWallpaperView: View {
   /// `0xrrggbb`. Day sky by default so black-tinted widgets below stay readable.
   @AppStorage("lockScreenWallpaperBodyColor") private var storedBodyColor =
     Sky.color(atElevation: 12).rgb
-  @AppStorage("lockScreenWidgetPlacement") private var storedPlacement = WidgetPlacement.high.rawValue
+  @AppStorage("lockScreenWidgetPlacement") private var storedPlacement = WidgetPlacement.low.rawValue
 
   @State private var pixelSize: CGSize?
   @State private var cornerRadius: CGFloat = 0
+  @State private var rowFraction: CGFloat = 0.0892
   @State private var status: Status = .idle
   @State private var copied = false
   @State private var resetCopyTask: Task<Void, Never>?
@@ -386,6 +461,7 @@ struct LockScreenWallpaperView: View {
           clockColor: clockColor,
           bodyColor: bodyColor,
           splitFraction: placement.splitFraction,
+          endFraction: placement.endFraction(rowFraction: rowFraction),
           cornerRadius: cornerRadius,
           pixelSize: pixelSize
         )
@@ -407,7 +483,7 @@ struct LockScreenWallpaperView: View {
         Text(
           placement == .high
             ? "Switches right below the clock for a top-row widget."
-            : "Lowers the switch point just above a bottom-row widget."
+            : "Frames a bottom-row widget so the clock and bottom buttons stay in the top color."
         )
       }
 
@@ -489,6 +565,7 @@ struct LockScreenWallpaperView: View {
     .onAppear {
       pixelSize = LockScreenWallpaper.pixelSize()
       cornerRadius = LockScreenWallpaper.cornerRadiusPixels()
+      rowFraction = LockScreenWallpaper.widgetRowFraction()
     }
   }
 
@@ -543,12 +620,14 @@ struct LockScreenWallpaperView: View {
     let topColor = clockColor
     let bottomColor = bodyColor
     let split = placement.splitFraction
+    let end = placement.endFraction(rowFraction: rowFraction)
     let radius = cornerRadius
     status = .saving
     Task {
       do {
         try await LockScreenWallpaper.save(
-          topColor, below: bottomColor, splitFraction: split, cornerRadius: radius, size: pixelSize)
+          topColor, below: bottomColor, splitFraction: split, endFraction: end,
+          cornerRadius: radius, size: pixelSize)
         status = .saved
       } catch LockScreenWallpaper.SaveError.denied {
         status = .denied
@@ -590,6 +669,7 @@ private struct WallpaperPreview: View {
   let clockColor: SkyColor
   let bodyColor: SkyColor
   let splitFraction: CGFloat
+  let endFraction: CGFloat
   let cornerRadius: CGFloat
   let pixelSize: CGSize?
 
@@ -607,17 +687,24 @@ private struct WallpaperPreview: View {
 
       GeometryReader { geo in
         let splitY = geo.size.height * splitFraction
+        let endY = geo.size.height * endFraction
+        let hasBottomEdge = endFraction < 1
         let scale = pixelSize.map { geo.size.height / $0.height } ?? 0
         let previewCorner = cornerRadius * scale
-        ZStack(alignment: .bottom) {
+        let boxInset = hasBottomEdge ? geo.size.width * LockScreenWallpaper.widgetInsetFraction : 0
+        let boxCorner = hasBottomEdge ? geo.size.width * LockScreenWallpaper.widgetCornerFraction : previewCorner
+        ZStack(alignment: .top) {
           Color(sRGB: clockColor)
           UnevenRoundedRectangle(
-            topLeadingRadius: previewCorner,
-            topTrailingRadius: previewCorner,
+            topLeadingRadius: boxCorner,
+            bottomLeadingRadius: hasBottomEdge ? boxCorner : 0,
+            bottomTrailingRadius: hasBottomEdge ? boxCorner : 0,
+            topTrailingRadius: boxCorner,
             style: .continuous
           )
           .fill(Color(sRGB: bodyColor))
-          .frame(height: max(geo.size.height - splitY, 0))
+          .frame(height: max(endY - splitY, 0))
+          .padding(.horizontal, boxInset)
           .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: 0) {
               if let reading {
@@ -642,6 +729,7 @@ private struct WallpaperPreview: View {
             .padding(.top, 8)
             .padding(.horizontal, 12)
           }
+          .padding(.top, splitY)
         }
         .clipShape(RoundedRectangle(cornerRadius: max(previewCorner, 12), style: .continuous))
         .overlay {
