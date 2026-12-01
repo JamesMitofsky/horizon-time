@@ -13,20 +13,20 @@ import { watchFaceOffer } from "@/lib/watch-faces";
 <ProsePage
   title="Support"
   heading="Support"
-  description="Get help with Horizon Time on the web, iPhone, Apple Watch and Garmin: answers to common questions, and how to reach me."
+  description="Get help with Horizon Time on the web, iPhone, Android, Apple Watch and Garmin: answers to common questions, and how to reach me."
 >
   <p>
-    A question, a bug, or an idea for Horizon Time on the web, iPhone, Apple
-    Watch or a Garmin watch? Here&apos;s how to get help.
+    A question, a bug, or an idea for Horizon Time on the web, iPhone, Android,
+    Apple Watch or a Garmin watch? Here&apos;s how to get help.
   </p>
 
   <ProseSection heading="Contact me" id="contact">
     <p>
       Email me at <SupportEmail />. I read every message. Say which you&apos;re
-      using — the website, Horizon Time &amp; Calendar on iPhone or iPad,
-      Horizon Time on Apple Watch, or the Garmin watch face — along with your
-      device and its software version, what you did, and what happened compared
-      with what you expected. A screenshot helps.
+      using — the website, Horizon Time &amp; Calendar on iPhone, iPad or
+      Android, Horizon Time on Apple Watch, or the Garmin watch face — along
+      with your device and its software version, what you did, and what happened
+      compared with what you expected. A screenshot helps.
     </p>
   </ProseSection>
 
@@ -35,7 +35,9 @@ import { watchFaceOffer } from "@/lib/watch-faces";
     <p>
       Horizon Time counts from sunrise and sunset where you are, so it needs
       your rough location. On iPhone, iPad or Apple Watch, allow it in Settings
-      → Privacy &amp; Security → Location Services. On the website, choose <strong
+      → Privacy &amp; Security → Location Services. On Android, allow
+      approximate location in Settings → Apps → Horizon Time &amp; Calendar →
+      Permissions → Location. On the website, choose <strong
         >Use your location</strong
       >, or let the site guess from your IP address, which places you wherever
       your VPN does if you use one. A Garmin watch face can&apos;t turn on the
@@ -53,21 +55,26 @@ import { watchFaceOffer } from "@/lib/watch-faces";
 
     <h3>Why don&apos;t my events appear in Horizon Time &amp; Calendar?</h3>
     <p>
-      Allow the app to read your calendars in Settings → Privacy &amp; Security
-      → Calendars. Then check that the calendar isn&apos;t hidden, under the
-      More menu (•••) → Settings → Calendars in the app. All-day events
-      aren&apos;t shown, since the app&apos;s days run from sunrise to sunrise
-      rather than from midnight. The app only reads your calendars; to change an
-      event, use the Calendar app.
+      Allow the app to read your calendars: on iPhone and iPad, in Settings →
+      Privacy &amp; Security → Calendars; on Android, in Settings → Apps →
+      Horizon Time &amp; Calendar → Permissions → Calendar. Then check that the
+      calendar isn&apos;t hidden, under the menu (••• or ⋮) → Settings →
+      Calendars in the app. All-day events aren&apos;t shown, since the
+      app&apos;s days run from sunrise to sunrise rather than from midnight. The
+      app only reads your calendars; to change an event, use your calendar app.
     </p>
 
     <h3>Why is my widget or complication showing an old place?</h3>
     <p>
       On iPhone and iPad, allow location while using the app or widgets, so the
       widget can find your place itself; otherwise it uses the place the app
-      last found, so open the app after you travel. Apple Watch complications
-      always use the place the watch app last found: open Horizon Time on your
-      watch once you arrive.
+      last found, so open the app after you travel. On Android, the Home Screen
+      widget always uses the place the app last found (so the app never needs
+      background location): open Horizon Time &amp; Calendar once you arrive.
+      (To let the Android widget turn on the exact minute the reading changes,
+      allow exact alarms in the app under ⋮ → Settings → Widgets on the minute.)
+      Apple Watch complications also use the place the watch app last found:
+      open Horizon Time on your watch once you arrive.
     </p>
 
     {

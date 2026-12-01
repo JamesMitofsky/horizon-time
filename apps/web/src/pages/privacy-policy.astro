@@ -1,10 +1,11 @@
 ---
 /** What the site and the apps learn about a reader, and what becomes of it —
-    the policy every App Store listing links to. It describes what the code
-    does, so it changes when that does: a new permission, a new service, or
-    anything sent anywhere new means a new version of this page and a new
-    effective date. What it rests on: the apps' Info.plist usage strings and
-    location models (apps/ios, apps/watch), the calendar store
+    the policy every App Store and Google Play listing links to. It describes
+    what the code does, so it changes when that does: a new permission, a new
+    service, or anything sent anywhere new means a new version of this page and
+    a new effective date. What it rests on: the apps' Info.plist usage strings
+    and location models (apps/ios, apps/watch), the Android manifest and
+    location/calendar stores (apps/android), the iOS calendar store
     (apps/ios/HorizonCalendar/CalendarStore.swift), the Garmin face's place
     (apps/garmin/source/Place.mc), and the site's location
     (lib/viewer-location.svelte.ts, lib/request-location.ts), its storage
@@ -22,17 +23,17 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
 <ProsePage
   title="Privacy Policy"
   heading="Privacy Policy"
-  description="What Horizon Time's website and its iPhone, Apple Watch and Garmin apps learn about you, what it's used for, and how to take it back."
-  effective="2026-11-10"
+  description="What Horizon Time's website and its iPhone, Android, Apple Watch and Garmin apps learn about you, what it's used for, and how to take it back."
+  effective="2026-12-01"
   noindex
 >
   <p>
     I&apos;m {operatorName}, and I make Horizon Time: this website, at <a
       href={NOW_PATH}>{siteHost}</a
-    >; Horizon Time &amp; Calendar, for iPhone and iPad; Horizon Time, for Apple
-    Watch; and the Horizon Time watch face for Garmin watches. This policy says
-    what each of them learns about you, what it&apos;s used for, where it goes,
-    and how to take it back.
+    >; Horizon Time &amp; Calendar, for iPhone, iPad and Android; Horizon Time,
+    for Apple Watch; and the Horizon Time watch face for Garmin watches. This
+    policy says what each of them learns about you, what it&apos;s used for,
+    where it goes, and how to take it back.
   </p>
 
   <ProseSection heading="In short" id="in-short">
@@ -79,6 +80,18 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       Location Services, which Apple runs under its own privacy policy.
     </p>
 
+    <h3>On Android</h3>
+    <p>
+      Horizon Time &amp; Calendar for Android asks only for your approximate
+      location while you&apos;re using the app — never your precise location,
+      and never in the background. It reads your approximate location from
+      Android&apos;s built-in location manager rather than Google Play services,
+      works out sunrise and sunset on the device itself, and saves the last
+      place in the app&apos;s private storage so the calendar opens straight
+      away and its Home Screen widget has a place to draw for. The Android app
+      has no internet permission and never sends anything off your device.
+    </p>
+
     <h3>On Garmin watches</h3>
     <p>
       A watch face can&apos;t turn on the watch&apos;s GPS, so the Horizon Time
@@ -120,10 +133,12 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
     <p>
       Horizon Time &amp; Calendar shows the events in your calendars, laid out
       from one sunrise to the next. With your permission, it reads your events
-      on your device to show them. Apple calls that permission full access, but
-      the app only ever reads: it never changes your events, and never copies
-      them off your device or sends them anywhere. The calendars you choose to
-      hide are remembered on your device, by their names and identifiers.
+      on your device to show them. On iPhone and iPad, Apple calls that
+      permission full access; on Android, the app asks only for read-only
+      calendar access. On every platform, the app only ever reads: it never
+      changes your events, and never copies them off your device or sends them
+      anywhere. The calendars you choose to hide are remembered on your device,
+      by their names and identifiers.
     </p>
   </ProseSection>
 
@@ -157,11 +172,12 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
     </p>
     <p>
       The apps contain no analytics, crash-reporting or advertising code. If
-      you&apos;ve chosen in your device&apos;s settings to share analytics with
-      app developers, Apple may give me crash reports and usage statistics that
-      don&apos;t identify you. That sharing is Apple&apos;s, under Apple&apos;s
-      privacy policy, and you can turn it off in Settings → Privacy &amp;
-      Security → Analytics &amp; Improvements.
+      you&apos;ve chosen in your device&apos;s settings to share analytics or
+      diagnostics with app developers, Apple or Google Play may give me crash
+      reports and usage statistics that don&apos;t identify you. That sharing is
+      theirs, under their own privacy policies, and you can turn it off in
+      Settings → Privacy &amp; Security → Analytics &amp; Improvements on Apple
+      devices, or Settings → Privacy → Usage &amp; diagnostics on Android.
     </p>
   </ProseSection>
 
@@ -197,8 +213,9 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
         request&apos;s IP address, and runs its analytics.
       </li>
       <li>
-        <strong>Google</strong>, only if you choose to add a moment to Google
-        Calendar.
+        <strong>Google</strong> distributes the Android app through Google Play, and
+        receives what you send if you choose to add a shared moment from the website
+        to Google Calendar.
       </li>
     </ul>
     <p>
@@ -245,6 +262,11 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       <li>
         <strong>iPhone and iPad:</strong> Settings → Privacy &amp; Security → Location
         Services, or → Calendars, then Horizon Time &amp; Calendar.
+      </li>
+      <li>
+        <strong>Android:</strong> Settings → Apps → Horizon Time &amp; Calendar →
+        Permissions (for Location or Calendar), or Alarms &amp; reminders if you turned
+        on exact widget updates.
       </li>
       <li>
         <strong>Apple Watch:</strong> on the watch, Settings → Privacy &amp; Security
