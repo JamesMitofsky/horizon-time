@@ -133,7 +133,13 @@ private fun Navigation(coordinates: HorizonCoordinates) {
 private fun Welcome() {
   val context = LocalContext.current
   val app = context.horizonApp
-  val permissions = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.ACCESS_COARSE_LOCATION)
+  val permissions = buildList {
+    add(Manifest.permission.READ_CALENDAR)
+    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    if (Permissions.isDeclared(context, Manifest.permission.ACCESS_FINE_LOCATION)) {
+      add(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+  }.toTypedArray()
   val request =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
       Permissions.noteAsked(context, permissions.toList())
@@ -154,19 +160,7 @@ private fun Welcome() {
       textAlign = TextAlign.Center,
       lineHeight = 40.sp,
     )
-    Text(
-      "Your calendar, with each day running from one sunrise to the next, and its times read against the horizon.",
-      textAlign = TextAlign.Center,
-      color = LocalHorizonColors.current.secondaryText,
-      fontSize = 17.sp,
-    )
     Spacer(Modifier.weight(1f))
-    Text(
-      "It asks to read your calendars and for your approximate location.",
-      textAlign = TextAlign.Center,
-      color = LocalHorizonColors.current.secondaryText,
-      fontSize = 13.sp,
-    )
     Button(onClick = { request.launch(permissions) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
       Text("Continue", fontSize = 17.sp)
     }

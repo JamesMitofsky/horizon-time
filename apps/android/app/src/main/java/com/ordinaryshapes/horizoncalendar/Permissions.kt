@@ -19,8 +19,19 @@ enum class Access {
 object Permissions {
   private const val FILE = "permissions"
 
+  fun has(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+  /** True when the merged manifest declares [permission] (e.g. debug-only permissions). */
+  fun isDeclared(context: Context, permission: String): Boolean =
+    runCatching {
+      @Suppress("DEPRECATION")
+      val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+      info.requestedPermissions?.contains(permission) == true
+    }.getOrDefault(false)
+
   fun access(context: Context, vararg anyOf: String): Access {
-    if (anyOf.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
+    if (anyOf.any { has(context, it) }) {
       return Access.GRANTED
     }
     val asked = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)

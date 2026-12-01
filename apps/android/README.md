@@ -12,15 +12,13 @@ It's the iOS app (`apps/ios`) for Android. It only reads your calendars, and
 only uses your approximate location, to know where the sun rises.
 
 Its widget shows Horizon Time now, with its flipside beneath in smaller type,
-over the site's sky as it stands where you are. A second widget, Horizon
-Wave, draws the day and night as a wave through the horizon on black, with a
-mark where the sun crosses it and a dot for now.
+over the site's sky as it stands where you are.
 
 ## Which devices
 
-Android 10 (API 29) or later, built against Android 17's newest minor
-release (API 37.2) and targeting Android 17 (API 37). Compose requires a
-compileSdk of 37.1 or later. The settings are separate: `compileSdk` and `targetSdk` decide
+Android 10 (API 29) or later, built against Android 17's API 37.1, the
+first minor release Compose compiles against, and targeting Android 17 (API
+37). The settings are separate: `compileSdk` and `targetSdk` decide
 which APIs the app can call and how the newest Android treats it, and
 `minSdk` the oldest Android it installs on. Android 10 is the floor because
 it's where the platform's dark theme, scoped location permission, and the
@@ -30,18 +28,12 @@ fused location provider (Android 12) and `getCurrentLocation` (Android 11) do.
 
 ## Building
 
-Needs a JDK (17 or later), and the Android SDK with platform 37.2, which
+Needs a JDK (17 or later), and the Android SDK with platform 37.1, which
 Android Studio installs. Open `apps/android` in Android Studio, or from the
-command line generate the Gradle wrapper once and commit it:
+command line:
 
 ```bash
 cd apps/android
-gradle wrapper
-```
-
-Then:
-
-```bash
 ./gradlew installDebug
 ```
 

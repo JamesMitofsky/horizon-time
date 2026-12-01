@@ -33,6 +33,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.ordinaryshapes.horizoncalendar.MainActivity
 import com.ordinaryshapes.horizoncalendar.PlaceStore
+import com.ordinaryshapes.horizoncalendar.abbreviation
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
 import com.ordinaryshapes.horizontimekit.HorizonTime
 import com.ordinaryshapes.horizontimekit.Sky
@@ -158,8 +159,11 @@ private fun HorizonTimeContent(context: Context, now: Instant, place: HorizonCoo
   val sky = place?.let { Sky.at(now, it, SkyPoint(0.3, family.textArea.centerY.toDouble())) }
   val colors = TextColors(sky?.scheme ?: SkyScheme.LIGHT)
   val background = SkyPainter.paint(context, sky, size.width.value, size.height.value, family.textArea)
-  val padding = 16.dp
+  val padding = if (size.height.value < 100f) 10.dp else 16.dp
   val textWidth = size.width.value - 2 * padding.value
+  val maxReading =
+    if (size.height.value < 100f) min(family.readingSize, (size.height.value - 2 * padding.value) * 0.55f)
+    else family.readingSize
 
   Box(
     GlanceModifier.fillMaxSize()
@@ -173,18 +177,15 @@ private fun HorizonTimeContent(context: Context, now: Instant, place: HorizonCoo
     val flipside = place?.let { HorizonTime.flipside(now, it) }
     when {
       reading != null -> Column {
-        if (family == Family.SMALL) {
-          // Two lines, since a small widget can't hold `10:45 pastrise` in one
-          // at a size that reads at a glance.
-          val digits = fitted(family.readingSize, reading.display.length, textWidth)
-          Text(reading.display, style = readingStyle(digits, colors.primary), maxLines = 1)
-          Text(reading.label.rawValue, style = readingStyle(digits / 2, colors.label), maxLines = 1)
-        } else {
-          val digits = fitted(family.readingSize, reading.text.length, textWidth)
-          Row(verticalAlignment = Alignment.Vertical.Bottom) {
-            Text(reading.display + " ", style = readingStyle(digits, colors.primary), maxLines = 1)
-            Text(reading.label.rawValue, style = readingStyle(digits, colors.label), maxLines = 1)
-          }
+        // Small widths use the two-letter abbreviation (`PR`, `TS`, …) beside
+        // the time so the reading stays on one line without wrapping.
+        val label = if (family == Family.SMALL) reading.label.abbreviation else reading.label.rawValue
+        val labelScale = if (family == Family.SMALL) 0.55f else 1f
+        val effectiveChars = reading.display.length + 1 + (label.length * labelScale).toInt().coerceAtLeast(1)
+        val digits = fitted(maxReading, effectiveChars, textWidth)
+        Row(verticalAlignment = Alignment.Vertical.Bottom) {
+          Text(reading.display + " ", style = readingStyle(digits, colors.primary), maxLines = 1)
+          Text(label, style = readingStyle(digits * labelScale, colors.label), maxLines = 1)
         }
         if (flipside != null) {
           // Small against the reading, still read at a glance.
