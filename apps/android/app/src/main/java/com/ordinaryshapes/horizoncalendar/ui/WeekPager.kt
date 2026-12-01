@@ -54,7 +54,6 @@ import com.ordinaryshapes.horizontimekit.DayFrame
 import com.ordinaryshapes.horizontimekit.Daylight
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
 import com.ordinaryshapes.horizontimekit.TimeSpan
-import com.ordinaryshapes.horizontimekit.addingDays
 import com.ordinaryshapes.horizontimekit.daysSince
 import com.ordinaryshapes.horizontimekit.secondsUntil
 import com.ordinaryshapes.horizontimekit.startOfWeek
