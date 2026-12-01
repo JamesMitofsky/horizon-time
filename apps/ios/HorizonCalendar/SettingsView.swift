@@ -7,27 +7,19 @@ struct SettingsView: View {
 
   var body: some View {
     List {
-      NavigationLink {
+      settingsRow("Calendars", systemImage: "calendar") {
         CalendarPicker()
-      } label: {
-        Label("Calendars", systemImage: "calendar")
       }
-      NavigationLink {
+      settingsRow("Lock Screen Wallpaper", systemImage: "photo.on.rectangle") {
         LockScreenWallpaperView()
-      } label: {
-        Label("Lock Screen Wallpaper", systemImage: "photo.on.rectangle")
       }
-      NavigationLink {
+      settingsRow("Widgets", systemImage: "square.grid.2x2") {
         WidgetsView()
-      } label: {
-        Label("Widgets", systemImage: "square.grid.2x2")
       }
       // Only where there's a watch to add a face to, and a face to add.
       if watch.isPaired, !WatchFace.bundled.isEmpty {
-        NavigationLink {
+        settingsRow("Apple Watch Faces", systemImage: "applewatch") {
           WatchFacesView()
-        } label: {
-          Label("Apple Watch Faces", systemImage: "applewatch")
         }
       }
     }
@@ -40,5 +32,22 @@ struct SettingsView: View {
     }
     .navigationTitle("Settings")
     .navigationBarTitleDisplayMode(.inline)
+  }
+
+  private func settingsRow<Destination: View>(
+    _ title: String,
+    systemImage: String,
+    @ViewBuilder destination: () -> Destination
+  ) -> some View {
+    NavigationLink {
+      destination()
+    } label: {
+      Label {
+        Text(title)
+      } icon: {
+        Image(systemName: systemImage)
+          .foregroundStyle(.primary)
+      }
+    }
   }
 }

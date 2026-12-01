@@ -13,24 +13,25 @@ struct ParagondayCredit: View {
   /// #008080.
   private static let linkColor = Color(.sRGB, red: 0, green: 128 / 255, blue: 128 / 255)
 
-  @ScaledMetric(relativeTo: .title3) private var nameSize: CGFloat = 20
-  @ScaledMetric(relativeTo: .title3) private var rowHeight: CGFloat = 34
-  @ScaledMetric(relativeTo: .title3) private var logoHeight: CGFloat = 30
-  @ScaledMetric(relativeTo: .title3) private var paragondayHeight: CGFloat = 21
+  @ScaledMetric(relativeTo: .title2) private var textSize: CGFloat = 21
+  @ScaledMetric(relativeTo: .title2) private var arrowSize: CGFloat = 19
+  @ScaledMetric(relativeTo: .title2) private var rowHeight: CGFloat = 48
+  @ScaledMetric(relativeTo: .title2) private var logoHeight: CGFloat = 41
+  @ScaledMetric(relativeTo: .title2) private var paragondayHeight: CGFloat = 24.5
 
   var body: some View {
     VStack(spacing: 0) {
       Text("An artefact of")
         .frame(height: rowHeight)
       ordinaryShapesLink
-        .offset(y: 1.5)
+        .offset(y: 1.9)
         .frame(height: rowHeight)
       Text("in dialogue with")
         .frame(height: rowHeight)
       paragondayLink
         .frame(height: rowHeight)
     }
-    .font(.title3)
+    .font(.system(size: textSize))
     // Between the label colour and the secondary grey (the label at 60%).
     // Built from the label colour itself rather than the hierarchical
     // .primary, which a list footer would resolve to its own grey.
@@ -43,7 +44,7 @@ struct ParagondayCredit: View {
 
   private var ordinaryShapesLink: some View {
     Link(destination: Self.ordinaryShapesURL) {
-      HStack(alignment: .center, spacing: 5) {
+      HStack(alignment: .center, spacing: 6) {
         arrowIcon.hidden()
         Image("OrdinaryShapesLogo")
           .resizable()
@@ -57,7 +58,7 @@ struct ParagondayCredit: View {
 
   private var paragondayLink: some View {
     Link(destination: Self.paragondayURL) {
-      HStack(alignment: .center, spacing: 5) {
+      HStack(alignment: .center, spacing: 6) {
         arrowIcon.hidden()
         Image("ParagondaySystemsLogo")
           .resizable()
@@ -72,7 +73,7 @@ struct ParagondayCredit: View {
 
   private var arrowIcon: some View {
     Image(systemName: "arrow.up.right")
-      .font(.system(size: nameSize * 0.85))
+      .font(.system(size: arrowSize))
       .foregroundStyle(.tertiary)
   }
 }

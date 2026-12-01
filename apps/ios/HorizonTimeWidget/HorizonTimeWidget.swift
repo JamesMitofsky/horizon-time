@@ -125,14 +125,12 @@ private struct SkyReading: View {
           )
           .font(.reading(size: readingSize))
         } else if family == .systemSmall {
-          // Two lines, since a small widget can't hold `10:45 pastrise`
-          // in one at a size that reads at a glance.
-          Text(reading.display)
-            .font(.reading(size: readingSize))
-            .foregroundStyle(colors.primary)
-          Text(reading.label.rawValue)
-            .font(.reading(size: readingSize / 2))
-            .foregroundStyle(colors.label)
+          // One line with the two-letter uppercase label beside the digits at
+          // half size, matching StandBy while keeping the digits large.
+          Text(
+            "\(Text(reading.display).foregroundStyle(colors.primary)) \(Text(reading.label.short).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
+          )
+          .font(.reading(size: readingSize))
         } else {
           Text(
             "\(Text(reading.display).foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).foregroundStyle(colors.label))"

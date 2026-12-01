@@ -142,12 +142,10 @@ private struct HorizonTimeSmallPreview: View {
     VStack(alignment: .leading, spacing: 0) {
       Spacer(minLength: 0)
       if let reading = snapshot.reading {
-        Text(reading.display)
-          .font(.reading(size: 30))
-          .foregroundStyle(primary)
-        Text(reading.label.rawValue)
-          .font(.reading(size: 15))
-          .foregroundStyle(secondary)
+        Text(
+          "\(Text(reading.display).foregroundStyle(primary)) \(Text(reading.label.short).font(.reading(size: 15)).foregroundStyle(secondary))"
+        )
+        .font(.reading(size: 30))
         if let flipside = snapshot.flipside {
           Text(flipside.text)
             .font(.reading(size: 12))
