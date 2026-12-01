@@ -42,7 +42,7 @@ fun CalendarScreen(
   val now = rememberMinute()
   // Read with each minute, so a change of zone or of the 12/24-hour clock
   // reaches the timelines within one.
-  val zone = remember(now) { ZoneId.systemDefault() }
+  val zone = remember(now) { if (com.ordinaryshapes.horizoncalendar.DemoMode.isOn) com.ordinaryshapes.horizoncalendar.DemoMode.zone else ZoneId.systemDefault() }
   val format = remember(now) { TimeFormat.current(context) }
   // The current day, which rolls over in the middle of the night rather than
   // at midnight.
@@ -70,7 +70,8 @@ fun CalendarScreen(
     produceState<DayFrame?>(null, coordinates, zone) {
       value =
         withContext(Dispatchers.Default) {
-          val date = Day.dateContaining(Instant.now(), coordinates, zone)
+          val anchor = com.ordinaryshapes.horizoncalendar.DemoMode.now ?: Instant.now()
+          val date = Day.dateContaining(anchor, coordinates, zone)
           DayFrame.around(date, coordinates, zone, DayAlignment.UTC)
         }
     }
@@ -128,6 +129,7 @@ fun CalendarScreen(
 /** Now, moved on at the top of every minute, as SwiftUI's `TimelineView(.everyMinute)`. */
 @Composable
 private fun rememberMinute(): Instant {
+  com.ordinaryshapes.horizoncalendar.DemoMode.now?.let { return it }
   val minute by
     produceState(Instant.now()) {
       while (true) {
@@ -139,11 +141,15 @@ private fun rememberMinute(): Instant {
   return minute
 }
 
-private fun savedSpan(context: Context): CalendarSpan =
-  context
+private fun savedSpan(context: Context): CalendarSpan {
+  com.ordinaryshapes.horizoncalendar.DemoMode.spanName?.let { demo ->
+    CalendarSpan.entries.firstOrNull { it.name == demo }?.let { return it }
+  }
+  return context
     .getSharedPreferences("timeline", Context.MODE_PRIVATE)
     .getString("calendarSpan", null)
     ?.let { name -> CalendarSpan.entries.firstOrNull { it.name == name } } ?: CalendarSpan.DAY
+}
 
 private fun saveSpan(context: Context, span: CalendarSpan) {
   context.getSharedPreferences("timeline", Context.MODE_PRIVATE).edit { putString("calendarSpan", span.name) }

@@ -28,7 +28,7 @@ import com.ordinaryshapes.horizontimekit.HorizonCoordinates
  * it works the same on every Android, with or without Google's apps.
  */
 class LocationModel(private val context: Context, private val places: PlaceStore) {
-  var coordinates by mutableStateOf(places.saved())
+  var coordinates by mutableStateOf(if (DemoMode.isOn) DemoMode.coordinates else places.saved())
     private set
 
   var access by mutableStateOf(currentAccess())
@@ -39,12 +39,18 @@ class LocationModel(private val context: Context, private val places: PlaceStore
 
   /** Picks up a permission changed in Settings while the app was away. */
   fun refreshAccess() {
+    if (DemoMode.isOn) {
+      coordinates = DemoMode.coordinates
+      access = Access.GRANTED
+      return
+    }
     access = currentAccess()
   }
 
   /** Asks for a fresh fix, e.g. when the app comes to the front. */
   fun refresh() {
     refreshAccess()
+    if (DemoMode.isOn) return
     if (access != Access.GRANTED || requesting || manager == null) return
     val candidates = providers(manager)
     if (candidates.isEmpty()) return

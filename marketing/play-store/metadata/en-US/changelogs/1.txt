@@ -1,0 +1,5 @@
+First release of Horizon Time & Calendar for Android:
+• Day and Week timelines measured from sunrise and sunset, shaded by daylight, twilight, and night.
+• Read-only view of your Android calendars with a calendar picker in Settings.
+• Horizon Time home screen widget over the live sky where you are.
+• 100% on-device: no accounts, no ads, no tracking.
