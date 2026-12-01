@@ -5,16 +5,19 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// A Lock Screen wallpaper that the clock disappears into.
+/// A Lock Screen wallpaper that the clock disappears into while keeping
+/// Lock Screen widgets below it readable.
 ///
 /// iOS has no setting that hides the Lock Screen's clock, and Depth Effect
-/// won't do it either: iOS turns the effect off where the subject would
-/// cover too much of the time. What does work is a clock drawn in a solid
-/// colour over a wallpaper of exactly that colour. So the wallpaper is one
-/// flat colour from edge to edge, which also leaves nothing for the editor's
-/// zoom, crop or parallax to move, and no subject for Depth Effect or a
-/// Spatial Scene to find. The person then sets the clock to its colour,
-/// with the steps on the page.
+/// won't do it either: iOS turns the effect off when widgets are present or
+/// when the subject covers too much of the time. What does work is a clock
+/// drawn in a solid colour over a wallpaper matching that colour in the
+/// clock zone (the top ~12% of the screen, covering the inline time/date
+/// pill and stopping cleanly above the widget row).
+///
+/// By default, the clock zone is pure black (`#000000`), which turns off
+/// those pixels on OLED iPhones, while the area below uses a contrasting sky
+/// colour so black-tinted Lock Screen widgets stay legible.
 ///
 /// The image is the screen's own size in pixels, in sRGB, and saved as a
 /// PNG, so every pixel is the colour the page names, and the colour picker's
@@ -82,6 +85,10 @@ extension Color {
 
 /// The wallpaper image itself.
 enum LockScreenWallpaper {
+  /// Fraction of the screen height from the top edge down to the gap
+  /// between the inline time/date pill and the Lock Screen widget row.
+  static let clockZoneFraction: CGFloat = 0.128
+
   /// The size of this device's Lock Screen in pixels: the screen's own
   /// pixels on iPhone, portrait. An iPad's Lock Screen turns with it, so
   /// there it's a square as wide as the screen is long, which fills either
@@ -100,12 +107,61 @@ enum LockScreenWallpaper {
     return bounds.size
   }
 
-  /// A PNG of `size` pixels, every one `color`, tagged sRGB.
+  /// The display's corner radius in pixels, matched to the current device's
+  /// hardware screen curvature so the clock-zone arch mirrors the bezel.
+  @MainActor static func cornerRadiusPixels() -> CGFloat {
+    guard let scene = UIApplication.shared.connectedScenes.lazy
+      .compactMap({ $0 as? UIWindowScene })
+      .first
+    else { return 0 }
+    let screen = scene.screen
+    let native = screen.nativeBounds
+    let scale = screen.nativeScale
+    guard native.width > 0, native.height > 0, scale > 0 else { return 0 }
+
+    let hasHomeIndicator = scene.windows.first?.safeAreaInsets.bottom ?? 0 > 0
+    guard hasHomeIndicator else { return 0 }
+
+    if UIDevice.current.userInterfaceIdiom == .pad {
+      return 18 * scale
+    }
+
+    let pointWidth = min(native.width, native.height) / scale
+    let pointHeight = max(native.width, native.height) / scale
+
+    // Exact Apple hardware display corner radii (in points) by portrait size.
+    let points: CGFloat =
+      switch (Int(pointWidth.rounded()), Int(pointHeight.rounded())) {
+      case (375, 812):
+        // 12/13 mini (1080×2340 @3x) uses 44pt; X/XS/11 Pro (1125×2436 @3x) uses 39pt.
+        native.width <= 1080 ? 44 : 39
+      case (414, 896):
+        // XR / 11 (@2x) uses 41.5pt; XS Max / 11 Pro Max (@3x) uses 39pt.
+        scale < 3 ? 41.5 : 39
+      case (390, 844): 47.33
+      case (428, 926): 53.33
+      case (393, 852), (430, 932): 55
+      case (402, 874), (440, 956): 62
+      default: pointWidth * 0.145
+      }
+    return (points * 0.62 * scale).rounded()
+  }
+
+  /// A PNG of `size` pixels, tagged sRGB, with `topColor` across the top
+  /// `splitFraction` (the clock zone) and `bottomColor` below it (the
+  /// widget and background zone) with continuous rounded top corners
+  /// matching `cornerRadius` pixels.
   ///
   /// The pixels are written as bytes rather than filled through Core
   /// Graphics, which would carry the colour through floating point and
   /// could round a channel a step away from the one asked for.
-  static func png(_ color: SkyColor, size: CGSize) -> Data? {
+  static func png(
+    _ topColor: SkyColor,
+    below bottomColor: SkyColor,
+    splitFraction: CGFloat = clockZoneFraction,
+    cornerRadius: CGFloat = 0,
+    size: CGSize
+  ) -> Data? {
     let width = Int(size.width)
     let height = Int(size.height)
     guard width > 0, height > 0, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
@@ -114,15 +170,55 @@ enum LockScreenWallpaper {
         space: srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
       let pixels = context.data
     else { return nil }
-    // One row, red, green, blue and an unused byte to each pixel, copied
-    // down the image.
-    let row = [UInt8]((0..<width).flatMap { _ in [color.red, color.green, color.blue, 255] })
-    row.withUnsafeBytes { source in
-      for y in 0..<height {
+    let splitY = min(max(Int((CGFloat(height) * splitFraction).rounded()), 0), height)
+    let topRow = [UInt8]((0..<width).flatMap { _ in [topColor.red, topColor.green, topColor.blue, 255] })
+    let bottomRow =
+      bottomColor == topColor
+      ? topRow
+      : [UInt8]((0..<width).flatMap { _ in [bottomColor.red, bottomColor.green, bottomColor.blue, 255] })
+    topRow.withUnsafeBytes { source in
+      for y in 0..<splitY {
         (pixels + y * context.bytesPerRow).copyMemory(
           from: source.baseAddress!, byteCount: source.count)
       }
     }
+    bottomRow.withUnsafeBytes { source in
+      for y in splitY..<height {
+        (pixels + y * context.bytesPerRow).copyMemory(
+          from: source.baseAddress!, byteCount: source.count)
+      }
+    }
+
+    // Apply continuous corner rounding along the top of the bottom zone.
+    // A continuous squircle extends ~1.53x the nominal radius along each edge.
+    let radius = min(cornerRadius, CGFloat(width) / 2, CGFloat(height - splitY) / 1.6)
+    let curveRows = min(Int((radius * 1.6).rounded()), height - splitY)
+    if radius > 0, curveRows > 0, topColor != bottomColor,
+      let maskBytes = cornerMask(width: width, height: curveRows, radius: radius)
+    {
+      for dy in 0..<curveRows {
+        let rowPtr = (pixels + (splitY + dy) * context.bytesPerRow)
+          .assumingMemoryBound(to: UInt8.self)
+        let maskOffset = dy * width
+        for x in 0..<width {
+          let alpha = maskBytes[maskOffset + x]
+          if alpha == 255 { continue }
+          let p = rowPtr + x * 4
+          if alpha == 0 {
+            p[0] = topColor.red
+            p[1] = topColor.green
+            p[2] = topColor.blue
+          } else {
+            let a = Int(alpha)
+            let inv = 255 - a
+            p[0] = UInt8((Int(bottomColor.red) * a + Int(topColor.red) * inv + 127) / 255)
+            p[1] = UInt8((Int(bottomColor.green) * a + Int(topColor.green) * inv + 127) / 255)
+            p[2] = UInt8((Int(bottomColor.blue) * a + Int(topColor.blue) * inv + 127) / 255)
+          }
+        }
+      }
+    }
+
     guard let image = context.makeImage() else { return nil }
     let data = NSMutableData()
     guard
@@ -132,6 +228,34 @@ enum LockScreenWallpaper {
     CGImageDestinationAddImage(destination, image, nil)
     guard CGImageDestinationFinalize(destination) else { return nil }
     return data as Data
+  }
+
+  /// Renders a grayscale mask of the top `height` rows of Apple's continuous
+  /// rounded rectangle (255 = inside the bottom zone, 0 = outside).
+  /// `UIBezierPath(roundedRect:cornerRadius:)` uses continuous curvature,
+  /// unlike `byRoundingCorners:cornerRadii:` which uses circular arcs.
+  private static func cornerMask(width: Int, height: Int, radius: CGFloat) -> [UInt8]? {
+    guard width > 0, height > 0, radius > 0,
+      let gray = CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)
+    else { return nil }
+    var buffer = [UInt8](repeating: 0, count: width * height)
+    let ok = buffer.withUnsafeMutableBytes { ptr -> Bool in
+      guard
+        let ctx = CGContext(
+          data: ptr.baseAddress, width: width, height: height, bitsPerComponent: 8,
+          bytesPerRow: width, space: gray, bitmapInfo: CGImageAlphaInfo.none.rawValue)
+      else { return false }
+      // Flip so y=0 is the top edge of the rounded rect.
+      ctx.translateBy(x: 0, y: CGFloat(height))
+      ctx.scaleBy(x: 1, y: -1)
+      let rect = CGRect(x: 0, y: 0, width: CGFloat(width), height: max(CGFloat(height) * 2, radius * 4))
+      let path = UIBezierPath(roundedRect: rect, cornerRadius: radius)
+      ctx.addPath(path.cgPath)
+      ctx.setFillColor(gray: 1, alpha: 1)
+      ctx.fillPath()
+      return true
+    }
+    return ok ? buffer : nil
   }
 
   enum SaveError: LocalizedError {
@@ -146,19 +270,26 @@ enum LockScreenWallpaper {
     }
   }
 
-  /// Saves `color` to the person's photo library, at this device's size,
-  /// asking first for leave to add photos, and only to add them: the app
-  /// never sees what's there.
+  /// Saves the zoned wallpaper to the person's photo library, at this
+  /// device's size, asking first for leave to add photos, and only to add
+  /// them: the app never sees what's there.
   ///
   /// Saved as the PNG's own bytes, rather than through
   /// `UIImageWriteToSavedPhotosAlbum`, which takes a `UIImage` and may
   /// encode it again in a lossy format.
-  static func save(_ color: SkyColor, size: CGSize) async throws {
+  static func save(
+    _ topColor: SkyColor,
+    below bottomColor: SkyColor,
+    cornerRadius: CGFloat = 0,
+    size: CGSize
+  ) async throws {
     switch await PHPhotoLibrary.requestAuthorization(for: .addOnly) {
     case .authorized, .limited: break
     default: throw SaveError.denied
     }
-    let png = await Task.detached(priority: .userInitiated) { Self.png(color, size: size) }.value
+    let png = await Task.detached(priority: .userInitiated) {
+      Self.png(topColor, below: bottomColor, cornerRadius: cornerRadius, size: size)
+    }.value
     guard let png else { throw SaveError.unrenderable }
     try await PHPhotoLibrary.shared().performChanges {
       let options = PHAssetResourceCreationOptions()
@@ -168,13 +299,18 @@ enum LockScreenWallpaper {
   }
 }
 
-/// Settings' page for the wallpaper: its colour, a button that saves it to
-/// Photos, and the steps that set it up with the clock to match.
+/// Settings' page for the wallpaper: the clock zone colour, the background
+/// colour below it, a button that saves it to Photos, and the steps that set
+/// it up with the clock to match.
 struct LockScreenWallpaperView: View {
-  /// `0xrrggbb`. Black by default (see `WallpaperColor.presets`).
-  @AppStorage("lockScreenWallpaperColor") private var storedColor = 0x000000
+  /// `0xrrggbb`. Black by default so OLED pixels in the clock zone turn off.
+  @AppStorage("lockScreenWallpaperColor") private var storedClockColor = 0x000000
+  /// `0xrrggbb`. Day sky by default so black-tinted widgets below stay readable.
+  @AppStorage("lockScreenWallpaperBodyColor") private var storedBodyColor =
+    Sky.color(atElevation: 12).rgb
 
   @State private var pixelSize: CGSize?
+  @State private var cornerRadius: CGFloat = 0
   @State private var status: Status = .idle
 
   private enum Status: Equatable {
@@ -185,48 +321,73 @@ struct LockScreenWallpaperView: View {
     case failed(String)
   }
 
-  private var color: SkyColor { SkyColor(rgb: storedColor) }
+  private var clockColor: SkyColor { SkyColor(rgb: storedClockColor) }
+  private var bodyColor: SkyColor { SkyColor(rgb: storedBodyColor) }
 
-  /// The picker's colour, which sets the stored one.
-  private var pickedColor: Binding<Color> {
+  private var pickedClockColor: Binding<Color> {
     Binding {
-      Color(sRGB: color)
+      Color(sRGB: clockColor)
     } set: { picked in
-      if let picked = SkyColor(picked) { select(picked) }
+      if let picked = SkyColor(picked) { selectClock(picked) }
+    }
+  }
+
+  private var pickedBodyColor: Binding<Color> {
+    Binding {
+      Color(sRGB: bodyColor)
+    } set: { picked in
+      if let picked = SkyColor(picked) { selectBody(picked) }
     }
   }
 
   var body: some View {
     List {
       Section {
-        WallpaperPreview(color: color, pixelSize: pixelSize)
-          .frame(maxWidth: .infinity)
-          .listRowBackground(Color.clear)
+        WallpaperPreview(
+          clockColor: clockColor,
+          bodyColor: bodyColor,
+          cornerRadius: cornerRadius,
+          pixelSize: pixelSize
+        )
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
       }
 
-      Section {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 14)], spacing: 14) {
-          ForEach(WallpaperColor.presets) { preset in
-            Swatch(preset: preset, isSelected: preset.color == color) { select(preset.color) }
-          }
-        }
-        .padding(.vertical, 8)
-        ColorPicker("Another Color", selection: pickedColor, supportsOpacity: false)
-      } header: {
-        Text("Color")
-      } footer: {
-        Text("\(WallpaperColor.name(of: color) ?? "Your color"), \(color.hex.uppercased()). Black hides the clock best: it stays black however the Lock Screen dims.")
-      }
+      ColorPickerSection(
+        title: "Clock Zone (Top)",
+        selected: clockColor,
+        pickedColor: pickedClockColor,
+        onSelect: selectClock,
+        footerText:
+          "\(WallpaperColor.name(of: clockColor) ?? "Your color"), \(clockColor.hex.uppercased()). Black hides the clock best and turns off OLED pixels in the clock area."
+      )
+
+      ColorPickerSection(
+        title: "Widgets & Background (Below)",
+        selected: bodyColor,
+        pickedColor: pickedBodyColor,
+        onSelect: selectBody,
+        footerText:
+          "\(WallpaperColor.name(of: bodyColor) ?? "Your color"), \(bodyColor.hex.uppercased()). Shown below the clock so your Lock Screen widgets stay readable."
+      )
 
       Section {
         Button(action: save) {
           HStack {
-            Label("Save to Photos", systemImage: "square.and.arrow.down")
+            Label {
+              Text(status == .saved ? "Saved to Photos" : "Save to Photos")
+            } icon: {
+              Image(systemName: status == .saved ? "checkmark.circle.fill" : "square.and.arrow.down")
+                .foregroundStyle(status == .saved ? Color.green : Color.accentColor)
+                .contentTransition(.symbolEffect(.replace))
+            }
             Spacer()
             if status == .saving { ProgressView() }
           }
+          .animation(.spring(duration: 0.3), value: status)
         }
         .disabled(status == .saving || pixelSize == nil)
+        .sensoryFeedback(.success, trigger: status == .saved)
       } footer: {
         footer
       }
@@ -243,12 +404,12 @@ struct LockScreenWallpaperView: View {
           }
         }
         Step(number: 3) {
-          Text("Tap the color wheel at the end of the colors, then the eyedropper, and tap the wallpaper. Or, under Sliders, enter \(color.pickerHex) as an sRGB hex color.")
+          Text("Tap the color wheel at the end of the colors, then the eyedropper, and tap the top zone. Or, under Sliders, enter \(clockColor.pickerHex) as an sRGB hex color.")
         }
         Button {
-          UIPasteboard.general.string = color.pickerHex
+          UIPasteboard.general.string = clockColor.pickerHex
         } label: {
-          Label("Copy \(color.pickerHex)", systemImage: "doc.on.doc")
+          Label("Copy \(clockColor.pickerHex)", systemImage: "doc.on.doc")
         }
         Step(number: 4) {
           Text("Tap Done. If the time comes back in another color, tap it and choose the color again.")
@@ -256,12 +417,15 @@ struct LockScreenWallpaperView: View {
       } header: {
         Text("Then, Match the Clock")
       } footer: {
-        Text("iOS can't hide the clock, so this paints it the wallpaper's color instead.")
+        Text("iOS can't hide the clock, so this paints it the top zone's color while leaving widgets below it visible.")
       }
     }
     .navigationTitle("Lock Screen Wallpaper")
     .navigationBarTitleDisplayMode(.inline)
-    .onAppear { pixelSize = LockScreenWallpaper.pixelSize() }
+    .onAppear {
+      pixelSize = LockScreenWallpaper.pixelSize()
+      cornerRadius = LockScreenWallpaper.cornerRadiusPixels()
+    }
   }
 
   @ViewBuilder private var footer: some View {
@@ -287,19 +451,26 @@ struct LockScreenWallpaperView: View {
     }
   }
 
-  private func select(_ selected: SkyColor) {
-    storedColor = selected.rgb
-    // A saved wallpaper was the colour before.
+  private func selectClock(_ selected: SkyColor) {
+    storedClockColor = selected.rgb
+    if status != .saving { status = .idle }
+  }
+
+  private func selectBody(_ selected: SkyColor) {
+    storedBodyColor = selected.rgb
     if status != .saving { status = .idle }
   }
 
   private func save() {
     guard let pixelSize else { return }
-    let color = color
+    let topColor = clockColor
+    let bottomColor = bodyColor
+    let radius = cornerRadius
     status = .saving
     Task {
       do {
-        try await LockScreenWallpaper.save(color, size: pixelSize)
+        try await LockScreenWallpaper.save(
+          topColor, below: bottomColor, cornerRadius: radius, size: pixelSize)
         status = .saved
       } catch LockScreenWallpaper.SaveError.denied {
         status = .denied
@@ -310,24 +481,76 @@ struct LockScreenWallpaperView: View {
   }
 }
 
-/// The wallpaper as a small screen of this device's shape, outlined so a
-/// colour as dark or as light as the page still shows its edge.
+private struct ColorPickerSection: View {
+  let title: String
+  let selected: SkyColor
+  let pickedColor: Binding<Color>
+  let onSelect: (SkyColor) -> Void
+  let footerText: String
+
+  var body: some View {
+    Section {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 14)], spacing: 14) {
+        ForEach(WallpaperColor.presets) { preset in
+          Swatch(preset: preset, isSelected: preset.color == selected) { onSelect(preset.color) }
+        }
+      }
+      .padding(.vertical, 8)
+      ColorPicker("Another Color", selection: pickedColor, supportsOpacity: false)
+    } header: {
+      Text(title)
+    } footer: {
+      Text(footerText)
+    }
+  }
+}
+
+/// The wallpaper as a small screen of this device's shape, showing the
+/// flat clock zone above and the contrasting widget area below.
 private struct WallpaperPreview: View {
-  let color: SkyColor
+  let clockColor: SkyColor
+  let bodyColor: SkyColor
+  let cornerRadius: CGFloat
   let pixelSize: CGSize?
 
   var body: some View {
     let aspect = pixelSize.map { $0.width / $0.height } ?? 9 / 19.5
-    RoundedRectangle(cornerRadius: 22, style: .continuous)
-      .fill(Color(sRGB: color))
+    GeometryReader { geo in
+      let splitY = geo.size.height * LockScreenWallpaper.clockZoneFraction
+      let scale = pixelSize.map { geo.size.height / $0.height } ?? 0
+      let previewCorner = cornerRadius * scale
+      ZStack(alignment: .bottom) {
+        Color(sRGB: clockColor)
+        UnevenRoundedRectangle(
+          topLeadingRadius: previewCorner,
+          topTrailingRadius: previewCorner,
+          style: .continuous
+        )
+        .fill(Color(sRGB: bodyColor))
+        .frame(height: max(geo.size.height - splitY, 0))
+        .overlay(alignment: .top) {
+          // Mock widget row in the clock's tint colour to show contrast.
+          HStack(spacing: 6) {
+            Image(systemName: "sun.horizon")
+            Text("3:39 tilset")
+          }
+          .font(.caption2.weight(.semibold))
+          .foregroundStyle(Color(sRGB: clockColor))
+          .padding(.top, 10)
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: max(previewCorner, 12), style: .continuous))
       .overlay {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
+        RoundedRectangle(cornerRadius: max(previewCorner, 12), style: .continuous)
           .strokeBorder(Color(uiColor: .separator), lineWidth: 1)
       }
-      .aspectRatio(aspect, contentMode: .fit)
-      .frame(height: 260)
-      .accessibilityElement()
-      .accessibilityLabel("The wallpaper, \(WallpaperColor.name(of: color) ?? "your color")")
+    }
+    .aspectRatio(aspect, contentMode: .fit)
+    .frame(height: 260)
+    .accessibilityElement()
+    .accessibilityLabel(
+      "The wallpaper, \(WallpaperColor.name(of: clockColor) ?? "your color") at the top and \(WallpaperColor.name(of: bodyColor) ?? "your color") below"
+    )
   }
 }
 

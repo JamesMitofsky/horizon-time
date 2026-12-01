@@ -17,6 +17,11 @@ struct SettingsView: View {
       } label: {
         Label("Lock Screen Wallpaper", systemImage: "photo.on.rectangle")
       }
+      NavigationLink {
+        WidgetsView()
+      } label: {
+        Label("Widgets", systemImage: "square.grid.2x2")
+      }
       // Only where there's a watch to add a face to, and a face to add.
       if watch.isPaired, !WatchFace.bundled.isEmpty {
         NavigationLink {
