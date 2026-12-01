@@ -1,0 +1,143 @@
+---
+/** The terms the site and the apps are offered on. The apps' own licence is
+    the App Store's or the Connect IQ Store's; these add to it, and cover the
+    site. */
+import ProsePage from "@/components/ProsePage.astro";
+import ProseSection from "@/components/ProseSection.astro";
+import SupportEmail from "@/components/SupportEmail.astro";
+import { operatorName } from "@/constants";
+import { NOW_PATH, PRIVACY_POLICY_PATH } from "@/lib/routes";
+
+const siteHost = new URL(NOW_PATH, Astro.site).host;
+---
+
+<ProsePage
+  title="Terms of Service"
+  heading="Terms of Service"
+  description="The terms Horizon Time's website and its iPhone, Android, Apple Watch and Garmin apps are offered on."
+  effective="2026-12-01"
+  noindex
+>
+  <p>
+    These terms cover Horizon Time: this website, at <a href={NOW_PATH}
+      >{siteHost}</a
+    >; Horizon Time &amp; Calendar, for iPhone, iPad and Android; Horizon Time,
+    for Apple Watch; and the Horizon Time watch face for Garmin watches, all of
+    which I, {operatorName}, make. By using any of them, you agree to these
+    terms. What they learn about you is covered by the <a
+      href={PRIVACY_POLICY_PATH}>privacy policy</a
+    >.
+  </p>
+
+  <ProseSection heading="Using Horizon Time" id="use">
+    <p>
+      You&apos;re welcome to use the website and the apps for your own purposes.
+      The iPhone, iPad and Apple Watch apps are licensed to you under
+      Apple&apos;s <a
+        href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+        >Licensed Application End User License Agreement</a
+      >, the Android app under the <a
+        href="https://play.google.com/about/play-terms/"
+        >Google Play Terms of Service</a
+      >, and the Garmin watch face under the terms of Garmin&apos;s Connect IQ
+      Store. These terms add to those; where they disagree, the store&apos;s
+      terms win for its app.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Readings are estimates" id="estimates">
+    <p>
+      Sunrise, sunset and the Horizon Time counted from them are calculated from
+      an approximate place and an astronomical model. They can be off by a
+      minute or more, and by further near the poles or when the place is wrong.
+      Don&apos;t rely on them for navigation, safety, or anything else where an
+      error would matter.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Shared moments" id="shared-moments">
+    <p>
+      A moment you share from the website is a link that anyone who has it can
+      open, and it carries the moment&apos;s time, time zone and approximate
+      place. Share it only with people you&apos;d tell those to. You&apos;re
+      responsible for the links you share and where you share them.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="What not to do" id="restrictions">
+    <p>You agree not to:</p>
+    <ul>
+      <li>
+        Interfere with the website or its servers, or put more load on them than
+        ordinary use would, including by automated requests.
+      </li>
+      <li>
+        Use the website&apos;s location lookup, preview images or calendar files
+        as a service for something else.
+      </li>
+      <li>
+        Copy, sell, redistribute or reverse engineer the apps, except as the law
+        allows you to.
+      </li>
+      <li>Use any of them in a way that breaks the law.</li>
+    </ul>
+  </ProseSection>
+
+  <ProseSection heading="Ownership" id="ownership">
+    <p>
+      The website and the apps, with their code, design and artwork, belong to
+      me or to those who license them to me, and all rights not granted in these
+      terms are reserved.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Other services and links" id="links">
+    <p>
+      The website and the apps rely on others&apos; services, such as
+      Apple&apos;s, Google&apos;s, Garmin&apos;s and Vercel&apos;s, and link to
+      others&apos; sites, such as Paragonday Systems&apos; and Google Calendar.
+      I&apos;m not responsible for those services or sites, and a link
+      isn&apos;t an endorsement. Using them is subject to their own terms.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="No warranties" id="warranties">
+    <p>
+      The website and the apps are provided as they are and as available,
+      without warranties of any kind, express or implied, including that they
+      will be accurate, uninterrupted or free of errors, to the extent the law
+      allows.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Limitation of liability" id="liability">
+    <p>
+      To the extent the law allows, I&apos;m not liable for any indirect,
+      incidental, special or consequential loss, or for any loss of data,
+      revenue or profits, arising from your use of the website or the apps or
+      from your being unable to use them.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Changes to these terms" id="changes">
+    <p>
+      These terms took effect on the date at the top of this page. If they
+      change, the new version will be posted here with its new date, and using
+      the website or the apps after that means you accept it.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Governing law" id="law">
+    <p>
+      These terms are governed by the laws of the United States, without regard
+      to their conflict-of-law rules. Nothing in them takes away rights that the
+      law where you live gives you and doesn&apos;t let a contract remove.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Contact" id="contact">
+    <p>
+      For any question about these terms, email me at <SupportEmail />.
+    </p>
+  </ProseSection>
+</ProsePage>

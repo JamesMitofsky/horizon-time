@@ -5,6 +5,7 @@ import "@/styles/global.css";
 import Analytics from "@vercel/analytics/astro";
 import { ClientRouter } from "astro:transitions";
 import PageSky from "@/components/islands/PageSky.svelte";
+import SiteFooter from "@/components/SiteFooter.astro";
 import { siteDescription, siteName } from "@/constants";
 import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
 import { STAND_IN_SKY, type PageSkySource } from "@/lib/page-sky.svelte";
@@ -166,23 +167,31 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
     }
     <ClientRouter />
   </head>
-  <body class="font-mulish antialiased">
+  <body class="flex min-h-dvh flex-col font-mulish antialiased">
     {
       /* The sky, kept across navigations so it stays up from page to page
         rather than being redrawn on each (see the script below). A child of
         the body itself, which is what lets it stay where it is. Rendered here
-        for a sky known on the server, so it is there before any script. */
+        for a sky known on the server, so it is there before any script. Fixed
+        behind everything (Sky.svelte), so it takes no part in the body's
+        column. */
     }
     <PageSky client:load transition:persist="sky" source={sky} />
     {
-      /* At least the height of the viewport as it stands, so the credit at the
-        foot of a short page sits at the bottom of what is visible. `dvh`
-        rather than `vh`, which mobile browsers measure with their toolbars
-        hidden, putting the foot of the page behind them. */
+      /* The body is at least the height of the viewport as it stands, and
+        the page's content takes whatever the footer leaves of it, so the foot
+        of a short page sits at the bottom of what is visible. `dvh` rather
+        than `vh`, which mobile browsers measure with their toolbars hidden,
+        putting the foot of the page behind them. */
     }
-    <main class="flex min-h-dvh w-full flex-col">
+    <main class="flex w-full flex-1 flex-col">
       <slot />
     </main>
+    {
+      /* Beside <main> rather than in it, so it is the page's contentinfo
+        landmark rather than a footer of the main content. */
+    }
+    <SiteFooter />
     <Analytics />
   </body>
 </html>

@@ -30,3 +30,22 @@ export const WATCH_FACES_PATH = "/watch-faces";
     Fetched by every live page's island, and preloaded from its head
     (Base.astro) so the lookup is out before the island's script is. */
 export const APPROXIMATE_LOCATION_PATH = "/api/approximate-location";
+/** What the site and the apps learn about a reader, and what becomes of it:
+    the policy each App Store listing links to. Static, and noindex. */
+export const PRIVACY_POLICY_PATH = "/privacy-policy";
+/** The terms the site and the apps are offered on. Static, and noindex. */
+export const TERMS_OF_SERVICE_PATH = "/terms-of-service";
+/** Support: how to reach me, and answers to what readers ask. The listings'
+    support link. Static. */
+export const HELP_PATH = "/help";
+
+/** Pages marked noindex, which the sitemap leaves out too (astro.config.mjs):
+    a sitemap that listed them would ask a search engine to crawl what each
+    one asks it not to index. A shared moment's page only means something with
+    a moment in its query; the policy and the terms are reached from the foot
+    of every page and the App Store, never from a search. */
+export const UNLISTED_PATHS = [
+  SHARED_PATH,
+  PRIVACY_POLICY_PATH,
+  TERMS_OF_SERVICE_PATH,
+];
