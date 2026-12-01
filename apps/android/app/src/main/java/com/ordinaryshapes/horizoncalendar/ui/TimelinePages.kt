@@ -192,7 +192,7 @@ private class HourHeightPreference(context: Context) {
   private val preferences = context.getSharedPreferences("timeline", Context.MODE_PRIVATE)
 
   var value: Float
-    get() = preferences.getFloat(KEY, Timeline.DEFAULT_HOUR_HEIGHT)
+    get() = com.ordinaryshapes.horizoncalendar.DemoMode.hourHeight ?: preferences.getFloat(KEY, Timeline.DEFAULT_HOUR_HEIGHT)
     set(height) = preferences.edit { putFloat(KEY, height) }
 
   private companion object {

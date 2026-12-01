@@ -11,6 +11,11 @@ import com.ordinaryshapes.horizoncalendar.widget.WidgetTicks
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    DemoMode.configure(intent)
+    if (DemoMode.isOn) {
+      horizonApp.calendars.refreshAccess()
+      horizonApp.location.refresh()
+    }
     // The bar and the timeline run under the status and navigation bars,
     // and pad themselves clear of them.
     enableEdgeToEdge()

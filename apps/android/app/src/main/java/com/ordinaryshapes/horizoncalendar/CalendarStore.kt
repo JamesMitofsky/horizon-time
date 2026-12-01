@@ -100,6 +100,12 @@ class CalendarStore(private val context: Context) {
 
   /** Picks up a permission granted or changed while the app was away. */
   fun refreshAccess() {
+    if (DemoMode.isOn) {
+      access = Access.GRANTED
+      calendars = DemoMode.calendars
+      revision += 1
+      return
+    }
     val current = currentAccess()
     if (current == access) return
     access = current
@@ -125,6 +131,7 @@ class CalendarStore(private val context: Context) {
    * are left out too, as the calendar app leaves them out.
    */
   fun events(span: TimeSpan, calendarIds: List<Long>): List<CalendarEvent> {
+    if (DemoMode.isOn) return DemoMode.events(span, calendarIds)
     if (currentAccess() != Access.GRANTED) return emptyList()
     // Nothing visible means no events: no selection at all would mean every
     // calendar.

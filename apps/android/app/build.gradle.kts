@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // Horizon Time & Calendar for Android: the iOS app's calendar, a day or a
 // week at a time from the middle of one night to the middle of the next, and
 // its two widgets. Kotlin is built into AGP 9, so only the Compose compiler is
@@ -6,6 +8,27 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
 }
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+  if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { load(it) }
+  }
+}
+
+fun signingProp(propKey: String, envKey: String): String? =
+  keystoreProperties.getProperty(propKey)?.takeIf { it.isNotBlank() }
+    ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingProp("storeFile", "ANDROID_KEYSTORE_PATH")
+val releaseStorePassword = signingProp("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias = signingProp("keyAlias", "ANDROID_KEY_ALIAS")
+val releaseKeyPassword = signingProp("keyPassword", "ANDROID_KEY_PASSWORD")
+val hasReleaseSigning =
+  releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 android {
   namespace = "com.ordinaryshapes.horizoncalendar"
@@ -22,8 +45,19 @@ android {
     applicationId = "com.ordinaryshapes.horizoncalendar"
     minSdk = 29
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
+    versionName = (findProperty("versionName") as String?) ?: "1.0"
+  }
+
+  if (hasReleaseSigning) {
+    signingConfigs {
+      create("release") {
+        storeFile = rootProject.file(releaseStoreFile!!)
+        storePassword = releaseStorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
+    }
   }
 
   buildTypes {
@@ -31,6 +65,9 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
     }
   }
 
