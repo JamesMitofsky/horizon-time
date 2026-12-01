@@ -18,8 +18,9 @@ mark where the sun crosses it and a dot for now.
 
 ## Which devices
 
-Android 10 (API 29) or later, built against Android 17 (API 37), the newest
-platform. The two are separate settings: `compileSdk` and `targetSdk` decide
+Android 10 (API 29) or later, built against Android 17's newest minor
+release (API 37.2) and targeting Android 17 (API 37). Compose requires a
+compileSdk of 37.1 or later. The settings are separate: `compileSdk` and `targetSdk` decide
 which APIs the app can call and how the newest Android treats it, and
 `minSdk` the oldest Android it installs on. Android 10 is the floor because
 it's where the platform's dark theme, scoped location permission, and the
@@ -29,7 +30,7 @@ fused location provider (Android 12) and `getCurrentLocation` (Android 11) do.
 
 ## Building
 
-Needs a JDK (17 or later), and the Android SDK with platform 37, which
+Needs a JDK (17 or later), and the Android SDK with platform 37.2, which
 Android Studio installs. Open `apps/android` in Android Studio, or from the
 command line generate the Gradle wrapper once and commit it:
 

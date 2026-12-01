@@ -10,8 +10,12 @@ plugins {
 android {
   namespace = "com.ordinaryshapes.horizoncalendar"
   // The newest platform, as the iOS app builds with the newest SDK; the
-  // floor is minSdk, which the README's Which devices explains.
-  compileSdk = 37
+  // floor is minSdk, which the README's Which devices explains. A minor
+  // release, 37.2: Compose 1.13 requires 37.1 or later to compile against,
+  // which a plain `compileSdk = 37` (37.0) fails the build's AAR check on.
+  compileSdk {
+    version = release(37) { minorApiLevel = 2 }
+  }
 
   defaultConfig {
     // The iOS app's bundle ID, so the two are one app in name.

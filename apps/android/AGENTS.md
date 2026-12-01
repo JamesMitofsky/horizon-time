@@ -3,8 +3,10 @@
 Horizon Time & Calendar for Android: the iOS app (`apps/ios`) ported to
 Kotlin and Jetpack Compose, with its two widgets in Jetpack Glance. Package
 and application ID `com.ordinaryshapes.horizoncalendar`, the iOS bundle ID.
-compileSdk and targetSdk 37, the newest platform; minSdk 29 (Android 10),
-which the README's Which devices explains. Paths below are relative to
+compileSdk 37.2, the newest platform's newest minor release (Compose
+requires 37.1 or later, set with `release(37) { minorApiLevel = … }`);
+targetSdk 37; minSdk 29 (Android 10), which the README's Which devices
+explains. Paths below are relative to
 `apps/android/`.
 
 It follows the iOS app screen for screen and rule for rule, so read
