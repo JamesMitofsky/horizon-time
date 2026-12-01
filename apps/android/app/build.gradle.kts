@@ -11,7 +11,11 @@ android {
   namespace = "com.ordinaryshapes.horizoncalendar"
   // The newest platform, as the iOS app builds with the newest SDK; the
   // floor is minSdk, which the README's Which devices explains.
-  compileSdk = 37
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 1
+    }
+  }
 
   defaultConfig {
     // The iOS app's bundle ID, so the two are one app in name.

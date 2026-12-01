@@ -46,18 +46,6 @@
         android:resource="@xml/horizon_time_widget" />
     </receiver>
 
-    <receiver
-      android:name=".widget.HorizonWaveWidgetReceiver"
-      android:exported="true"
-      android:label="@string/widget_horizon_wave">
-      <intent-filter>
-        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-      </intent-filter>
-      <meta-data
-        android:name="android.appwidget.provider"
-        android:resource="@xml/horizon_wave_widget" />
-    </receiver>
-
     <!-- Each change of the widgets' readings, and whatever moves the clock
          under them. System broadcasts reach a receiver that isn't exported. -->
     <receiver

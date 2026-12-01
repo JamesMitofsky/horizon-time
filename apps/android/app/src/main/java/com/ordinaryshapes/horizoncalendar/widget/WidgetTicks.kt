@@ -61,11 +61,10 @@ object WidgetTicks {
   suspend fun refresh(context: Context) {
     val manager = GlanceAppWidgetManager(context)
     val stamp = System.currentTimeMillis()
-    for (widget in listOf<GlanceAppWidget>(HorizonTimeWidget(), HorizonWaveWidget())) {
-      for (id in manager.getGlanceIds(widget.javaClass)) {
-        updateAppWidgetState(context, id) { it[TICK] = stamp }
-        widget.update(context, id)
-      }
+    val widget = HorizonTimeWidget()
+    for (id in manager.getGlanceIds(widget.javaClass)) {
+      updateAppWidgetState(context, id) { it[TICK] = stamp }
+      widget.update(context, id)
     }
     schedule(context)
   }
@@ -103,9 +102,7 @@ object WidgetTicks {
 
   private fun hasWidgets(context: Context): Boolean {
     val manager = AppWidgetManager.getInstance(context) ?: return false
-    return listOf(HorizonTimeWidgetReceiver::class.java, HorizonWaveWidgetReceiver::class.java).any {
-      manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty()
-    }
+    return manager.getAppWidgetIds(ComponentName(context, HorizonTimeWidgetReceiver::class.java)).isNotEmpty()
   }
 
   const val ACTION_TICK = "com.ordinaryshapes.horizoncalendar.action.WIDGET_TICK"

@@ -46,25 +46,63 @@ class LocationModel(private val context: Context, private val places: PlaceStore
   fun refresh() {
     refreshAccess()
     if (access != Access.GRANTED || requesting || manager == null) return
-    val provider = provider(manager) ?: return
+    val candidates = providers(manager)
+    if (candidates.isEmpty()) return
+    // A recent fix the system already has answers at once, where there's
+    // no place yet to open the calendar on.
+    if (coordinates == null) {
+      for (name in candidates) {
+        val last = runCatching { manager.getLastKnownLocation(name) }.getOrNull()
+        if (last != null) {
+          update(last)
+          break
+        }
+      }
+    }
+    requesting = true
+    if (coordinates == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      // On first launch, race all enabled providers so an emulator's mock GPS
+      // answers immediately instead of waiting 30s for fused/network to time out.
+      var pending = candidates.size
+      for (provider in candidates) {
+        try {
+          manager.getCurrentLocation(provider, null, ContextCompat.getMainExecutor(context)) { location ->
+            pending -= 1
+            if (pending <= 0 || location != null) requesting = false
+            location?.let(::update)
+          }
+        } catch (_: SecurityException) {
+          pending -= 1
+          if (pending <= 0) requesting = false
+        }
+      }
+    } else {
+      requestFrom(manager, candidates, 0)
+    }
+  }
+
+  private fun requestFrom(manager: LocationManager, candidates: List<String>, index: Int) {
+    if (index >= candidates.size) {
+      requesting = false
+      return
+    }
+    val provider = candidates[index]
     try {
-      // A recent fix the system already has answers at once, where there's
-      // no place yet to open the calendar on.
-      if (coordinates == null) manager.getLastKnownLocation(provider)?.let(::update)
-      requesting = true
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         manager.getCurrentLocation(provider, null, ContextCompat.getMainExecutor(context)) { location ->
-          requesting = false
-          // A failed fix keeps the last known place, which is right for
-          // sunrise almost everywhere the person could have got to since.
-          location?.let(::update)
+          if (location != null) {
+            requesting = false
+            update(location)
+          } else {
+            // Try the next enabled provider (e.g. GPS when network has no fix).
+            requestFrom(manager, candidates, index + 1)
+          }
         }
       } else {
         requestSingleUpdate(manager, provider)
       }
     } catch (_: SecurityException) {
-      requesting = false
-      refreshAccess()
+      requestFrom(manager, candidates, index + 1)
     }
   }
 
@@ -96,14 +134,15 @@ class LocationModel(private val context: Context, private val places: PlaceStore
    * the network one; and only else satellites, which an approximate fix may
    * not use before Android 12, and which take longest.
    */
-  private fun provider(manager: LocationManager): String? {
+  private fun providers(manager: LocationManager): List<String> {
+    val hasFine = Permissions.has(context, Manifest.permission.ACCESS_FINE_LOCATION)
     val candidates = buildList {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
       add(LocationManager.NETWORK_PROVIDER)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.GPS_PROVIDER)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || hasFine) add(LocationManager.GPS_PROVIDER)
       add(LocationManager.PASSIVE_PROVIDER)
     }
-    return candidates.firstOrNull { name ->
+    return candidates.filter { name ->
       runCatching { manager.isProviderEnabled(name) }.getOrDefault(false)
     }
   }

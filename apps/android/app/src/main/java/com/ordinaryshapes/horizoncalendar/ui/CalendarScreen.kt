@@ -22,7 +22,6 @@ import com.ordinaryshapes.horizontimekit.Day
 import com.ordinaryshapes.horizontimekit.DayAlignment
 import com.ordinaryshapes.horizontimekit.DayFrame
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
-import com.ordinaryshapes.horizontimekit.addingDays
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers

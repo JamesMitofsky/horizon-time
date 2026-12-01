@@ -43,7 +43,6 @@ import com.ordinaryshapes.horizontimekit.CalendarDate
 import com.ordinaryshapes.horizontimekit.Day
 import com.ordinaryshapes.horizontimekit.DayFrame
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
-import com.ordinaryshapes.horizontimekit.addingDays
 import com.ordinaryshapes.horizontimekit.daysSince
 import com.ordinaryshapes.horizontimekit.secondsDouble
 import java.time.Instant
