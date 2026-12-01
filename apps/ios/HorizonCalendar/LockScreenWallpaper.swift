@@ -89,6 +89,10 @@ enum LockScreenWallpaper {
   /// between the inline time/date pill and the Lock Screen widget row.
   static let clockZoneFraction: CGFloat = 0.128
 
+  /// Fraction of the screen height from the top edge down to just above the
+  /// bottom Lock Screen widget row (above flashlight and camera).
+  static let lowWidgetZoneFraction: CGFloat = 0.77
+
   /// The size of this device's Lock Screen in pixels: the screen's own
   /// pixels on iPhone, portrait. An iPad's Lock Screen turns with it, so
   /// there it's a square as wide as the screen is long, which fills either
@@ -280,6 +284,7 @@ enum LockScreenWallpaper {
   static func save(
     _ topColor: SkyColor,
     below bottomColor: SkyColor,
+    splitFraction: CGFloat = clockZoneFraction,
     cornerRadius: CGFloat = 0,
     size: CGSize
   ) async throws {
@@ -288,7 +293,9 @@ enum LockScreenWallpaper {
     default: throw SaveError.denied
     }
     let png = await Task.detached(priority: .userInitiated) {
-      Self.png(topColor, below: bottomColor, cornerRadius: cornerRadius, size: size)
+      Self.png(
+        topColor, below: bottomColor, splitFraction: splitFraction,
+        cornerRadius: cornerRadius, size: size)
     }.value
     guard let png else { throw SaveError.unrenderable }
     try await PHPhotoLibrary.shared().performChanges {
@@ -303,15 +310,37 @@ enum LockScreenWallpaper {
 /// colour below it, a button that saves it to Photos, and the steps that set
 /// it up with the clock to match.
 struct LockScreenWallpaperView: View {
+  enum WidgetPlacement: String, CaseIterable {
+    case high
+    case low
+
+    var title: String {
+      switch self {
+      case .high: "Up High"
+      case .low: "Down Low"
+      }
+    }
+
+    var splitFraction: CGFloat {
+      switch self {
+      case .high: LockScreenWallpaper.clockZoneFraction
+      case .low: LockScreenWallpaper.lowWidgetZoneFraction
+      }
+    }
+  }
+
   /// `0xrrggbb`. Black by default so OLED pixels in the clock zone turn off.
   @AppStorage("lockScreenWallpaperColor") private var storedClockColor = 0x000000
   /// `0xrrggbb`. Day sky by default so black-tinted widgets below stay readable.
   @AppStorage("lockScreenWallpaperBodyColor") private var storedBodyColor =
     Sky.color(atElevation: 12).rgb
+  @AppStorage("lockScreenWidgetPlacement") private var storedPlacement = WidgetPlacement.high.rawValue
 
   @State private var pixelSize: CGSize?
   @State private var cornerRadius: CGFloat = 0
   @State private var status: Status = .idle
+  @State private var copied = false
+  @State private var resetCopyTask: Task<Void, Never>?
 
   private enum Status: Equatable {
     case idle
@@ -323,6 +352,16 @@ struct LockScreenWallpaperView: View {
 
   private var clockColor: SkyColor { SkyColor(rgb: storedClockColor) }
   private var bodyColor: SkyColor { SkyColor(rgb: storedBodyColor) }
+  private var placement: WidgetPlacement { WidgetPlacement(rawValue: storedPlacement) ?? .high }
+
+  private var placementBinding: Binding<WidgetPlacement> {
+    Binding {
+      placement
+    } set: { selected in
+      storedPlacement = selected.rawValue
+      if status != .saving { status = .idle }
+    }
+  }
 
   private var pickedClockColor: Binding<Color> {
     Binding {
@@ -346,11 +385,30 @@ struct LockScreenWallpaperView: View {
         WallpaperPreview(
           clockColor: clockColor,
           bodyColor: bodyColor,
+          splitFraction: placement.splitFraction,
           cornerRadius: cornerRadius,
           pixelSize: pixelSize
         )
+        .animation(.spring(duration: 0.3), value: placement)
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
+      }
+
+      Section {
+        Picker("Widget Position", selection: placementBinding) {
+          ForEach(WidgetPlacement.allCases, id: \.self) { option in
+            Text(option.title).tag(option)
+          }
+        }
+        .pickerStyle(.segmented)
+      } header: {
+        Text("Widget Position")
+      } footer: {
+        Text(
+          placement == .high
+            ? "Switches right below the clock for a top-row widget."
+            : "Lowers the switch point just above a bottom-row widget."
+        )
       }
 
       ColorPickerSection(
@@ -406,11 +464,17 @@ struct LockScreenWallpaperView: View {
         Step(number: 3) {
           Text("Tap the color wheel at the end of the colors, then the eyedropper, and tap the top zone. Or, under Sliders, enter \(clockColor.pickerHex) as an sRGB hex color.")
         }
-        Button {
-          UIPasteboard.general.string = clockColor.pickerHex
-        } label: {
-          Label("Copy \(clockColor.pickerHex)", systemImage: "doc.on.doc")
+        Button(action: copyHex) {
+          Label {
+            Text(copied ? "Copied \(clockColor.pickerHex)" : "Copy \(clockColor.pickerHex)")
+          } icon: {
+            Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
+              .foregroundStyle(copied ? Color.green : Color.accentColor)
+              .contentTransition(.symbolEffect(.replace))
+          }
+          .animation(.spring(duration: 0.3), value: copied)
         }
+        .sensoryFeedback(.success, trigger: copied) { _, isCopied in isCopied }
         Step(number: 4) {
           Text("Tap Done. If the time comes back in another color, tap it and choose the color again.")
         }
@@ -454,6 +518,19 @@ struct LockScreenWallpaperView: View {
   private func selectClock(_ selected: SkyColor) {
     storedClockColor = selected.rgb
     if status != .saving { status = .idle }
+    resetCopyTask?.cancel()
+    copied = false
+  }
+
+  private func copyHex() {
+    UIPasteboard.general.string = clockColor.pickerHex
+    copied = true
+    resetCopyTask?.cancel()
+    resetCopyTask = Task {
+      try? await Task.sleep(for: .seconds(2))
+      guard !Task.isCancelled else { return }
+      copied = false
+    }
   }
 
   private func selectBody(_ selected: SkyColor) {
@@ -465,12 +542,13 @@ struct LockScreenWallpaperView: View {
     guard let pixelSize else { return }
     let topColor = clockColor
     let bottomColor = bodyColor
+    let split = placement.splitFraction
     let radius = cornerRadius
     status = .saving
     Task {
       do {
         try await LockScreenWallpaper.save(
-          topColor, below: bottomColor, cornerRadius: radius, size: pixelSize)
+          topColor, below: bottomColor, splitFraction: split, cornerRadius: radius, size: pixelSize)
         status = .saved
       } catch LockScreenWallpaper.SaveError.denied {
         status = .denied
@@ -506,43 +584,70 @@ private struct ColorPickerSection: View {
 }
 
 /// The wallpaper as a small screen of this device's shape, showing the
-/// flat clock zone above and the contrasting widget area below.
+/// flat clock zone above and the contrasting widget area below with the
+/// live Horizon Time Lock Screen widget imposed on it.
 private struct WallpaperPreview: View {
   let clockColor: SkyColor
   let bodyColor: SkyColor
+  let splitFraction: CGFloat
   let cornerRadius: CGFloat
   let pixelSize: CGSize?
 
+  @Environment(LocationModel.self) private var location
+
+  private static let samplePlace = HorizonCoordinates(latitude: 45.76, longitude: 4.84)
+
   var body: some View {
     let aspect = pixelSize.map { $0.width / $0.height } ?? 9 / 19.5
-    GeometryReader { geo in
-      let splitY = geo.size.height * LockScreenWallpaper.clockZoneFraction
-      let scale = pixelSize.map { geo.size.height / $0.height } ?? 0
-      let previewCorner = cornerRadius * scale
-      ZStack(alignment: .bottom) {
-        Color(sRGB: clockColor)
-        UnevenRoundedRectangle(
-          topLeadingRadius: previewCorner,
-          topTrailingRadius: previewCorner,
-          style: .continuous
-        )
-        .fill(Color(sRGB: bodyColor))
-        .frame(height: max(geo.size.height - splitY, 0))
-        .overlay(alignment: .top) {
-          // Mock widget row in the clock's tint colour to show contrast.
-          HStack(spacing: 6) {
-            Image(systemName: "sun.horizon")
-            Text("3:39 tilset")
+    TimelineView(.periodic(from: .now, by: 60)) { context in
+      let place = location.coordinates ?? Self.samplePlace
+      let reading = HorizonTime.at(context.date, place)
+      let flipside = HorizonTime.flipside(at: context.date, place)
+      let tint = Color(sRGB: clockColor)
+
+      GeometryReader { geo in
+        let splitY = geo.size.height * splitFraction
+        let scale = pixelSize.map { geo.size.height / $0.height } ?? 0
+        let previewCorner = cornerRadius * scale
+        ZStack(alignment: .bottom) {
+          Color(sRGB: clockColor)
+          UnevenRoundedRectangle(
+            topLeadingRadius: previewCorner,
+            topTrailingRadius: previewCorner,
+            style: .continuous
+          )
+          .fill(Color(sRGB: bodyColor))
+          .frame(height: max(geo.size.height - splitY, 0))
+          .overlay(alignment: .topLeading) {
+            VStack(alignment: .leading, spacing: 0) {
+              if let reading {
+                Text(
+                  "\(Text(reading.display).foregroundStyle(tint)) \(Text(reading.label.rawValue).font(.system(size: 7, weight: .bold, design: .rounded)).foregroundStyle(tint.opacity(0.7)))"
+                )
+                .font(.system(size: 14, weight: .bold, design: .rounded).monospacedDigit())
+                if let flipside {
+                  Text(flipside.text)
+                    .font(.system(size: 7, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(tint.opacity(0.7))
+                    .padding(.top, 1)
+                }
+              } else {
+                Text("Horizon Time")
+                  .font(.system(size: 10, weight: .bold, design: .rounded))
+                  .foregroundStyle(tint)
+              }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding(.top, 8)
+            .padding(.horizontal, 12)
           }
-          .font(.caption2.weight(.semibold))
-          .foregroundStyle(Color(sRGB: clockColor))
-          .padding(.top, 10)
         }
-      }
-      .clipShape(RoundedRectangle(cornerRadius: max(previewCorner, 12), style: .continuous))
-      .overlay {
-        RoundedRectangle(cornerRadius: max(previewCorner, 12), style: .continuous)
-          .strokeBorder(Color(uiColor: .separator), lineWidth: 1)
+        .clipShape(RoundedRectangle(cornerRadius: max(previewCorner, 12), style: .continuous))
+        .overlay {
+          RoundedRectangle(cornerRadius: max(previewCorner, 12), style: .continuous)
+            .strokeBorder(Color(uiColor: .separator), lineWidth: 1)
+        }
       }
     }
     .aspectRatio(aspect, contentMode: .fit)

@@ -23,9 +23,7 @@ struct WidgetsView: View {
           .padding(.vertical, 6)
           .listRowBackground(Color.clear)
         } header: {
-          Text("Horizon Time · Home Screen")
-        } footer: {
-          Text("Available in Small, Medium, and Large over the sky as it stands where you are.")
+          Text("Home Screen")
         }
 
         Section {
@@ -50,6 +48,9 @@ struct WidgetsView: View {
               HorizonTimeCircularPreview(snapshot: snapshot)
               HorizonTimeRectangularPreview(snapshot: snapshot)
             }
+
+            HorizonWavePreview(snapshot: snapshot, isStandBy: false)
+              .frame(width: 150)
           }
           .frame(maxWidth: .infinity)
           .padding(.vertical, 16)
@@ -59,30 +60,17 @@ struct WidgetsView: View {
           )
           .listRowBackground(Color.clear)
         } header: {
-          Text("Horizon Time · Lock Screen")
-        } footer: {
-          Text("Inline above the clock, or Circular and Rectangular below it.")
+          Text("Lock Screen")
         }
 
         Section {
-          HStack(spacing: 14) {
-            HorizonWavePreview(snapshot: snapshot, isStandBy: true)
-            HorizonWavePreview(snapshot: snapshot, isStandBy: false)
-          }
-          .frame(maxWidth: .infinity)
-          .padding(.vertical, 6)
-          .listRowBackground(Color.clear)
+          HorizonWavePreview(snapshot: snapshot, isStandBy: true)
+            .frame(width: 136)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .listRowBackground(Color.clear)
         } header: {
-          Text("Horizon Wave · StandBy & Lock Screen")
-        } footer: {
-          Text("Day and night as a wave through the horizon, with a mark at the crossing and a dot for now.")
-        }
-
-        Section {
-          Text("Home Screen: touch and hold an empty area, tap Edit → Add Widget, and choose Horizon Time & Calendar.")
-          Text("Lock Screen: touch and hold the Lock Screen, tap Customize, and tap the widget row above or below the clock.")
-        } header: {
-          Text("How to Add")
+          Text("StandBy")
         }
       }
       .navigationTitle("Widgets")
@@ -136,6 +124,14 @@ private struct SkyCardBackground: View {
   }
 }
 
+private extension Font {
+  /// Matches `HorizonTimeWidget`'s reading face so the Settings previews
+  /// render the same rounded type as the real widgets.
+  static func reading(size: CGFloat) -> Font {
+    .system(size: size, weight: .bold, design: .rounded).monospacedDigit()
+  }
+}
+
 private struct HorizonTimeSmallPreview: View {
   let snapshot: WidgetSnapshot
 
@@ -147,20 +143,20 @@ private struct HorizonTimeSmallPreview: View {
       Spacer(minLength: 0)
       if let reading = snapshot.reading {
         Text(reading.display)
-          .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+          .font(.reading(size: 30))
           .foregroundStyle(primary)
         Text(reading.label.rawValue)
-          .font(.system(size: 15, weight: .bold, design: .rounded))
+          .font(.reading(size: 15))
           .foregroundStyle(secondary)
         if let flipside = snapshot.flipside {
           Text(flipside.text)
-            .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+            .font(.reading(size: 12))
             .foregroundStyle(secondary)
             .padding(.top, 2)
         }
       } else {
         Text("—")
-          .font(.system(size: 30, weight: .bold, design: .rounded))
+          .font(.reading(size: 30))
           .foregroundStyle(primary)
       }
     }
@@ -190,16 +186,16 @@ private struct HorizonTimeMediumPreview: View {
         Text(
           "\(Text(reading.display).foregroundStyle(primary)) \(Text(reading.label.rawValue).foregroundStyle(secondary))"
         )
-        .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+        .font(.reading(size: 26))
         if let flipside = snapshot.flipside {
           Text(flipside.text)
-            .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+            .font(.reading(size: 12))
             .foregroundStyle(secondary)
             .padding(.top, 2)
         }
       } else {
         Text("—")
-          .font(.system(size: 26, weight: .bold, design: .rounded))
+          .font(.reading(size: 26))
           .foregroundStyle(primary)
       }
     }
@@ -232,7 +228,7 @@ private struct HorizonTimeCircularPreview: View {
       if let reading = snapshot.reading {
         VStack(spacing: 0) {
           Text(reading.display)
-            .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+            .font(.reading(size: 13))
           Text(reading.label.rawValue)
             .font(.system(size: 8, weight: .semibold, design: .rounded))
             .foregroundStyle(.white.opacity(0.75))
@@ -251,11 +247,11 @@ private struct HorizonTimeRectangularPreview: View {
     VStack(alignment: .leading, spacing: 2) {
       if let reading = snapshot.reading {
         Text(
-          "\(Text(reading.display).font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit()).foregroundStyle(.white)) \(Text(reading.label.rawValue).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.75)))"
+          "\(Text(reading.display).font(.reading(size: 20)).foregroundStyle(.white)) \(Text(reading.label.rawValue).font(.reading(size: 11)).foregroundStyle(.white.opacity(0.75)))"
         )
         if let flipside = snapshot.flipside {
           Text(flipside.text)
-            .font(.system(size: 11, weight: .medium, design: .rounded).monospacedDigit())
+            .font(.reading(size: 11))
             .foregroundStyle(.white.opacity(0.7))
         }
       } else {

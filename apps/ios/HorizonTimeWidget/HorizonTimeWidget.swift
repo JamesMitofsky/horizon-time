@@ -20,7 +20,6 @@ struct HorizonTimeWidget: Widget {
       HorizonTimeView(entry: entry)
     }
     .configurationDisplayName("Horizon Time")
-    .description("The time since or until sunrise or sunset where you are, over the sky as it stands.")
     .supportedFamilies([
       .systemSmall, .systemMedium, .systemLarge,
       .accessoryInline, .accessoryCircular, .accessoryRectangular,
@@ -237,7 +236,7 @@ private struct CircularReading: View {
             .font(.reading(size: 17))
             .widgetAccentable()
           Text(reading.label.rawValue)
-            .font(.system(size: 9, weight: .semibold))
+            .font(.system(size: 9, weight: .semibold, design: .rounded))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.5)
@@ -306,10 +305,9 @@ private struct RectangularReading: View {
 // MARK: - Shared
 
 extension Font {
-  /// The reading's face. The site sets it in Bitter, a slab serif; the
-  /// system's serif is the nearest the widget has without bundling a font.
+  /// The reading's face, matching the app's rounded type.
   static func reading(size: CGFloat) -> Font {
-    .system(size: size, weight: .semibold, design: .serif).monospacedDigit()
+    .system(size: size, weight: .bold, design: .rounded).monospacedDigit()
   }
 }
 
@@ -346,18 +344,6 @@ let previewCycle = SunCycle.on(
 
 func previewEntry(_ date: Date, minutes: Double) -> HorizonEntry {
   HorizonEntry(date: date.addingTimeInterval(minutes * 60), place: HorizonProvider.samplePlace)
-}
-
-#Preview("Small", as: .systemSmall) {
-  HorizonTimeWidget()
-} timeline: {
-  previewEntry(previewCycle.sunrise, minutes: -40)
-  previewEntry(previewCycle.sunrise, minutes: 10)
-  previewEntry(previewCycle.sunrise, minutes: 300)
-  previewEntry(previewCycle.sunset, minutes: -20)
-  previewEntry(previewCycle.sunset, minutes: 25)
-  previewEntry(previewCycle.sunset, minutes: 180)
-  HorizonEntry(date: .now, place: nil)
 }
 
 #Preview("Medium", as: .systemMedium) {

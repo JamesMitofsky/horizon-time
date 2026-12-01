@@ -13,50 +13,24 @@ struct ParagondayCredit: View {
   /// #008080.
   private static let linkColor = Color(.sRGB, red: 0, green: 128 / 255, blue: 128 / 255)
 
-  /// The body text's size above it, scaled with it by Dynamic Type.
-  @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 16
-  @ScaledMetric(relativeTo: .body) private var logoHeight: CGFloat = 30
-  @ScaledMetric(relativeTo: .body) private var paragondayHeight: CGFloat = 14
+  @ScaledMetric(relativeTo: .title3) private var nameSize: CGFloat = 20
+  @ScaledMetric(relativeTo: .title3) private var rowHeight: CGFloat = 34
+  @ScaledMetric(relativeTo: .title3) private var logoHeight: CGFloat = 30
+  @ScaledMetric(relativeTo: .title3) private var paragondayHeight: CGFloat = 21
 
   var body: some View {
-    VStack(spacing: 12) {
-      HStack(alignment: .center, spacing: 6) {
-        Text("An artefact of")
-        Link(destination: Self.ordinaryShapesURL) {
-          HStack(alignment: .center, spacing: 3) {
-            Image("OrdinaryShapesLogo")
-              .resizable()
-              .scaledToFit()
-              .frame(height: logoHeight)
-              .padding(.leading, 3)
-              .offset(y: 1.5)
-            Image(systemName: "arrow.up.right")
-              .font(.system(size: nameSize * 0.85))
-              .foregroundStyle(.tertiary)
-          }
-        }
-        .accessibilityLabel("Ordinary Shapes")
-      }
-      HStack(alignment: .center, spacing: 6) {
-        Text("in dialogue with")
-        Link(destination: Self.paragondayURL) {
-          HStack(alignment: .center, spacing: 3) {
-            Image("ParagondaySystemsLogo")
-              .resizable()
-              .scaledToFit()
-              .frame(height: paragondayHeight)
-              .foregroundStyle(Self.linkColor)
-              .offset(y: 1)
-            Image(systemName: "arrow.up.right")
-              .font(.system(size: nameSize * 0.85))
-              .foregroundStyle(.tertiary)
-          }
-        }
-        .accessibilityLabel("Paragonday Systems")
-      }
+    VStack(spacing: 0) {
+      Text("An artefact of")
+        .frame(height: rowHeight)
+      ordinaryShapesLink
+        .offset(y: 1.5)
+        .frame(height: rowHeight)
+      Text("in dialogue with")
+        .frame(height: rowHeight)
+      paragondayLink
+        .frame(height: rowHeight)
     }
-    .font(.body)
-    .lineSpacing(5)
+    .font(.title3)
     // Between the label colour and the secondary grey (the label at 60%).
     // Built from the label colour itself rather than the hierarchical
     // .primary, which a list footer would resolve to its own grey.
@@ -65,5 +39,40 @@ struct ParagondayCredit: View {
     .tint(Self.linkColor)
     .multilineTextAlignment(.center)
     .frame(maxWidth: .infinity)
+  }
+
+  private var ordinaryShapesLink: some View {
+    Link(destination: Self.ordinaryShapesURL) {
+      HStack(alignment: .center, spacing: 5) {
+        arrowIcon.hidden()
+        Image("OrdinaryShapesLogo")
+          .resizable()
+          .scaledToFit()
+          .frame(height: logoHeight)
+        arrowIcon
+      }
+    }
+    .accessibilityLabel("Ordinary Shapes")
+  }
+
+  private var paragondayLink: some View {
+    Link(destination: Self.paragondayURL) {
+      HStack(alignment: .center, spacing: 5) {
+        arrowIcon.hidden()
+        Image("ParagondaySystemsLogo")
+          .resizable()
+          .scaledToFit()
+          .frame(height: paragondayHeight)
+          .foregroundStyle(Self.linkColor)
+        arrowIcon
+      }
+    }
+    .accessibilityLabel("Paragonday Systems")
+  }
+
+  private var arrowIcon: some View {
+    Image(systemName: "arrow.up.right")
+      .font(.system(size: nameSize * 0.85))
+      .foregroundStyle(.tertiary)
   }
 }
