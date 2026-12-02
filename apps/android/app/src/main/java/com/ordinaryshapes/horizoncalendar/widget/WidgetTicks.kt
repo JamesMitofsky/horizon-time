@@ -13,6 +13,8 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import com.ordinaryshapes.horizoncalendar.PlaceStore
+import com.ordinaryshapes.horizoncalendar.cover.CoverPreferences
+import com.ordinaryshapes.horizoncalendar.cover.CoverScreenService
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
 import com.ordinaryshapes.horizontimekit.HorizonTime
 import java.time.Duration
@@ -117,6 +119,11 @@ class WidgetTickReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val pending = goAsync()
     val app = context.applicationContext
+    if (intent.action == Intent.ACTION_BOOT_COMPLETED && CoverPreferences.isEnabled(app)) {
+      CoverScreenService.start(app)
+    } else if (CoverPreferences.isEnabled(app)) {
+      CoverScreenService.refreshIfRunning(app)
+    }
     CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
       try {
         WidgetTicks.refresh(app)
