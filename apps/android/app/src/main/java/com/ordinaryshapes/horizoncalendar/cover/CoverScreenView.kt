@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
 import android.view.View
+import android.view.WindowInsets
 import com.ordinaryshapes.horizoncalendar.DemoMode
 import com.ordinaryshapes.horizoncalendar.PlaceStore
 import com.ordinaryshapes.horizoncalendar.abbreviation
@@ -25,15 +27,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Full-bleed Horizon Time sky and reading for the lock screen and external
- * cover display (such as the TCL Flip 2's 1.44" outer panel).
+ * Full-bleed Horizon Time sky and reading for the exterior cover display
+ * (such as the TCL Flip 2's outer lock screen).
  *
  * Paints the site's exact sky — solar glow, paper grain, stars with cloud
  * cutouts at night, and clouds dimmed with the light — with the current
  * Horizon Time reading and its flipside anchored cleanly along the bottom.
- * Built directly on Android's `View` and `Canvas` so it runs inside both a
- * lock-screen `Activity` and a secondary-display `Presentation` with minimal
- * memory overhead on 1 GB AOSP hardware.
+ * Scales typography precisely against both width and height (and any visible
+ * system bar insets) so readings never clip or crowd across 128×128, 240×240,
+ * and 240×320 displays.
  */
 class CoverScreenView @JvmOverloads constructor(
   context: Context,
@@ -41,10 +43,11 @@ class CoverScreenView @JvmOverloads constructor(
 ) : View(context, attrs) {
   private val places = PlaceStore(context.applicationContext)
   private val handler = Handler(Looper.getMainLooper())
+
   /**
-   * The iOS app's `.system(design: .rounded)` bold with monospaced digits.
-   * AOSP has no rounded system face, so Nunito (OFL, rounded terminals) is
-   * bundled and set at weight 700, with tabular figures.
+   * Matches the iOS app's `.system(design: .rounded)` bold with monospaced
+   * digits. AOSP has no rounded system face, so Nunito (OFL) is bundled and
+   * rendered at weight 800 with tabular figures (`tnum`).
    */
   private val roundedBold: Typeface =
     runCatching {
@@ -117,7 +120,15 @@ class CoverScreenView @JvmOverloads constructor(
     val density = resources.displayMetrics.density.coerceAtLeast(0.75f)
     val widthDp = w / density
     val heightDp = h / density
-    val textArea = TEXT_AREA
+    val insets = safeBarInsets()
+    val minDim = min(w, h).toFloat()
+    val padX = max(8f, minDim * 0.08f)
+    val padLeft = padX + insets.left
+    val padRight = padX + insets.right
+    val padBottom = max(8f, h * 0.08f) + insets.bottom
+    val insetShift = (insets.bottom / h.toFloat()).coerceIn(0f, 0.22f)
+    val textTop = (TEXT_AREA.y - insetShift).coerceIn(0.34f, TEXT_AREA.y)
+    val textArea = FrameArea(TEXT_AREA.x, textTop, TEXT_AREA.width, 1f - textTop)
 
     val sky = place?.let { Sky.at(now, it, SkyPoint(0.3, textArea.centerY.toDouble())) }
     val reading = place?.let { HorizonTime.at(now, it) }
@@ -134,7 +145,7 @@ class CoverScreenView @JvmOverloads constructor(
       )
     if (key != lastKey || skyBitmap == null) {
       skyBitmap?.recycle()
-      // Keep a lively star field even on compact 128x128 / 240x320 cover screens.
+      // Keep a lively star field even on compact 128×128 / 240×320 cover screens.
       val areaDp = (widthDp * heightDp).toDouble()
       val starArea = min(WIDGET_STAR_AREA, max(COMPACT_STAR_AREA, areaDp / TARGET_MIN_STARS))
       skyBitmap =
@@ -174,39 +185,49 @@ class CoverScreenView @JvmOverloads constructor(
     labelPaint.color = labelColor
     secondaryPaint.color = secondaryColor
 
-    val minDim = min(w, h).toFloat()
-    val padX = max(8f, minDim * 0.085f)
-    val padBottom = max(8f, h * 0.085f)
-    val availableWidth = max(1f, w - padX * 2f)
+    val availableWidth = max(1f, w - padLeft - padRight)
+    val maxTextHeight = max(24f, (h - padBottom - insets.top) * 0.46f)
 
     when {
       reading != null -> {
-        val compact = w < 260 || widthDp < 240f
+        // Use the two-letter label (`PR`, `TS`, `PS`, `TR`) on compact cover displays
+        // (matching iOS's small widget) so the digits stay large and legible at a glance.
+        val compact = w <= 300 || widthDp < 250f
         val digitsText = reading.display
         val labelText = if (compact) reading.label.abbreviation else reading.label.rawValue
-        val labelScale = if (compact) 0.52f else 0.78f
-
-        // Size primary reading to fit cleanly on one line within availableWidth.
-        var digitsSize = min(h * 0.28f, availableWidth * 0.42f)
-        digitsSize = fitPrimaryLine(digitsText, labelText, labelScale, digitsSize, availableWidth)
-        primaryPaint.textSize = digitsSize
-        labelPaint.textSize = digitsSize * labelScale
+        val labelScale = if (compact) 0.50f else 0.72f
 
         val flipText =
           flipside?.let { fs ->
-            if (compact && w < 180) "${fs.display} ${fs.label.abbreviation}" else fs.text
+            if (w < 180) "${fs.display} ${fs.label.abbreviation}" else fs.text
           }
-        val flipSize =
+
+        // Fit primary reading to both availableWidth and maxTextHeight.
+        var digitsSize = min(h * 0.27f, availableWidth * 0.44f)
+        digitsSize = fitPrimaryLine(digitsText, labelText, labelScale, digitsSize, availableWidth)
+
+        var flipSize =
           if (flipText != null) {
-            fitSingleLine(secondaryPaint, flipText, digitsSize * 0.38f, availableWidth)
+            fitSingleLine(secondaryPaint, flipText, digitsSize * 0.40f, availableWidth)
           } else {
             0f
           }
+
+        // Guarantee the combined two-line block stays inside the lower text band.
+        val blockHeight = measureBlockHeight(digitsSize, flipSize, hasFlip = flipText != null)
+        if (blockHeight > maxTextHeight && blockHeight > 0f) {
+          val ratio = maxTextHeight / blockHeight
+          digitsSize = max(10f, digitsSize * ratio)
+          flipSize = if (flipText != null) max(8f, flipSize * ratio) else 0f
+        }
+
+        primaryPaint.textSize = digitsSize
+        labelPaint.textSize = digitsSize * labelScale
         secondaryPaint.textSize = flipSize
 
-        val flipMetrics = secondaryPaint.fontMetrics
         val primaryMetrics = primaryPaint.fontMetrics
-        val gap = if (flipText != null) max(2f, digitsSize * 0.08f) else 0f
+        val flipMetrics = secondaryPaint.fontMetrics
+        val gap = if (flipText != null) max(2f, digitsSize * 0.06f) else 0f
 
         val flipBaseline = h - padBottom - flipMetrics.descent
         val primaryBaseline =
@@ -218,12 +239,12 @@ class CoverScreenView @JvmOverloads constructor(
 
         val spaceWidth = primaryPaint.measureText(" ") * 0.65f
         val digitsWidth = primaryPaint.measureText(digitsText)
-        canvas.drawText(digitsText, padX, primaryBaseline, primaryPaint)
-        canvas.drawText(labelText, padX + digitsWidth + spaceWidth, primaryBaseline, labelPaint)
+        canvas.drawText(digitsText, padLeft, primaryBaseline, primaryPaint)
+        canvas.drawText(labelText, padLeft + digitsWidth + spaceWidth, primaryBaseline, labelPaint)
 
         if (flipText != null) {
           secondaryPaint.color = labelColor
-          canvas.drawText(flipText, padX, flipBaseline, secondaryPaint)
+          canvas.drawText(flipText, padLeft, flipBaseline, secondaryPaint)
         }
       }
       place != null -> {
@@ -234,8 +255,8 @@ class CoverScreenView @JvmOverloads constructor(
         val primaryMetrics = primaryPaint.fontMetrics
         val noteBaseline = h - padBottom - noteMetrics.descent
         val primaryBaseline = noteBaseline + noteMetrics.ascent - 4f - primaryMetrics.descent
-        canvas.drawText("—", padX, primaryBaseline, primaryPaint)
-        canvas.drawText(note, padX, noteBaseline, secondaryPaint)
+        canvas.drawText("—", padLeft, primaryBaseline, primaryPaint)
+        canvas.drawText(note, padLeft, noteBaseline, secondaryPaint)
       }
       else -> {
         val title = "Horizon Time"
@@ -246,12 +267,24 @@ class CoverScreenView @JvmOverloads constructor(
         val titleMetrics = primaryPaint.fontMetrics
         val hintBaseline = h - padBottom - hintMetrics.descent
         val titleBaseline = hintBaseline + hintMetrics.ascent - 4f - titleMetrics.descent
-        canvas.drawText(title, padX, titleBaseline, primaryPaint)
-        canvas.drawText(hint, padX, hintBaseline, secondaryPaint)
+        canvas.drawText(title, padLeft, titleBaseline, primaryPaint)
+        canvas.drawText(hint, padLeft, hintBaseline, secondaryPaint)
       }
     }
   }
 
+  private fun measureBlockHeight(digitsSize: Float, flipSize: Float, hasFlip: Boolean): Float {
+    primaryPaint.textSize = digitsSize
+    val p = primaryPaint.fontMetrics
+    val primaryH = p.descent - p.ascent
+    if (!hasFlip) return primaryH
+    secondaryPaint.textSize = flipSize
+    val f = secondaryPaint.fontMetrics
+    val flipH = f.descent - f.ascent
+    return primaryH + max(2f, digitsSize * 0.06f) + flipH
+  }
+
+  /** Iteratively fits `digits` + `label` inside `maxWidth` so hinting/kerning never overflows. */
   private fun fitPrimaryLine(
     digits: String,
     label: String,
@@ -260,24 +293,42 @@ class CoverScreenView @JvmOverloads constructor(
     maxWidth: Float,
   ): Float {
     var size = max(10f, maxSize)
-    primaryPaint.textSize = size
-    labelPaint.textSize = size * labelScale
-    val measured =
-      primaryPaint.measureText(digits) + primaryPaint.measureText(" ") * 0.65f + labelPaint.measureText(label)
-    if (measured > maxWidth && measured > 0f) {
-      size = max(10f, size * (maxWidth / measured))
+    repeat(3) {
+      primaryPaint.textSize = size
+      labelPaint.textSize = size * labelScale
+      val measured =
+        primaryPaint.measureText(digits) + primaryPaint.measureText(" ") * 0.65f + labelPaint.measureText(label)
+      if (measured <= maxWidth || measured <= 0f) return size
+      size = max(10f, size * (maxWidth / measured) * 0.985f)
     }
     return size
   }
 
   private fun fitSingleLine(paint: Paint, text: String, maxSize: Float, maxWidth: Float): Float {
     var size = max(8f, maxSize)
-    paint.textSize = size
-    val measured = paint.measureText(text)
-    if (measured > maxWidth && measured > 0f) {
-      size = max(8f, size * (maxWidth / measured))
+    repeat(3) {
+      paint.textSize = size
+      val measured = paint.measureText(text)
+      if (measured <= maxWidth || measured <= 0f) return size
+      size = max(8f, size * (maxWidth / measured) * 0.985f)
     }
     return size
+  }
+
+  private fun safeBarInsets(): SafeInsets {
+    val root = rootWindowInsets ?: return SafeInsets.ZERO
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val bars = root.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+      SafeInsets(bars.left.toFloat(), bars.top.toFloat(), bars.right.toFloat(), bars.bottom.toFloat())
+    } else {
+      @Suppress("DEPRECATION")
+      SafeInsets(
+        root.systemWindowInsetLeft.toFloat(),
+        root.systemWindowInsetTop.toFloat(),
+        root.systemWindowInsetRight.toFloat(),
+        root.systemWindowInsetBottom.toFloat(),
+      )
+    }
   }
 
   private fun currentMoment(): Instant = momentOverride ?: DemoMode.now ?: Instant.now()
@@ -297,6 +348,12 @@ class CoverScreenView @JvmOverloads constructor(
         60_000L
       }
     handler.postDelayed(tickRunnable, delayMs)
+  }
+
+  private data class SafeInsets(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    companion object {
+      val ZERO = SafeInsets(0f, 0f, 0f, 0f)
+    }
   }
 
   private data class RenderKey(

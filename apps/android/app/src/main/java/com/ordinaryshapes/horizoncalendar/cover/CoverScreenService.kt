@@ -55,7 +55,8 @@ class CoverScreenService : Service() {
 
       override fun onDisplayChanged(displayId: Int) {
         if (displayId != Display.DEFAULT_DISPLAY) {
-          if (presentation == null) attachOuterDisplay() else presentation?.refresh()
+          val current = presentation
+          if (current == null || !current.isShowing) attachOuterDisplay() else current.refresh()
         }
       }
     }
