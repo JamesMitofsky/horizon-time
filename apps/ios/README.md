@@ -10,6 +10,12 @@ which calendars appear, and remembers.
 It only reads your calendars, and only uses your approximate location, to
 know where the sun rises.
 
+Settings also makes a Lock Screen wallpaper that the clock disappears into:
+one flat colour at your screen's exact size, black or one of the sky's, which
+you match the clock to with the steps beside it. iOS has no setting that
+hides the clock, so this is the nearest thing. Saving it asks only to add to
+your photos, never to see them.
+
 Its widget shows Horizon Time now, with its flipside beneath in smaller type:
 the same moment counted the other way, `7:11 tilrise` under `5:18 pastset`.
 On the Home Screen it sits over the site's sky as it stands where you are: a

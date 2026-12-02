@@ -37,7 +37,11 @@ data class TimeFormat(val zone: ZoneId, val locale: Locale, val is24Hour: Boolea
 
   companion object {
     fun current(context: Context): TimeFormat =
-      TimeFormat(ZoneId.systemDefault(), Locale.getDefault(), DateFormat.is24HourFormat(context))
+      TimeFormat(
+        if (DemoMode.isOn) DemoMode.zone else ZoneId.systemDefault(),
+        Locale.getDefault(),
+        if (DemoMode.isOn) false else DateFormat.is24HourFormat(context),
+      )
   }
 }
 
