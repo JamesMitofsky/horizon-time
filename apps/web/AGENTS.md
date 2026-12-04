@@ -58,6 +58,11 @@ needs a new version of the policy, with a new effective date.
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
   `apps/watch/README.md` says how to add one.
+- The planner's calendar (`MonthCalendar.svelte`) marks the equinoxes and
+  solstices on the dates they fall on in the planner's zone, named for the
+  season each begins in its place's hemisphere, or by month where the place
+  isn't known yet (`src/lib/season-marks.ts`, from
+  `@horizon-time/core/seasons`).
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location

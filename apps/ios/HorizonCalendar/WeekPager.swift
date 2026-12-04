@@ -101,10 +101,33 @@ struct WeekPager: View {
         openingRequests += 1
       }
     ) {
-      WeekDaylightSummary(
-        first: Day.on(shown, coordinates, calendar: calendar),
-        last: Day.on(shown.adding(days: 6), coordinates, calendar: calendar))
+      HStack(spacing: 0) {
+        WeekDaylightSummary(
+          first: Day.on(shown, coordinates, calendar: calendar),
+          last: Day.on(shown.adding(days: 6), coordinates, calendar: calendar))
+        if let season = seasonMark(inWeekFrom: shown, calendar: calendar) {
+          SeasonSummary(mark: season.mark, when: season.weekday)
+        }
+      }
     }
+  }
+
+  /// The equinox or solstice in the week from `start`, if there is one, with
+  /// the short name of the day whose page it's on, e.g. `Fri`. They're
+  /// three months apart, so a week holds at most one.
+  private func seasonMark(inWeekFrom start: CalendarDate, calendar: Calendar) -> (
+    mark: SeasonMark, weekday: String
+  )? {
+    let top = Day.on(start, coordinates, calendar: calendar).top(coordinates)
+    let bottom = Day.on(start.adding(days: 7), coordinates, calendar: calendar).top(coordinates)
+    guard bottom > top, let event = Seasons.within(DateInterval(start: top, end: bottom)).first else {
+      return nil
+    }
+    let date = Day.date(onTimelineAt: event.instant, coordinates, calendar: calendar)
+    return (
+      mark: SeasonMark(event.mark, latitude: coordinates.latitude),
+      weekday: noon(of: date, calendar: calendar)?.formatted(.dateTime.weekday(.abbreviated)) ?? ""
+    )
   }
 
   /// The first day of the week holding `date`, as the pages divide weeks.
@@ -211,6 +234,8 @@ private struct WeekDay: Identifiable {
   let number: String
   /// Its name in full, for VoiceOver, e.g. `Monday, October 12`.
   let name: String
+  /// The equinox or solstice on its page, if there is one.
+  let season: SeasonMark?
 
   var id: CalendarDate { date }
 }
@@ -236,14 +261,16 @@ private final class WeekDaysCache {
     let built = (0..<7).map { offset in
       let date = start.adding(days: offset)
       let day = Day.on(date, coordinates, calendar: calendar)
+      let next = Day.on(date.adding(days: 1), coordinates, calendar: calendar)
       let midday = noon(of: date, calendar: calendar)
       return WeekDay(
         date: date,
         day: day,
-        next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
+        next: next,
         extent: pageFrame.interval(of: day, coordinates),
         number: midday?.formatted(.dateTime.day()) ?? "",
-        name: midday?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? "")
+        name: midday?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? "",
+        season: Seasons.mark(on: day, next: next, coordinates)?.mark)
     }
     self.key = key
     days = built
@@ -275,13 +302,26 @@ private struct WeekHeader: View {
             .background {
               if isToday { Circle().fill(.red) }
             }
+            // The day's equinox or solstice, as its symbol on the mark's
+            // colour at the number's corner, where it clears today's circle.
+            .overlay(alignment: .topTrailing) {
+              if let season = day.season {
+                Image(systemName: season.symbol)
+                  .font(.system(size: 9, weight: .bold))
+                  .foregroundStyle(.white)
+                  .frame(width: 15, height: 15)
+                  .background(SeasonMarkStyle.color, in: .circle)
+                  .offset(x: 6, y: -2)
+              }
+            }
           .lineLimit(1)
           .minimumScaleFactor(0.7)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isToday ? "Today, \(day.name)" : day.name)
+        .accessibilityLabel(
+          [isToday ? "Today, \(day.name)" : day.name, day.season?.name].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint("Shows the day on its own")
       }
     }

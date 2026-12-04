@@ -199,7 +199,14 @@ private struct DayPager: View {
         openingRequests += 1
       }
     ) {
-      DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
+      let day = Day.on(shown, coordinates, calendar: calendar)
+      let next = Day.on(shown.adding(days: 1), coordinates, calendar: calendar)
+      HStack(spacing: 0) {
+        DaylightSummary(day: day)
+        if let season = Seasons.mark(on: day, next: next, coordinates) {
+          SeasonSummary(mark: season.mark, when: clockTime(season.instant))
+        }
+      }
     }
   }
 
@@ -771,6 +778,24 @@ private struct DaylightSummary: View {
     .font(.subheadline)
     .foregroundStyle(.secondary)
     .lineLimit(1)
+  }
+}
+
+/// The equinox or solstice a page holds, after its daylight in the bar and
+/// in the mark's colour, so it stands out from the line it ends, with when
+/// it is: its clock time on a day's page, e.g. `· ◐ Spring equinox 15:45`,
+/// and its weekday on a week's.
+struct SeasonSummary: View {
+  let mark: SeasonMark
+  let when: String
+
+  var body: some View {
+    Text("\(Text(" · ").foregroundStyle(.secondary))\(Text("\(mark.symbolText) \(mark.name) \(when)").foregroundStyle(SeasonMarkStyle.color).fontWeight(.semibold))")
+      .font(.subheadline.monospacedDigit())
+      .lineLimit(1)
+      // The daylight before it keeps its room, and this gives way.
+      .layoutPriority(-1)
+      .accessibilityLabel("\(mark.name), \(when)")
   }
 }
 

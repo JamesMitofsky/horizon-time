@@ -63,6 +63,16 @@ relative to `apps/ios/`.
     today seems always to sit beside the page in view: the page beside
     stands in for it while it slides in, and the pager is then set down on
     today's own page, which looks the same (`PagerPosition`).
+  - `Seasons.swift` ports `packages/horizon-time/src/seasons.ts`, the
+    equinoxes and solstices by Meeus's chapter 27: change the TypeScript
+    first, run `pnpm fixtures`, and make the Swift pass against
+    `fixtures/seasons.json`. The calendar marks each on the page whose
+    timeline holds its instant, named for the season it begins in the
+    place's hemisphere (`HorizonCalendar/SeasonMark.swift`): a line across
+    the timeline at its instant, tagged in a day's page and a symbol in a
+    week's column, its name after the daylight in the bar, and on a week's
+    header a badge on its day's number. The timeline model works them out
+    once per page, as it does everything else, so a pinch doesn't.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
