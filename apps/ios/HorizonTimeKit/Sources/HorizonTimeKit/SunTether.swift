@@ -126,7 +126,7 @@ public struct SunAnchor: Hashable, Codable, Sendable {
 
 /// Rounds to a whole second away from the mark counted from, so a count that
 /// reads whole minutes still reads them: calendars keep no finer than that.
-private func wholeSecond(_ instant: Date, awayFrom direction: Double) -> Date {
+func wholeSecond(_ instant: Date, awayFrom direction: Double) -> Date {
   Date(
     timeIntervalSinceReferenceDate: instant.timeIntervalSinceReferenceDate.rounded(
       direction >= 0 ? .up : .down))

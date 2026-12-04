@@ -12,11 +12,9 @@ struct DayScreen: View {
   /// The event whose details are open, nil while none is.
   @State private var selection: EKEvent?
   /// A new event being placed on the timeline by pressing and holding, or
-  /// open in the system's event editor once the finger lifts.
+  /// open in the new event sheet once the finger lifts.
   @State private var draft: EventDraft?
   @State private var haptics = DraftHaptics()
-  /// A new event just saved, while asking whether to keep it to the sun.
-  @State private var untethered: EKEvent?
   /// A day at a time or a week, which the bar's menu changes.
   @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
   /// The date paged to, carried from one span to the other so switching
@@ -32,8 +30,7 @@ struct DayScreen: View {
   /// stays true while the finger is dragging a draft so UIKit never cancels
   /// the active gesture.
   private var canCreateOnTimeline: Bool {
-    store.canCreateEvents && selection == nil && untethered == nil
-      && (draft == nil || draft?.isDragging == true)
+    store.canCreateEvents && selection == nil && (draft == nil || draft?.isDragging == true)
   }
 
   var body: some View {
@@ -96,8 +93,18 @@ struct DayScreen: View {
       .onChange(of: coordinates, initial: true) { updatePageFrame() }
     }
     .background(EventDetail(event: $selection))
-    .background(EventEditor(draft: $draft, store: store, onSaved: { untethered = $0 }))
-    .modifier(TetherPrompt(event: $untethered, coordinates: coordinates, store: store))
+    .sheet(item: settledDraft) { settled in
+      NewEventSheet(
+        interval: settled.interval, calendarID: store.defaultNewEventCalendar?.calendarIdentifier,
+        coordinates: coordinates)
+    }
+  }
+
+  /// The draft once the finger has lifted, which the sheet opens for.
+  private var settledDraft: Binding<EventDraft?> {
+    Binding(
+      get: { draft.flatMap { $0.isDragging ? nil : $0 } },
+      set: { if $0 == nil { draft = nil } })
   }
 
   private func updatePageFrame() {
@@ -151,7 +158,7 @@ struct DayScreen: View {
   /// A new event from the menu: coming up shortly on today, and otherwise
   /// three hours after the date's sunrise.
   private func openNewEvent(on date: CalendarDate, today: CalendarDate, now: Date) {
-    guard selection == nil, draft == nil, untethered == nil, store.canCreateEvents else { return }
+    guard selection == nil, draft == nil, store.canCreateEvents else { return }
     let midnight = Calendar.current.date(from: date.components()) ?? now
     let target =
       date == today

@@ -54,12 +54,6 @@ final class CalendarStore {
     tethers.sync()
   }
 
-  /// Keeps a saved event to the sun as `tether` says.
-  func tether(_ event: EKEvent, by tether: SunTether, at coordinates: HorizonCoordinates) {
-    tethers.tether(event, by: tether, at: coordinates)
-    revision += 1
-  }
-
   /// Picks up a permission changed in Settings while the app was away.
   func refreshAccess() {
     let current = Self.currentAccess()
@@ -77,10 +71,6 @@ final class CalendarStore {
     hidden.setHidden(!visible, calendar.key)
     hidden.save(to: defaults)
   }
-
-  /// The EventKit store, shared with the system's event editor so new events
-  /// are saved into the same store this calendar observes.
-  var ekEventStore: EKEventStore { eventStore }
 
   /// The calendar a new event defaults to: the system's default where it's
   /// visible and writable, otherwise the first visible writable calendar, or
@@ -104,20 +94,26 @@ final class CalendarStore {
   /// Whether at least one calendar accepts new events.
   var canCreateEvents: Bool { defaultNewEventCalendar != nil }
 
-  /// An unsaved timed event spanning `interval` in the default calendar,
-  /// ready for the system's event editor.
-  func makeEvent(spanning interval: DateInterval) -> EKEvent {
+  /// Saves a new event and keeps it to the sun as it says, read at
+  /// `coordinates`. Throws what EventKit says where it can't be saved.
+  func save(_ new: NewEvent, at coordinates: HorizonCoordinates) throws {
     let event = EKEvent(eventStore: eventStore)
-    event.startDate = interval.start
-    event.endDate = interval.end
-    event.isAllDay = false
-    event.calendar = defaultNewEventCalendar
-    return event
-  }
-
-  /// Prompts timelines to reload immediately after the editor saves an event,
-  /// without waiting for the asynchronous store notification.
-  func noteEventSaved() {
+    let title = new.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    event.title = title.isEmpty ? "New Event" : title
+    event.location = new.location.isEmpty ? nil : new.location
+    event.notes = new.notes.isEmpty ? nil : new.notes
+    event.startDate = new.start
+    event.endDate = new.end
+    event.timeZone = .current
+    event.calendar =
+      calendars.first { $0.calendarIdentifier == new.calendarID && $0.allowsContentModifications }
+      ?? defaultNewEventCalendar
+    let rule = new.repeats.rule(through: new.repeatsThrough, calendar: .current)
+    if let rule { event.addRecurrenceRule(rule) }
+    if let offset = new.alert.offset { event.addAlarm(EKAlarm(relativeOffset: offset)) }
+    try eventStore.save(event, span: rule == nil ? .thisEvent : .futureEvents, commit: true)
+    if let tether = new.tether { tethers.tether(event, by: tether, at: coordinates) }
+    // Reloads the timelines now, without waiting for the store's notification.
     reloadCalendars()
     revision += 1
   }

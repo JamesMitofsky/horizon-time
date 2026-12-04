@@ -10,8 +10,8 @@ which calendars appear, and remembers.
 It accesses your calendars so you can view, add and edit events, and only uses
 your approximate location, to know where the sun rises.
 
-Press and hold the timeline to add an event. It lands on a quarter hour of
-Horizon Time, and can be kept to the sun: as it repeats or moves to another
+Press and hold the timeline to add an event, entering its times in Horizon
+Time. It lands on a quarter hour of Horizon Time, and can be kept to the sun: as it repeats or moves to another
 date it stays, say, at solar noon, whatever the clock says then. Open the app
 now and then for an endless repeat, which it moves a year ahead at a time.
 

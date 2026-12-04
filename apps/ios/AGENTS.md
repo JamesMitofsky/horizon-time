@@ -88,10 +88,17 @@ relative to `apps/ios/`.
   views. Pressing and holding on a day or week timeline places a 1-hour
   draft block on a quarter hour of Horizon Time (`SunSnap`,
   `EventCreation.swift`), which can be dragged into position before releasing
-  to open `EKEventEditViewController`.
+  to open `NewEventSheet`.
+- `NewEventSheet.swift` is the app's own, not `EKEventEditViewController`,
+  which only reads the clock. Each end is a date and a Horizon Time reading
+  on that date's page (`HorizonMoment` in the kit), with the clock beneath;
+  changing the date keeps the reading. Where the sun doesn't cross the
+  horizon the clock is entered. It makes timed events only, since the
+  timelines show no others. Editing an existing event is still the system's
+  editor, from its details.
 - Sun tethers. Calendars hold only clock times, so an event kept to the sun
-  has a `TetheredEvent` in `sun-tethers.json` (Application Support), asked for
-  by `TetherPrompt.swift`, and `SunTetherKeeper.swift` writes the clock times:
+  has a `TetheredEvent` in `sun-tethers.json` (Application Support), chosen in
+  the new event sheet's "Stays at" (the sun by default), and `SunTetherKeeper.swift` writes the clock times:
   each occurrence of a repeat a year ahead, saved on its own, and a one-time
   event again when its date changes. A detached occurrence is never moved
   again, so one the person moved stays. The arithmetic is the kit's

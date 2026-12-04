@@ -1,19 +1,17 @@
-import EventKit
-import EventKitUI
 import HorizonTimeKit
 import SwiftUI
 import UIKit
 
 /// A new event being placed on the timeline by pressing and holding, then
-/// handed to the system's event editor once the finger lifts.
-struct EventDraft: Equatable {
+/// entered in `NewEventSheet` once the finger lifts.
+struct EventDraft: Equatable, Identifiable {
   let id: UUID
   /// The calendar day whose column holds the block.
   let date: CalendarDate
   /// The snapped start and end of the block.
   let interval: DateInterval
   /// True while the finger is still down positioning the block; false once
-  /// lifted and the event editor sheet is open.
+  /// lifted and the new event sheet is open.
   var isDragging: Bool
   /// The calendar colour the new event will default to.
   let color: Color
@@ -69,7 +67,7 @@ struct EventDraft: Equatable {
     )
   }
 
-  /// Marks the finger lifted so the system's event editor opens for this draft.
+  /// Marks the finger lifted so the new event sheet opens for this draft.
   var settled: EventDraft {
     var draft = self
     draft.isDragging = false
@@ -273,107 +271,5 @@ struct DraftTimePill: View {
     .fixedSize()
     .allowsHitTesting(false)
     .accessibilityHidden(true)
-  }
-}
-
-/// The system's own new-event sheet (`EKEventEditViewController`), presented
-/// directly from UIKit as `EventDetail` presents `EKEventViewController` so
-/// its Cancel/Add delegate and swipe-to-dismiss work reliably.
-struct EventEditor: UIViewControllerRepresentable {
-  @Binding var draft: EventDraft?
-  let store: CalendarStore
-  /// Told the event once it's saved and the sheet has gone.
-  let onSaved: (EKEvent) -> Void
-
-  func makeCoordinator() -> Coordinator { Coordinator() }
-
-  func makeUIViewController(context: Context) -> UIViewController {
-    let host = UIViewController()
-    host.view.isUserInteractionEnabled = false
-    return host
-  }
-
-  func updateUIViewController(_ host: UIViewController, context: Context) {
-    context.coordinator.onComplete = { saved in
-      draft = nil
-      if let saved {
-        store.noteEventSaved()
-        onSaved(saved)
-      }
-    }
-    // Only open the sheet once the user has lifted their finger.
-    let settled = draft.flatMap { $0.isDragging ? nil : $0 }
-    context.coordinator.show(settled, store: store, from: host)
-  }
-
-  static func dismantleUIViewController(_ host: UIViewController, coordinator: Coordinator) {
-    coordinator.dismissIfNeeded()
-  }
-
-  @MainActor
-  final class Coordinator: NSObject, EKEventEditViewDelegate, UIAdaptivePresentationControllerDelegate {
-    var onComplete: (EKEvent?) -> Void = { _ in }
-    private var targetID: UUID?
-    private var sheet: EKEventEditViewController?
-
-    func show(_ draft: EventDraft?, store: CalendarStore, from host: UIViewController) {
-      let id = draft?.id
-      guard id != targetID else { return }
-      targetID = id
-      if let sheet {
-        self.sheet = nil
-        sheet.dismiss(animated: true) { [weak self, weak host] in
-          guard let host else { return }
-          self?.present(draft, store: store, from: host)
-        }
-      } else {
-        present(draft, store: store, from: host)
-      }
-    }
-
-    func dismissIfNeeded() {
-      targetID = nil
-      if let sheet {
-        self.sheet = nil
-        sheet.dismiss(animated: false)
-      }
-    }
-
-    private func present(_ draft: EventDraft?, store: CalendarStore, from host: UIViewController) {
-      guard let draft, targetID == draft.id, sheet == nil else { return }
-      guard host.viewIfLoaded?.window != nil, host.presentedViewController == nil else {
-        targetID = nil
-        Task { [weak self] in self?.onComplete(nil) }
-        return
-      }
-      let controller = EKEventEditViewController()
-      controller.eventStore = store.ekEventStore
-      controller.event = store.makeEvent(spanning: draft.interval)
-      controller.editViewDelegate = self
-      controller.presentationController?.delegate = self
-      sheet = controller
-      host.present(controller, animated: true)
-    }
-
-    nonisolated func eventEditViewController(
-      _ controller: EKEventEditViewController,
-      didCompleteWith action: EKEventEditViewAction
-    ) {
-      MainActor.assumeIsolated {
-        guard let sheet, controller === sheet else { return }
-        self.sheet = nil
-        targetID = nil
-        let saved = action == .saved ? controller.event : nil
-        // Once it has gone, so there's somewhere to ask about the sun from.
-        sheet.dismiss(animated: true) { [weak self] in self?.onComplete(saved) }
-      }
-    }
-
-    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-      guard let sheet, presentationController.presentedViewController === sheet else { return }
-      self.sheet = nil
-      targetID = nil
-      onComplete(nil)
-    }
   }
 }
