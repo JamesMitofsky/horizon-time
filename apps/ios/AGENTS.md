@@ -83,8 +83,22 @@ relative to `apps/ios/`.
   - `SavedPlace.swift` keeps the last place in the App Group's defaults
     (`group.com.ordinaryshapes.horizoncalendar`), where the app and the
     widget both read it.
-- `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
-  `LocationModel` (CoreLocation, reduced accuracy), and the views.
+- `HorizonCalendar/` — the app: `CalendarStore` (EventKit, reading and
+  creating events), `LocationModel` (CoreLocation, reduced accuracy), and the
+  views. Pressing and holding on a day or week timeline places a 1-hour
+  draft block on a quarter hour of Horizon Time (`SunSnap`,
+  `EventCreation.swift`), which can be dragged into position before releasing
+  to open `EKEventEditViewController`.
+- Sun tethers. Calendars hold only clock times, so an event kept to the sun
+  has a `TetheredEvent` in `sun-tethers.json` (Application Support), asked for
+  by `TetherPrompt.swift`, and `SunTetherKeeper.swift` writes the clock times:
+  each occurrence of a repeat a year ahead, saved on its own, and a one-time
+  event again when its date changes. A detached occurrence is never moved
+  again, so one the person moved stays. The arithmetic is the kit's
+  (`SunTether.swift`, `TetheredEvent.swift`). Known limits: nothing moves
+  while the app is closed; changing "this and future events" of a series can
+  start a new series the app doesn't know; and the tethers stay on the one
+  device.
 - `HorizonCalendar/WatchFaces.swift` — the Apple Watch faces the app
   offers under Settings, where `WCSession` says a watch is paired (as Apple
   asks): Apple's own faces set up with the watch app's complications, added

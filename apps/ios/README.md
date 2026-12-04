@@ -7,8 +7,13 @@ event shows its start both ways, its Horizon reading with its flipside. A week l
 each shaded by its own daylight. A calendar picker, in Settings, chooses
 which calendars appear, and remembers.
 
-It only reads your calendars, and only uses your approximate location, to
-know where the sun rises.
+It accesses your calendars so you can view, add and edit events, and only uses
+your approximate location, to know where the sun rises.
+
+Press and hold the timeline to add an event. It lands on a quarter hour of
+Horizon Time, and can be kept to the sun: as it repeats or moves to another
+date it stays, say, at solar noon, whatever the clock says then. Open the app
+now and then for an endless repeat, which it moves a year ahead at a time.
 
 Settings also makes a Lock Screen wallpaper that the clock disappears into:
 one flat colour at your screen's exact size, black or one of the sky's, which

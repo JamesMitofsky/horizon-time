@@ -2,7 +2,8 @@ import EventKit
 import EventKitUI
 import SwiftUI
 
-/// The system's own event view, read-only: attendees, location, notes and
+/// The system's own event view, which edits where the calendar allows:
+/// attendees, location, notes and
 /// the rest come for free, laid out the way Calendar lays them out. Placed
 /// behind the calendar, it shows `event` in a sheet while that's set, and
 /// sets it back to nil however the sheet closes.
@@ -73,7 +74,7 @@ struct EventDetail: UIViewControllerRepresentable {
       }
       let controller = EKEventViewController()
       controller.event = event
-      controller.allowsEditing = false
+      controller.allowsEditing = event.calendar?.allowsContentModifications ?? false
       controller.allowsCalendarPreview = false
       controller.delegate = self
       let sheet = EventSheet(rootViewController: controller)
