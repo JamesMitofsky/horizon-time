@@ -38,6 +38,8 @@ export const TERMS_OF_SERVICE_PATH = "/terms-of-service";
 /** Support: how to reach me, and answers to what readers ask. The listings'
     support link. Static. */
 export const HELP_PATH = "/help";
+/** What Horizon Time is and how to read it, and where it can be had. Static. */
+export const INFO_PATH = "/info";
 
 /** Pages marked noindex, which the sitemap leaves out too (astro.config.mjs):
     a sitemap that listed them would ask a search engine to crawl what each
