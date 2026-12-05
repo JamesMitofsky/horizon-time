@@ -119,7 +119,7 @@
          why there is none. -->
     {#if pair || pending}
       <p
-        class="grid font-bitter text-xl font-semibold tracking-tight text-muted tabular-nums md:text-2xl"
+        class="mt-1 grid font-bitter text-xl font-semibold tracking-tight text-muted tabular-nums md:text-2xl"
       >
         <span
           class="col-start-1 row-start-1 transition-opacity duration-500 ease-out motion-reduce:transition-none"
