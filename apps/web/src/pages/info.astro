@@ -13,13 +13,13 @@
 import ProsePage from "@/components/ProsePage.astro";
 import ProseSection from "@/components/ProseSection.astro";
 
-/* A day of sunrise at 7:00 and sunset at 17:00: ten hours of daytime, whose
-   midpoint is 12:00, and fourteen of night, whose midpoint is midnight. */
+/* A day of sunrise at 7:00 am and sunset at 5:00 pm: ten hours of daytime,
+   whose midpoint is noon, and fourteen of night, whose midpoint is midnight. */
 const CYCLE = [
-  { clock: "9:30", reading: "2:30 pastrise", flipside: "7:30 tilset" },
-  { clock: "14:00", reading: "3:00 tilset", flipside: "7:00 pastrise" },
-  { clock: "20:00", reading: "3:00 pastset", flipside: "11:00 tilrise" },
-  { clock: "5:00", reading: "2:00 tilrise", flipside: "12:00 pastset" },
+  { clock: "9:30 am", reading: "2:30 pastrise", flipside: "7:30 tilset" },
+  { clock: "2:00 pm", reading: "3:00 tilset", flipside: "7:00 pastrise" },
+  { clock: "8:00 pm", reading: "3:00 pastset", flipside: "11:00 tilrise" },
+  { clock: "5:00 am", reading: "2:00 tilrise", flipside: "12:00 pastset" },
 ];
 
 /* The calendar's bands, by the sun's geometric altitude h: Daylight.swift's
@@ -65,7 +65,7 @@ const BANDS = [
       the reading, Horizon Time shows that other count smaller: the same moment
       measured from the farther crossing.
     </p>
-    <p>On a day with sunrise at 7:00 and sunset at 17:00, for instance:</p>
+    <p>On a day with sunrise at 7:00 am and sunset at 5:00 pm, for instance:</p>
     <table class="w-full text-left text-sm tabular-nums">
       <thead class="text-muted">
         <tr>
