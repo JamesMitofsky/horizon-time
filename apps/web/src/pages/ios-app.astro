@@ -1,6 +1,6 @@
 ---
-/** The iOS app, Horizon Time & Calendar: where to get it, then how it works
-    out daylight and twilight. The second part describes the code as it is —
+/** The iOS app, Horizon Time & Calendar: where to get it, then how it shades
+    its timeline into day, golden hour, twilight and night. The second part describes the code as it is —
     `packages/horizon-time` (the specification), suncalc 2.0.2 beneath it, and
     the app's `HorizonTimeKit` (`SunCalc.swift`, `Daylight.swift`, `Day.swift`)
     — so a change to any of those is a change to this page too. */
@@ -10,9 +10,7 @@ import SitePage from "@/components/SitePage.astro";
 const APP_STORE_URL =
   "https://apps.apple.com/us/app/horizon-time-calendar/id6821152242";
 
-/* The page's formulas and tables, styled once here rather than at each use. */
-const formula =
-  "my-4 overflow-x-auto rounded-md bg-foreground/5 px-4 py-3 font-mono text-sm leading-relaxed whitespace-pre";
+/* The page's headings and table, styled once here rather than at each use. */
 const h3 = "mt-10 font-bitter text-lg font-semibold tracking-tight";
 const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
 ---
@@ -20,7 +18,7 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
 <SitePage
   title="iOS App"
   heading="iPhone App for Scheduling with Horizon Time"
-  description="Horizon Time & Calendar for iPhone, on the App Store, and how it calculates sunrise, sunset, daylight, golden hour and twilight."
+  description="Horizon Time & Calendar for iPhone, on the App Store, and how it shades its timeline into day, golden hour, twilight and night."
 >
   <section aria-labelledby="get" class="flex flex-col gap-4 text-pretty">
     <h2 id="get" class="sr-only">Get the app</h2>
@@ -59,132 +57,6 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
       JavaScript&apos;s order of operations and its truncation of every instant
       to a whole millisecond, and tested against golden values generated from
       the JavaScript, so both give the same instants to the millisecond.
-    </p>
-
-    <h3 class={h3}>Location</h3>
-    <p>
-      The app asks Core Location for a fix at reduced accuracy (<code
-        >kCLLocationAccuracyReduced</code
-      >), iOS&apos;s approximate location. It keeps the last coordinates it
-      received, so it works without a new fix, and replaces them only when a new
-      fix is at least 1&nbsp;km from them. Sunrise and sunset move by 4 minutes
-      of time per degree of longitude, so 1&nbsp;km of east–west error at 45°
-      latitude moves both by about 3 seconds. The observer is taken to be at sea
-      level with a flat horizon: no allowance is made for elevation, the dip of
-      the horizon from a height, or terrain.
-    </p>
-
-    <h3 class={h3}>The sun&apos;s position</h3>
-    <p>
-      An instant is converted from Unix milliseconds to days{" "}
-      <var>d</var> since J2000.0 (Julian Date 2451545.0) on Universal Time. The solar
-      series are defined in Terrestrial Time, so they are evaluated at <var
-        >d</var
-      > + ΔT, with ΔT from Espenak and Meeus&apos;s polynomial fits (for 2005–2050,
-      ΔT = 62.92 + 0.32217&thinsp;<var>t</var> + 0.005589&thinsp;<var>t</var>²
-      seconds, <var>t</var> = year − 2000, about 75&nbsp;s in 2026). Sidereal time
-      stays on Universal Time. The sun&apos;s apparent coordinates follow Meeus chapter
-      25&apos;s lower-accuracy method, with <var>T</var> the Julian centuries of Terrestrial
-      Time since J2000.0:
-    </p>
-    <pre
-      class={formula}>L₀ = 280.46646° + 36000.76983° T + 0.0003032° T²
-M  = 357.52911° + 35999.05029° T − 0.0001537° T²
-C  = (1.914602° − 0.004817° T − 0.000014° T²) sin M
-   + (0.019993° − 0.000101° T) sin 2M + 0.000289° sin 3M
-Ω  = 125.04° − 1934.136° T
-λ☉ = L₀ + C − 0.00569° − 0.00478° sin Ω
-ε  = 23.439291° − 0.0130042° T − 0.00000016° T²
-   + 0.000000504° T³ + 0.00256° cos Ω
-α  = atan2(cos ε sin λ☉, cos λ☉)
-δ  = asin(sin ε sin λ☉)</pre>
-    <p>
-      These are the sun&apos;s mean longitude L₀, its mean anomaly M, the
-      equation of centre C, the longitude of the Moon&apos;s ascending node Ω,
-      the sun&apos;s apparent longitude λ☉ (corrected for nutation and
-      aberration), the obliquity of the ecliptic ε (Meeus 22.2, corrected for
-      the apparent position), and the right ascension α and declination δ.
-    </p>
-    <p>
-      For an observer at latitude <var>φ</var> and longitude <var>λ</var>{" "}
-      (east positive), the local sidereal time is Meeus&apos;s formula 12.4 to its
-      linear term, the hour angle follows from it, and the altitude from the hour
-      angle:
-    </p>
-    <pre
-      class={formula}>θ = 280.46061837° + 360.98564736629° d + λ
-H = θ − α
-sin h = sin φ sin δ + cos φ cos δ cos H</pre>
-
-    <h3 class={h3}>Sunrise and sunset</h3>
-    <p>
-      Sunrise and sunset are the instants <var>h</var> passes{" "}
-      <var>h₀</var> = −50′ (−0.8333…°), the U.S. Naval Observatory&apos;s convention:
-      the upper edge of the sun&apos;s disc on the horizon, taking 34′ of atmospheric
-      refraction at the horizon and 16′ for the sun&apos;s semidiameter. suncalc&apos;s
-      own sunrise uses −0.833°, a rounding of this; Horizon Time solves at −50/60°
-      exactly. Each is found from a solar transit:
-    </p>
-    <ol class="list-decimal space-y-2 pl-6">
-      <li>
-        The day is chosen as <var>n</var> = round(<var>d</var> − 0.0009 +{" "}
-        <var>λ</var>/360°), and transit is first estimated at{" "}
-        <var>J</var> = <var>n</var> + 0.0009 − <var>λ</var>/360°, so the transit
-        found is the one nearest the instant asked about.
-      </li>
-      <li>
-        The transit is refined by three steps of <var>J</var> ← <var>J</var> −{
-          " "
-        }
-        <var>H</var>(<var>J</var>)/360°, with <var>H</var> wrapped to (−180°,&nbsp;180°],
-        each bringing the hour angle at <var>J</var> closer to zero.
-      </li>
-      <li>
-        With <var>δ</var> at transit, the hour angle at which the sun reaches{
-          " "
-        }
-        <var>h₀</var> is cos&nbsp;<var>H₀</var> = (sin&nbsp;<var>h₀</var> − sin&nbsp;<var
-          >φ</var
-        > sin&nbsp;<var>δ</var>) / (cos&nbsp;<var>φ</var>{" "}
-        cos&nbsp;<var>δ</var>). Where |cos&nbsp;<var>H₀</var>| &gt; 1 the sun
-        stays above or below <var>h₀</var> all day and there is no crossing.
-      </li>
-      <li>
-        Rise is first estimated at <var>J</var> − <var>H₀</var>/360° and set at <var
-          >J</var
-        > + <var>H₀</var>/360°. Each estimate is corrected twice by
-        Newton&apos;s method, recomputing <var>α</var>, <var>δ</var>,{" "}
-        <var>H</var> and <var>h</var> at it:{" "}
-        <var>J</var> ← <var>J</var> + (<var>h</var> − <var>h₀</var>) / (360° ·
-        cos&nbsp;<var>φ</var> cos&nbsp;<var>δ</var>{" "}
-        sin&nbsp;<var>H</var>), stopping early where |cos&nbsp;<var>φ</var>{" "}
-        cos&nbsp;<var>δ</var> sin&nbsp;<var>H</var>| is under 10⁻⁶, where the
-        sun is grazing the altitude and the correction is ill-conditioned.
-      </li>
-      <li>
-        The result is converted back and truncated to a whole millisecond.
-      </li>
-    </ol>
-
-    <h3 class={h3}>Length of daylight</h3>
-    <p>
-      A calendar date names a sun cycle: the sunrise on that date, the sunset
-      after it and the next sunrise. To find them, the date is turned into its
-      mean solar noon at the place, 12:00 UTC less <var>λ</var>/15° hours, which
-      is inside the date at any longitude, and the crossings are solved around
-      the transit nearest it; the next sunrise is solved 24 hours later. The
-      daylight in the app&apos;s bar is that sunset minus that sunrise, in hours
-      and minutes, rounded to the nearest minute. In the week view, the bar
-      gives the change from the first day&apos;s daylight to the last&apos;s,
-      each rounded to the minute first, so the change agrees with the two
-      days&apos; own figures.
-    </p>
-    <p>
-      A day page doesn&apos;t run midnight to midnight. It begins halfway
-      between the previous sunset and its sunrise, where a Horizon Time reading
-      turns from counting up from sunset to counting down to sunrise, and ends
-      where the next page begins, so every instant is on exactly one page and
-      each page opens and closes in the middle of a night.
     </p>
 
     <h3 class={h3}>Day, golden hour, twilight and night</h3>
@@ -233,20 +105,20 @@ sin h = sin φ sin δ + cos φ cos δ cos H</pre>
     <p>
       The U.S. Naval Observatory defines civil, nautical and astronomical
       twilight by the sun&apos;s centre reaching 6°, 12° and 18° below the
-      horizon, geometrically, so each begins or ends at the sunrise or sunset
-      above. The app&apos;s twilight band is civil and nautical twilight
-      together, from sunset to the end of nautical dusk and from the start of
-      nautical dawn to sunrise. It draws no line at −6°, and it shades
-      astronomical twilight as night. Golden hour ends at sunset and twilight
-      begins there, so the two bands meet at the crossing the timeline marks.
+      horizon, geometrically, so each begins or ends at sunrise or sunset, when
+      the sun&apos;s centre is 50′ below the horizon. The app&apos;s twilight
+      band is civil and nautical twilight together, from sunset to the end of
+      nautical dusk and from the start of nautical dawn to sunrise. It draws no
+      line at −6°, and it shades astronomical twilight as night. Golden hour
+      ends at sunset and twilight begins there, so the two bands meet at the
+      crossing the timeline marks.
     </p>
     <p>To cut a stretch of time into bands, the app:</p>
     <ol class="list-decimal space-y-2 pl-6">
       <li>
         solves the rise and set at 6°, −50′ and −12° around every instant at
-        24-hour steps from a day before the stretch to a day after it, by the
-        method above, so every crossing of every boundary near the stretch is
-        found;
+        24-hour steps from a day before the stretch to a day after it, so every
+        crossing of every boundary near the stretch is found;
       </li>
       <li>keeps those strictly inside the stretch, in order;</li>
       <li>
@@ -263,84 +135,8 @@ sin h = sin φ sin δ + cos φ cos δ cos H</pre>
       15°&thinsp;/&thinsp;hour · |cos&nbsp;<var>φ</var> cos&nbsp;<var>δ</var>{
         " "
       }
-      sin&nbsp;<var>H</var>|.
+      sin&nbsp;<var>H</var>|, where <var>φ</var> is the latitude, <var>δ</var>
+      the sun&apos;s declination and <var>H</var> its hour angle.
     </p>
-
-    <h3 class={h3}>Where the sun misses a boundary</h3>
-    <p>
-      Where the sun doesn&apos;t reach a boundary, there is no cut at it, and
-      the midpoint altitude still assigns each interval its band. Taking the
-      2026 obliquity, 23.436°, and setting aside the change in declination over
-      a day, the sun at the June solstice stays above −12° all night north of
-      about 54.6°N, so the night is all twilight. At the December solstice it
-      stays under 6° all day north of about 60.6°N, so the day is all golden
-      hour. The same holds south of 54.6°S and 60.6°S at the opposite solstices.
-    </p>
-    <p>
-      Poleward of about 65.7° at the summer solstice the sun doesn&apos;t set,
-      and poleward of about 67.4° at the winter solstice it doesn&apos;t rise.
-      Wherever a date lacks its sunrise, its sunset or the next sunrise, it has
-      no sun cycle, and no Horizon Time is invented for it. The page runs
-      midnight to midnight in the device&apos;s time zone instead, and the bar
-      reads &ldquo;No sunrise or sunset.&rdquo; Its bands are still drawn, so
-      where the sun comes within 12° of the horizon, polar night still shows
-      twilight around midday.
-    </p>
-
-    <h3 class={h3}>Accuracy and limits</h3>
-    <ul class="list-disc space-y-2 pl-6">
-      <li>
-        Meeus gives the lower-accuracy solar coordinates as good to 0.01°. Near
-        the horizon at the equator at an equinox the sun changes altitude by
-        0.25° a minute, so 0.01° is about 2.4 seconds there, and more at higher
-        latitudes.
-      </li>
-      <li>
-        The ΔT fit was made in 2004 and extrapolates to the present. The sun
-        moves about 0.04° an hour along the ecliptic, so a few seconds of error
-        in ΔT moves the computed sun by less than 0.0001°.
-      </li>
-      <li>
-        The 34′ of refraction is a standard value. The actual refraction at the
-        horizon varies with temperature, pressure and the temperature gradient
-        near the ground, so the sun can be seen to rise or set noticeably
-        earlier or later than computed, by more where it meets the horizon at a
-        shallow angle. Refraction is applied only through{" "}
-        <var>h₀</var>: the twilight and golden-hour boundaries are geometric.
-      </li>
-      <li>
-        The 16′ semidiameter is fixed, though the sun&apos;s varies from about
-        15.7′ to 16.3′ over the year with the Earth&apos;s distance from it.
-      </li>
-      <li>
-        No crossing accounts for the observer&apos;s height or the terrain
-        around them.
-      </li>
-    </ul>
-
-    <h3 class={h3}>Sources</h3>
-    <ul class="list-disc space-y-2 pl-6 text-sm">
-      <li>
-        Jean Meeus, <cite>Astronomical Algorithms</cite>, 2nd ed.
-        (Willmann-Bell, 1998): chapters 12 (sidereal time), 15 (rising, transit
-        and setting), 22 (obliquity) and 25 (solar coordinates).
-      </li>
-      <li>
-        Fred Espenak and Jean Meeus, <cite
-          >Five Millennium Canon of Solar Eclipses: −1999 to +3000</cite
-        > (NASA/TP-2006-214141), the polynomial expressions for ΔT.
-      </li>
-      <li>
-        U.S. Naval Observatory,{" "}
-        <a
-          href="https://webarchive.library.unt.edu/web/20130213230241/http://aa.usno.navy.mil/faq/docs/RST_defs.php"
-          >Rise, Set, and Twilight Definitions</a
-        > (archived copy).
-      </li>
-      <li>
-        <a href="https://github.com/mourner/suncalc">suncalc</a>, by Vladimir
-        Agafonkin, version 2.0.2.
-      </li>
-    </ul>
   </section>
 </SitePage>
