@@ -20,7 +20,7 @@ change to that — a new permission, a new service, data sent anywhere new —
 needs a new version of the policy, with a new effective date.
 
 - `src/components/` — `SitePage.astro` is the shell every page renders
-  through, under the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
+  through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   share (place line), plus the converter's share button and the page's sky
   (`PageSky.svelte`). The planner draws its own clock and every city added
   to it with one component (`ZoneClock.svelte`), each able to set the
@@ -43,6 +43,12 @@ needs a new version of the policy, with a new effective date.
   `?inline-script` Vite plugin in `src/integrations/inline-script.mjs`);
   the page's own sky eases in over it once the place is known. The swap
   that keeps the sky in place is `src/lib/page-swap.ts`.
+- The nav (`SiteNav.astro`) is kept in place the same way, as a child of the
+  body that `Base.astro` renders, so the pill marking the current page
+  slides from page to page rather than being redrawn. It is sticky: a bar
+  across the column at the top of a page, drawn in to a capsule once the
+  page leaves its top. It lists the pages readers come for (now, the planner,
+  Apple Watch, support); the policies stay in the footer.
 - A live page's island is `client:only`, since its moment is the viewer's; its
   shape is rendered on the server as the island's `fallback` slot, so the
   page is laid out before any script and nothing moves when the island mounts.

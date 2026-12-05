@@ -1,44 +1,387 @@
 ---
-/** The way to the site's other page. Each of the two pages links only to the
-    other, since the reader is already on the one it would otherwise mark. A
-    shared moment is reached by its link, never from here, so it has no entry —
-    and on it neither page is the current one, so both are offered. */
-import { ChevronRight } from "@lucide/svelte";
-import { NOW_PATH, PLAN_PATH } from "@/lib/routes";
+/**
+ * The site's nav: Horizon Time's name, and its pages, with the one being read
+ * marked by a pill. At the top of a page it is a plain bar across the column,
+ * the name written out at one end and the pages at the other; once the page
+ * leaves the top it draws in to a capsule in the middle, floating over the
+ * page, with the name reduced to the mark. Back at the top, it lets go again.
+ *
+ * Rendered once per page by Base.astro, as a child of the body that the
+ * router keeps in place across navigations (lib/page-swap), so it is never
+ * redrawn: the pill slides from the page left to the page arrived at, and the
+ * capsule keeps its shape as the new page comes in. A shared moment, the
+ * policies and a page not found mark no page, and there the pill fades out.
+ *
+ * The policies are left to the foot of the page (SiteFooter.astro), which
+ * every page has; support is in both, since readers do come looking for it.
+ */
+import { siteName } from "@/constants";
+import { APPLE_WATCH_PATH, HELP_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
 
 const LINKS = [
-  { href: NOW_PATH, text: "See Current Horizon Time" },
-  { href: PLAN_PATH, text: "Plan with Horizon Time" },
+  { href: NOW_PATH, text: "Now" },
+  { href: PLAN_PATH, text: "Plan" },
+  { href: APPLE_WATCH_PATH, text: "Apple Watch" },
+  { href: HELP_PATH, text: "Support" },
 ];
 
-interface Props {
-  class?: string;
-}
-
-const { class: className } = Astro.props;
 const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
-const elsewhere = LINKS.filter(({ href }) => href !== here);
 ---
 
-<nav
-  aria-label="Site"
-  class:list={["flex flex-wrap justify-end gap-x-8 gap-y-2 text-sm", className]}
->
-  {
-    elsewhere.map(({ href, text }) => (
-      <a
-        href={href}
-        class="font-medium text-muted transition-colors hover:text-gray-900 dark:hover:text-gray-100"
-      >
-        {/* `align-middle` sets the chevron's middle at half the x-height, where
-            the eye reads the middle of a mostly lowercase label. */}
-        {text}
-        <ChevronRight
-          size={14}
-          class="ml-0.5 inline align-middle"
+<header class="site-header" transition:persist="site-nav">
+  <div class="page-column">
+    <nav aria-label="Site" class="site-nav">
+      <span class="site-nav-surface" aria-hidden="true"></span>
+      <a href={NOW_PATH} class="site-nav-brand" aria-label={siteName}>
+        <span class="site-nav-wordmark">{siteName}</span>
+        {
+          /* The mark the favicon draws (public/favicon.svg), its night layer
+            lifted on a dark sky as the favicon's is on a dark tab bar. */
+        }
+        <svg
+          class="site-nav-mark"
+          viewBox="0 0 32 32"
+          width="28"
+          height="28"
           aria-hidden="true"
-        />
+        >
+          <circle cx="16" cy="16" r="15" fill="#e59b94"></circle>
+          <path d="M1.858 11A15 15 0 0 1 30.142 11Z" fill="#fad18a"></path>
+          <path
+            class="fill-[#6778aa] dark:fill-[#8497ca]"
+            d="M30.142 21A15 15 0 0 1 1.858 21Z"></path>
+        </svg>
       </a>
-    ))
+      <ul class="site-nav-links">
+        <li class="site-nav-pill" aria-hidden="true"></li>
+        {
+          LINKS.map(({ href, text }) => (
+            <li>
+              <a
+                href={href}
+                aria-current={href === here ? "page" : undefined}
+                class="site-nav-link"
+              >
+                {text}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  @reference "@/styles/global.css";
+
+  /* The capsule's every move — drawing in, letting go, the pill sliding —
+     on one curve and one length, so they read as one motion: eased in and
+     out evenly enough that the change is seen as it happens, rather than
+     mostly over in its first frames. */
+  .site-header {
+    --nav-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    --nav-duration: 400ms;
+
+    @apply sticky top-0 z-40 pt-3 md:pt-5;
+
+    /* Its own layer in the router's view transition (see the global rules
+       below), and only while one runs: an element with a view transition
+       name is a backdrop root, which the capsule's frosting can't see past,
+       so named for good it would frost nothing. The router marks <html> for
+       as long as its transition lasts. */
+    :global(:root[data-astro-transition]) & {
+      view-transition-name: site-nav;
+    }
   }
-</nav>
+
+  /* The bar. At the top of the page it spans the content column; drawn in,
+     it is as wide as what it holds, in the middle. The change between the
+     two is a jump in layout, animated by the script below as a FLIP: each
+     part is drawn where it was and eased to where it is now. */
+  .site-nav {
+    @apply relative mx-auto flex h-12 w-full max-w-2xl items-center gap-4 sm:gap-6 md:h-14 md:gap-8;
+
+    &[data-compact] {
+      @apply w-fit gap-2 pr-1 pl-3 sm:gap-3 md:gap-4 md:pr-1.5 md:pl-4;
+    }
+  }
+
+  /* The capsule: paper over the sky, thin enough to let it through, frosted
+     so text scrolled under it stays out of the way. Not there at the top of
+     the page, where the bar sits on the sky itself. Its edge is a hairline
+     of light, as paper catches it, and its shadow is soft and low. */
+  .site-nav-surface {
+    @apply absolute inset-y-0 left-0 w-full rounded-full border border-white/70 bg-[#fbf6ee]/80 opacity-0 shadow-[0_8px_30px_-6px_rgb(60_40_20/0.18),0_1px_2px_rgb(60_40_20/0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#141821]/70 dark:shadow-[0_8px_30px_-6px_rgb(0_0_0/0.5)];
+    transition: opacity var(--nav-duration) var(--nav-ease);
+
+    [data-compact] > & {
+      @apply opacity-100;
+    }
+  }
+
+  /* The name: written out at the top of the page, the mark once drawn in.
+     Both sit in one cell, at its start, and cross-fade. The one on its way
+     out leaves the flow, so the cell is as wide as the one coming in; the
+     wordmark, going, spills over the links as it fades, rather than being
+     cut short. */
+  .site-nav-brand {
+    @apply relative z-10 grid shrink-0 items-center text-ink;
+    > * {
+      grid-area: 1 / 1;
+      justify-self: start;
+      transition:
+        opacity var(--nav-duration) var(--nav-ease),
+        scale var(--nav-duration) var(--nav-ease),
+        filter var(--nav-duration) var(--nav-ease);
+    }
+  }
+
+  .site-nav-wordmark {
+    @apply font-bitter text-lg font-semibold tracking-tight whitespace-nowrap;
+  }
+
+  .site-nav-mark {
+    @apply pointer-events-none absolute opacity-0 blur-[2px];
+    scale: 0.7;
+  }
+
+  /* On a phone, the name and every page don't fit the column side by side,
+     so the mark stands for the name there at the top of the page, too. */
+  @media (width < 40rem) {
+    .site-nav-wordmark {
+      display: none;
+    }
+    .site-nav-mark {
+      @apply pointer-events-auto static opacity-100 blur-none;
+      scale: 1;
+    }
+  }
+
+  [data-compact] {
+    .site-nav-wordmark {
+      @apply pointer-events-none absolute opacity-0 blur-[2px];
+      scale: 0.9;
+      transform-origin: left center;
+    }
+    .site-nav-mark {
+      @apply pointer-events-auto static opacity-100 blur-none;
+      scale: 1;
+    }
+  }
+
+  .site-nav-links {
+    @apply relative ml-auto flex items-center;
+  }
+
+  .site-nav-link {
+    @apply relative z-10 block rounded-full px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-muted transition-colors hover:text-ink sm:px-3.5 md:px-4 md:py-2.5;
+
+    &[aria-current="page"] {
+      @apply text-ink;
+    }
+  }
+
+  /* The page being read. Until the script has measured the links, it is
+     drawn behind its own link; from then on by the pill, a layer of its own
+     that slides from link to link. Ink thinned by alpha, like the site's
+     captions, so it reads on the capsule and on the sky alike. */
+  .site-nav-links:not([data-pill]) .site-nav-link[aria-current="page"],
+  .site-nav-pill {
+    @apply bg-ink/[0.08] dark:bg-ink/[0.14];
+  }
+
+  .site-nav-pill {
+    @apply absolute inset-y-0 left-0 rounded-full opacity-0;
+    width: var(--pill-width, 0);
+    translate: var(--pill-x, 0) 0;
+    transition:
+      translate var(--nav-duration) var(--nav-ease),
+      width var(--nav-duration) var(--nav-ease),
+      opacity 200ms ease-out;
+
+    [data-pill="shown"] > & {
+      @apply opacity-100;
+    }
+    [data-pill-instant] > & {
+      transition: opacity 200ms ease-out;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-nav-surface,
+    .site-nav-brand > *,
+    .site-nav-pill {
+      transition: none !important;
+    }
+  }
+</style>
+
+<style is:global>
+  /* The router cross-fades the old page into the new one as a view
+     transition (Astro's ClientRouter). The nav is the same element on both
+     sides, and moves on its own — the pill sliding, the capsule letting go
+     as the new page opens at its top — so it is left out of the fade: drawn
+     live throughout, rather than a still of the old page's nav fading out
+     over the moving new one. */
+  ::view-transition-old(site-nav) {
+    display: none;
+  }
+  ::view-transition-new(site-nav) {
+    animation: none;
+  }
+</style>
+
+<script>
+  /* Run once, on the first page loaded: the nav is kept across navigations,
+     so this script's listeners outlive every page after it. Elements are
+     looked up when needed rather than held, so nothing here depends on that
+     being the same element forever. */
+
+  /* How far down the page counts as having left its top. A little more
+     than nothing, so the bounce of an overscroll at the top doesn't set it
+     off. */
+  const TOP_SLACK = 8;
+
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function parts() {
+    const nav = document.querySelector<HTMLElement>(".site-nav");
+    if (!nav) return undefined;
+    return {
+      nav,
+      surface: nav.querySelector<HTMLElement>(".site-nav-surface")!,
+      brand: nav.querySelector<HTMLElement>(".site-nav-brand")!,
+      links: nav.querySelector<HTMLElement>(".site-nav-links")!,
+    };
+  }
+
+  /* The stylesheet's curve and length, so the script's motions keep time
+     with the transitions beside them. The length is read in either unit,
+     since the stylesheet's minifier writes `450ms` as `.45s`. */
+  function timing(): KeyframeAnimationOptions {
+    const style = getComputedStyle(document.querySelector(".site-header")!);
+    const duration = style.getPropertyValue("--nav-duration").trim();
+    return {
+      duration: duration.endsWith("ms")
+        ? parseFloat(duration)
+        : parseFloat(duration) * 1000,
+      easing: style.getPropertyValue("--nav-ease").trim(),
+    };
+  }
+
+  /* Draws the nav in, or lets it go. The layout simply changes; what makes
+     it a motion is measuring each part where it is drawn now, then where the
+     new layout puts it, and easing it from the one to the other. Where it is
+     drawn now includes an animation still running, so turning back halfway
+     carries on from where it had got to rather than jumping. */
+  function setCompact(compact: boolean, animate: boolean) {
+    const p = parts();
+    if (!p || p.nav.hasAttribute("data-compact") === compact) return;
+    const { nav, surface, brand, links } = p;
+    const moving = [brand, links];
+    const before = [surface, ...moving].map((el) => el.getBoundingClientRect());
+
+    for (const el of [surface, ...moving]) {
+      for (const running of el.getAnimations()) {
+        if (running instanceof CSSTransition) continue;
+        running.cancel();
+      }
+    }
+    nav.toggleAttribute("data-compact", compact);
+    if (!animate || reducedMotion.matches) return;
+
+    const options = timing();
+    const navBox = nav.getBoundingClientRect();
+    const [surfaceFrom, ...movingFrom] = before;
+    surface.animate(
+      [
+        {
+          left: `${surfaceFrom.left - navBox.left}px`,
+          width: `${surfaceFrom.width}px`,
+        },
+        { left: "0px", width: `${navBox.width}px` },
+      ],
+      options,
+    );
+    moving.forEach((el, i) => {
+      const to = el.getBoundingClientRect();
+      const from = movingFrom[i];
+      const dx = from.left - to.left;
+      const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+      el.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+        options,
+      );
+    });
+  }
+
+  let scrollQueued = false;
+  function onScroll() {
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      setCompact(scrollY > TOP_SLACK, true);
+    });
+  }
+
+  /* Marks the page at `path`, if the nav lists it, and puts the pill behind
+     it: sliding there from the last page marked, or, coming from a page the
+     nav doesn't list, appearing there. */
+  function setActive(path: string, animate: boolean) {
+    const p = parts();
+    if (!p) return;
+    const { links } = p;
+    const here = path.replace(/(.)\/$/, "$1");
+    let current: HTMLAnchorElement | undefined;
+    for (const a of links.querySelectorAll<HTMLAnchorElement>("a")) {
+      const match = new URL(a.href).pathname === here;
+      if (match) {
+        a.setAttribute("aria-current", "page");
+        current = a;
+      } else {
+        a.removeAttribute("aria-current");
+      }
+    }
+
+    const wasShown = links.dataset.pill === "shown";
+    if (!current) {
+      links.dataset.pill = "hidden";
+      return;
+    }
+    /* Measured from the link's own box, which the capsule's motion leaves
+       alone: that moves the list as a whole. */
+    const instant = !animate || !wasShown;
+    links.toggleAttribute("data-pill-instant", instant);
+    links.style.setProperty("--pill-x", `${current.offsetLeft}px`);
+    links.style.setProperty("--pill-width", `${current.offsetWidth}px`);
+    if (instant) void links.offsetWidth;
+    links.dataset.pill = "shown";
+    if (instant) {
+      requestAnimationFrame(() => links.removeAttribute("data-pill-instant"));
+    }
+  }
+
+  setCompact(scrollY > TOP_SLACK, false);
+  setActive(location.pathname, false);
+  addEventListener("scroll", onScroll, { passive: true });
+
+  /* The pill sets off for the page clicked as the router starts for it,
+     rather than once the page has come back, so the nav answers the click
+     at once. Where the router lands is then taken as the word on it, in
+     case it was sent somewhere else. */
+  document.addEventListener("astro:before-preparation", (event) => {
+    setActive(event.to.pathname, true);
+  });
+  document.addEventListener("astro:after-swap", () => {
+    setActive(location.pathname, true);
+    setCompact(scrollY > TOP_SLACK, true);
+  });
+
+  /* The links' widths change with the viewport (their padding does), and
+     once the font has come in. */
+  const relayout = () => setActive(location.pathname, false);
+  addEventListener("resize", relayout);
+  document.fonts.ready.then(relayout);
+</script>

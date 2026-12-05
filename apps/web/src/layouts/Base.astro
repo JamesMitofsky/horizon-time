@@ -6,6 +6,7 @@ import Analytics from "@vercel/analytics/astro";
 import { ClientRouter } from "astro:transitions";
 import PageSky from "@/components/islands/PageSky.svelte";
 import SiteFooter from "@/components/SiteFooter.astro";
+import SiteNav from "@/components/SiteNav.astro";
 import { siteDescription, siteName } from "@/constants";
 import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
 import { STAND_IN_SKY, type PageSkySource } from "@/lib/page-sky.svelte";
@@ -184,6 +185,13 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
         than `vh`, which mobile browsers measure with their toolbars hidden,
         putting the foot of the page behind them. */
     }
+    {
+      /* The nav, kept across navigations as the sky is, so the pill can
+        slide from page to page (SiteNav.astro). A child of the body for the
+        same reason, and sticky to the top of it, so it stays in view the
+        whole way down the page. */
+    }
+    <SiteNav />
     <main class="flex w-full flex-1 flex-col">
       <slot />
     </main>
