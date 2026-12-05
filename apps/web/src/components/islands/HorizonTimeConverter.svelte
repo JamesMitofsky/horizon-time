@@ -25,6 +25,7 @@
   import { formatPlace, roundForSharing } from "@/lib/coordinates";
   import { afterPageLoad } from "@/lib/after-page-load";
   import type { CityIndex, CityMatch } from "@/lib/cities";
+  import { parseLocalDate } from "@/lib/local-date";
   import { forgetKeptTimeZones } from "@/lib/kept-time-zones";
   import { SHARED_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
@@ -418,14 +419,15 @@
             timeZone,
           })
         : "—",
-      date: at
-        ? at.toLocaleDateString(undefined, {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            timeZone,
-          })
-        : null,
+      /* The planner's date rather than the instant's, which is always the
+         same day but goes blank with a reading that didn't resolve, while
+         the date can still be changed. Parsed as a local midnight, so read
+         back in the browser's zone. */
+      date: (parseLocalDate(date) ?? new Date()).toLocaleDateString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }),
       reading,
       readingText: reading
         ? `${reading.hours}:${pad(reading.minutes)} ${reading.label}`
@@ -479,14 +481,6 @@
 </script>
 
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
-  <div class="min-w-0 sm:w-xs">
-    <MonthCalendar
-      value={date}
-      today={zonedFields(currentMinute, timeZone).date}
-      onselect={setDate}
-    />
-  </div>
-
   <div class="flex flex-col gap-1">
     <!-- The track is drawn underneath a transparent native range input, so
          dragging, keyboard steps and screen-reader semantics stay the
@@ -537,9 +531,17 @@
     </div>
   </div>
 
-  <!-- The calendar and the slider follow the clock, and either of its sides
-       sets the moment. -->
+  <!-- The slider follows the clock, and either of its sides sets the
+       moment. Its date opens the calendar, which sets the day. -->
   <ZoneClock {view} ontime={setTime} onreading={setReading}>
+    {#snippet calendar(close: () => void)}
+      <MonthCalendar
+        value={date}
+        today={zonedFields(currentMinute, timeZone).date}
+        onselect={setDate}
+        onpick={close}
+      />
+    {/snippet}
     {#snippet actions()}
       <ShareButton
         url={shareUrl}

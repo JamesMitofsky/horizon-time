@@ -6,16 +6,18 @@
     toLocalDateValue,
   } from "@/lib/local-date";
 
-  /* An always-open month grid for picking one date, in place of a native
-     `<input type="date">`, whose calendar only exists while its popup is open.
-     Keyboard handling follows the WAI-ARIA date grid pattern, except that
-     selection follows focus: picking a date here is cheap and undoable, so
-     there is no separate "confirm" step to make the user take. */
+  /* A month grid for picking one date, drawn in the page rather than as a
+     native `<input type="date">`'s popup. Keyboard handling follows the
+     WAI-ARIA date grid pattern, except that selection follows focus: picking
+     a date here is cheap and undoable, so moving to a day selects it. A day
+     chosen outright, by a click, Enter or Space, is also told to `onpick`,
+     so whatever opened the grid can close it. */
 
   let {
     value,
     today,
     onselect,
+    onpick,
   }: {
     /** The selected date, as `YYYY-MM-DD`. */
     value: string;
@@ -25,6 +27,8 @@
         caller, so a page left open past midnight moves it on. */
     today: string;
     onselect: (value: string) => void;
+    /** After a day is chosen outright, rather than moved to by arrow key. */
+    onpick?: (value: string) => void;
   } = $props();
 
   const id = $props.id();
@@ -182,7 +186,10 @@
                 tabindex={dayValue === tabStop ? 0 : -1}
                 aria-label={dayFormat.format(day)}
                 aria-current={dayValue === today ? "date" : undefined}
-                onclick={() => onselect(dayValue)}
+                onclick={() => {
+                  onselect(dayValue);
+                  onpick?.(dayValue);
+                }}
                 onkeydown={(e) => onkeydown(e, day)}
                 class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-gray-500 dark:focus-visible:ring-offset-gray-900 {isSelected
                   ? 'bg-gray-900 font-semibold text-white dark:bg-gray-100 dark:text-gray-900'
