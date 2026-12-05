@@ -5,13 +5,16 @@
  * `dark:` variant since the sky, not the system, sets the scheme
  * (styles/global.css), which a `<picture>` source's media query can't
  * follow. A badge with no address yet is drawn all the same, as a picture
- * rather than a link.
+ * rather than a link. A badge whose address is a file to download, not a
+ * page, says so, so the browser saves it and Astro's router leaves it be.
  */
 import { Image } from "astro:assets";
 
 export interface Badge {
   /** Its store's address, once there is one. */
   href?: string;
+  /** Whether the address is a file to download rather than a page. */
+  download?: boolean;
   /** What it says. */
   label: string;
   light: ImageMetadata;
@@ -27,10 +30,12 @@ const { badges } = Astro.props;
 
 <div class="flex flex-wrap items-center gap-3">
   {
-    badges.map(({ href, label, light, dark }) => {
+    badges.map(({ href, download, label, light, dark }) => {
       const Wrapper = href ? "a" : "span";
+      const fileAttributes =
+        href && download ? { download: true, "data-astro-reload": true } : {};
       return (
-        <Wrapper href={href} class="inline-block">
+        <Wrapper href={href} {...fileAttributes} class="inline-block">
           <Image src={light} alt={label} class="h-11 w-auto dark:hidden" />
           <Image src={dark} alt={label} class="hidden h-11 w-auto dark:block" />
         </Wrapper>

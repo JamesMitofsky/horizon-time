@@ -9,9 +9,11 @@
     Apple Watch's and Garmin's are made to match them, reusing the App Store
     badge's lettering and Apple logo, with the new names set in Liberation
     Sans, an Arial clone, and a plain watch for Garmin rather than Garmin's
-    own mark. The Play listing's address follows from the Android app's
-    package (apps/android/app/build.gradle.kts) and only answers once the
-    listing is public (marketing/play-store). Garmin's links to the face's
+    own mark. Google Play's badge downloads the Android app's APK from this
+    site (public/downloads) until the Play listing is public
+    (marketing/play-store), when it should link to the listing, at the
+    address that follows from the app's package
+    (apps/android/app/build.gradle.kts). Garmin's links to the face's
     Connect IQ Store listing. Apple Watch's has no store address yet, so its
     badge links nowhere until it does.
 
@@ -37,6 +39,11 @@ import garminLight from "@/assets/store-badges/garmin-light.svg";
 import googlePlayDark from "@/assets/store-badges/google-play-dark.svg";
 import googlePlayLight from "@/assets/store-badges/google-play-light.svg";
 
+/** The Android app itself, signed for release, until its Play listing is
+    public: built by apps/android and copied into public/downloads, which
+    vercel.json serves as an APK to save. */
+const ANDROID_APK_PATH = "/downloads/horizon-calendar.apk";
+
 /** Where to get the calendar. */
 const PHONE_BADGES: Badge[] = [
   {
@@ -46,7 +53,8 @@ const PHONE_BADGES: Badge[] = [
     dark: appStoreDark,
   },
   {
-    href: "https://play.google.com/store/apps/details?id=com.ordinaryshapes.horizoncalendar",
+    href: ANDROID_APK_PATH,
+    download: true,
     label: "Available on Google Play",
     light: googlePlayLight,
     dark: googlePlayDark,
