@@ -43,6 +43,7 @@
   import { tick, type Snippet } from "svelte";
   import { ChevronDown } from "@lucide/svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
+  import LocalTimeField from "@/components/islands/LocalTimeField.svelte";
 
   /* The clock the planner's moment is read on: a city, with the moment's
      wall-clock time there and its Horizon reading under its sky, either of
@@ -163,20 +164,10 @@
     <div class="flex min-w-0 flex-col gap-1.5">
       <!-- Not shown, but still the field's name, with the city's. -->
       <span id="{id}-local" class="sr-only">Local Time</span>
-      <!-- Typed in, segment by segment, with no picker: Chromium's clock
-           button, the one engine that draws one, is hidden. The native
-           appearance is dropped because iOS Safari themes a time input
-           with a minimum width of its own, which outlasts `w-full` and
-           pushes the field past its card on a narrow screen. -->
-      <input
-        type="time"
-        class="field appearance-none [&::-webkit-calendar-picker-indicator]:hidden"
-        aria-labelledby="{id}-name {id}-local"
+      <LocalTimeField
+        labelledby="{id}-name {id}-local"
         value={view.time}
-        oninput={(e) => {
-          const match = /^(\d{2}):(\d{2})/.exec(e.currentTarget.value);
-          if (match) ontime(`${match[1]}:${match[2]}`);
-        }}
+        onchange={ontime}
       />
       {#if calendar}
         <button

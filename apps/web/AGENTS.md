@@ -26,8 +26,11 @@ the spec's labels is a change there too.
   (`PageSky.svelte`). The planner reads its moment on one clock
   (`ZoneClock.svelte`), either side of which sets it. Its name opens the
   search for a city to plan in and its date the calendar
-  (`MonthCalendar.svelte`), each inside the card; the converter owns the
-  moment and which side set it last. The clock is the reader's own place
+  (`MonthCalendar.svelte`), each inside the card. Both its times are typed
+  into fields drawn as segments (`LocalTimeField.svelte`,
+  `HorizonTimeField.svelte`, sharing `src/lib/time-segments.ts`), not
+  native time inputs, into which Firefox draws a clock button no CSS
+  reaches. The converter owns the moment and which side set it last. The clock is the reader's own place
   until they choose a city to plan in instead, for that visit only. Cities
   are found by name (`CitySearch.svelte`) in `src/data/cities.json`, every
   place of 1,000 people or more from GeoNames, which `scripts/cities.ts`
