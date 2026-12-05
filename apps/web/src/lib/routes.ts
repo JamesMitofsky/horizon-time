@@ -30,7 +30,7 @@ export const APPS_PATH = "/apps";
     links already out in the world name them. */
 export const APP_PAGE_REDIRECTS = {
   "/ios-app": APPS_PATH,
-  "/apple-watch": `${APPS_PATH}#apple-watch`,
+  "/apple-watch": `${APPS_PATH}#watches`,
 };
 /** Where those faces' `.watchface` files are served from (public/watch-faces).
     vercel.json gives them the MIME type Safari installs a face by, so it names

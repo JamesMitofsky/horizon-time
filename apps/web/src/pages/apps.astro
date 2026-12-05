@@ -1,270 +1,128 @@
 ---
-/** Horizon Time's apps, on one page: Horizon Time & Calendar, for iPhone and
-    Android, as little more than where to get it; Horizon Time for Apple
-    Watch, with the faces to add from here, and the watch face for Garmin;
-    then how the iPhone app shades its timeline into day, golden hour,
-    twilight and night.
+/** Horizon Time's apps, on one page, as little more than where to get
+    them: Horizon Time & Calendar, for iPhone and Android, under Mobile, and
+    Horizon Time for Apple Watch and the watch face for Garmin under Watches,
+    with the Apple Watch faces to add from here once there are any.
 
-    The calendar is offered by its stores' badges, in src/assets/store-badges,
-    cut from a vector set of store buttons rather than drawn here: each black,
-    as drawn, for a light sky, and inverted to white for a dark one. The sky
-    sets the scheme as it changes (styles/global.css), not the system, so the
-    two are swapped by the `dark:` variant rather than a `<picture>` source's
-    media query. The Play listing's address follows from the Android app's
-    package (apps/android/app/build.gradle.kts), and only answers once the
-    listing is public (marketing/play-store).
+    Each is offered by a badge (BadgeRow), in src/assets/store-badges. The
+    App Store's and Google Play's are cut from a vector set of store buttons;
+    Apple Watch's and Garmin's are made to match them, reusing the App Store
+    badge's lettering and Apple logo, with the new names set in Liberation
+    Sans, an Arial clone, and a plain watch for Garmin rather than Garmin's
+    own mark. The Play listing's address follows from the Android app's
+    package (apps/android/app/build.gradle.kts) and only answers once the
+    listing is public (marketing/play-store). The watches have no store
+    addresses yet, so their badges link nowhere until they do.
 
-    Garmin has no store link yet: the face isn't on the Connect IQ
-    Store, so its part says what it is and what it runs on, from
-    apps/garmin/README.md, and claims no more.
+    Apple lets no one else draw a face, so the faces offered are Apple's own
+    set up with the watch app's complications (lib/watch-faces); nothing
+    here should say otherwise.
 
-    The watch's part: Apple lets no one else draw a face, so what's offered is
-    Apple's own faces set up with the watch app's complications
-    (lib/watch-faces); nothing here should say otherwise.
-
-    The shading's part describes the code as it is — `packages/horizon-time`
-    (the specification), suncalc 2.0.2 beneath it, and the iOS app's
-    `HorizonTimeKit` (`SunCalc.swift`, `Daylight.swift`, `Day.swift`) — so a
-    change to any of those is a change to this page too.
+    How the calendar shades its day into bands is on /info.
 
     This was two pages, `/ios-app` and `/apple-watch`, which now redirect here
     (`APP_PAGE_REDIRECTS`, lib/routes), since the App Store listings and the
     links out in the world still name them. */
 import { Image } from "astro:assets";
+import BadgeRow, { type Badge } from "@/components/BadgeRow.astro";
 import SitePage from "@/components/SitePage.astro";
 import { watchFaceOffer } from "@/lib/watch-faces";
 import appStoreDark from "@/assets/store-badges/app-store-dark.svg";
 import appStoreLight from "@/assets/store-badges/app-store-light.svg";
+import appleWatchDark from "@/assets/store-badges/apple-watch-dark.svg";
+import appleWatchLight from "@/assets/store-badges/apple-watch-light.svg";
+import garminDark from "@/assets/store-badges/garmin-dark.svg";
+import garminLight from "@/assets/store-badges/garmin-light.svg";
 import googlePlayDark from "@/assets/store-badges/google-play-dark.svg";
 import googlePlayLight from "@/assets/store-badges/google-play-light.svg";
 
-/** Where to get the calendar, each store with its badge for either scheme. */
-const STORES = [
+/** Where to get the calendar. */
+const PHONE_BADGES: Badge[] = [
   {
     href: "https://apps.apple.com/us/app/horizon-time-calendar/id6821152242",
-    name: "the App Store",
+    label: "Available on the App Store",
     light: appStoreLight,
     dark: appStoreDark,
   },
   {
     href: "https://play.google.com/store/apps/details?id=com.ordinaryshapes.horizoncalendar",
-    name: "Google Play",
+    label: "Available on Google Play",
     light: googlePlayLight,
     dark: googlePlayDark,
   },
 ];
 
+/** Where to get the watch apps: no links yet, so each badge is drawn
+    without one until it has its store's address. */
+const WATCH_BADGES: Badge[] = [
+  {
+    label: "Available on Apple Watch",
+    light: appleWatchLight,
+    dark: appleWatchDark,
+  },
+  { label: "Available on Garmin", light: garminLight, dark: garminDark },
+];
+
 // Held here, where TypeScript keeps it narrowed inside the list's callback,
 // as it doesn't an import.
 const offer = watchFaceOffer;
-
-/* The page's headings and table, styled once here rather than at each use. */
-const h3Type = "font-bitter text-lg font-semibold tracking-tight";
-const h3 = `mt-10 ${h3Type}`;
-const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
 ---
 
 <SitePage
   title="Apps"
   heading="Mobile & Watch Apps"
-  description="Horizon Time & Calendar for iPhone and Android, Horizon Time for Apple Watch and the Horizon Time watch face for Garmin, and how the calendar shades its timeline into day, golden hour, twilight and night."
+  description="Horizon Time & Calendar for iPhone and Android, Horizon Time for Apple Watch, and the Horizon Time watch face for Garmin."
 >
   <section aria-labelledby="mobile" class="flex flex-col gap-4 text-pretty">
     <h2 id="mobile">Mobile</h2>
     <p>Your calendar from sunrise to sunrise, for iPhone and Android.</p>
-    <div class="flex flex-wrap items-center gap-3">
-      {
-        STORES.map((store) => (
-          <a href={store.href} class="inline-block">
-            <Image
-              src={store.light}
-              alt={`Available on ${store.name}`}
-              class="h-11 w-auto dark:hidden"
-            />
-            <Image
-              src={store.dark}
-              alt={`Available on ${store.name}`}
-              class="hidden h-11 w-auto dark:block"
-            />
-          </a>
-        ))
-      }
-    </div>
+    <BadgeRow badges={PHONE_BADGES} />
   </section>
 
-  <section aria-labelledby="watches" class="mt-16 text-pretty">
+  <section aria-labelledby="watches" class="mt-16 flex flex-col gap-4">
     <h2 id="watches">Watches</h2>
+    <BadgeRow badges={WATCH_BADGES} />
 
-    <section aria-labelledby="apple-watch">
-      <h3 id="apple-watch" class={`mt-6 mb-4 ${h3Type}`}>Apple Watch</h3>
-      <p>
-        Apple doesn&apos;t let other developers make watch faces, so Horizon
-        Time comes to Apple Watch in two parts: an app that fills the screen
-        with the reading while it&apos;s open, and complications that put it on
-        Apple&apos;s own faces.
-      </p>
-
-      {
-        offer && (
-          <section aria-labelledby="faces" class="mt-8">
-            <h4 id="faces" class="mb-2 font-semibold">
-              Faces
-            </h4>
-            <p class="mb-8 text-muted">
-              Apple&apos;s faces, set up with Horizon Time&apos;s complications.
-              Open this page on the iPhone your watch is paired with to add one.
-            </p>
-            <ul class="grid gap-10 sm:grid-cols-2">
-              {offer.faces.map((face) => (
-                <li class="flex flex-col items-center gap-3 text-center">
+    {
+      offer && (
+        <section aria-labelledby="faces" class="mt-10">
+          <h3
+            id="faces"
+            class="mb-2 font-bitter text-lg font-semibold tracking-tight"
+          >
+            Apple Watch faces
+          </h3>
+          <p class="mb-8 text-muted">
+            Apple&apos;s faces, set up with Horizon Time&apos;s complications.
+            Open this page on the iPhone your watch is paired with to add one.
+          </p>
+          <ul class="grid gap-10 sm:grid-cols-2">
+            {offer.faces.map((face) => (
+              <li class="flex flex-col items-center gap-3 text-center">
+                <Image
+                  src={face.preview}
+                  alt={`${face.name}, with Horizon Time's complications`}
+                  class="h-auto w-full max-w-64"
+                />
+                <div>
+                  <p class="font-medium">{face.name}</p>
+                  <p class="text-sm text-muted">{face.watches}</p>
+                </div>
+                {/* Apple's badge, as Apple asks every face to be offered with.
+                    The file is a download, not a page, so the router leaves it
+                    to the browser. */}
+                <a href={face.href} data-astro-reload>
                   <Image
-                    src={face.preview}
-                    alt={`${face.name}, with Horizon Time's complications`}
-                    class="h-auto w-full max-w-64"
+                    src={offer.badge}
+                    alt={`Add ${face.name} to Apple Watch`}
+                    class="h-10 w-auto"
                   />
-                  <div>
-                    <p class="font-medium">{face.name}</p>
-                    <p class="text-sm text-muted">{face.watches}</p>
-                  </div>
-                  {/* Apple's badge, as Apple asks every face to be offered with.
-                      The file is a download, not a page, so the router leaves it
-                      to the browser. */}
-                  <a href={face.href} data-astro-reload>
-                    <Image
-                      src={offer.badge}
-                      alt={`Add ${face.name} to Apple Watch`}
-                      class="h-10 w-auto"
-                    />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )
-      }
-    </section>
-
-    <section aria-labelledby="garmin" class="flex flex-col gap-4">
-      <h3 id="garmin" class={h3}>Garmin</h3>
-      <p>
-        The Horizon Time watch face tells Horizon Time large, with the
-        clock&apos;s time beneath it, and a ring around the edge that fills as
-        the day or night runs, all over the sky for that moment and place.
-      </p>
-      <p>
-        A watch face can&apos;t turn on the GPS, so it reads the place your
-        watch already has: its last GPS fix, or the place of the weather your
-        phone last synced. You can type in coordinates in the face&apos;s
-        settings in the Connect IQ app instead.
-      </p>
-      <p>
-        It runs on Garmin&apos;s watches with round AMOLED screens and Connect
-        IQ 5 or later, among them the Forerunner 165, 265, 570, 965 and 970, the
-        Venu 3 and 4, the vívoactive 5 and 6, the fēnix 8, and the epix Pro.
-      </p>
-    </section>
-  </section>
-
-  <section
-    aria-labelledby="calculation"
-    class="mt-16 text-pretty [&>ol]:mt-4 [&>p]:mt-4 [&>ul]:mt-4"
-  >
-    <h2 id="calculation" class="mb-4">
-      How daylight and twilight are calculated
-    </h2>
-    <p>
-      The iPhone app&apos;s sunrise, sunset, daylight and shading all come from
-      one function of an instant and a place: the sun&apos;s geometric altitude,
-      the angle of its centre above the observer&apos;s horizon, with no
-      correction for refraction. Sunrise, sunset and the edges of golden hour
-      and twilight are the instants that altitude crosses a fixed angle. The
-      functions are those of suncalc 2.0.2, a JavaScript library built on Jean
-      Meeus&apos;s{" "}
-      <cite>Astronomical Algorithms</cite>. The site computes with suncalc
-      itself; the app computes with a Swift port of it, written to keep
-      JavaScript&apos;s order of operations and its truncation of every instant
-      to a whole millisecond, and tested against golden values generated from
-      the JavaScript, so both give the same instants to the millisecond.
-    </p>
-
-    <h3 class={h3}>Day, golden hour, twilight and night</h3>
-    <p>
-      The timeline is shaded in four bands, by the sun&apos;s geometric altitude <var
-        >h</var
-      >:
-    </p>
-    <div class="my-4 overflow-x-auto">
-      <table class="w-full border-collapse text-left text-sm">
-        <thead>
-          <tr class="text-muted">
-            <th scope="col" class={cell}>Band</th>
-            <th scope="col" class={cell}>Sun&apos;s centre</th>
-            <th scope="col" class={cell}>In standard terms</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row" class={cell}>Day</th>
-            <td class={`${cell} tabular-nums`}>h &gt; 6°</td>
-            <td class={cell}>—</td>
-          </tr>
-          <tr>
-            <th scope="row" class={cell}>Golden hour</th>
-            <td class={`${cell} tabular-nums`}>−50′ &lt; h ≤ 6°</td>
-            <td class={cell}>
-              No astronomical standard; 6° is suncalc&apos;s value
-            </td>
-          </tr>
-          <tr>
-            <th scope="row" class={cell}>Twilight</th>
-            <td class={`${cell} tabular-nums`}>−12° &lt; h ≤ −50′</td>
-            <td class={cell}>Civil (to −6°) and nautical (−6° to −12°)</td>
-          </tr>
-          <tr>
-            <th scope="row" class={cell}>Night</th>
-            <td class={`${cell} tabular-nums`}>h ≤ −12°</td>
-            <td class={cell}>
-              Astronomical twilight (−12° to −18°) and night below it
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <p>
-      The U.S. Naval Observatory defines civil, nautical and astronomical
-      twilight by the sun&apos;s centre reaching 6°, 12° and 18° below the
-      horizon, geometrically, so each begins or ends at sunrise or sunset, when
-      the sun&apos;s centre is 50′ below the horizon. The app&apos;s twilight
-      band is civil and nautical twilight together, from sunset to the end of
-      nautical dusk and from the start of nautical dawn to sunrise. It draws no
-      line at −6°, and it shades astronomical twilight as night. Golden hour
-      ends at sunset and twilight begins there, so the two bands meet at the
-      crossing the timeline marks.
-    </p>
-    <p>To cut a stretch of time into bands, the app:</p>
-    <ol class="list-decimal space-y-2 pl-6">
-      <li>
-        solves the rise and set at 6°, −50′ and −12° around every instant at
-        24-hour steps from a day before the stretch to a day after it, so every
-        crossing of every boundary near the stretch is found;
-      </li>
-      <li>keeps those strictly inside the stretch, in order;</li>
-      <li>
-        takes the altitude at the midpoint between each pair of consecutive
-        cuts, since nothing crosses a boundary between two cuts, and assigns
-        that interval the band the altitude falls in;
-      </li>
-      <li>merges neighbouring intervals in the same band.</li>
-    </ol>
-    <p>
-      The bands therefore last as long as the sun actually takes to cross them.
-      That time grows with latitude, because the sun meets the horizon at a
-      shallower angle: near the horizon, the sun&apos;s altitude changes at
-      15°&thinsp;/&thinsp;hour · |cos&nbsp;<var>φ</var> cos&nbsp;<var>δ</var>{
-        " "
-      }
-      sin&nbsp;<var>H</var>|, where <var>φ</var> is the latitude, <var>δ</var>
-      the sun&apos;s declination and <var>H</var> its hour angle.
-    </p>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
   </section>
 </SitePage>

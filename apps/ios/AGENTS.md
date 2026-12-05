@@ -71,9 +71,9 @@ relative to `apps/ios/`.
     appearance (`DayTimeline.tint`): all light under dark text in Light
     Mode, darkening from day to night, and all dark under light text in
     Dark Mode, lightening from a near-black day to a grey-blue night.
-    The site's `/apps` page explains these bands, the crossings and the
-    bar's daylight figures step by step (`apps/web/src/pages/apps.astro`),
-    so keep it in step with any change to how they're worked out.
+    The site's `/info` page explains these bands and how they're cut
+    (`apps/web/src/pages/info.astro`), so keep it in step with any change
+    to how they're worked out.
   - `SunPhase.swift` is the daytime or nighttime an instant falls in, and
     how far through it is: the widgets' ring and wave, and the watch face's
     ring, are drawn through it.

@@ -68,30 +68,31 @@ the spec's labels or crossings is a change there too.
   the location lookup); the zone lookup's map (`time-zone-at.ts`) is loaded
   on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
   that read links, so neither gates a live page's first reading.
-- `/apps` is the apps' page. First the calendar, for iPhone and Android, as
-  its stores' badges (`src/assets/store-badges`), black for a light sky and
-  white for a dark one, swapped by the `dark:` variant since the sky, not
-  the system, sets the scheme. The Play badge links to the listing's
-  address from the Android app's package, which answers only once the
-  listing is public. Then the watches, under one heading: the Apple Watch app, offering Apple Watch faces: Apple's
-  own, set up with the watch app's complications, listed in
+- `/apps` is the apps' page, little more than where to get them: the
+  calendar, for iPhone and Android, under Mobile, and the Apple Watch app
+  and the Garmin face under Watches, each as a badge (`BadgeRow.astro`,
+  art in `src/assets/store-badges`), black for a light sky and white for a
+  dark one, swapped by the `dark:` variant since the sky, not the system,
+  sets the scheme. The Play badge links to the listing's address from the
+  Android app's package, which answers only once the listing is public; the
+  watch badges link nowhere until their stores' addresses are known. Under
+  them, once there are any, the Apple Watch faces: Apple's own, set up with
+  the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
   faces themselves in `public/watch-faces`, which `vercel.json` serves as
   `application/vnd.apple.watchface` so Safari offers to add them
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
-  `apps/watch/README.md` says how to add one; then the Garmin face, which
-  has no store link yet, so its part claims none and says only what
-  its README does. Last, how the iOS app
-  shades its day, golden hour, twilight and night bands, written from the
-  code (`packages/horizon-time`, suncalc beneath it, and the iOS app's
-  `SunCalc.swift`, `Daylight.swift` and `Day.swift`). Nothing checks the
-  prose against them, so a change to any of those that changes what the page
-  states changes the page too. The rest of how the app calculates the sun,
-  cut from the page, is kept in `docs/ai/sun-calculation.md`. The page was
-  once two, `/ios-app` and `/apple-watch`, which redirect to it
+  `apps/watch/README.md` says how to add one. The page was once two,
+  `/ios-app` and `/apple-watch`, which redirect to it
   (`APP_PAGE_REDIRECTS` in `src/lib/routes.ts`), since the App Store
   listings and links already out in the world name them.
+- `/info` also explains how the calendar shades its day, golden hour,
+  twilight and night bands, written from the code (`packages/horizon-time`,
+  suncalc beneath it, and the iOS app's `Daylight.swift`). Nothing checks
+  the prose against them, so a change to any of those that changes what the
+  page states changes the page too. The rest of how the app calculates the
+  sun is kept in `docs/ai/sun-calculation.md`.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location
