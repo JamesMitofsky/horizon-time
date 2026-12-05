@@ -1,18 +1,5 @@
 <script lang="ts" module>
-  import type { HorizonCoordinates, HorizonLabel } from "@horizon-time/core";
-  import type { City } from "@/lib/city";
-
-  /** A clock the planner's moment is read on: the planner's own (`id`
-      null), at the place its readings are taken, or a city added to it
-      (`id` its key in kept-time-zones), at the city's place — or nowhere
-      yet, for a zone kept by name alone until the cities place it. */
-  export interface Clock {
-    id: string | null;
-    zone: string;
-    place: HorizonCoordinates | null;
-    /** The city it is named for, or null while it has none to name it by. */
-    city: Pick<City, "name" | "country" | "region"> | null;
-  }
+  import type { HorizonLabel } from "@horizon-time/core";
 
   export interface ClockReading {
     hours: number;
@@ -20,18 +7,16 @@
     label: HorizonLabel;
   }
 
-  /** One clock's reading of the planner's moment, worked out by the planner
-      (HorizonTimeConverter), which owns the moment every clock shows. */
+  /** The clock's reading of the planner's moment, worked out by the planner
+      (HorizonTimeConverter), which owns the moment. */
   export interface ClockView {
     /** The city the clock is in, `Salt Lake City`, or where no city is near,
         the place itself, `42.2°N, 124.1°W`. Never the city its zone is
         named for, which can be far from the sky its reading is taken
         under. */
     name: string;
-    /** Where the city is, the clock it keeps, and for a clock other than
-        the planner's own, how it stands against that one, on the clock and
-        in daylight: `UT, United States · Mountain Time, GMT−7 · 3 hours
-        behind Washington · 14 minutes more daylight than Washington`. */
+    /** Where the city is and the clock it keeps: `UT, United States ·
+        Mountain Time, GMT−7`. */
     detail: string;
     /** The wall-clock time as `HH:MM`, or empty while the clock shows none. */
     time: string;
@@ -39,8 +24,6 @@
     timeText: string;
     /** The date on this clock: `Thu, Oct 29`. */
     date: string | null;
-    /** How far that date is from the planner's: `+1 day`. */
-    shift: string | null;
     /** The Horizon reading under this clock's place, or null while it has
         none. */
     reading: ClockReading | null;
@@ -60,14 +43,10 @@
   import type { Snippet } from "svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
 
-  /* One clock the planner's moment is read on: a city, with the moment's
-     wall-clock time there and its Horizon reading under its sky. The
-     planner's own clock and every city added to it are drawn by this one
-     component, alike and each as editable as the others, since they are all
-     readings of the one moment and any of them is where it might be set
-     from. What tells them apart is said in words: the city's name, the clock
-     it keeps and how that stands against the planner's own, and the date
-     there. */
+  /* The clock the planner's moment is read on: a city, with the moment's
+     wall-clock time there and its Horizon reading under its sky, either of
+     which sets the moment. Named in words: the city's name, the clock it
+     keeps, and the date there. */
 
   let {
     view,
@@ -131,15 +110,7 @@
       />
       <!-- A line held open while there's no date, so the card keeps its
            height as the reading comes and goes. -->
-      <p class="text-sm text-muted">
-        {view.date ?? " "}
-        {#if view.shift}
-          <span
-            class="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-900 dark:bg-amber-400/20 dark:text-amber-200"
-            >{view.shift}</span
-          >
-        {/if}
-      </p>
+      <p class="text-sm text-muted">{view.date ?? " "}</p>
     </div>
 
     <div class="flex min-w-0 flex-col gap-1.5">
