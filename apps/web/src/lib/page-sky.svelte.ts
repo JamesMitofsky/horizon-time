@@ -1,8 +1,9 @@
 /**
- * What the page's sky is drawn for. Every page has one, and says so to it
- * (PageSky.svelte): a moment known on the server, `"live"` for one its island
- * works out in the browser, or `"now"`, the default, for now where the reader
- * is, which the sky works out itself. The sky outlives the pages it is drawn
+ * What the page's sky is drawn for. Every page says so to it (PageSky.svelte):
+ * a moment known on the server, `"live"` for one its island works out in the
+ * browser, `"now"`, the default, for now where the reader is, which the sky
+ * works out itself, or `"none"` for a page that asks for the plain ground
+ * instead — never by leaving it out, which is now's. The sky outlives the pages it is drawn
  * behind — the site navigates without reloading, and keeps the sky up from
  * one page to the next (Base.astro) — so a live page's island hands its
  * moment over here rather than drawing a sky of its own.
@@ -15,7 +16,7 @@ export interface SkyMoment {
   place: HorizonCoordinates;
 }
 
-export type PageSkySource = SkyMoment | "live" | "now";
+export type PageSkySource = SkyMoment | "live" | "now" | "none";
 
 /** Whether the sky's moment is found in the browser, where the reader is,
     rather than known on the server: such a page opens under the stand-in,

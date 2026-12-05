@@ -38,7 +38,9 @@ needs a new version of the policy, with a new effective date.
   island hands the moment over with `drawLiveSky`
   (`src/lib/page-sky.svelte.ts`; `/` and `/plan`), or, by default, `"now"`:
   now where the reader is, which the sky finds itself (`PageSky.svelte`,
-  with its own `ViewerLocation` that skips the zone map). A page whose sky
+  with its own `ViewerLocation` that skips the zone map). A page leaves the
+  sky out only by saying so, with `"none"`, which keeps the plain ground;
+  none does today. A page whose sky
   is found in the browser (`"live"` or `"now"`) opens
   under a stand-in sky, rendered on the server as plain day and repainted
   before the first paint as a guess from the place a previous visit kept on

@@ -66,6 +66,7 @@
   /* What the page asks for: a moment, null for none — no place to read one
      at — or undefined while it can't yet tell. */
   const asked = $derived.by((): SkyMoment | null | undefined => {
+    if (source === "none") return null;
     if (source === "live") return liveSky.moment;
     if (source !== "now") return source;
     if (here.place) return { at: now, place: here.place };
@@ -85,7 +86,8 @@
 
 <!-- A page with no sky to show yet — opened cold, or its place never found
      — is drawn under the stand-in rather than on the plain ground: a sky from
-     the first paint, which the page's own eases in over. -->
+     the first paint, which the page's own eases in over. Only a page that
+     asks for none (`"none"`) is left on the plain ground. -->
 <Sky
   at={shown?.at ?? null}
   place={shown?.place ?? null}
