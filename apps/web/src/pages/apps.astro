@@ -1,21 +1,20 @@
 ---
 /** Horizon Time's apps, on one page, as little more than where to get
-    them: Horizon Time & Calendar, for iPhone and Android, under Mobile, and
-    Horizon Time for Apple Watch and the watch face for Garmin under Watches,
-    with the Apple Watch faces to add from here once there are any.
+    them: Horizon Time & Calendar, for iPhone and Android, under Mobile, and the
+    watch face for Garmin under Watches, with the Apple Watch faces to add
+    from here once there are any. Horizon Time for Apple Watch isn't offered
+    here.
 
     Each is offered by a badge (BadgeRow), in src/assets/store-badges. The
     App Store's and Google Play's are cut from a vector set of store buttons;
-    Apple Watch's and Garmin's are made to match them, reusing the App Store
-    badge's lettering and Apple logo, with the new names set in Liberation
-    Sans, an Arial clone, and a plain watch for Garmin rather than Garmin's
-    own mark. Google Play's badge downloads the Android app's APK from this
+    Garmin's is made to match them, reusing the App Store badge's lettering,
+    with its name set in Liberation Sans, an Arial clone, and a plain watch
+    rather than Garmin's own mark. Google Play's badge downloads the Android app's APK from this
     site (public/downloads) until the Play listing is public
     (marketing/play-store), when it should link to the listing, at the
     address that follows from the app's package
     (apps/android/app/build.gradle.kts). Garmin's links to the face's
-    Connect IQ Store listing. Apple Watch's has no store address yet, so its
-    badge links nowhere until it does.
+    Connect IQ Store listing.
 
     Apple lets no one else draw a face, so the faces offered are Apple's own
     set up with the watch app's complications (lib/watch-faces); nothing
@@ -32,8 +31,6 @@ import SitePage from "@/components/SitePage.astro";
 import { watchFaceOffer } from "@/lib/watch-faces";
 import appStoreDark from "@/assets/store-badges/app-store-dark.svg";
 import appStoreLight from "@/assets/store-badges/app-store-light.svg";
-import appleWatchDark from "@/assets/store-badges/apple-watch-dark.svg";
-import appleWatchLight from "@/assets/store-badges/apple-watch-light.svg";
 import garminDark from "@/assets/store-badges/garmin-dark.svg";
 import garminLight from "@/assets/store-badges/garmin-light.svg";
 import googlePlayDark from "@/assets/store-badges/google-play-dark.svg";
@@ -61,14 +58,8 @@ const PHONE_BADGES: Badge[] = [
   },
 ];
 
-/** Where to get the watch apps. Apple Watch's badge is drawn without a
-    link until it has its store's address. */
+/** Where to get the watch face. */
 const WATCH_BADGES: Badge[] = [
-  {
-    label: "Available on Apple Watch",
-    light: appleWatchLight,
-    dark: appleWatchDark,
-  },
   {
     href: "https://apps.garmin.com/apps/34d75b74-c910-4b70-a238-29a7450e07db",
     label: "Available on Garmin",
@@ -85,7 +76,7 @@ const offer = watchFaceOffer;
 <SitePage
   title="Apps"
   heading="Mobile & Watch Apps"
-  description="Horizon Time & Calendar for iPhone and Android, Horizon Time for Apple Watch, and the Horizon Time watch face for Garmin."
+  description="Horizon Time & Calendar for iPhone and Android, and the Horizon Time watch face for Garmin."
 >
   <section aria-labelledby="mobile" class="flex flex-col gap-4 text-pretty">
     <h2 id="mobile">Mobile</h2>

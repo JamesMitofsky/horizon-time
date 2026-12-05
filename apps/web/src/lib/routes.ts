@@ -21,8 +21,8 @@ export const SHARED_IMAGE_PATH = `${SHARED_PATH}.png`;
 /** That moment as a calendar file. */
 export const SHARED_CALENDAR_PATH = `${SHARED_PATH}.ics`;
 /** The apps: Horizon Time & Calendar for iPhone, and where to get it, and
-    for Android; Horizon Time for Apple Watch, and the watch faces to add,
-    and for Garmin; and how the iPhone app works out daylight and twilight.
+    for Android; the Apple Watch faces to add, and the watch face for
+    Garmin; and how the iPhone app works out daylight and twilight.
     Static. */
 export const APPS_PATH = "/apps";
 /** Where that page's parts used to be, each its own page, sent on to it for
