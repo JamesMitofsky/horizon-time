@@ -69,10 +69,11 @@ the spec's labels or crossings is a change there too.
   on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
   that read links, so neither gates a live page's first reading.
 - `/apps` is the apps' page. First the calendar, for iPhone and Android, as
-  its store badges: Apple's is Apple's artwork, added by hand as
-  `src/assets/download-on-the-app-store.svg` (and `-white.svg` for a dark
-  sky), with a plain button standing in until it is; Android has no store
-  link yet, and so no badge. Then the watches: the Apple Watch app, offering Apple Watch faces: Apple's
+  its stores' badges (`src/assets/store-badges`), black for a light sky and
+  white for a dark one, swapped by the `dark:` variant since the sky, not
+  the system, sets the scheme. The Play badge links to the listing's
+  address from the Android app's package, which answers only once the
+  listing is public. Then the watches, under one heading: the Apple Watch app, offering Apple Watch faces: Apple's
   own, set up with the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
   faces themselves in `public/watch-faces`, which `vercel.json` serves as
@@ -80,7 +81,7 @@ the spec's labels or crossings is a change there too.
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
   `apps/watch/README.md` says how to add one; then the Garmin face, which
-  has no store link yet either, so its part claims none and says only what
+  has no store link yet, so its part claims none and says only what
   its README does. Last, how the iOS app
   shades its day, golden hour, twilight and night bands, written from the
   code (`packages/horizon-time`, suncalc beneath it, and the iOS app's
