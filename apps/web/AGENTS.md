@@ -77,8 +77,11 @@ the spec's labels is a change there too.
   and the Garmin face under Watches, each as a badge (`BadgeRow.astro`,
   art in `src/assets/store-badges`), black for a light sky and white for a
   dark one, swapped by the `dark:` variant since the sky, not the system,
-  sets the scheme. The Play badge links to the listing's address from the
-  Android app's package, which answers only once the listing is public; the
+  sets the scheme. The Play badge downloads the Android app's release APK,
+  `public/downloads/horizon-calendar.apk`, which `vercel.json` serves as
+  `application/vnd.android.package-archive` to save, until the Play listing
+  is public, when it should link to the listing's address from the app's
+  package instead; to ship a new build, copy its APK over that file; the
   Garmin badge links to the face's Connect IQ Store listing, and the Apple
   Watch badge links nowhere until its store's address is known. Under
   them, once there are any, the Apple Watch faces: Apple's own, set up with
