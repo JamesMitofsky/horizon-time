@@ -15,7 +15,7 @@ struct RootView: View {
       PermissionNeeded(
         title: "Calendar Access Is Off",
         systemImage: "calendar.badge.exclamationmark",
-        message: "Horizon Time & Calendar needs full access to read your calendars. It never changes them."
+        message: "Horizon Time & Calendar needs full access to show your calendars and to add and change events."
       )
     case .granted:
       if let coordinates = location.coordinates {
@@ -57,7 +57,7 @@ private struct Welcome: View {
       .multilineTextAlignment(.center)
       .foregroundStyle(.secondary)
       Spacer()
-      Text("It asks to read your calendars and for your approximate location.")
+      Text("It asks for access to your calendars and for your approximate location.")
         .font(.footnote)
         .multilineTextAlignment(.center)
         .foregroundStyle(.secondary)
