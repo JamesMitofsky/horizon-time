@@ -19,7 +19,7 @@ describes what the site and the apps actually do with what they learn, so a
 change to that — a new permission, a new service, data sent anywhere new —
 needs a new version of the policy, with a new effective date. `/info`
 describes the standard as `@horizon-time/core` implements it, so a change to
-the spec's labels or crossings is a change there too.
+the spec's labels is a change there too.
 
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
