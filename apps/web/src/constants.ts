@@ -12,6 +12,6 @@ export const siteDescription =
 /** Who makes the site and the apps, as their policy and terms name him. */
 export const operatorName = "James Mitofsky";
 
-/** Where readers, and App Review, reach a person: the address the policy,
-    the terms and the support page give. */
+/** Where readers, and App Review, reach a person: the address the policy
+    and the terms give. */
 export const supportEmail = "hey@ordinaryshapes.com";

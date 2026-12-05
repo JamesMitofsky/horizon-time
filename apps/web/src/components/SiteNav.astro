@@ -9,13 +9,11 @@
  * Rendered once per page by Base.astro, as a child of the body that the
  * router keeps in place across navigations (lib/page-swap), so it is never
  * redrawn: the pill slides from the page left to the page arrived at, and the
- * capsule keeps its shape as the new page comes in. A shared moment, support,
- * the policies and a page not found mark no page, and there the pill fades
- * out.
+ * capsule keeps its shape as the new page comes in. A shared moment, the
+ * policies and a page not found mark no page, and there the pill fades out.
  *
- * Support and the policies are left to the foot of the page
- * (SiteFooter.astro), which every page has; what Horizon Time is (Info) is
- * in both, since a reader arriving at a reading may come looking for it.
+ * The policies are left to the foot of the page (SiteFooter.astro), which
+ * every page has.
  */
 import { siteName } from "@/constants";
 import { APPS_PATH, INFO_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";

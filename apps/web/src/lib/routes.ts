@@ -45,9 +45,6 @@ export const APPROXIMATE_LOCATION_PATH = "/api/approximate-location";
 export const PRIVACY_POLICY_PATH = "/privacy-policy";
 /** The terms the site and the apps are offered on. Static, and noindex. */
 export const TERMS_OF_SERVICE_PATH = "/terms-of-service";
-/** Support: how to reach me, and answers to what readers ask. The listings'
-    support link. Static. */
-export const HELP_PATH = "/help";
 /** What Horizon Time is and how to read it, and where it can be had. Static. */
 export const INFO_PATH = "/info";
 

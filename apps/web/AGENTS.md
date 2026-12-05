@@ -9,11 +9,10 @@ preview image and calendar file (`/shared.png`, `/shared.ics`). Every other
 page previews as Horizon Time now where the fetcher is, an image rendered on
 demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
 
-The privacy policy (`/privacy-policy`), the terms (`/terms-of-service`) and
-support (`/help`) are the pages the App Store listings link to, and every
-page links to them from its foot (`SiteFooter.astro`, rendered by
-`Base.astro`), beside what Horizon Time is and how to read it (`/info`). They
-are plain reading, set by `ProsePage.astro` and `ProseSection.astro`; the policy and the terms are noindex, and with every
+The privacy policy (`/privacy-policy`) and the terms (`/terms-of-service`)
+are the pages the App Store listings link to, and every page links to them
+from its foot (`SiteFooter.astro`, rendered by `Base.astro`). They are plain
+reading, set by `ProsePage.astro` and `ProseSection.astro`; the policy and the terms are noindex, and with every
 other noindex page are left out of the sitemap (`UNLISTED_PATHS`). The policy
 describes what the site and the apps actually do with what they learn, so a
 change to that — a new permission, a new service, data sent anywhere new —
@@ -57,7 +56,7 @@ the spec's labels is a change there too.
   slides from page to page rather than being redrawn. It is sticky: a bar
   across the column at the top of a page, drawn in to a capsule once the
   page leaves its top. It lists the pages readers come for (now, the planner,
-  the apps, what Horizon Time is); support and the policies stay in the
+  the apps, what Horizon Time is, `/info`); the policies stay in the
   footer. The music's switch is kept the same way, in a round button fixed
   to the bottom-right corner (`SkyMusicToggle.svelte`, rendered by
   `Base.astro`).

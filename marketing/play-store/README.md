@@ -34,7 +34,7 @@ Google Play does not allow creating a brand-new app purely via API. Follow these
 ### 1. Back up your upload key & deploy the privacy policy
 
 - [ ] Back up `apps/android/upload-keystore.jks` and `apps/android/keystore.properties` to a password manager (1Password / iCloud Keychain). Never commit them.
-- [ ] Merge and deploy the legal pages PR (`claude/app-store-legal-pages`, PR #65) so `https://<your-domain>/privacy-policy` and `/help` are live and cover Android.
+- [ ] Merge and deploy the legal pages PR (`claude/app-store-legal-pages`, PR #65) so `https://<your-domain>/privacy-policy` is live and cover Android.
 
 ### 2. Create the app in Google Play Console (one-time)
 
