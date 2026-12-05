@@ -93,7 +93,9 @@ struct NewEventSheet: View {
             isOpen: openWheel == .finish, onToggle: { toggle(.finish) },
             isInvalid: endsBeforeStart)
           if !tetherChoices.isEmpty {
-            ChoiceLink(title: "Tied to", choices: tetherChoices, selection: $event.tether)
+            ChoiceLink(
+              title: "Tied to", choices: tetherChoices, selection: $event.tether,
+              isSearchable: false)
           }
         }
         Section {
@@ -210,16 +212,19 @@ struct NewEventSheet: View {
     Binding(get: { event.repeatsThrough ?? event.start }, set: { event.repeatsThrough = $0 })
   }
 
-  /// The ways to hold this start to the sun, each worded for it, e.g.
-  /// `30 min before solar noon`, then the clock. None where the sun doesn't
+  /// The ways to hold this start to the sun, each named for what's held
+  /// rather than how much, e.g. `Distance to solar noon`. The clock is
+  /// offered only to an event that's already kept to it, such as one made
+  /// in another app, so the row says what it is. None where the sun doesn't
   /// cross the horizon.
   private var tetherChoices: [ChoiceLink<SunTether?>.Choice] {
     let sun: [ChoiceLink<SunTether?>.Choice] = SunTether.allCases.compactMap { tether in
       SunAnchor.capture(event.start, tether: tether, coordinates).map {
-        .init(value: tether, name: $0.anchor.summary)
+        .init(value: tether, name: $0.anchor.tie)
       }
     }
-    return sun.isEmpty ? [] : sun + [.init(value: nil, name: "Clock time")]
+    guard !sun.isEmpty else { return [] }
+    return untouched.tether == nil ? sun + [.init(value: nil, name: "Clock time")] : sun
   }
 
   private var calendarChoices: [ChoiceLink<String?>.Choice] {

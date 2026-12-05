@@ -99,6 +99,27 @@ public struct SunAnchor: Hashable, Codable, Sendable {
     }
   }
 
+  /// What's held, without how much: `Distance to solar noon`, `Percent
+  /// through the daytime` or `Pastrise`. How the person chooses a tether,
+  /// since the amount is the event's own time.
+  public var tie: String {
+    switch position {
+    case .fraction(let daytime, _):
+      return "Percent through the \(daytime ? "daytime" : "nighttime")"
+    case .offset(let mark, let seconds):
+      guard tether == .reading else { return "Distance to \(mark.name)" }
+      return Self.label(mark, seconds).rawValue.prefix(1).uppercased()
+        + Self.label(mark, seconds).rawValue.dropFirst()
+    }
+  }
+
+  /// The Horizon Time label a reading counted `seconds` from `mark` has.
+  private static func label(_ mark: SunMark, _ seconds: Double) -> HorizonLabel {
+    HorizonLabel(
+      direction: seconds >= 0 ? .elapsed : .countdown,
+      crossing: mark == .sunset ? .sunset : .sunrise)
+  }
+
   /// In words, e.g. `30 min before solar noon`, `48% through the daylight`
   /// or `4:15 pastrise`.
   public var summary: String {
@@ -108,10 +129,8 @@ public struct SunAnchor: Hashable, Codable, Sendable {
     case .offset(let mark, let seconds):
       let minutes = Int((abs(seconds) / 60).rounded(.down))
       if tether == .reading {
-        let direction: HorizonDirection = seconds >= 0 ? .elapsed : .countdown
-        let crossing: HorizonCrossing = mark == .sunset ? .sunset : .sunrise
         let remainder = minutes % 60
-        let label = HorizonLabel(direction: direction, crossing: crossing)
+        let label = Self.label(mark, seconds)
         return "\(minutes / 60):\(remainder < 10 ? "0" : "")\(remainder) \(label.rawValue)"
       }
       if minutes == 0 { return "At \(mark.name)" }

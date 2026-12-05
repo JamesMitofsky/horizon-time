@@ -114,7 +114,7 @@ relative to `apps/ios/`.
   found through its external identifier (`CalendarStore.series(of:)`).
 - Sun tethers. Calendars hold only clock times, so an event kept to the sun
   has a `TetheredEvent` in `sun-tethers.json` (Application Support), chosen in
-  the event sheet's "Tied to" (the sun by default), and `SunTetherKeeper.swift` writes the clock times:
+  the event sheet's "Tied to" (named for what's held, `SunAnchor.tie`; the clock only for an event already on it), and `SunTetherKeeper.swift` writes the clock times:
   each occurrence of a repeat a year ahead, saved on its own, and a one-time
   event again when its date changes. A detached occurrence is never moved
   again by `sync`, so one the person moved stays. Saving an edit sets a new

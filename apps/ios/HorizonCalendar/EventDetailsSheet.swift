@@ -161,7 +161,7 @@ struct EventDetails {
   let dateLine: String
   let repeats: EventRepeat
   let repeatsThrough: Date?
-  /// What it's tied to, worded for this start, e.g. `30 min before solar
+  /// What it's tied to, as the sheet names it, e.g. `Distance to solar
   /// noon`, or `Clock time`; nil where the sun doesn't cross the horizon.
   let tiedTo: String?
   let calendarTitle: String
@@ -196,7 +196,7 @@ struct EventDetails {
     } else if let tether = tethered?.anchor.tether,
       let anchor = SunAnchor.capture(start, tether: tether, coordinates)?.anchor
     {
-      tiedTo = anchor.summary
+      tiedTo = anchor.tie
     } else {
       tiedTo = "Clock time"
     }

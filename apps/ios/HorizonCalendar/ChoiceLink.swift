@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A form row naming what's chosen, which opens a searchable list of the
-/// choices. For use inside a navigation stack.
+/// A form row naming what's chosen, which opens a list of the choices,
+/// searchable unless it's said not to be. For use inside a navigation stack.
 struct ChoiceLink<Value: Hashable>: View {
   struct Choice: Identifiable {
     let value: Value
@@ -14,10 +14,13 @@ struct ChoiceLink<Value: Hashable>: View {
   let title: String
   let choices: [Choice]
   @Binding var selection: Value
+  /// Off for a few choices that read at a glance.
+  var isSearchable = true
 
   var body: some View {
     NavigationLink {
-      ChoiceList(title: title, choices: choices, selection: $selection)
+      ChoiceList(
+        title: title, choices: choices, selection: $selection, isSearchable: isSearchable)
     } label: {
       LabeledContent(title) {
         if let chosen = choices.first(where: { $0.value == selection }) {
@@ -48,6 +51,7 @@ private struct ChoiceList<Value: Hashable>: View {
   let title: String
   let choices: [ChoiceLink<Value>.Choice]
   @Binding var selection: Value
+  let isSearchable: Bool
 
   @Environment(\.dismiss) private var dismiss
   @State private var query = ""
@@ -78,8 +82,19 @@ private struct ChoiceList<Value: Hashable>: View {
     .overlay {
       if matches.isEmpty { ContentUnavailableView.search(text: query) }
     }
-    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+    .searchable(
+      if: isSearchable, text: $query, placement: .navigationBarDrawer(displayMode: .always))
     .navigationTitle(title)
     .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+extension View {
+  /// `searchable`, where `isSearchable` says so.
+  @ViewBuilder
+  fileprivate func searchable(
+    if isSearchable: Bool, text: Binding<String>, placement: SearchFieldPlacement
+  ) -> some View {
+    if isSearchable { searchable(text: text, placement: placement) } else { self }
   }
 }

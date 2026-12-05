@@ -54,6 +54,20 @@ final class SunTetherTests: XCTestCase {
     XCTAssertEqual(summary(day.midday, .daylightFraction), "50% through the daylight")
   }
 
+  /// The choice names what's held, without the amount.
+  func testTiesNameWhatIsHeld() throws {
+    let day = try cycle(december)
+    func tie(_ instant: Date, _ tether: SunTether) -> String? {
+      SunAnchor.capture(instant, tether: tether, washington)?.anchor.tie
+    }
+    XCTAssertEqual(tie(day.midday.addingTimeInterval(-90 * 60), .nearestMark), "Distance to solar noon")
+    XCTAssertEqual(tie(day.sunset.addingTimeInterval(20 * 60), .nearestMark), "Distance to sunset")
+    XCTAssertEqual(tie(day.midday, .daylightFraction), "Percent through the daytime")
+    XCTAssertEqual(tie(day.sunset.addingTimeInterval(3600), .daylightFraction), "Percent through the nighttime")
+    XCTAssertEqual(tie(day.sunrise.addingTimeInterval(3 * 3600), .reading), "Pastrise")
+    XCTAssertEqual(tie(day.sunset.addingTimeInterval(-3600), .reading), "Tilset")
+  }
+
   /// Each tether finds its own instant again on the date it was taken on,
   /// day and night, either side of every mark.
   func testCaptureThenResolveReturnsTheInstant() throws {
