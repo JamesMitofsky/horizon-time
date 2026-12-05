@@ -1,0 +1,20 @@
+Your calendar, one day or one week at a time, where each day runs from the middle of one night to the middle of the next and its hours are measured from sunrise and sunset where you are.
+
+HORIZON TIME, RIGHT IN YOUR CALENDAR
+• Every hour in the gutter reads in Horizon Time (3:00 PR for pastrise, 1:00 TS for tilset, and so on) with familiar clock time beneath.
+• Every event shows its start both ways: its Horizon Time reading with its flipside, alongside clock time.
+• Daylight, twilight, and night shade each day naturally—in both Day view and seven-day Week view—so you can see at a glance how your plans sit against the sun.
+• Pinch smoothly to zoom the timeline, swipe between days or weeks, and tap any event to open it in your calendar app.
+• Choose which calendars appear in Settings; your selections stay remembered across launches.
+
+HOME SCREEN WIDGET
+• See Horizon Time right now, with its flipside beneath, over the live sky as it stands where you are.
+• Optional exact-minute updates (Settings → Widgets on the minute) let the widget turn the instant the reading changes.
+
+PRIVATE BY DESIGN
+• No accounts, no ads, no analytics, and no tracking.
+• Zero network requests—everything runs entirely on your device.
+• Read-only calendar access: Horizon Time & Calendar only reads your calendars and never modifies them.
+• Approximate location only: sunrise shifts by about four minutes per degree of longitude, so a rough location is all the app ever asks for.
+
+An artifact in dialogue with Paragonday Systems (https://paragonday.systems/).

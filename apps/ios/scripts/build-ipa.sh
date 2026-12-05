@@ -46,6 +46,16 @@ command -v xcodegen >/dev/null || fail "xcodegen not found — brew install xcod
 xcodebuild -checkFirstLaunchStatus ||
   fail "Xcode setup incomplete. Run: sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch"
 
+# The oldest iOS SDK an upload may be built with: the newest iOS's, so the app
+# runs there as an app built for it rather than in compatibility with an older
+# one. This is the SDK, not the deployment target, which project.yml sets lower.
+MIN_SDK_MAJOR=27
+SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)" ||
+  fail "no iOS SDK found in $(xcode-select -p)"
+((${SDK_VERSION%%.*} >= MIN_SDK_MAJOR)) ||
+  fail "$(xcode-select -p) has the iOS $SDK_VERSION SDK; select Xcode $MIN_SDK_MAJOR or later (xcode-select -s, or DEVELOPER_DIR)"
+echo "==> iOS $SDK_VERSION SDK"
+
 echo "==> generating $PROJECT from project.yml"
 xcodegen --quiet
 

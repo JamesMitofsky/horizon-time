@@ -31,6 +31,9 @@ chat apps.
 | `/shared.ics?…`             | That moment as a calendar file. Rendered on demand.                    |
 | `/moment`, `/moment.png`    | Old addresses of the two above, redirected so sent links keep working. |
 | `/api/approximate-location` | The visitor's rough location from Vercel's IP geolocation.             |
+| `/privacy-policy`           | The privacy policy for the site and the apps. Static, noindex.         |
+| `/terms-of-service`         | The terms of service for the site and the apps. Static, noindex.       |
+| `/help`                     | Support: how to reach me, and common questions. Static.                |
 
 ## Domain
 

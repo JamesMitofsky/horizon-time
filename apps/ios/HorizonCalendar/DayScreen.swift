@@ -151,10 +151,12 @@ private struct DayPager: View {
     // Only read when the pager is first made: SwiftUI keeps the state from
     // then on, and a later `today` moves `position` instead. Starting on a
     // page, rather than setting it once the pager appears, means the first
-    // frame isn't the far end of the span.
-    _dates = State(
-      initialValue: DateSpan(start: opening.adding(days: -Self.reach), count: 2 * Self.reach + 1, step: 1))
-    _position = State(initialValue: PagerPosition(opening))
+    // frame isn't the far end of the span. Set through the properties, which
+    // have no default values, and after everything that isn't state: the
+    // form TN3211 gives for Xcode 27's `@State` macro, and the property
+    // wrapper's `init(wrappedValue:)` before it.
+    dates = DateSpan(start: opening.adding(days: -Self.reach), count: 2 * Self.reach + 1, step: 1)
+    position = PagerPosition(opening)
   }
 
   var body: some View {

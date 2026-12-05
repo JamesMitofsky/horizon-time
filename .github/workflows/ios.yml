@@ -13,9 +13,11 @@ on:
       - "fixtures/**"
       - ".github/workflows/ios.yml"
   # The macOS jobs run only from here: macOS minutes bill at ten times the
-  # Linux rate on a private repository. They run on macOS 26 for its Xcode
-  # 26: the App Store has taken only builds from Xcode 26 since April 2026,
-  # and the app's Liquid Glass needs its SDK. macOS 15's default is Xcode 16.
+  # Linux rate on a private repository. They run on GitHub's Xcode 27 image,
+  # which has its own label (`macos-26` stops at Xcode 26), so the apps are
+  # built against the iOS 27 and watchOS 27 SDKs, the newest Apple ships.
+  # The SDK is separate from the deployment targets in each project.yml:
+  # Xcode 27 still ships to iOS 15 and watchOS 9, below both apps' floors.
   workflow_dispatch:
 
 permissions:
@@ -33,7 +35,7 @@ jobs:
   kit-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the Swift version
         run: swift --version
       - name: Test HorizonTimeKit
@@ -44,9 +46,9 @@ jobs:
   # app ships with.
   app-macos:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the Xcode version
         run: xcodebuild -version
       - name: Test HorizonTimeKit
@@ -73,9 +75,9 @@ jobs:
   # the watch app for devices, 64-bit slice and all.
   watch-macos:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the Xcode version
         run: xcodebuild -version
       - name: Generate the Xcode project

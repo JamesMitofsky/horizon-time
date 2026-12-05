@@ -7,7 +7,7 @@ import tailwindcss from "@tailwindcss/vite";
 import devTools from "./src/integrations/dev-tools.mjs";
 import inlineScript from "./src/integrations/inline-script.mjs";
 import { createRequire } from "node:module";
-import { SHARED_PATH } from "./src/lib/routes.ts";
+import { UNLISTED_PATHS } from "./src/lib/routes.ts";
 
 // Satori, which draws the Horizon Time share images, shapes text with
 // harfbuzzjs, and harfbuzzjs reads its `hb.wasm` off disk from a path it builds
@@ -63,11 +63,10 @@ export default defineConfig({
   adapter: vercel({ includeFiles: [harfbuzzWasm] }),
   integrations: [
     svelte(),
-    // A shared moment's page only means something with a moment in its
-    // query, and each one is noindex — so on its own it is not a page to list.
+    // Every noindex page is left out: see `UNLISTED_PATHS` for which, and why.
     sitemap({
       filter: (page) =>
-        new URL(page).pathname.replace(/\/$/, "") !== SHARED_PATH,
+        !UNLISTED_PATHS.includes(new URL(page).pathname.replace(/\/$/, "")),
     }),
     devTools(),
   ],

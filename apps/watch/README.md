@@ -43,7 +43,7 @@ Ultra 2 and later.
 
 ## Building
 
-Needs Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs Xcode 27 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 brew install xcodegen

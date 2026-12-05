@@ -1,0 +1,51 @@
+# Versions checked against their release notes and Maven metadata on
+# 2026-12-04: the newest stable release of each, never an alpha. A library
+# the app's own code imports is declared here even where another library
+# brings it, so its version is chosen rather than inherited.
+[versions]
+agp = "9.5.3"
+# AGP 9 builds Kotlin in, with Kotlin 2.2.10 as its floor. Declaring the
+# Compose compiler and JVM plugins at this version lifts every Kotlin plugin
+# in the build to it.
+kotlin = "2.5.0"
+compose-bom = "2026.12.00"
+activity-compose = "1.13.0"
+core-ktx = "1.19.1"
+lifecycle = "2.11.1"
+glance = "1.2.0"
+# The widgets' state, which WidgetTicks writes. Glance asks for 1.0.0, from
+# 2021.
+datastore = "1.3.0"
+# WidgetTicks' and the timelines' coroutines. Glance asks for 1.9.0.
+coroutines = "1.11.0"
+# Glance asks for WorkManager 2.7.1, from 2022, and nothing else asks for it,
+# so without this the app ships that one and the Room 2.2.5 under it. Room
+# builds WorkManager's database by reflection on its no-argument constructor,
+# which Room 2.2.5's shrinker rules don't keep and R8's full mode strips, so
+# every minified build crashed on launch, before the app's own code ran.
+work = "2.12.0"
+material-icons-core = "1.7.8"
+json = "20260814"
+
+[libraries]
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
+compose-ui = { group = "androidx.compose.ui", name = "ui" }
+compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core", version.ref = "material-icons-core" }
+activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
+core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "core-ktx" }
+lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
+work-runtime = { group = "androidx.work", name = "work-runtime", version.ref = "work" }
+datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+json = { group = "org.json", name = "json", version.ref = "json" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

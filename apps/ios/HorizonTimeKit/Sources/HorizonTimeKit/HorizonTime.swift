@@ -44,6 +44,16 @@ public enum HorizonLabel: String, CaseIterable, Sendable {
     case (.countdown, .sunset): self = .tilset
     }
   }
+
+  /// Two-letter uppercase abbreviation (`PR`, `TS`, `PS`, `TR`) for compact layouts.
+  public var short: String {
+    switch self {
+    case .pastrise: "PR"
+    case .tilset: "TS"
+    case .pastset: "PS"
+    case .tilrise: "TR"
+    }
+  }
 }
 
 /// One reading of Horizon Time.
