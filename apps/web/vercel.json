@@ -7,6 +7,16 @@
       "headers": [
         { "key": "Content-Type", "value": "application/vnd.apple.watchface" }
       ]
+    },
+    {
+      "source": "/downloads/:file.apk",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/vnd.android.package-archive"
+        },
+        { "key": "Content-Disposition", "value": "attachment" }
+      ]
     }
   ]
 }
