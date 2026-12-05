@@ -132,7 +132,7 @@ final class CalendarStore {
       .first { $0.hasRecurrenceRules && $0.calendar == event.calendar }
   }
 
-  /// What `event` stays at, nil where it's kept to the clock.
+  /// What `event` is tied to, nil where it's kept to the clock.
   func tether(of event: EKEvent) -> TetheredEvent? {
     tethers.tethered(to: event)
   }

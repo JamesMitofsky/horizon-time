@@ -101,7 +101,7 @@ relative to `apps/ios/`.
   details (`EventDetailsSheet.swift`), which are the app's own as well, not
   `EKEventViewController`: that shows only the clock and fills itself in a
   moment after it appears. They show the times as the sheet does
-  (`HorizonReadingLabel`), what the event stays at, and the rest, read up
+  (`HorizonReadingLabel`), what the event is tied to, and the rest, read up
   front into `EventDetails` so the sheet opens filled in, and read again
   when the store's `revision` changes. Edit opens the sheet over them,
   filled in from the `EKEvent` and its tether; both have Delete Event
@@ -109,19 +109,19 @@ relative to `apps/ios/`.
   read as Custom and are saved as they were; only what was changed is
   written. An occurrence of a repeat asks whether a change is for it alone
   or from it on, the way Calendar does, and a change to the repeat,
-  calendar or what it stays at is only from it on. Every later occurrence
+  calendar or what it's tied to is only from it on. Every later occurrence
   of a tethered repeat is detached and holds no rule, so the series is
   found through its external identifier (`CalendarStore.series(of:)`).
 - Sun tethers. Calendars hold only clock times, so an event kept to the sun
   has a `TetheredEvent` in `sun-tethers.json` (Application Support), chosen in
-  the event sheet's "Stays at" (the sun by default), and `SunTetherKeeper.swift` writes the clock times:
+  the event sheet's "Tied to" (the sun by default), and `SunTetherKeeper.swift` writes the clock times:
   each occurrence of a repeat a year ahead, saved on its own, and a one-time
   event again when its date changes. A detached occurrence is never moved
   again by `sync`, so one the person moved stays. Saving an edit sets a new
   anchor at the time chosen. A change from an occurrence on splits the
   series there (EventKit gives the rest new identifiers) and tethers the new
   part, leaving the earlier part's tether as it was; where it changes the
-  time or what it stays at, every occurrence from there on is moved to
+  time or what it's tied to, every occurrence from there on is moved to
   match, detached ones included (`realign`), as Calendar's own "future
   events" overrides single moves. Deleting ends a tether once nothing of
   the event is left. The arithmetic is the kit's

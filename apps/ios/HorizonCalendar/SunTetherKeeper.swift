@@ -67,7 +67,7 @@ final class SunTetherKeeper {
   ///
   /// `repeats` says whether it's now an occurrence of a series, which a
   /// detached one can't say for itself. With `realign`, for a change to a
-  /// series' time or what it stays at, every occurrence from `event` on is
+  /// series' time or what it's tied to, every occurrence from `event` on is
   /// moved to match, as `realign(from:)` says.
   func retether(
     _ event: EKEvent, before: Set<String>, by tether: SunTether?, at coordinates: HorizonCoordinates,

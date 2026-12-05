@@ -13,7 +13,7 @@ struct NewEventSheet: View {
   }
 
   /// Where the sun is read: where the person is for a new event, and where
-  /// an edited one was tethered, so what it stays at reads as it was set.
+  /// an edited one was tethered, so what it's tied to reads as it was set.
   let coordinates: HorizonCoordinates
   /// The event being edited, nil for a new one.
   private let editing: EKEvent?
@@ -92,6 +92,9 @@ struct NewEventSheet: View {
             title: "Ends", instant: $event.end, coordinates: coordinates,
             isOpen: openWheel == .finish, onToggle: { toggle(.finish) },
             isInvalid: endsBeforeStart)
+          if !tetherChoices.isEmpty {
+            ChoiceLink(title: "Tied to", choices: tetherChoices, selection: $event.tether)
+          }
         }
         Section {
           ChoiceLink(
@@ -108,15 +111,6 @@ struct NewEventSheet: View {
                 "Last Day", selection: lastDay, in: event.start..., displayedComponents: .date)
             }
           }
-          if !tetherChoices.isEmpty {
-            ChoiceLink(title: "Stays at", choices: tetherChoices, selection: $event.tether)
-          }
-        } footer: {
-          if !tetherChoices.isEmpty {
-            Text("What stays the same when this event repeats or moves to another date.")
-          }
-        }
-        Section {
           ChoiceLink(title: "Calendar", choices: calendarChoices, selection: $event.calendarID)
           ChoiceLink(
             title: "Alert",
@@ -178,7 +172,7 @@ struct NewEventSheet: View {
       .confirmationDialog(
         "This is a repeating event.", isPresented: $asksSaveSpan, titleVisibility: .visible
       ) {
-        // A change to the repeat, the calendar or what it stays at is the
+        // A change to the repeat, the calendar or what it's tied to is the
         // series', so isn't offered for one occurrence alone.
         if !changesSeries {
           Button("Save for This Event Only") { save(span: .thisEvent) }

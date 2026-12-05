@@ -23,7 +23,7 @@ struct NewEvent: Equatable {
 
 extension NewEvent {
   /// An event in the calendar as the sheet shows it, with `tether`, what it
-  /// stays at (nil for the clock), and its repeat read from `series`, the
+  /// is tied to (nil for the clock), and its repeat read from `series`, the
   /// event holding the rule of the series it's an occurrence of, if any. A
   /// repeat or alert the sheet has no choice for reads as `custom`, which
   /// saving leaves as it is.

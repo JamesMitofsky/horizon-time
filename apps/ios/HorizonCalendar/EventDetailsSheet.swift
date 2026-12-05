@@ -42,18 +42,14 @@ struct EventDetailsSheet: View {
         Section {
           timeRow("Starts", details.start, details.startMoment)
           timeRow("Ends", details.end, details.endMoment)
-        }
-        if details.repeats != .never || details.staysAt != nil {
-          Section {
-            if details.repeats != .never {
-              LabeledContent("Repeat", value: details.repeatText)
-            }
-            if let staysAt = details.staysAt {
-              LabeledContent("Stays at", value: staysAt)
-            }
+          if let tiedTo = details.tiedTo {
+            LabeledContent("Tied to", value: tiedTo)
           }
         }
         Section {
+          if details.repeats != .never {
+            LabeledContent("Repeat", value: details.repeatText)
+          }
           LabeledContent("Calendar") {
             HStack(spacing: 6) {
               Circle()
@@ -165,9 +161,9 @@ struct EventDetails {
   let dateLine: String
   let repeats: EventRepeat
   let repeatsThrough: Date?
-  /// What it stays at, worded for this start, e.g. `30 min before solar
+  /// What it's tied to, worded for this start, e.g. `30 min before solar
   /// noon`, or `Clock time`; nil where the sun doesn't cross the horizon.
-  let staysAt: String?
+  let tiedTo: String?
   let calendarTitle: String
   let calendarColor: Color
   let alert: EventAlert
@@ -196,13 +192,13 @@ struct EventDetails {
     dateLine = page.formatted(.dateTime.weekday(.wide).month(.wide).day().year())
     (repeats, repeatsThrough) = EventRepeat.of(series, starting: start, calendar: calendar)
     if SunCycle.containing(start, coordinates) == nil {
-      staysAt = nil
+      tiedTo = nil
     } else if let tether = tethered?.anchor.tether,
       let anchor = SunAnchor.capture(start, tether: tether, coordinates)?.anchor
     {
-      staysAt = anchor.summary
+      tiedTo = anchor.summary
     } else {
-      staysAt = "Clock time"
+      tiedTo = "Clock time"
     }
     calendarTitle = event.calendar?.title ?? ""
     calendarColor = event.calendar?.color ?? .accentColor
