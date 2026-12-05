@@ -33,9 +33,15 @@ needs a new version of the policy, with a new effective date.
   (`src/lib/after-page-load.ts`), never before, and GeoNames' licence asks
   for the credit under the search.
 - Navigation is client-side (Astro's `ClientRouter`, in `Base.astro`), so the
-  sky stays up across pages. Each page names its sky to `SitePage` (`sky`): a
-  moment known on the server, or `"live"`, where its island hands the moment
-  over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). A live page opens
+  sky stays up across pages. Every page has a sky, and names it to `SitePage`
+  (`sky`): a moment known on the server (`/shared`), `"live"`, where its
+  island hands the moment over with `drawLiveSky`
+  (`src/lib/page-sky.svelte.ts`; `/` and `/plan`), or, by default, `"now"`:
+  now where the reader is, which the sky finds itself (`PageSky.svelte`,
+  with its own `ViewerLocation` that skips the zone map). A page leaves the
+  sky out only by saying so, with `"none"`, which keeps the plain ground;
+  none does today. A page whose sky
+  is found in the browser (`"live"` or `"now"`) opens
   under a stand-in sky, rendered on the server as plain day and repainted
   before the first paint as a guess from the place a previous visit kept on
   the device (`src/lib/remembered-place.ts`), else from the reader's clock
@@ -58,6 +64,12 @@ needs a new version of the policy, with a new effective date.
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
   `apps/watch/README.md` says how to add one.
+- `/ios-app` is the iOS app's page: its TestFlight invite, then how the app
+  calculates sunrise, sunset, daylight and its day, golden hour, twilight
+  and night bands, written from the code (`packages/horizon-time`, suncalc
+  beneath it, and the iOS app's `SunCalc.swift`, `Daylight.swift` and
+  `Day.swift`). Nothing checks the prose against them, so a change to any
+  of those that changes what the page states changes the page too.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location
