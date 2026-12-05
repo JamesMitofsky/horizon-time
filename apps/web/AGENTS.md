@@ -57,8 +57,10 @@ the spec's labels or crossings is a change there too.
   slides from page to page rather than being redrawn. It is sticky: a bar
   across the column at the top of a page, drawn in to a capsule once the
   page leaves its top. It lists the pages readers come for (now, the planner,
-  the apps, what Horizon Time is), and closes with the music's switch;
-  support and the policies stay in the footer.
+  the apps, what Horizon Time is); support and the policies stay in the
+  footer. The music's switch is kept the same way, in a round button fixed
+  to the bottom-right corner (`SkyMusicToggle.svelte`, rendered by
+  `Base.astro`).
 - A live page's island is `client:only`, since its moment is the viewer's; its
   shape is rendered on the server as the island's `fallback` slot, so the
   page is laid out before any script and nothing moves when the island mounts.
@@ -66,17 +68,20 @@ the spec's labels or crossings is a change there too.
   the location lookup); the zone lookup's map (`time-zone-at.ts`) is loaded
   on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
   that read links, so neither gates a live page's first reading.
-- `/apps` is the apps' page. First the phones: the iOS app and its App
-  Store link, then the Android app. Then the watches: the Apple Watch app, offering Apple Watch faces: Apple's
+- `/apps` is the apps' page. First the calendar, for iPhone and Android, as
+  its store badges: Apple's is Apple's artwork, added by hand as
+  `src/assets/download-on-the-app-store.svg` (and `-white.svg` for a dark
+  sky), with a plain button standing in until it is; Android has no store
+  link yet, and so no badge. Then the watches: the Apple Watch app, offering Apple Watch faces: Apple's
   own, set up with the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
   faces themselves in `public/watch-faces`, which `vercel.json` serves as
   `application/vnd.apple.watchface` so Safari offers to add them
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
-  `apps/watch/README.md` says how to add one; then the Garmin face. Android
-  and Garmin have no store link yet, so their parts claim none, and say
-  only what their READMEs do. Last, how the iOS app
+  `apps/watch/README.md` says how to add one; then the Garmin face, which
+  has no store link yet either, so its part claims none and says only what
+  its README does. Last, how the iOS app
   shades its day, golden hour, twilight and night bands, written from the
   code (`packages/horizon-time`, suncalc beneath it, and the iOS app's
   `SunCalc.swift`, `Daylight.swift` and `Day.swift`). Nothing checks the
@@ -103,8 +108,8 @@ the spec's labels or crossings is a change there too.
   left out of Prettier; a new export replaces it). `arrangement.ts` makes the
   site's version from the decoded piece: slower, with more echo and reverb,
   and without the pulse. One player for the visit
-  (`sky-music.svelte.ts`): on unless the reader turns it off with the nav's
-  hand-drawn switch (`SkyMusicToggle.svelte`, remembered on the device),
+  (`sky-music.svelte.ts`): on unless the reader turns it off with the
+  hand-drawn switch in the corner (`SkyMusicToggle.svelte`, remembered on the device),
   which shows whether it can be heard rather than whether it is meant to,
   starting at their first gesture, since browsers allow audio no sooner, and
   fading in and out however it starts or stops. It

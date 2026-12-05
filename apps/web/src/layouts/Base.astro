@@ -7,6 +7,7 @@ import { ClientRouter } from "astro:transitions";
 import PageSky from "@/components/islands/PageSky.svelte";
 import SiteFooter from "@/components/SiteFooter.astro";
 import SiteNav from "@/components/SiteNav.astro";
+import SkyMusicToggle from "@/components/islands/SkyMusicToggle.svelte";
 import { siteDescription, siteName } from "@/constants";
 import { MOMENT_IMAGE_SIZE } from "@/lib/horizon-moment";
 import {
@@ -208,6 +209,18 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
         landmark rather than a footer of the main content. */
     }
     <SiteFooter />
+    {
+      /* The music's switch, in the bottom-right corner of every page: a
+        disc of the nav's capsule paper, frosted over whatever scrolls under
+        it. Kept across navigations, as the sky and the nav are, so it is
+        mounted once for the visit while the music plays on from page to
+        page; a child of the body for the same reason. */
+    }
+    <SkyMusicToggle
+      client:load
+      transition:persist="music"
+      class="fixed right-4 bottom-4 z-40 size-11 rounded-full border border-white/70 bg-[#fbf6ee]/80 shadow-[0_8px_30px_-6px_rgb(60_40_20/0.18),0_1px_2px_rgb(60_40_20/0.06)] backdrop-blur-xl backdrop-saturate-150 md:right-6 md:bottom-6 dark:border-white/10 dark:bg-[#141821]/70 dark:shadow-[0_8px_30px_-6px_rgb(0_0_0/0.5)]"
+    />
     <Analytics />
   </body>
 </html>

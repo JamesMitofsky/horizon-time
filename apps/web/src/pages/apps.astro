@@ -1,14 +1,22 @@
 ---
-/** Horizon Time's apps, on one page: Horizon Time & Calendar for iPhone,
-    with where to get it, and for Android; Horizon Time for Apple Watch, with
-    the faces to add from here, and the watch face for Garmin; then how the
-    iPhone app shades its timeline into day, golden hour, twilight and night.
+/** Horizon Time's apps, on one page: Horizon Time & Calendar, for iPhone and
+    Android, as little more than where to get it; Horizon Time for Apple
+    Watch, with the faces to add from here, and the watch face for Garmin;
+    then how the iPhone app shades its timeline into day, golden hour,
+    twilight and night.
 
-    Android and Garmin have no store link yet (the Play listing is still
-    being set up, marketing/play-store, and the face isn't on the Connect IQ
-    Store), so their parts say what they are and what they run on, and claim
-    no more. A link goes in beside each once there is one. What they say is
-    from apps/android/README.md and apps/garmin/README.md.
+    The calendar is offered by its stores' own badges. Apple's is Apple's
+    artwork, from its marketing resources under its licence, so like the
+    watch faces' badge (lib/watch-faces) it's added by hand, as
+    `src/assets/download-on-the-app-store.svg` (black) and, for a dark sky,
+    `download-on-the-app-store-white.svg`; until the black one is there, a
+    plain button stands in for it. Android has no store link yet (the Play
+    listing is still being set up, marketing/play-store), and so no badge;
+    Google's goes beside Apple's once there is one.
+
+    Garmin has no store link yet either: the face isn't on the Connect IQ
+    Store, so its part says what it is and what it runs on, from
+    apps/garmin/README.md, and claims no more.
 
     The watch's part: Apple lets no one else draw a face, so what's offered is
     Apple's own faces set up with the watch app's complications
@@ -30,6 +38,17 @@ import { watchFaceOffer } from "@/lib/watch-faces";
 const APP_STORE_URL =
   "https://apps.apple.com/us/app/horizon-time-calendar/id6821152242";
 
+/* Apple's Download on the App Store badge, black and white, where added
+   (see above). Globbed rather than imported, so the page builds without. */
+const appStoreBadges = import.meta.glob<ImageMetadata>(
+  "/src/assets/download-on-the-app-store{,-white}.svg",
+  { eager: true, import: "default" },
+);
+const appStoreBadge =
+  appStoreBadges["/src/assets/download-on-the-app-store.svg"];
+const appStoreBadgeWhite =
+  appStoreBadges["/src/assets/download-on-the-app-store-white.svg"];
+
 // Held here, where TypeScript keeps it narrowed inside the list's callback,
 // as it doesn't an import.
 const offer = watchFaceOffer;
@@ -42,41 +61,35 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
 <SitePage
   title="Apps"
   heading="Horizon Time on your phone and watch"
-  description="Horizon Time & Calendar for iPhone and Android, Horizon Time for Apple Watch and the Horizon Time watch face for Garmin, and how the app shades its timeline into day, golden hour, twilight and night."
+  description="Horizon Time & Calendar for iPhone and Android, Horizon Time for Apple Watch and the Horizon Time watch face for Garmin, and how the calendar shades its timeline into day, golden hour, twilight and night."
 >
-  <section aria-labelledby="iphone" class="flex flex-col gap-4 text-pretty">
-    <h2 id="iphone">iPhone</h2>
-    <p>
-      Horizon Time &amp; Calendar shows the events in Apple Calendar on a
-      timeline shaded by the sun&apos;s elevation where you are, with Horizon
-      Time beside the clock. It reads your calendars without changing them and
-      asks only for your approximate location.
-    </p>
-    <p>It needs an iPhone with iOS 18 or later.</p>
-    <p class="mt-2">
-      <a href={APP_STORE_URL} class="button-surface rounded-md px-4">
-        Get it on the App Store
-      </a>
-    </p>
-  </section>
-
-  <section
-    aria-labelledby="android"
-    class="mt-16 flex flex-col gap-4 text-pretty"
-  >
-    <h2 id="android">Android</h2>
-    <p>
-      Horizon Time &amp; Calendar for Android is the same calendar: one day or
-      one week at a time, every hour read in Horizon Time with the clock time
-      beneath, and each day shaded by its own daylight. It only reads your
-      calendars, and only uses your approximate location.
-    </p>
-    <p>
-      On the Home Screen, its widget shows Horizon Time now over the sky as it
-      stands where you are, and a second, Horizon Wave, draws the day and night
-      as a wave through the horizon.
-    </p>
-    <p>It needs Android 10 or later.</p>
+  <section aria-labelledby="calendar" class="flex flex-col gap-4 text-pretty">
+    <h2 id="calendar">Horizon Time &amp; Calendar</h2>
+    <p>Your calendar from sunrise to sunrise, for iPhone and Android.</p>
+    <div class="flex flex-wrap items-center gap-3">
+      {
+        appStoreBadge ? (
+          <a href={APP_STORE_URL} class="inline-block">
+            <Image
+              src={appStoreBadge}
+              alt="Download on the App Store"
+              class:list={["h-11 w-auto", appStoreBadgeWhite && "dark:hidden"]}
+            />
+            {appStoreBadgeWhite && (
+              <Image
+                src={appStoreBadgeWhite}
+                alt="Download on the App Store"
+                class="hidden h-11 w-auto dark:block"
+              />
+            )}
+          </a>
+        ) : (
+          <a href={APP_STORE_URL} class="button-surface rounded-md px-4">
+            Download on the App Store
+          </a>
+        )
+      }
+    </div>
   </section>
 
   <section aria-labelledby="apple-watch" class="mt-16 text-pretty">

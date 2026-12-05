@@ -27,8 +27,13 @@ const LINKS = [
 const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 ---
 
+{
+  /* On a phone, room under the last line for the music's switch, fixed in
+     the corner (Base.astro), so at the foot of the page it sits below the
+     links rather than over the end of them. */
+}
 <footer
-  class="page-column flex flex-col items-center gap-2 pt-6 pb-8 text-center md:pb-12"
+  class="page-column flex flex-col items-center gap-2 pt-6 pb-20 text-center sm:pb-8 md:pb-12"
 >
   <ParagondayCredit />
   <nav aria-label="About, policies and support">
