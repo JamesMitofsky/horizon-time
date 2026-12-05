@@ -20,9 +20,10 @@ export const SHARED_PATH = "/shared";
 export const SHARED_IMAGE_PATH = `${SHARED_PATH}.png`;
 /** That moment as a calendar file. */
 export const SHARED_CALENDAR_PATH = `${SHARED_PATH}.ics`;
-/** The Apple apps: Horizon Time & Calendar for iPhone and where to get it,
-    Horizon Time for Apple Watch and the watch faces to add, and how the
-    iPhone app works out daylight and twilight. Static. */
+/** The apps: Horizon Time & Calendar for iPhone, and where to get it, and
+    for Android; Horizon Time for Apple Watch, and the watch faces to add,
+    and for Garmin; and how the iPhone app works out daylight and twilight.
+    Static. */
 export const APPS_PATH = "/apps";
 /** Where that page's parts used to be, each its own page, sent on to it for
     good (astro.config.mjs's `redirects`): the App Store listings and the

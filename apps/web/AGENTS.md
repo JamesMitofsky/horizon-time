@@ -66,15 +66,17 @@ the spec's labels or crossings is a change there too.
   the location lookup); the zone lookup's map (`time-zone-at.ts`) is loaded
   on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
   that read links, so neither gates a live page's first reading.
-- `/apps` is the Apple apps' page, in three parts. First the iOS app and its
-  App Store link. Then the watch app, offering Apple Watch faces: Apple's
+- `/apps` is the apps' page. First the phones: the iOS app and its App
+  Store link, then the Android app. Then the watches: the Apple Watch app, offering Apple Watch faces: Apple's
   own, set up with the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
   faces themselves in `public/watch-faces`, which `vercel.json` serves as
   `application/vnd.apple.watchface` so Safari offers to add them
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
-  `apps/watch/README.md` says how to add one. Last, how the iOS app
+  `apps/watch/README.md` says how to add one; then the Garmin face. Android
+  and Garmin have no store link yet, so their parts claim none, and say
+  only what their READMEs do. Last, how the iOS app
   shades its day, golden hour, twilight and night bands, written from the
   code (`packages/horizon-time`, suncalc beneath it, and the iOS app's
   `SunCalc.swift`, `Daylight.swift` and `Day.swift`). Nothing checks the
