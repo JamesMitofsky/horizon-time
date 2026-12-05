@@ -75,7 +75,8 @@ the spec's labels is a change there too.
   dark one, swapped by the `dark:` variant since the sky, not the system,
   sets the scheme. The Play badge links to the listing's address from the
   Android app's package, which answers only once the listing is public; the
-  watch badges link nowhere until their stores' addresses are known. Under
+  Garmin badge links to the face's Connect IQ Store listing, and the Apple
+  Watch badge links nowhere until its store's address is known. Under
   them, once there are any, the Apple Watch faces: Apple's own, set up with
   the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
