@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>Horizon Time &amp; Calendar</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Horizon Time &amp; Calendar shows the events in your calendars. It only reads them and never changes them.</string>
+	<string>Horizon Time &amp; Calendar shows the events in your calendars, lets you add and edit them, and moves the ones you keep to the sun.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Horizon Time &amp; Calendar saves the Lock Screen wallpaper you make in Settings to your photos. It only adds to them and never sees what&apos;s there.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

@@ -133,12 +133,19 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
     <p>
       Horizon Time &amp; Calendar shows the events in your calendars, laid out
       from one sunrise to the next. With your permission, it reads your events
-      on your device to show them. On iPhone and iPad, Apple calls that
-      permission full access; on Android, the app asks only for read-only
-      calendar access. On every platform, the app only ever reads: it never
-      changes your events, and never copies them off your device or sends them
-      anywhere. The calendars you choose to hide are remembered on your device,
-      by their names and identifiers.
+      on your device to show them. On Android, the app asks only for read-only
+      calendar access, and never changes your events. On iPhone and iPad, where
+      Apple calls the permission full access, it also adds and edits events when
+      you do so in the app, and moves the times of events you ask it to keep to
+      the sun. Your calendar account, such as iCloud or Google, syncs those
+      changes as it does any other.
+    </p>
+    <p>
+      The app itself sends your events nowhere. The calendars you choose to hide
+      are remembered on your device, by their names and identifiers. For an
+      event you keep to the sun, the app also remembers on your device its
+      identifiers, its time, where it sits in the day, and the approximate place
+      whose sun it follows.
     </p>
   </ProseSection>
 
