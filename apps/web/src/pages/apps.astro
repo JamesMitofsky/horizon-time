@@ -1,0 +1,128 @@
+---
+/** Horizon Time's apps, on one page, as little more than where to get
+    them: Horizon Time & Calendar, for iPhone and Android, under Mobile, and
+    Horizon Time for Apple Watch and the watch face for Garmin under Watches,
+    with the Apple Watch faces to add from here once there are any.
+
+    Each is offered by a badge (BadgeRow), in src/assets/store-badges. The
+    App Store's and Google Play's are cut from a vector set of store buttons;
+    Apple Watch's and Garmin's are made to match them, reusing the App Store
+    badge's lettering and Apple logo, with the new names set in Liberation
+    Sans, an Arial clone, and a plain watch for Garmin rather than Garmin's
+    own mark. The Play listing's address follows from the Android app's
+    package (apps/android/app/build.gradle.kts) and only answers once the
+    listing is public (marketing/play-store). The watches have no store
+    addresses yet, so their badges link nowhere until they do.
+
+    Apple lets no one else draw a face, so the faces offered are Apple's own
+    set up with the watch app's complications (lib/watch-faces); nothing
+    here should say otherwise.
+
+    How the calendar shades its day into bands is on /info.
+
+    This was two pages, `/ios-app` and `/apple-watch`, which now redirect here
+    (`APP_PAGE_REDIRECTS`, lib/routes), since the App Store listings and the
+    links out in the world still name them. */
+import { Image } from "astro:assets";
+import BadgeRow, { type Badge } from "@/components/BadgeRow.astro";
+import SitePage from "@/components/SitePage.astro";
+import { watchFaceOffer } from "@/lib/watch-faces";
+import appStoreDark from "@/assets/store-badges/app-store-dark.svg";
+import appStoreLight from "@/assets/store-badges/app-store-light.svg";
+import appleWatchDark from "@/assets/store-badges/apple-watch-dark.svg";
+import appleWatchLight from "@/assets/store-badges/apple-watch-light.svg";
+import garminDark from "@/assets/store-badges/garmin-dark.svg";
+import garminLight from "@/assets/store-badges/garmin-light.svg";
+import googlePlayDark from "@/assets/store-badges/google-play-dark.svg";
+import googlePlayLight from "@/assets/store-badges/google-play-light.svg";
+
+/** Where to get the calendar. */
+const PHONE_BADGES: Badge[] = [
+  {
+    href: "https://apps.apple.com/us/app/horizon-time-calendar/id6821152242",
+    label: "Available on the App Store",
+    light: appStoreLight,
+    dark: appStoreDark,
+  },
+  {
+    href: "https://play.google.com/store/apps/details?id=com.ordinaryshapes.horizoncalendar",
+    label: "Available on Google Play",
+    light: googlePlayLight,
+    dark: googlePlayDark,
+  },
+];
+
+/** Where to get the watch apps: no links yet, so each badge is drawn
+    without one until it has its store's address. */
+const WATCH_BADGES: Badge[] = [
+  {
+    label: "Available on Apple Watch",
+    light: appleWatchLight,
+    dark: appleWatchDark,
+  },
+  { label: "Available on Garmin", light: garminLight, dark: garminDark },
+];
+
+// Held here, where TypeScript keeps it narrowed inside the list's callback,
+// as it doesn't an import.
+const offer = watchFaceOffer;
+---
+
+<SitePage
+  title="Apps"
+  heading="Mobile & Watch Apps"
+  description="Horizon Time & Calendar for iPhone and Android, Horizon Time for Apple Watch, and the Horizon Time watch face for Garmin."
+>
+  <section aria-labelledby="mobile" class="flex flex-col gap-4 text-pretty">
+    <h2 id="mobile">Mobile</h2>
+    <p>Your calendar from sunrise to sunrise, for iPhone and Android.</p>
+    <BadgeRow badges={PHONE_BADGES} />
+  </section>
+
+  <section aria-labelledby="watches" class="mt-16 flex flex-col gap-4">
+    <h2 id="watches">Watches</h2>
+    <BadgeRow badges={WATCH_BADGES} />
+
+    {
+      offer && (
+        <section aria-labelledby="faces" class="mt-10">
+          <h3
+            id="faces"
+            class="mb-2 font-bitter text-lg font-semibold tracking-tight"
+          >
+            Apple Watch faces
+          </h3>
+          <p class="mb-8 text-muted">
+            Apple&apos;s faces, set up with Horizon Time&apos;s complications.
+            Open this page on the iPhone your watch is paired with to add one.
+          </p>
+          <ul class="grid gap-10 sm:grid-cols-2">
+            {offer.faces.map((face) => (
+              <li class="flex flex-col items-center gap-3 text-center">
+                <Image
+                  src={face.preview}
+                  alt={`${face.name}, with Horizon Time's complications`}
+                  class="h-auto w-full max-w-64"
+                />
+                <div>
+                  <p class="font-medium">{face.name}</p>
+                  <p class="text-sm text-muted">{face.watches}</p>
+                </div>
+                {/* Apple's badge, as Apple asks every face to be offered with.
+                    The file is a download, not a page, so the router leaves it
+                    to the browser. */}
+                <a href={face.href} data-astro-reload>
+                  <Image
+                    src={offer.badge}
+                    alt={`Add ${face.name} to Apple Watch`}
+                    class="h-10 w-auto"
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </section>
+</SitePage>

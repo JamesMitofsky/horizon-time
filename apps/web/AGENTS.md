@@ -19,10 +19,10 @@ describes what the site and the apps actually do with what they learn, so a
 change to that — a new permission, a new service, data sent anywhere new —
 needs a new version of the policy, with a new effective date. `/info`
 describes the standard as `@horizon-time/core` implements it, so a change to
-the spec's labels or crossings is a change there too.
+the spec's labels is a change there too.
 
 - `src/components/` — `SitePage.astro` is the shell every page renders
-  through, under the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
+  through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   share (place line), plus the converter's share button and the page's sky
   (`PageSky.svelte`). The planner reads its moment on one clock
   (`ZoneClock.svelte`), either side of which sets it; the converter owns the
@@ -52,6 +52,15 @@ the spec's labels or crossings is a change there too.
   `?inline-script` Vite plugin in `src/integrations/inline-script.mjs`);
   the page's own sky eases in over it once the place is known. The swap
   that keeps the sky in place is `src/lib/page-swap.ts`.
+- The nav (`SiteNav.astro`) is kept in place the same way, as a child of the
+  body that `Base.astro` renders, so the pill marking the current page
+  slides from page to page rather than being redrawn. It is sticky: a bar
+  across the column at the top of a page, drawn in to a capsule once the
+  page leaves its top. It lists the pages readers come for (now, the planner,
+  the apps, what Horizon Time is); support and the policies stay in the
+  footer. The music's switch is kept the same way, in a round button fixed
+  to the bottom-right corner (`SkyMusicToggle.svelte`, rendered by
+  `Base.astro`).
 - A live page's island is `client:only`, since its moment is the viewer's; its
   shape is rendered on the server as the island's `fallback` slot, so the
   page is laid out before any script and nothing moves when the island mounts.
@@ -59,21 +68,31 @@ the spec's labels or crossings is a change there too.
   the location lookup); the zone lookup's map (`time-zone-at.ts`) is loaded
   on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
   that read links, so neither gates a live page's first reading.
-- `/apple-watch` is the watch app's page, offering Apple Watch faces: Apple's
-  own, set up with the watch app's complications, listed in
+- `/apps` is the apps' page, little more than where to get them: the
+  calendar, for iPhone and Android, under Mobile, and the Apple Watch app
+  and the Garmin face under Watches, each as a badge (`BadgeRow.astro`,
+  art in `src/assets/store-badges`), black for a light sky and white for a
+  dark one, swapped by the `dark:` variant since the sky, not the system,
+  sets the scheme. The Play badge links to the listing's address from the
+  Android app's package, which answers only once the listing is public; the
+  watch badges link nowhere until their stores' addresses are known. Under
+  them, once there are any, the Apple Watch faces: Apple's own, set up with
+  the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
   faces themselves in `public/watch-faces`, which `vercel.json` serves as
   `application/vnd.apple.watchface` so Safari offers to add them
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
-  `apps/watch/README.md` says how to add one.
-- `/ios-app` is the iOS app's page: its App Store link, then how the app
-  shades its day, golden hour, twilight and night bands, written from the
-  code (`packages/horizon-time`, suncalc beneath it, and the iOS app's
-  `SunCalc.swift`, `Daylight.swift` and `Day.swift`). Nothing checks the
-  prose against them, so a change to any of those that changes what the page
-  states changes the page too. The rest of how the app calculates the sun,
-  cut from the page, is kept in `docs/ai/sun-calculation.md`.
+  `apps/watch/README.md` says how to add one. The page was once two,
+  `/ios-app` and `/apple-watch`, which redirect to it
+  (`APP_PAGE_REDIRECTS` in `src/lib/routes.ts`), since the App Store
+  listings and links already out in the world name them.
+- `/info` also explains how the calendar shades its day, golden hour,
+  twilight and night bands, written from the code (`packages/horizon-time`,
+  suncalc beneath it, and the iOS app's `Daylight.swift`). Nothing checks
+  the prose against them, so a change to any of those that changes what the
+  page states changes the page too. The rest of how the app calculates the
+  sun is kept in `docs/ai/sun-calculation.md`.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location
@@ -91,8 +110,8 @@ the spec's labels or crossings is a change there too.
   left out of Prettier; a new export replaces it). `arrangement.ts` makes the
   site's version from the decoded piece: slower, with more echo and reverb,
   and without the pulse. One player for the visit
-  (`sky-music.svelte.ts`): on unless the reader turns it off with the nav's
-  hand-drawn switch (`SkyMusicToggle.svelte`, remembered on the device),
+  (`sky-music.svelte.ts`): on unless the reader turns it off with the
+  hand-drawn switch in the corner (`SkyMusicToggle.svelte`, remembered on the device),
   which shows whether it can be heard rather than whether it is meant to,
   starting at their first gesture, since browsers allow audio no sooner, and
   fading in and out however it starts or stops. It

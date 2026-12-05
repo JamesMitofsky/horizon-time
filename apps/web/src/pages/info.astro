@@ -1,15 +1,17 @@
 ---
 /** What Horizon Time is and how to read it, for a reader who has met a
     reading without knowing what it counts. It describes the standard as
-    `@horizon-time/core` implements it — the labels, which half of the pair
-    is the reading, the crossing's altitude, the polar cycles it leaves
-    unread — so a change to the spec is a change here too. The worked cycle
-    below is arithmetic on its own round sunrise and sunset, not a place's. */
+    `@horizon-time/core` implements it — the labels, and which half of the
+    pair is the reading — so a change to the spec is a change here too. The worked cycle
+    below is arithmetic on its own round sunrise and sunset, not a place's.
+
+    The bands describe the calendar's code as it is — `packages/horizon-time`
+    (the specification), suncalc 2.0.2 beneath it, and the iOS app's
+    `HorizonTimeKit` (`Daylight.swift`) — so a change to how the app cuts its
+    day into bands is a change here too. The rest of how it calculates the
+    sun is in docs/ai/sun-calculation.md. */
 import ProsePage from "@/components/ProsePage.astro";
 import ProseSection from "@/components/ProseSection.astro";
-import { APPLE_WATCH_PATH, HELP_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
-
-const HORIZON_TIME_HREF = "https://paragonday.systems/";
 
 /* A day of sunrise at 7:00 and sunset at 17:00: ten hours of daytime, whose
    midpoint is 12:00, and fourteen of night, whose midpoint is midnight. */
@@ -19,12 +21,33 @@ const CYCLE = [
   { clock: "20:00", reading: "3:00 pastset", flipside: "11:00 tilrise" },
   { clock: "5:00", reading: "2:00 tilrise", flipside: "12:00 pastset" },
 ];
+
+/* The calendar's bands, by the sun's geometric altitude h: Daylight.swift's
+   golden-hour and nautical angles either side of Horizon Time's crossing. */
+const BANDS = [
+  { band: "Day", altitude: "h > 6°", standard: "—" },
+  {
+    band: "Golden hour",
+    altitude: "−50′ < h ≤ 6°",
+    standard: "No astronomical standard; 6° is suncalc's value",
+  },
+  {
+    band: "Twilight",
+    altitude: "−12° < h ≤ −50′",
+    standard: "Civil (to −6°) and nautical (−6° to −12°)",
+  },
+  {
+    band: "Night",
+    altitude: "h ≤ −12°",
+    standard: "Astronomical twilight (−12° to −18°) and night below it",
+  },
+];
 ---
 
 <ProsePage
   title="About Horizon Time"
   heading="About Horizon Time"
-  description="What Horizon Time is: how long since or until the sun crosses the horizon where you are. How to read pastrise, tilset, pastset and tilrise, and where to find it."
+  description="What Horizon Time is: how long since or until the sun crosses the horizon where you are. How to read pastrise, tilset, pastset and tilrise, and how the calendar shades its day."
 >
   <p>
     Horizon Time tells the time by the sun where you are. Instead of counting
@@ -101,50 +124,73 @@ const CYCLE = [
     </p>
   </ProseSection>
 
-  <ProseSection heading="Sunrise and sunset" id="sunrise-and-sunset">
+  <ProseSection heading="Day, golden hour, twilight and night" id="bands">
     <p>
-      Sunrise and sunset are the moments the top edge of the sun meets the
-      horizon, allowing for the way the air bends its light: the convention the
-      U.S. Naval Observatory uses, and the one almanacs and weather apps give.
-      They are worked out from your rough location, which is all Horizon Time
-      needs to know about you, since moving a few kilometres shifts sunrise by
-      seconds.
+      Horizon Time &amp; Calendar shades its timeline in four bands, by the
+      sun&apos;s geometric altitude <var>h</var>: the angle of its centre above
+      the horizon, with no allowance for the way the air bends its light.
     </p>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-muted">
+          <tr>
+            <th scope="col" class="py-1 pr-4 font-medium">Band</th>
+            <th scope="col" class="py-1 pr-4 font-medium">Sun&apos;s centre</th>
+            <th scope="col" class="py-1 font-medium">In standard terms</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            BANDS.map(({ band, altitude, standard }) => (
+              <tr class="border-t border-gray-200 align-top dark:border-gray-800">
+                <th scope="row" class="py-1.5 pr-4 font-medium">
+                  {band}
+                </th>
+                <td class="py-1.5 pr-4 whitespace-nowrap tabular-nums">
+                  {altitude}
+                </td>
+                <td class="py-1.5 text-muted">{standard}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
     <p>
-      Inside the polar circles there are days when the sun doesn&apos;t both
-      rise and set. With no crossing to count from, there&apos;s no Horizon Time
-      on those days, and you&apos;ll see a note saying so, or the clock&apos;s
-      time alone.
+      The U.S. Naval Observatory defines civil, nautical and astronomical
+      twilight by the sun&apos;s centre reaching 6°, 12° and 18° below the
+      horizon, geometrically, so each begins or ends at sunrise or sunset, when
+      the sun&apos;s centre is 50′ below the horizon. The app&apos;s twilight
+      band is civil and nautical twilight together, from sunset to the end of
+      nautical dusk and from the start of nautical dawn to sunrise. It draws no
+      line at −6°, and it shades astronomical twilight as night. Golden hour
+      ends at sunset and twilight begins there, so the two bands meet at the
+      crossing the timeline marks.
     </p>
-  </ProseSection>
-
-  <ProseSection heading="Where to find it" id="where">
-    <ul>
+    <p>To cut a stretch of time into bands, the app:</p>
+    <ol>
       <li>
-        This website shows <a href={NOW_PATH}>Horizon Time now</a> where you are,
-        and <a href={PLAN_PATH}>the planner</a> turns any clock time, in any city,
-        into Horizon Time and back, to share as a link or add to a calendar.
+        solves the rise and set at 6°, −50′ and −12° around every instant at
+        24-hour steps from a day before the stretch to a day after it, so every
+        crossing of every boundary near the stretch is found;
       </li>
+      <li>keeps those strictly inside the stretch, in order;</li>
       <li>
-        Horizon Time &amp; Calendar, for iPhone, iPad and Android, sets your
-        calendar out from sunrise to sunrise, with widgets for the Home Screen.
+        takes the altitude at the midpoint between each pair of consecutive
+        cuts, since nothing crosses a boundary between two cuts, and assigns
+        that interval the band the altitude falls in;
       </li>
-      <li>
-        Horizon Time for <a href={APPLE_WATCH_PATH}>Apple Watch</a> fills the screen
-        with the reading, and puts it on Apple&apos;s own faces as complications.
-      </li>
-      <li>
-        The Horizon Time watch face, for Garmin&apos;s round AMOLED watches.
-      </li>
-    </ul>
-  </ProseSection>
-
-  <ProseSection heading="Where it comes from" id="origin">
+      <li>merges neighbouring intervals in the same band.</li>
+    </ol>
     <p>
-      Horizon Time is a standard of <a href={HORIZON_TIME_HREF}
-        >Paragonday Systems</a
-      >, whose names for the four counts these are. Questions about the site or
-      the apps are answered on the <a href={HELP_PATH}>support page</a>.
+      The bands therefore last as long as the sun actually takes to cross them.
+      That time grows with latitude, because the sun meets the horizon at a
+      shallower angle: near the horizon, the sun&apos;s altitude changes at
+      15°&thinsp;/&thinsp;hour · |cos&nbsp;<var>φ</var> cos&nbsp;<var>δ</var>{
+        " "
+      }
+      sin&nbsp;<var>H</var>|, where <var>φ</var> is the latitude, <var>δ</var>
+      the sun&apos;s declination and <var>H</var> its hour angle.
     </p>
   </ProseSection>
 </ProsePage>

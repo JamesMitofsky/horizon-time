@@ -7,9 +7,11 @@
    * sound rippling off it while the song can be heard, and a stroke dashed
    * through it, drawn in as a hand would, while it can't — turned off, or
    * not yet let start by the browser, which waits for the reader's first
-   * tap on an iPhone or iPad. In each page's nav, while the music carries
-   * on across pages; mounting it is what lets the music start, so it never
-   * plays on a page without its switch.
+   * tap on an iPhone or iPad. A round button in the bottom-right corner of
+   * every page (Base.astro), kept in place across navigations as the music
+   * plays on across them; mounting it is what lets the music start, so it
+   * never plays on a page without its switch. Its caller draws the button's
+   * disc (`class`); the note is drawn dead centre in it.
    */
   let { class: className = "" }: { class?: string } = $props();
 
@@ -32,7 +34,7 @@
 <button
   type="button"
   {...{ [MUSIC_SWITCH_ATTR]: "" }}
-  class="switch -mx-2 -my-3 p-2 text-ink transition-opacity hover:opacity-70 {className}"
+  class="switch text-ink transition-opacity hover:opacity-70 {className}"
   class:off={!on}
   class:animate
   aria-label={on ? "Turn the music off" : "Play the music"}
@@ -40,10 +42,15 @@
   title={on ? "Music playing" : "Music off"}
   onclick={() => skyMusic.toggle()}
 >
+  <!-- The viewBox is shifted to centre what is drawn rather than the box it
+       was drawn in: everything the note draws, in either state, spans
+       4.1–20.24 across and 5.2–20.57 down, so its middle is at
+       (12.17, 12.89), not (12, 12). Centred on both states together, so the
+       note doesn't move when the strike or the ripples come and go. -->
   <svg
-    viewBox="0 0 24 24"
-    width="28"
-    height="28"
+    viewBox="0.17 0.89 24 24"
+    width="26"
+    height="26"
     fill="none"
     stroke="currentColor"
     stroke-width="1.6"
@@ -69,12 +76,11 @@
 </button>
 
 <style>
-  /* In the page's full ink rather than the nav's thinned ink, so it reads
-     as the one control on the line; its padding is a fingertip's room to
-     tap, taken back by its margins so the nav's line keeps its height. */
+  /* In the page's full ink rather than a caption's thinned ink, so it reads
+     as a control; the note sits dead centre in whatever box it is given. */
   .switch {
-    display: inline-flex;
-    align-items: center;
+    display: inline-grid;
+    place-items: center;
     cursor: pointer;
     touch-action: manipulation;
   }

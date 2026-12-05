@@ -1,13 +1,12 @@
 ---
 /**
- * A whole page of the site: its nav, its title and its content. Every route
- * renders through this, so the pages cannot drift apart. The foot of the page
- * — the credit, and the policies and support — is Base.astro's, under every
- * page, this or not.
+ * A whole page of the site: its title and its content. Every route renders
+ * through this, so the pages cannot drift apart. The nav at the head of the
+ * page and the foot under it — the credit, and the policies and support — are
+ * Base.astro's, on every page, this or not.
  */
 import type { ComponentProps } from "astro/types";
 import Base from "@/layouts/Base.astro";
-import SiteNav from "@/components/SiteNav.astro";
 
 type Props = ComponentProps<typeof Base> & {
   /** The page's title, its h1. */
@@ -21,9 +20,8 @@ const { heading, hideHeading = false, ...meta } = Astro.props;
 ---
 
 <Base {...meta}>
-  <div class="page-column flex flex-1 flex-col pt-8 md:pt-12">
+  <div class="page-column flex flex-1 flex-col pt-10 md:pt-14">
     <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col">
-      <SiteNav class="mb-10 md:mb-14" />
       <h1
         class:list={[
           "font-bitter tracking-tight text-pretty",

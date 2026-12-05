@@ -75,7 +75,7 @@ Apple won't let us draw a face, but it does let us hand out one of its own,
 set up with Horizon Time's complications, as a `.watchface` file
 ([Apple's guide](https://developer.apple.com/documentation/clockkit/sharing-an-apple-watch-face)).
 The iOS app offers them under Settings → Apple Watch Faces, where an Apple
-Watch is paired, and the site at `/apple-watch`. Adding one offers to
+Watch is paired, and the site at `/apps`. Adding one offers to
 install this app if it isn't there yet.
 
 The complications on a shared face have to come from an App Store or
