@@ -35,7 +35,7 @@ jobs:
   kit-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the Swift version
         run: swift --version
       - name: Test HorizonTimeKit
@@ -48,7 +48,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the Xcode version
         run: xcodebuild -version
       - name: Test HorizonTimeKit
@@ -77,7 +77,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the Xcode version
         run: xcodebuild -version
       - name: Generate the Xcode project

@@ -83,6 +83,9 @@ relative to `apps/ios/`.
     appearance (`DayTimeline.tint`): all light under dark text in Light
     Mode, darkening from day to night, and all dark under light text in
     Dark Mode, lightening from a near-black day to a grey-blue night.
+    The site's `/ios-app` page explains these bands, the crossings and the
+    bar's daylight figures step by step (`apps/web/src/pages/ios-app.astro`),
+    so keep it in step with any change to how they're worked out.
   - `SunPhase.swift` is the daytime or nighttime an instant falls in, and
     how far through it is: the widgets' ring and wave, and the watch face's
     ring, are drawn through it.
@@ -95,8 +98,49 @@ relative to `apps/ios/`.
   - `SavedPlace.swift` keeps the last place in the App Group's defaults
     (`group.com.ordinaryshapes.horizoncalendar`), where the app and the
     widget both read it.
-- `HorizonCalendar/` — the app: `CalendarStore` (EventKit, read-only),
-  `LocationModel` (CoreLocation, reduced accuracy), and the views.
+- `HorizonCalendar/` — the app: `CalendarStore` (EventKit, reading and
+  creating events), `LocationModel` (CoreLocation, reduced accuracy), and the
+  views. Pressing and holding on a day or week timeline places a 1-hour
+  draft block on a quarter hour of Horizon Time (`SunSnap`,
+  `EventCreation.swift`), which can be dragged into position before releasing
+  to open `NewEventSheet`.
+- `NewEventSheet.swift` is the app's own, not `EKEventEditViewController`,
+  which only reads the clock. Each end is a date and a Horizon Time reading
+  on that date's page (`HorizonMoment` in the kit), with the clock beneath;
+  changing the date keeps the reading. Where the sun doesn't cross the
+  horizon the clock is entered. It makes timed events only, since the
+  timelines show no others. It edits existing events too, from their
+  details (`EventDetailsSheet.swift`), which are the app's own as well, not
+  `EKEventViewController`: that shows only the clock and fills itself in a
+  moment after it appears. They show the times as the sheet does
+  (`HorizonReadingLabel`), what the event is tied to, and the rest, read up
+  front into `EventDetails` so the sheet opens filled in, and read again
+  when the store's `revision` changes. Edit opens the sheet over them,
+  filled in from the `EKEvent` and its tether; both have Delete Event
+  (`DeleteEventButton`). A repeat or alerts the sheet has no choice for
+  read as Custom and are saved as they were; only what was changed is
+  written. An occurrence of a repeat asks whether a change is for it alone
+  or from it on, the way Calendar does, and a change to the repeat,
+  calendar or what it's tied to is only from it on. Every later occurrence
+  of a tethered repeat is detached and holds no rule, so the series is
+  found through its external identifier (`CalendarStore.series(of:)`).
+- Sun tethers. Calendars hold only clock times, so an event kept to the sun
+  has a `TetheredEvent` in `sun-tethers.json` (Application Support), chosen in
+  the event sheet's "Tied to" (named for what's held, `SunAnchor.tie`; the clock only for an event already on it), and `SunTetherKeeper.swift` writes the clock times:
+  each occurrence of a repeat a year ahead, saved on its own, and a one-time
+  event again when its date changes. A detached occurrence is never moved
+  again by `sync`, so one the person moved stays. Saving an edit sets a new
+  anchor at the time chosen. A change from an occurrence on splits the
+  series there (EventKit gives the rest new identifiers) and tethers the new
+  part, leaving the earlier part's tether as it was; where it changes the
+  time or what it's tied to, every occurrence from there on is moved to
+  match, detached ones included (`realign`), as Calendar's own "future
+  events" overrides single moves. Deleting ends a tether once nothing of
+  the event is left. The arithmetic is the kit's
+  (`SunTether.swift`, `TetheredEvent.swift`). Known limits: nothing moves
+  while the app is closed; changing "this and future events" of a series in
+  another app can start a new series the app doesn't know; and the tethers
+  stay on the one device.
 - `HorizonCalendar/WatchFaces.swift` — the Apple Watch faces the app
   offers under Settings, where `WCSession` says a watch is paired (as Apple
   asks): Apple's own faces set up with the watch app's complications, added
@@ -105,6 +149,15 @@ relative to `apps/ios/`.
   site's, from the site's files (`apps/web/src/assets/watch-faces`, and the
   faces in `public/watch-faces`), which `project.yml` copies in; the watch
   app's README says how to add one.
+- `HorizonCalendar/LockScreenWallpaper.swift` — a Lock Screen wallpaper
+  that the clock disappears into, offered under Settings. iOS has no setting
+  that hides the clock, and Depth Effect keeps it readable on purpose, so
+  the wallpaper is one flat colour and the person sets the clock to the same
+  colour, in its Solid style. The colours are black and the site's sky at
+  its keyframes (`Sky.color(atElevation:)`), or the person's own. The image
+  is the screen's `nativeBounds` in pixels (on iPad, a square as wide as the
+  screen is long), written byte for byte in sRGB and saved to Photos as a
+  PNG with add-only access, so its colour is exactly the hex the page gives.
 - `HorizonTimeWidget/` — the widget extension: Horizon Time over the site's
   sky on the Home Screen, and in the system's tint on the Lock Screen.
   StandBy removes the sky, as it does every widget's background, and draws

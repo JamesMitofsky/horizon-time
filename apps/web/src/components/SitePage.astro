@@ -1,13 +1,13 @@
 ---
 /**
- * A whole page of the site: its nav, its title, its content, and the credit
- * centered at the foot of the page. Every route renders through this, so the
- * pages cannot drift apart.
+ * A whole page of the site: its nav, its title and its content. Every route
+ * renders through this, so the pages cannot drift apart. The foot of the page
+ * — the credit, and the policies and support — is Base.astro's, under every
+ * page, this or not.
  */
 import type { ComponentProps } from "astro/types";
 import Base from "@/layouts/Base.astro";
 import SiteNav from "@/components/SiteNav.astro";
-import ParagondayCredit from "@/components/ParagondayCredit.svelte";
 
 type Props = ComponentProps<typeof Base> & {
   /** The page's title, its h1. */
@@ -21,7 +21,7 @@ const { heading, hideHeading = false, ...meta } = Astro.props;
 ---
 
 <Base {...meta}>
-  <div class="page-column flex flex-1 flex-col py-8 md:py-12">
+  <div class="page-column flex flex-1 flex-col pt-8 md:pt-12">
     <div class="mx-auto flex w-full max-w-2xl flex-1 flex-col">
       <SiteNav class="mb-10 md:mb-14" />
       <h1
@@ -33,9 +33,6 @@ const { heading, hideHeading = false, ...meta } = Astro.props;
         {heading}
       </h1>
       <slot />
-      <footer class="mt-auto pt-6 text-center">
-        <ParagondayCredit />
-      </footer>
     </div>
   </div>
 </Base>

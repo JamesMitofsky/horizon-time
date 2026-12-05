@@ -1,0 +1,144 @@
+---
+/** The iOS app, Horizon Time & Calendar: where to get it, then how it shades
+    its timeline into day, golden hour, twilight and night. The second part describes the code as it is —
+    `packages/horizon-time` (the specification), suncalc 2.0.2 beneath it, and
+    the app's `HorizonTimeKit` (`SunCalc.swift`, `Daylight.swift`, `Day.swift`)
+    — so a change to any of those is a change to this page too. */
+import SitePage from "@/components/SitePage.astro";
+
+/** The app's App Store listing. */
+const APP_STORE_URL =
+  "https://apps.apple.com/us/app/horizon-time-calendar/id6821152242";
+
+/* The page's headings and table, styled once here rather than at each use. */
+const h3 = "mt-10 font-bitter text-lg font-semibold tracking-tight";
+const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
+---
+
+<SitePage
+  title="iOS App"
+  heading="iPhone App for Scheduling with Horizon Time"
+  description="Horizon Time & Calendar for iPhone, on the App Store, and how it shades its timeline into day, golden hour, twilight and night."
+>
+  <section aria-labelledby="get" class="flex flex-col gap-4 text-pretty">
+    <h2 id="get" class="sr-only">Get the app</h2>
+    <p>
+      Horizon Time &amp; Calendar shows the events in Apple Calendar on a
+      timeline shaded by the sun&apos;s elevation where you are, with Horizon
+      Time beside the clock. You add and edit events in Horizon Time, and an
+      event can keep to the sun rather than the clock, so something at solar
+      noon stays at solar noon as the seasons turn. It asks only for your
+      approximate location.
+    </p>
+    <p>It needs an iPhone with iOS 18 or later.</p>
+    <p class="mt-2">
+      <a href={APP_STORE_URL} class="button-surface rounded-md px-4">
+        Get it on the App Store
+      </a>
+    </p>
+  </section>
+
+  <section
+    aria-labelledby="calculation"
+    class="mt-16 text-pretty [&>ol]:mt-4 [&>p]:mt-4 [&>ul]:mt-4"
+  >
+    <h2 id="calculation" class="mb-4">
+      How daylight and twilight are calculated
+    </h2>
+    <p>
+      The app&apos;s sunrise, sunset, daylight and shading all come from one
+      function of an instant and a place: the sun&apos;s geometric altitude, the
+      angle of its centre above the observer&apos;s horizon, with no correction
+      for refraction. Sunrise, sunset and the edges of golden hour and twilight
+      are the instants that altitude crosses a fixed angle. The functions are
+      those of suncalc 2.0.2, a JavaScript library built on Jean Meeus&apos;s{
+        " "
+      }
+      <cite>Astronomical Algorithms</cite>. The site computes with suncalc
+      itself; the app computes with a Swift port of it, written to keep
+      JavaScript&apos;s order of operations and its truncation of every instant
+      to a whole millisecond, and tested against golden values generated from
+      the JavaScript, so both give the same instants to the millisecond.
+    </p>
+
+    <h3 class={h3}>Day, golden hour, twilight and night</h3>
+    <p>
+      The timeline is shaded in four bands, by the sun&apos;s geometric altitude <var
+        >h</var
+      >:
+    </p>
+    <div class="my-4 overflow-x-auto">
+      <table class="w-full border-collapse text-left text-sm">
+        <thead>
+          <tr class="text-muted">
+            <th scope="col" class={cell}>Band</th>
+            <th scope="col" class={cell}>Sun&apos;s centre</th>
+            <th scope="col" class={cell}>In standard terms</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" class={cell}>Day</th>
+            <td class={`${cell} tabular-nums`}>h &gt; 6°</td>
+            <td class={cell}>—</td>
+          </tr>
+          <tr>
+            <th scope="row" class={cell}>Golden hour</th>
+            <td class={`${cell} tabular-nums`}>−50′ &lt; h ≤ 6°</td>
+            <td class={cell}>
+              No astronomical standard; 6° is suncalc&apos;s value
+            </td>
+          </tr>
+          <tr>
+            <th scope="row" class={cell}>Twilight</th>
+            <td class={`${cell} tabular-nums`}>−12° &lt; h ≤ −50′</td>
+            <td class={cell}>Civil (to −6°) and nautical (−6° to −12°)</td>
+          </tr>
+          <tr>
+            <th scope="row" class={cell}>Night</th>
+            <td class={`${cell} tabular-nums`}>h ≤ −12°</td>
+            <td class={cell}>
+              Astronomical twilight (−12° to −18°) and night below it
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      The U.S. Naval Observatory defines civil, nautical and astronomical
+      twilight by the sun&apos;s centre reaching 6°, 12° and 18° below the
+      horizon, geometrically, so each begins or ends at sunrise or sunset, when
+      the sun&apos;s centre is 50′ below the horizon. The app&apos;s twilight
+      band is civil and nautical twilight together, from sunset to the end of
+      nautical dusk and from the start of nautical dawn to sunrise. It draws no
+      line at −6°, and it shades astronomical twilight as night. Golden hour
+      ends at sunset and twilight begins there, so the two bands meet at the
+      crossing the timeline marks.
+    </p>
+    <p>To cut a stretch of time into bands, the app:</p>
+    <ol class="list-decimal space-y-2 pl-6">
+      <li>
+        solves the rise and set at 6°, −50′ and −12° around every instant at
+        24-hour steps from a day before the stretch to a day after it, so every
+        crossing of every boundary near the stretch is found;
+      </li>
+      <li>keeps those strictly inside the stretch, in order;</li>
+      <li>
+        takes the altitude at the midpoint between each pair of consecutive
+        cuts, since nothing crosses a boundary between two cuts, and assigns
+        that interval the band the altitude falls in;
+      </li>
+      <li>merges neighbouring intervals in the same band.</li>
+    </ol>
+    <p>
+      The bands therefore last as long as the sun actually takes to cross them.
+      That time grows with latitude, because the sun meets the horizon at a
+      shallower angle: near the horizon, the sun&apos;s altitude changes at
+      15°&thinsp;/&thinsp;hour · |cos&nbsp;<var>φ</var> cos&nbsp;<var>δ</var>{
+        " "
+      }
+      sin&nbsp;<var>H</var>|, where <var>φ</var> is the latitude, <var>δ</var>
+      the sun&apos;s declination and <var>H</var> its hour angle.
+    </p>
+  </section>
+</SitePage>

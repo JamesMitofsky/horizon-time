@@ -4,10 +4,9 @@
    page with a sky has it set by the sky (Sky.svelte), as `data-scheme` on
    <html>: light while the sky is pale enough for dark text, dark once light
    text reads better on it, whatever the reader's device prefers — the sky's
-   colours follow the sun alone, so the text drawn on them has to as well. A
-   page with no sky, or one still waiting
-   on a place to read the sky at, carries no `data-scheme`, and there the
-   device's preference is the only signal left. */
+   colours follow the sun alone, so the text drawn on them has to as well.
+   Wherever no sky has said yet, there is no `data-scheme`, and the device's
+   preference is the only signal left. */
 @custom-variant dark {
   &:where(:root[data-scheme="dark"], :root[data-scheme="dark"] *) {
     @slot;

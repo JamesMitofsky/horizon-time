@@ -156,9 +156,19 @@ const crossingsAround = (
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 
 /**
- * Floors to the minute in both directions. A countdown that rounded up would
- * read 0:00 while the sun was still above the horizon, and an elapsed count
- * that rounded up would claim a minute that had not finished.
+ * Floors to the minute in both directions, so either way the number is the
+ * whole minutes that lie between now and the crossing. An elapsed count that
+ * rounded up would claim a minute that had not finished. A countdown is
+ * floored for the same reason, though that comes at a cost: through the last
+ * minute before its crossing it already reads 0:00 while the sun has yet to
+ * cross, which only rounding up would avoid.
+ *
+ * Flooring both halves is what keeps the pair honest. A reading and its
+ * flipside then add up to the phase's length in whole minutes or a minute
+ * short of it, never more. Rounding the countdown up would make them overstate
+ * the phase by a minute about half the time. The minute ticks in `count`'s
+ * `changesAt` are worked out for floored values too, so the countdown changes
+ * the millisecond after it leaves a whole minute rather than as it reaches one.
  */
 const format = (seconds: number) => {
   const totalMinutes = Math.floor(seconds / 60);

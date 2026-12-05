@@ -18,6 +18,7 @@ struct HorizonCalendarApp: App {
       // Back from Settings, or from somewhere else entirely.
       guard phase == .active else { return }
       store.refreshAccess()
+      store.syncTethers()
       location.refresh()
     }
   }

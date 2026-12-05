@@ -20,11 +20,19 @@ struct WeekPager: View {
   let pageFrame: DayFrame
   let coordinates: HorizonCoordinates
   let now: Date
+  /// A draft event being placed or edited, if any.
+  let draft: EventDraft?
+  /// Whether pressing and holding on the timeline can start a new event.
+  let canCreate: Bool
   /// Told the first day of the week in view whenever it changes.
   let onShow: (CalendarDate) -> Void
   /// Asked to show a day of the week on its own page.
   let onOpen: (CalendarDate) -> Void
   let onSelect: (EKEvent) -> Void
+  /// Opens the new-event sheet for the given day from the menu.
+  let onNewEvent: ((CalendarDate) -> Void)?
+  /// Handles press-and-hold creation across any column in a week.
+  let onLongPress: (TimelineLongPress.Phase, CalendarDate, DateInterval, CGFloat, CGFloat) -> Void
 
   /// The pages, each a week's first day. Weeks begin on the weekday the
   /// calendar began them on when the pager was made, and the week holding a
@@ -45,16 +53,23 @@ struct WeekPager: View {
   /// was looking at another day before switching to weeks.
   init(
     today: CalendarDate, opening: CalendarDate, pageFrame: DayFrame, coordinates: HorizonCoordinates,
-    now: Date, onShow: @escaping (CalendarDate) -> Void, onOpen: @escaping (CalendarDate) -> Void,
-    onSelect: @escaping (EKEvent) -> Void
+    now: Date, draft: EventDraft?, canCreate: Bool,
+    onShow: @escaping (CalendarDate) -> Void, onOpen: @escaping (CalendarDate) -> Void,
+    onSelect: @escaping (EKEvent) -> Void,
+    onNewEvent: ((CalendarDate) -> Void)?,
+    onLongPress: @escaping (TimelineLongPress.Phase, CalendarDate, DateInterval, CGFloat, CGFloat) -> Void
   ) {
     self.today = today
     self.pageFrame = pageFrame
     self.coordinates = coordinates
     self.now = now
+    self.draft = draft
+    self.canCreate = canCreate
     self.onShow = onShow
     self.onOpen = onOpen
     self.onSelect = onSelect
+    self.onNewEvent = onNewEvent
+    self.onLongPress = onLongPress
     // Read only when the pager is first made, as the day pager's are.
     let first = opening.startOfWeek(firstWeekday: Calendar.current.firstWeekday)
     weeks = DateSpan(start: first.adding(days: -7 * Self.reach), count: 2 * Self.reach + 1, step: 7)
@@ -76,6 +91,8 @@ struct WeekPager: View {
       openingRequests: openingRequests,
       headerHeight: WeekPage.headerHeight
     ) { start, metrics in
+      let pageDraft: EventDraft? =
+        if let draft, (start..<start.adding(days: 7)).contains(draft.date) { draft } else { nil }
       WeekPage(
         start: start,
         today: today,
@@ -83,8 +100,11 @@ struct WeekPager: View {
         coordinates: coordinates,
         now: now,
         metrics: metrics,
+        draft: pageDraft,
+        canCreate: canCreate,
         onOpen: onOpen,
-        onSelect: onSelect
+        onSelect: onSelect,
+        onLongPress: onLongPress
       )
     }
     .onChange(of: thisWeek) { old, new in
@@ -99,6 +119,10 @@ struct WeekPager: View {
       onToday: {
         $position.move(to: thisWeek, from: shown, within: weeks)
         openingRequests += 1
+      },
+      onNewEvent: onNewEvent.map { action in
+        let target = shown == thisWeek ? today : shown
+        return { action(target) }
       }
     ) {
       WeekDaylightSummary(
@@ -145,10 +169,14 @@ private struct WeekPage: View {
   let coordinates: HorizonCoordinates
   let now: Date
   let metrics: PageMetrics
+  let draft: EventDraft?
+  let canCreate: Bool
   let onOpen: (CalendarDate) -> Void
   let onSelect: (EKEvent) -> Void
+  let onLongPress: (TimelineLongPress.Phase, CalendarDate, DateInterval, CGFloat, CGFloat) -> Void
 
   @Environment(CalendarStore.self) private var store
+  @Environment(\.displayScale) private var displayScale
   @State private var days = WeekDaysCache()
   @State private var gutterModel = TimelineModelCache()
 
@@ -161,22 +189,69 @@ private struct WeekPage: View {
     let gutter = gutterModel.model(
       day: reference.day, next: reference.next, extent: reference.extent, coordinates: coordinates,
       store: store, readsEvents: false)
+    let timelineHeight = DayTimeline.height(spanning: pageFrame.duration, hourHeight: metrics.hourHeight)
 
     HStack(spacing: 0) {
       WeekGutter(model: gutter, hourHeight: metrics.hourHeight)
         .frame(width: DayTimeline.gutterWidth)
-      ForEach(week) { day in
-        WeekColumn(day: day, coordinates: coordinates, now: now, metrics: metrics, onSelect: onSelect)
-          .frame(maxWidth: .infinity)
-          // A hairline between days, at each one's leading edge.
-          .overlay(alignment: .leading) {
-            Rectangle()
-              .fill(Color.secondary.opacity(0.3))
-              .frame(width: 0.5)
-              .allowsHitTesting(false)
-              .accessibilityHidden(true)
+      GeometryReader { columns in
+        let columnWidth = columns.size.width / CGFloat(max(week.count, 1))
+        HStack(spacing: 0) {
+          ForEach(week) { day in
+            WeekColumn(day: day, coordinates: coordinates, now: now, metrics: metrics, onSelect: onSelect)
+              .frame(maxWidth: .infinity)
+              // A hairline between days, at each one's leading edge.
+              .overlay(alignment: .leading) {
+                Rectangle()
+                  .fill(Color.secondary.opacity(0.3))
+                  .frame(width: 0.5)
+                  .allowsHitTesting(false)
+                  .accessibilityHidden(true)
+              }
           }
+        }
+        .overlay(alignment: .topLeading) {
+          if let draft, let index = week.firstIndex(where: { $0.date == draft.date }) {
+            let day = week[index]
+            let top = DayTimeline.y(
+              draft.interval.start, in: day.extent, hourHeight: metrics.hourHeight,
+              displayScale: displayScale)
+            let bottom = max(
+              DayTimeline.y(
+                draft.interval.end, in: day.extent, hourHeight: metrics.hourHeight,
+                displayScale: displayScale),
+              top + CGFloat(DayTimeline.Model.minimumEventDuration / 3600) * metrics.hourHeight)
+            let blockHeight = max(0, bottom - top - 2)
+
+            ZStack(alignment: .topLeading) {
+              DraftEventBlock(draft: draft, height: blockHeight, isCompact: true)
+                .frame(width: max(0, columnWidth - 4), height: blockHeight)
+                .offset(x: CGFloat(index) * columnWidth + 1, y: top + 1)
+
+              if draft.isDragging {
+                let pillY = top >= 36 ? top - 30 : bottom + 6
+                let pillAlignment: Alignment = index <= 1 ? .leading : index >= 5 ? .trailing : .center
+                DraftTimePill(text: draft.pillText(includesWeekday: true), color: draft.color)
+                  .padding(.horizontal, 6)
+                  .frame(width: columns.size.width, alignment: pillAlignment)
+                  .offset(y: pillY)
+              }
+            }
+          }
+        }
+        .gesture(
+          TimelineLongPress(
+            isEnabled: canCreate,
+            onChanged: { phase, location in
+              guard columns.size.width > 0, !week.isEmpty else { return }
+              let index = min(max(Int(location.x / columnWidth), 0), week.count - 1)
+              let target = week[index]
+              onLongPress(phase, target.date, target.extent, location.y, metrics.hourHeight)
+            }
+          )
+        )
       }
+      .frame(height: timelineHeight)
     }
     .padding(.top, Self.headerHeight)
     .overlay(alignment: .top) {

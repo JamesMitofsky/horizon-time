@@ -249,16 +249,3 @@ export function cityNear(
   }
   return nearest && cityOf(nearest);
 }
-
-/** The likeliest city a zone was named for, for a zone kept before places
-    were (kept-time-zones.ts): the largest city called what the zone's name
-    ends in — `America/Los_Angeles`'s Los Angeles — that keeps that zone. */
-export function cityOfZone(index: CityIndex, zone: string): CityMatch | null {
-  const name = normalized(zone.split("/").pop()!.replace(/_/g, " "));
-  for (let i = 0; i < index.names.length; i++) {
-    if (index.names[i] !== name) continue;
-    const match = withZone(cityOf(index.rows[i]));
-    if (match?.zone === canonicalTimeZone(zone)) return match;
-  }
-  return null;
-}

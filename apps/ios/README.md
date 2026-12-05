@@ -9,8 +9,19 @@ nights draw in and out across the screen, with sunrise and sunset curving
 through the seasons and your events over them. A calendar picker, in Settings, chooses
 which calendars appear, and remembers.
 
-It only reads your calendars, and only uses your approximate location, to
-know where the sun rises.
+It accesses your calendars so you can view, add and edit events, and only uses
+your approximate location, to know where the sun rises.
+
+Press and hold the timeline to add an event, entering its times in Horizon
+Time. It lands on a quarter hour of Horizon Time, and can be kept to the sun: as it repeats or moves to another
+date it stays, say, at solar noon, whatever the clock says then. Open the app
+now and then for an endless repeat, which it moves a year ahead at a time.
+
+Settings also makes a Lock Screen wallpaper that the clock disappears into:
+one flat colour at your screen's exact size, black or one of the sky's, which
+you match the clock to with the steps beside it. iOS has no setting that
+hides the clock, so this is the nearest thing. Saving it asks only to add to
+your photos, never to see them.
 
 Its widget shows Horizon Time now, with its flipside beneath in smaller type:
 the same moment counted the other way, `7:11 tilrise` under `5:18 pastset`.
