@@ -94,18 +94,36 @@ relative to `apps/ios/`.
   on that date's page (`HorizonMoment` in the kit), with the clock beneath;
   changing the date keeps the reading. Where the sun doesn't cross the
   horizon the clock is entered. It makes timed events only, since the
-  timelines show no others. Editing an existing event is still the system's
-  editor, from its details.
+  timelines show no others. It edits existing events too: the details are
+  the system's `EKEventViewController` (`EventDetail.swift`) with its own
+  editing off and the app's Edit button, which opens the sheet over them,
+  filled in from the `EKEvent` and its tether, with Delete Event. A repeat or
+  alerts the sheet has no choice for read as Custom and are saved as they
+  were; only what was changed is written. An occurrence of a repeat asks
+  whether a change is for it alone or from it on, the way Calendar does,
+  and a change to the repeat, calendar or what it stays at is only from it
+  on. Every later occurrence of a tethered repeat is detached and holds no
+  rule, so the series is found through its external identifier
+  (`CalendarStore.series(of:)`). From iOS 27 the system's view puts its own
+  Delete Event in its list as well as its toolbar, so the toolbar is hidden
+  there.
 - Sun tethers. Calendars hold only clock times, so an event kept to the sun
   has a `TetheredEvent` in `sun-tethers.json` (Application Support), chosen in
-  the new event sheet's "Stays at" (the sun by default), and `SunTetherKeeper.swift` writes the clock times:
+  the event sheet's "Stays at" (the sun by default), and `SunTetherKeeper.swift` writes the clock times:
   each occurrence of a repeat a year ahead, saved on its own, and a one-time
   event again when its date changes. A detached occurrence is never moved
-  again, so one the person moved stays. The arithmetic is the kit's
+  again by `sync`, so one the person moved stays. Saving an edit sets a new
+  anchor at the time chosen. A change from an occurrence on splits the
+  series there (EventKit gives the rest new identifiers) and tethers the new
+  part, leaving the earlier part's tether as it was; where it changes the
+  time or what it stays at, every occurrence from there on is moved to
+  match, detached ones included (`realign`), as Calendar's own "future
+  events" overrides single moves. Deleting ends a tether once nothing of
+  the event is left. The arithmetic is the kit's
   (`SunTether.swift`, `TetheredEvent.swift`). Known limits: nothing moves
-  while the app is closed; changing "this and future events" of a series can
-  start a new series the app doesn't know; and the tethers stay on the one
-  device.
+  while the app is closed; changing "this and future events" of a series in
+  another app can start a new series the app doesn't know; and the tethers
+  stay on the one device.
 - `HorizonCalendar/WatchFaces.swift` — the Apple Watch faces the app
   offers under Settings, where `WCSession` says a watch is paired (as Apple
   asks): Apple's own faces set up with the watch app's complications, added

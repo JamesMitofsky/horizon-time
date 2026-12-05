@@ -2,7 +2,8 @@ import EventKit
 import Foundation
 import HorizonTimeKit
 
-/// What the person has entered for a new event, before it's saved.
+/// What the person has entered for an event, before it's saved: a new one,
+/// or one already in the calendar opened for editing.
 struct NewEvent: Equatable {
   var title = ""
   var location = ""
@@ -20,9 +21,75 @@ struct NewEvent: Equatable {
   var tether: SunTether? = .nearestMark
 }
 
-/// How often a new event comes round.
+extension NewEvent {
+  /// An event in the calendar as the sheet shows it, with `tether`, what it
+  /// stays at (nil for the clock), and its repeat read from `series`, the
+  /// event holding the rule of the series it's an occurrence of, if any. A
+  /// repeat or alert the sheet has no choice for reads as `custom`, which
+  /// saving leaves as it is.
+  init(editing event: EKEvent, series: EKEvent?, tether: SunTether?, calendar: Calendar) {
+    title = event.title ?? ""
+    location = event.location ?? ""
+    notes = event.notes ?? ""
+    start = event.startDate
+    end = event.endDate
+    calendarID = event.calendar?.calendarIdentifier
+    let rules = series?.recurrenceRules ?? []
+    let rule = rules.first
+    repeats =
+      rules.count > 1
+      ? .custom : EventRepeat(rule, starting: series?.startDate ?? event.startDate, calendar: calendar)
+    repeatsThrough = repeats == .custom ? nil : rule?.recurrenceEnd?.endDate
+    alert = EventAlert(event.alarms ?? [])
+    self.tether = tether
+  }
+}
+
+/// How often an event comes round.
 enum EventRepeat: CaseIterable {
   case never, daily, weekly, fortnightly, monthly, yearly
+  /// A rule the sheet has no choice for, from another app: kept as it is.
+  case custom
+
+  /// What the sheet offers: every case, and `custom` only where it's
+  /// `current`, so it can't be chosen for an event that doesn't have it.
+  static func choices(keeping current: EventRepeat) -> [EventRepeat] {
+    allCases.filter { $0 != .custom || current == .custom }
+  }
+
+  /// What `rule` is, for an event starting at `start`: `custom` for
+  /// anything but a plain every so often, ending on a day or never. The days
+  /// a server spells out for a plain repeat, such as the start's weekday for
+  /// a weekly one, are still plain.
+  init(_ rule: EKRecurrenceRule?, starting start: Date, calendar: Calendar) {
+    guard let rule else {
+      self = .never
+      return
+    }
+    let parts = calendar.dateComponents([.weekday, .day, .month], from: start)
+    let weekdays = rule.daysOfTheWeek ?? []
+    let monthDays = (rule.daysOfTheMonth ?? []).map(\.intValue)
+    let months = (rule.monthsOfTheYear ?? []).map(\.intValue)
+    let onStartWeekday =
+      weekdays.isEmpty
+      || (weekdays.count == 1 && weekdays[0].weekNumber == 0
+        && weekdays[0].dayOfTheWeek.rawValue == parts.weekday)
+    let onStartDay = monthDays.isEmpty || monthDays == [parts.day!]
+    let inStartMonth = months.isEmpty || months == [parts.month!]
+    let plain =
+      (rule.recurrenceEnd?.occurrenceCount ?? 0) == 0
+      && rule.daysOfTheYear == nil && rule.weeksOfTheYear == nil && rule.setPositions == nil
+    let kind: EventRepeat? =
+      switch (rule.frequency, rule.interval) {
+      case (.daily, 1) where weekdays.isEmpty && monthDays.isEmpty && months.isEmpty: .daily
+      case (.weekly, 1) where onStartWeekday && monthDays.isEmpty && months.isEmpty: .weekly
+      case (.weekly, 2) where onStartWeekday && monthDays.isEmpty && months.isEmpty: .fortnightly
+      case (.monthly, 1) where weekdays.isEmpty && onStartDay && months.isEmpty: .monthly
+      case (.yearly, 1) where weekdays.isEmpty && onStartDay && inStartMonth: .yearly
+      default: nil
+      }
+    self = plain ? kind ?? .custom : .custom
+  }
 
   var name: String {
     switch self {
@@ -32,15 +99,17 @@ enum EventRepeat: CaseIterable {
     case .fortnightly: "Every 2 Weeks"
     case .monthly: "Every Month"
     case .yearly: "Every Year"
+    case .custom: "Custom"
     }
   }
 
   /// The rule that repeats it, through the whole of `lastDay` where there is
-  /// one; nil for an event that doesn't repeat.
+  /// one; nil for an event that doesn't repeat, and for `custom`, which
+  /// isn't made here.
   func rule(through lastDay: Date?, calendar: Calendar) -> EKRecurrenceRule? {
     let every: (EKRecurrenceFrequency, Int)? =
       switch self {
-      case .never: nil
+      case .never, .custom: nil
       case .daily: (.daily, 1)
       case .weekly: (.weekly, 1)
       case .fortnightly: (.weekly, 2)
@@ -54,9 +123,29 @@ enum EventRepeat: CaseIterable {
   }
 }
 
-/// When a new event reminds the person of itself.
+/// When an event reminds the person of itself.
 enum EventAlert: CaseIterable {
   case none, atStart, fiveMinutes, tenMinutes, quarterHour, halfHour, hour, twoHours, day, twoDays, week
+  /// Alerts the sheet has no choice for, such as two of them or one at a
+  /// set date: kept as they are.
+  case custom
+
+  /// As `EventRepeat.choices(keeping:)`.
+  static func choices(keeping current: EventAlert) -> [EventAlert] {
+    allCases.filter { $0 != .custom || current == .custom }
+  }
+
+  /// What an event's `alarms` are.
+  init(_ alarms: [EKAlarm]) {
+    guard let alarm = alarms.first else {
+      self = .none
+      return
+    }
+    let match =
+      alarms.count == 1 && alarm.absoluteDate == nil
+      ? Self.allCases.first { $0.offset == alarm.relativeOffset } : nil
+    self = match ?? .custom
+  }
 
   var name: String {
     switch self {
@@ -71,14 +160,16 @@ enum EventAlert: CaseIterable {
     case .day: "1 day before"
     case .twoDays: "2 days before"
     case .week: "1 week before"
+    case .custom: "Custom"
     }
   }
 
-  /// Seconds from the start to the alert, nil for no alert.
+  /// Seconds from the start to the alert, nil for no alert and for
+  /// `custom`.
   var offset: TimeInterval? {
     let minutes: Double? =
       switch self {
-      case .none: nil
+      case .none, .custom: nil
       case .atStart: 0
       case .fiveMinutes: 5
       case .tenMinutes: 10

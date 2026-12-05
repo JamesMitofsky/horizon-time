@@ -105,6 +105,12 @@ public struct TetherLibrary: Hashable, Codable, Sendable {
     events.append(event)
   }
 
+  /// What's kept under any of `keys`: how an event opened for editing finds
+  /// what it stays at.
+  public func event(matching keys: Set<String>) -> TetheredEvent? {
+    events.first { !$0.keys.isDisjoint(with: keys) }
+  }
+
   public mutating func remove(_ keys: Set<String>) {
     events.removeAll { !$0.keys.isDisjoint(with: keys) }
   }

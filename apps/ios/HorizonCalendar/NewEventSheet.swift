@@ -1,11 +1,28 @@
+import EventKit
 import HorizonTimeKit
 import SwiftUI
 import UIKit
 
-/// The sheet a new event is entered in, with its times in Horizon Time. The
-/// app's own, since the system's event editor only reads the clock.
+/// The sheet an event is entered in, with its times in Horizon Time: a new
+/// one, or one in the calendar opened for editing. The app's own, since the
+/// system's event editor only reads the clock.
 struct NewEventSheet: View {
+  /// How the sheet closed, for whoever presented it.
+  enum Outcome {
+    case cancelled, saved, deleted
+  }
+
+  /// Where the sun is read: where the person is for a new event, and where
+  /// an edited one was tethered, so what it stays at reads as it was set.
   let coordinates: HorizonCoordinates
+  /// The event being edited, nil for a new one.
+  private let editing: EKEvent?
+  /// Whether the event being edited is an occurrence of a repeat, which a
+  /// change can be made to alone or from it on.
+  private let isOccurrence: Bool
+  /// Called instead of dismissing, where the sheet isn't SwiftUI's to
+  /// dismiss: UIKit presents the editor over the system's event view.
+  private let onFinish: ((Outcome) -> Void)?
   @Environment(CalendarStore.self) private var store
   @Environment(\.dismiss) private var dismiss
   @State private var event: NewEvent
@@ -14,6 +31,9 @@ struct NewEventSheet: View {
   /// The end whose wheels are open.
   @State private var openWheel: End?
   @State private var asksToDiscard = false
+  /// Asked of a repeat, which occurrences a save or a delete is for.
+  @State private var asksSaveSpan = false
+  @State private var asksToDelete = false
   @State private var failure: String?
   @FocusState private var isTitleFocused: Bool
 
@@ -23,13 +43,39 @@ struct NewEventSheet: View {
 
   init(interval: DateInterval, calendarID: String?, coordinates: HorizonCoordinates) {
     self.coordinates = coordinates
+    editing = nil
+    isOccurrence = false
+    onFinish = nil
     let new = NewEvent(start: interval.start, end: interval.end, calendarID: calendarID)
     event = new
     untouched = new
   }
 
+  /// `event` opened for editing, with the event holding the rule of the
+  /// series it's an occurrence of, if any, and what it's kept to, if
+  /// anything.
+  init(
+    editing event: EKEvent, series: EKEvent?, tether: TetheredEvent?,
+    coordinates: HorizonCoordinates, onFinish: @escaping (Outcome) -> Void
+  ) {
+    self.coordinates = tether?.coordinates ?? coordinates
+    editing = event
+    isOccurrence = series != nil
+    self.onFinish = onFinish
+    let opened = NewEvent(
+      editing: event, series: series, tether: tether?.anchor.tether, calendar: .current)
+    self.event = opened
+    untouched = opened
+  }
+
   private var isEdited: Bool { event != untouched }
   private var endsBeforeStart: Bool { event.end < event.start }
+  /// Changes that can only be made to the series, from this occurrence on,
+  /// not to one occurrence alone.
+  private var changesSeries: Bool {
+    event.repeats != untouched.repeats || event.repeatsThrough != untouched.repeatsThrough
+      || event.tether != untouched.tether || event.calendarID != untouched.calendarID
+  }
 
   var body: some View {
     NavigationStack {
@@ -51,9 +97,12 @@ struct NewEventSheet: View {
         Section {
           ChoiceLink(
             title: "Repeat",
-            choices: EventRepeat.allCases.map { .init(value: $0, name: $0.name) },
+            choices: EventRepeat.choices(keeping: untouched.repeats).map {
+              .init(value: $0, name: $0.name)
+            },
             selection: $event.repeats)
-          if event.repeats != .never {
+          // A custom repeat's end is its own, which the sheet can't rewrite.
+          if event.repeats != .never, event.repeats != .custom {
             Toggle("End Repeat", isOn: endsRepeat)
             if event.repeatsThrough != nil {
               DatePicker(
@@ -72,20 +121,40 @@ struct NewEventSheet: View {
           ChoiceLink(title: "Calendar", choices: calendarChoices, selection: $event.calendarID)
           ChoiceLink(
             title: "Alert",
-            choices: EventAlert.allCases.map { .init(value: $0, name: $0.name) },
+            choices: EventAlert.choices(keeping: untouched.alert).map {
+              .init(value: $0, name: $0.name)
+            },
             selection: $event.alert)
         }
         Section {
           TextField("Notes", text: $event.notes, axis: .vertical)
             .lineLimit(3...)
         }
+        if editing != nil {
+          Section {
+            Button("Delete Event", role: .destructive) { asksToDelete = true }
+              .frame(maxWidth: .infinity)
+              .confirmationDialog(
+                isOccurrence
+                  ? "This is a repeating event." : "Are you sure you want to delete this event?",
+                isPresented: $asksToDelete, titleVisibility: .visible
+              ) {
+                if isOccurrence {
+                  Button("Delete This Event Only", role: .destructive) { delete(.thisEvent) }
+                  Button("Delete All Future Events", role: .destructive) { delete(.futureEvents) }
+                } else {
+                  Button("Delete Event", role: .destructive) { delete(.thisEvent) }
+                }
+              }
+          }
+        }
       }
       .scrollDismissesKeyboard(.interactively)
-      .navigationTitle("New Event")
+      .navigationTitle(editing == nil ? "New Event" : "Edit Event")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { toolbar }
       .onAppear {
-        if !isEdited { isTitleFocused = true }
+        if editing == nil, !isEdited { isTitleFocused = true }
       }
     }
     // A swipe mustn't lose what's been entered; Cancel asks first.
@@ -104,17 +173,36 @@ struct NewEventSheet: View {
   private var toolbar: some ToolbarContent {
     ToolbarItem(placement: .cancellationAction) {
       Button("Cancel", systemImage: "xmark") {
-        if isEdited { asksToDiscard = true } else { dismiss() }
+        if isEdited { asksToDiscard = true } else { finish(.cancelled) }
       }
       .labelStyle(.iconOnly)
-      .confirmationDialog("Discard this event?", isPresented: $asksToDiscard) {
-        Button("Discard Changes", role: .destructive) { dismiss() }
+      .confirmationDialog(
+        editing == nil ? "Discard this event?" : "Discard your changes?",
+        isPresented: $asksToDiscard
+      ) {
+        Button("Discard Changes", role: .destructive) { finish(.cancelled) }
       }
     }
     ToolbarItem(placement: .confirmationAction) {
-      Button("Add", systemImage: "checkmark", action: save)
-        .labelStyle(.iconOnly)
-        .disabled(endsBeforeStart)
+      Button(editing == nil ? "Add" : "Done", systemImage: "checkmark") {
+        if isOccurrence, isEdited { asksSaveSpan = true } else { save(span: .futureEvents) }
+      }
+      .labelStyle(.iconOnly)
+      .disabled(endsBeforeStart)
+      .confirmationDialog(
+        "This is a repeating event.", isPresented: $asksSaveSpan, titleVisibility: .visible
+      ) {
+        // A change to the repeat, the calendar or what it stays at is the
+        // series', so isn't offered for one occurrence alone.
+        if !changesSeries {
+          Button("Save for This Event Only") { save(span: .thisEvent) }
+        }
+        Button("Save for Future Events") { save(span: .futureEvents) }
+      } message: {
+        if changesSeries {
+          Text("This change applies to this and all future events.")
+        }
+      }
     }
   }
 
@@ -168,10 +256,32 @@ struct NewEventSheet: View {
     withAnimation { openWheel = openWheel == end ? nil : end }
   }
 
-  private func save() {
+  private func finish(_ outcome: Outcome) {
+    if let onFinish { onFinish(outcome) } else { dismiss() }
+  }
+
+  /// Adds the new event, or saves the one being edited: for one occurrence of
+  /// a repeat alone with `.thisEvent`.
+  private func save(span: EKSpan) {
     do {
-      try store.save(event, at: coordinates)
-      dismiss()
+      if let editing {
+        if isEdited {
+          try store.update(editing, from: untouched, to: event, span: span, at: coordinates)
+        }
+      } else {
+        try store.save(event, at: coordinates)
+      }
+      finish(.saved)
+    } catch {
+      failure = error.localizedDescription
+    }
+  }
+
+  private func delete(_ span: EKSpan) {
+    guard let editing else { return }
+    do {
+      try store.delete(editing, span: span)
+      finish(.deleted)
     } catch {
       failure = error.localizedDescription
     }

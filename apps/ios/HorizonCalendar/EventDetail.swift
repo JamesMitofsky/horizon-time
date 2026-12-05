@@ -1,12 +1,17 @@
 import EventKit
 import EventKitUI
+import HorizonTimeKit
 import SwiftUI
 
-/// The system's own event view, which edits where the calendar allows:
-/// attendees, location, notes and
-/// the rest come for free, laid out the way Calendar lays them out. Placed
-/// behind the calendar, it shows `event` in a sheet while that's set, and
-/// sets it back to nil however the sheet closes.
+/// The system's own event view: attendees, location, notes and the rest
+/// come for free, laid out the way Calendar lays them out. Placed behind the
+/// calendar, it shows `event` in a sheet while that's set, and sets it back
+/// to nil however the sheet closes.
+///
+/// Its Edit button is the app's, opening `NewEventSheet` over it, since the
+/// system's editor only reads the clock and knows nothing of what an event
+/// stays at. The system's editing is turned off, which also takes away the
+/// view's own Delete Event: deleting is the sheet's.
 ///
 /// UIKit presents the sheet rather than SwiftUI. The event view's Done
 /// button only tells a delegate, which has to dismiss it: without one the
@@ -19,6 +24,9 @@ import SwiftUI
 /// `EventSheet`.
 struct EventDetail: UIViewControllerRepresentable {
   @Binding var event: EKEvent?
+  /// Where the person is, for editing an event that isn't tethered.
+  let coordinates: HorizonCoordinates
+  @Environment(CalendarStore.self) private var store
 
   func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -31,6 +39,8 @@ struct EventDetail: UIViewControllerRepresentable {
 
   func updateUIViewController(_ host: UIViewController, context: Context) {
     context.coordinator.onClose = { event = nil }
+    context.coordinator.store = store
+    context.coordinator.coordinates = coordinates
     context.coordinator.show(event, from: host)
   }
 
@@ -42,10 +52,14 @@ struct EventDetail: UIViewControllerRepresentable {
   final class Coordinator: NSObject, EKEventViewDelegate, UIAdaptivePresentationControllerDelegate {
     /// Clears the binding once the sheet has closed by its own means.
     var onClose: () -> Void = {}
+    var store: CalendarStore?
+    var coordinates = HorizonCoordinates(latitude: 0, longitude: 0)
     /// The event last asked for, which the sheet shows or is about to.
     private var target: EKEvent?
     /// The sheet on screen, until it starts to leave.
     private var sheet: EventSheet?
+    /// The editor over the sheet, while it's open.
+    private var editor: UIViewController?
 
     /// Brings the sheet in line with `event`: presents it, closes it, or
     /// swaps one event for another once the old sheet has gone.
@@ -72,34 +86,134 @@ struct EventDetail: UIViewControllerRepresentable {
         Task { [weak self] in self?.onClose() }
         return
       }
-      let controller = EKEventViewController()
-      controller.event = event
-      controller.allowsEditing = event.calendar?.allowsContentModifications ?? false
-      controller.allowsCalendarPreview = false
-      controller.delegate = self
-      let sheet = EventSheet(rootViewController: controller)
+      let sheet = EventSheet(rootViewController: eventView(for: event))
       sheet.presentationController?.delegate = self
       self.sheet = sheet
       host.present(sheet, animated: true)
     }
 
+    private func eventView(for event: EKEvent) -> EKEventViewController {
+      let controller = EditableEventViewController()
+      controller.event = event
+      controller.allowsEditing = false
+      controller.allowsCalendarPreview = false
+      controller.delegate = self
+      controller.keys = SunTetherKeeper.keys(of: event)
+      if event.calendar?.allowsContentModifications ?? false {
+        controller.onEdit = { [weak self] in self?.edit(event) }
+      }
+      return controller
+    }
+
+    /// Opens the app's editor for `event` over its details.
+    private func edit(_ event: EKEvent) {
+      guard let store, let sheet, editor == nil, sheet.presentedViewController == nil else { return }
+      let editor = UIHostingController(
+        rootView: NewEventSheet(
+          editing: event, series: store.series(of: event), tether: store.tether(of: event),
+          coordinates: coordinates,
+          onFinish: { [weak self] outcome in self?.finishEditing(event, outcome) }
+        )
+        .environment(store))
+      editor.presentationController?.delegate = self
+      self.editor = editor
+      sheet.present(editor, animated: true)
+    }
+
+    private func finishEditing(_ event: EKEvent, _ outcome: NewEventSheet.Outcome) {
+      guard let editor else { return }
+      self.editor = nil
+      switch outcome {
+      case .cancelled:
+        editor.dismiss(animated: true)
+      case .saved:
+        // A fresh view of the event, since the old one shows what it was.
+        sheet?.setViewControllers([eventView(for: event)], animated: false)
+        editor.dismiss(animated: true)
+      case .deleted:
+        // Nothing left to show: both sheets go together, dismissed from
+        // below them, since dismissing the event view's sheet itself would
+        // only take away the editor it presents.
+        guard let sheet, let presenter = sheet.presentingViewController else {
+          return editor.dismiss(animated: true)
+        }
+        self.sheet = nil
+        target = nil
+        presenter.dismiss(animated: true)
+        onClose()
+      }
+    }
+
     /// Done, and anything else the event view finishes with, such as
-    /// answering an invitation.
+    /// answering an invitation, or its own Delete Event, which the system
+    /// keeps even with its editing off.
     func eventViewController(_ controller: EKEventViewController, didCompleteWith action: EKEventViewAction) {
       guard let sheet, controller.navigationController === sheet else { return }
+      if action == .deleted, let keys = (controller as? EditableEventViewController)?.keys {
+        store?.deleted(keys)
+      }
       self.sheet = nil
       target = nil
       sheet.dismiss(animated: true)
       onClose()
     }
 
-    /// Swiped away.
+    /// Swiped away: the editor, which a swipe closes only while nothing has
+    /// been changed, or the event view.
     func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+      if let editor, presentationController.presentedViewController === editor {
+        self.editor = nil
+        return
+      }
       guard let sheet, presentationController.presentedViewController === sheet else { return }
       self.sheet = nil
       target = nil
       onClose()
     }
+  }
+}
+
+/// The system's event view with the app's Edit button, put back each time it
+/// appears, since the view sets its own bar items as it lays out.
+///
+/// From iOS 27 the view has its own Delete Event in its list, and still sets
+/// the one in its toolbar it has always had, so in a navigation controller
+/// both show. The toolbar is hidden there, leaving the one in the list;
+/// before, the toolbar's is the only one, and stays.
+final class EditableEventViewController: EKEventViewController {
+  /// Opens the editor; nil where the event's calendar can't be changed.
+  var onEdit: (() -> Void)?
+  /// The event's identifiers, taken before it can be deleted, to end its
+  /// tether if it is.
+  var keys: Set<String> = []
+
+  private lazy var editButton = UIBarButtonItem(
+    systemItem: .edit, primaryAction: UIAction { [weak self] _ in self?.onEdit?() })
+
+  override func viewWillAppear(_ animated: Bool) {
+    super.viewWillAppear(animated)
+    placeEditButton()
+    hideDuplicateDelete()
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    placeEditButton()
+    hideDuplicateDelete()
+  }
+
+  private func hideDuplicateDelete() {
+    guard #available(iOS 27, *), let navigationController, !navigationController.isToolbarHidden
+    else { return }
+    navigationController.setToolbarHidden(true, animated: false)
+  }
+
+  private func placeEditButton() {
+    guard onEdit != nil else { return }
+    var items = navigationItem.rightBarButtonItems ?? []
+    guard !items.contains(editButton) else { return }
+    items.append(editButton)
+    navigationItem.rightBarButtonItems = items
   }
 }
 

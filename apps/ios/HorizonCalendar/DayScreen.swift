@@ -92,7 +92,7 @@ struct DayScreen: View {
       }
       .onChange(of: coordinates, initial: true) { updatePageFrame() }
     }
-    .background(EventDetail(event: $selection))
+    .background(EventDetail(event: $selection, coordinates: coordinates))
     .sheet(item: settledDraft) { settled in
       NewEventSheet(
         interval: settled.interval, calendarID: store.defaultNewEventCalendar?.calendarIdentifier,

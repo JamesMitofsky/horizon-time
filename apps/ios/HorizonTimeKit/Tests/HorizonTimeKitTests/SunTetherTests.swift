@@ -149,4 +149,16 @@ final class SunTetherTests: XCTestCase {
     try Data("nonsense".utf8).write(to: url)
     XCTAssertThrowsError(try TetherLibrary.load(from: url))
   }
+
+  /// An event opened for editing is found by any identifier it shares.
+  func testLibraryFindsAnEventByAnyOfItsKeys() throws {
+    var library = TetherLibrary()
+    var noon = try tetheredNoon()
+    noon.keys = ["a", "b"]
+    library.keep(noon)
+    XCTAssertEqual(library.event(matching: ["b", "z"]), noon)
+    XCTAssertNil(library.event(matching: ["z"]))
+    library.remove(["a"])
+    XCTAssertNil(library.event(matching: ["b"]))
+  }
 }
