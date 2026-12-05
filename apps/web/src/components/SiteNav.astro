@@ -2,8 +2,10 @@
 /** The way to the site's other page. Each of the two pages links only to the
     other, since the reader is already on the one it would otherwise mark. A
     shared moment is reached by its link, never from here, so it has no entry —
-    and on it neither page is the current one, so both are offered. */
+    and on it neither page is the current one, so both are offered. The
+    music's toggle sits at the other end, since it carries on across pages. */
 import { ChevronRight } from "@lucide/svelte";
+import SkyMusicToggle from "@/components/islands/SkyMusicToggle.svelte";
 import { NOW_PATH, PLAN_PATH } from "@/lib/routes";
 
 const LINKS = [
@@ -24,6 +26,7 @@ const elsewhere = LINKS.filter(({ href }) => href !== here);
   aria-label="Site"
   class:list={["flex flex-wrap justify-end gap-x-8 gap-y-2 text-sm", className]}
 >
+  <SkyMusicToggle client:load class="mr-auto" />
   {
     elsewhere.map(({ href, text }) => (
       <a

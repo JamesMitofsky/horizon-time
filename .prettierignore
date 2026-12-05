@@ -12,3 +12,6 @@ apps/web/src/data/cities.json
 
 # Asset catalogs — formatted by Xcode, which rewrites them on every edit.
 *.xcassets/
+
+# Vendored as Hocket Walk exports it, so a new export replaces it whole.
+apps/web/src/lib/music/hocket-player.js
