@@ -22,9 +22,10 @@ needs a new version of the policy, with a new effective date.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, under the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   share (place line), plus the converter's share button and the page's sky
-  (`PageSky.svelte`). The planner draws its own clock and every city added
-  to it with one component (`ZoneClock.svelte`), each able to set the
-  moment; the converter owns the moment and which clock set it last. Cities
+  (`PageSky.svelte`). The planner reads its moment on one clock
+  (`ZoneClock.svelte`), either side of which sets it; the converter owns the
+  moment and which side set it last. The clock is the reader's own place
+  until they choose a city to plan in instead, for that visit only. Cities
   are found by name (`CitySearch.svelte`) in `src/data/cities.json`, every
   place of 1,000 people or more from GeoNames, which `scripts/cities.ts`
   writes from the `all-the-cities` package (`pnpm --filter
