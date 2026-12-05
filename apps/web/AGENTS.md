@@ -82,6 +82,19 @@ needs a new version of the policy, with a new effective date.
   named by that offset too (`src/lib/time-zone-name.ts`). UTC is left only
   where a standard or API names the timescale itself: iCalendar's `Z` stamps,
   `Date.UTC`, `getTimezoneOffset`.
+- `src/lib/music/` — the site's music, Kelp Procession, played by
+  `hocket-player.js`, vendored whole from Hocket Walk's export (no edits,
+  left out of Prettier; a new export replaces it). `arrangement.ts` makes the
+  site's version from the decoded piece: slower, with more echo and reverb,
+  and without the pulse. One player for the visit
+  (`sky-music.svelte.ts`): on unless the reader turns it off with the nav's
+  hand-drawn switch (`SkyMusicToggle.svelte`, remembered on the device),
+  which shows whether it can be heard rather than whether it is meant to,
+  starting at their first gesture, since browsers allow audio no sooner, and
+  fading in and out however it starts or stops. It
+  follows the moment the sky is drawn for (`PageSky.svelte`), and
+  `sunset-song.ts` thins it to its drone over the 15 minutes before sunset
+  and fills it back in over the 15 after.
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
 - `src/lib/sky.ts` is also the specification for the iOS widget's sky:

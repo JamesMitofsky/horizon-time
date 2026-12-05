@@ -7,6 +7,7 @@
     type PageSkySource,
     type SkyMoment,
   } from "@/lib/page-sky.svelte";
+  import { skyMusic } from "@/lib/music/sky-music.svelte";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
 
   /**
@@ -82,6 +83,10 @@
     if (asked !== undefined) last = asked;
     return last;
   });
+
+  /* The music follows the sky drawn, as the reader sees it: now's on a live
+     page, the planned moment's on the planner (lib/music). */
+  $effect(() => skyMusic.follow(shown));
 </script>
 
 <!-- A page with no sky to show yet — opened cold, or its place never found
