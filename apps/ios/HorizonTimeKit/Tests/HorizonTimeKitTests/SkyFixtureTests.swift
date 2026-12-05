@@ -162,6 +162,27 @@ final class SkyFixtureTests: XCTestCase {
     mismatches.report("skies", of: Self.fixtures.skies.count)
   }
 
+  /// The flat colour at an elevation is the one the glow paints at the sun's
+  /// own place, where it paints the sky as it stands 4° higher (the glow's
+  /// spread), so the fixtures' first glow colour checks it.
+  func testFlatColoursMatchTheGlowAtTheSun() {
+    var mismatches = Mismatches()
+    for c in Self.fixtures.skies {
+      let color = Sky.color(atElevation: c.sun.altitude + 4)
+      mismatches.check(
+        close(color, c.sky.glow[0]),
+        "\(c.place) at \(c.at): got \(color.hex), want \(c.sky.glow[0])")
+    }
+    mismatches.report("flat colours", of: Self.fixtures.skies.count)
+  }
+
+  /// Below the first keyframe and above the last, the colour holds.
+  func testFlatColoursHoldPastTheKeyframes() {
+    XCTAssertEqual(Sky.color(atElevation: -18), Sky.color(atElevation: -90))
+    XCTAssertEqual(Sky.color(atElevation: 12), Sky.color(atElevation: 90))
+    XCTAssertNotEqual(Sky.color(atElevation: -18), Sky.color(atElevation: 12))
+  }
+
   func testStarsMatch() {
     XCTAssertEqual(SkyStar.all.count, Self.fixtures.stars.count)
     var mismatches = Mismatches()

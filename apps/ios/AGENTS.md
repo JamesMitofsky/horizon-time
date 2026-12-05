@@ -71,6 +71,9 @@ relative to `apps/ios/`.
     appearance (`DayTimeline.tint`): all light under dark text in Light
     Mode, darkening from day to night, and all dark under light text in
     Dark Mode, lightening from a near-black day to a grey-blue night.
+    The site's `/ios-app` page explains these bands, the crossings and the
+    bar's daylight figures step by step (`apps/web/src/pages/ios-app.astro`),
+    so keep it in step with any change to how they're worked out.
   - `SunPhase.swift` is the daytime or nighttime an instant falls in, and
     how far through it is: the widgets' ring and wave, and the watch face's
     ring, are drawn through it.
@@ -93,6 +96,15 @@ relative to `apps/ios/`.
   site's, from the site's files (`apps/web/src/assets/watch-faces`, and the
   faces in `public/watch-faces`), which `project.yml` copies in; the watch
   app's README says how to add one.
+- `HorizonCalendar/LockScreenWallpaper.swift` — a Lock Screen wallpaper
+  that the clock disappears into, offered under Settings. iOS has no setting
+  that hides the clock, and Depth Effect keeps it readable on purpose, so
+  the wallpaper is one flat colour and the person sets the clock to the same
+  colour, in its Solid style. The colours are black and the site's sky at
+  its keyframes (`Sky.color(atElevation:)`), or the person's own. The image
+  is the screen's `nativeBounds` in pixels (on iPad, a square as wide as the
+  screen is long), written byte for byte in sRGB and saved to Photos as a
+  PNG with add-only access, so its colour is exactly the hex the page gives.
 - `HorizonTimeWidget/` — the widget extension: Horizon Time over the site's
   sky on the Home Screen, and in the system's tint on the Lock Screen.
   StandBy removes the sky, as it does every widget's background, and draws

@@ -1,0 +1,45 @@
+---
+/**
+ * A page of reading rather than of Horizon Time — the privacy policy, the
+ * terms, support: the site's page (SitePage) under now's sky, its text set in
+ * one column, in sections (ProseSection), with a document's effective date
+ * under its title where it has one. The lists and subheadings in it are
+ * styled here, once, rather than at each of their many call sites.
+ */
+import type { ComponentProps } from "astro/types";
+import SitePage from "@/components/SitePage.astro";
+
+type Props = Omit<
+  ComponentProps<typeof SitePage>,
+  "sky" | "scheme" | "hideHeading"
+> & {
+  /** The day the document took effect, as `YYYY-MM-DD`. */
+  effective?: string;
+};
+
+const { effective, ...page } = Astro.props;
+
+/* Read and written in UTC, so the day shown is the day written whatever zone
+   the build runs in. */
+const effectiveDay =
+  effective &&
+  new Intl.DateTimeFormat("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${effective}T00:00:00Z`));
+---
+
+<SitePage {...page}>
+  <div
+    class="flex flex-col gap-4 text-pretty [&_h3]:font-semibold [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5"
+  >
+    {
+      effective && (
+        <p class="text-sm text-muted">
+          Effective <time datetime={effective}>{effectiveDay}</time>
+        </p>
+      )
+    }
+    <slot />
+  </div>
+</SitePage>

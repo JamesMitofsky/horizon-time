@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <!-- Reads calendars and never writes them, as on iOS. -->
+  <uses-permission android:name="android.permission.READ_CALENDAR" />
+  <!-- Approximate location is all sunrise needs: it moves about four minutes
+       a degree of longitude, and a coarse fix is within a few kilometres. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <!-- The widgets change on their own minute, counted from a crossing rather
+       than the clock's. Without exact alarms Android may deliver the next
+       change up to most of a minute late; with them, on time. The person
+       grants it in Settings, which the app's Settings links to. -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <!-- Alarms don't survive a restart: the widgets' next change is set again. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- Keeps Horizon Time painted over the lock screen and secondary cover display. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+  <uses-feature android:name="android.hardware.location" android:required="false" />
+
+  <application
+    android:name=".HorizonCalendarApplication"
+    android:allowBackup="true"
+    android:enableOnBackInvokedCallback="true"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.HorizonCalendar">
+
+    <activity
+      android:name=".MainActivity"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+
+    <activity
+      android:name=".cover.CoverLockActivity"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:launchMode="singleTop"
+      android:showWhenLocked="true"
+      android:theme="@style/Theme.HorizonCalendar.Cover"
+      android:turnScreenOn="true" />
+
+    <service
+      android:name=".cover.CoverScreenService"
+      android:exported="true"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Renders Horizon Time on the lock screen and secondary exterior cover display of dual-screen flip phones." />
+    </service>
+
+    <receiver
+      android:name=".widget.HorizonTimeWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_horizon_time">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/horizon_time_widget" />
+    </receiver>
+
+    <!-- Each change of the widgets' readings, and whatever moves the clock
+         under them. System broadcasts reach a receiver that isn't exported. -->
+    <receiver
+      android:name=".widget.WidgetTickReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>
