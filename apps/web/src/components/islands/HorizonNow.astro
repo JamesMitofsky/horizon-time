@@ -9,11 +9,11 @@ import ReadingPending from "@/components/islands/ReadingPending.svelte";
     neither of which exists at build time. Rendered on the server, it would
     show the build's clock and then jump on hydration. Its shape is rendered
     here instead, as the fallback the island replaces once it mounts: the
-    reading's shape and its flipside's, a blank line where the clock will
-    be, and the place line's control, hidden in place as the island hides it
-    until the place is found, so the page is laid out from its first paint
-    and nothing moves when the island takes over. Kept to the island's own markup
-    (HorizonNow.svelte, PlaceLine.svelte), or the swap shows. */
+    reading's shape and its flipside's, and the place line's control, hidden
+    in place as the island hides it until the place is found, so the page is
+    laid out from its first paint and nothing moves when the island takes
+    over. Kept to the island's own markup (HorizonNow.svelte,
+    PlaceLine.svelte), or the swap shows. */
 }
 <HorizonNow client:only="svelte">
   <div slot="fallback" class="flex flex-col gap-6">
@@ -31,9 +31,6 @@ import ReadingPending from "@/components/islands/ReadingPending.svelte";
           ><ReadingPending stacked={false} /></span
         >
       </p>
-    </div>
-    <div class="flex items-baseline gap-2">
-      <span class="text-lg font-bold tabular-nums">&nbsp;</span>
     </div>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span class="invisible opacity-0">
