@@ -12,8 +12,8 @@
     url: string | null;
     /** What a share sheet names the link as. */
     title?: string;
-    /** The button's accessible name, where the page has more than one and
-        "Share" alone wouldn't say which. */
+    /** What the button says on hover, where "Share" alone wouldn't say
+        what is shared. */
     name?: string;
   } = $props();
 
@@ -60,18 +60,20 @@
       ? "Link copied"
       : status === "failed"
         ? "Couldn't copy"
-        : name,
+        : "Share",
   );
 
   onDestroy(() => clearTimeout(reset));
 </script>
 
+<!-- Wide enough for its longest label, so it doesn't change size as the
+     label changes and shift the heading beside it. -->
 <button
   type="button"
-  class="button-icon"
+  class="button-primary min-w-34"
   onclick={share}
   disabled={!url}
-  title={label}
+  title={name}
 >
   {#if status === "copied"}
     <Check size={16} aria-hidden="true" />
@@ -80,7 +82,5 @@
   {:else}
     <Share size={16} aria-hidden="true" />
   {/if}
-  <!-- The button's name, hidden from sight since the icon stands in for it,
-       and announced so a screen reader hears that the copy happened. -->
-  <span class="sr-only" aria-live="polite">{label}</span>
+  <span aria-live="polite">{label}</span>
 </button>

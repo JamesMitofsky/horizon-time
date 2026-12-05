@@ -113,11 +113,11 @@
   @apply inline-flex shrink-0 items-center border font-medium no-underline transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:focus-visible:ring-gray-500;
 }
 
-/* The filled surface of a secondary button — Share. Shape lives in the
-   utility that takes it, so none has to override another's radius or
-   padding. */
-@utility button-surface {
-  @apply button-base h-9 border-gray-200 bg-white text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800;
+/* The page's main action — Share on the planner. Filled in the ink the
+   text is set in, so it stands out from every other control on the card,
+   and labelled as well as marked with its icon. */
+@utility button-primary {
+  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent bg-gray-900 px-4 text-sm text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white;
 }
 
 /* A labelled button a step quieter than a secondary one — the calendar
@@ -128,12 +128,6 @@
    sky as a caption does, where a fixed grey would only suit a white page. */
 @utility button-outline {
   @apply button-base h-8 gap-1.5 rounded-md border-foreground/20 px-2.5 text-xs text-muted hover:bg-foreground/5 hover:text-ink;
-}
-
-/* An icon-only secondary button — Share. Round and square-sized, so the icon
-   sits dead centre; its call site carries the accessible name. */
-@utility button-icon {
-  @apply button-surface w-9 justify-center rounded-full;
 }
 
 /* What arrives once the page is up — a reading found, a clock read, a place
