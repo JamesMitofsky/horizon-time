@@ -475,7 +475,7 @@
     match.name === chosen.name;
 
   const lineButton =
-    "inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-0.5 text-xs text-faint transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:border-gray-800 dark:hover:border-gray-700 dark:hover:bg-gray-900 dark:hover:text-gray-300 dark:focus-visible:ring-gray-500";
+    "inline-flex items-center gap-1 rounded-md border border-current px-2 py-0.5 text-xs text-faint transition-colors hover:bg-gray-50 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:hover:bg-gray-900 dark:hover:text-gray-300 dark:focus-visible:ring-gray-500";
 </script>
 
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
