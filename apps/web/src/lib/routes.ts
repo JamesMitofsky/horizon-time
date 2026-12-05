@@ -20,11 +20,17 @@ export const SHARED_PATH = "/shared";
 export const SHARED_IMAGE_PATH = `${SHARED_PATH}.png`;
 /** That moment as a calendar file. */
 export const SHARED_CALENDAR_PATH = `${SHARED_PATH}.ics`;
-/** Horizon Time on Apple Watch, and the watch faces to add. Static. */
-export const APPLE_WATCH_PATH = "/apple-watch";
-/** The iOS app, Horizon Time & Calendar: where to get it, and how it works
-    out daylight and twilight. Static. */
-export const IOS_APP_PATH = "/ios-app";
+/** The Apple apps: Horizon Time & Calendar for iPhone and where to get it,
+    Horizon Time for Apple Watch and the watch faces to add, and how the
+    iPhone app works out daylight and twilight. Static. */
+export const APPS_PATH = "/apps";
+/** Where that page's parts used to be, each its own page, sent on to it for
+    good (astro.config.mjs's `redirects`): the App Store listings and the
+    links already out in the world name them. */
+export const APP_PAGE_REDIRECTS = {
+  "/ios-app": APPS_PATH,
+  "/apple-watch": `${APPS_PATH}#apple-watch`,
+};
 /** Where those faces' `.watchface` files are served from (public/watch-faces).
     vercel.json gives them the MIME type Safari installs a face by, so it names
     this path too. */

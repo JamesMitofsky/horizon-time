@@ -6,7 +6,7 @@
 import ProsePage from "@/components/ProsePage.astro";
 import ProseSection from "@/components/ProseSection.astro";
 import SupportEmail from "@/components/SupportEmail.astro";
-import { APPLE_WATCH_PATH, PRIVACY_POLICY_PATH } from "@/lib/routes";
+import { APPS_PATH, PRIVACY_POLICY_PATH } from "@/lib/routes";
 import { watchFaceOffer } from "@/lib/watch-faces";
 ---
 
@@ -84,7 +84,7 @@ import { watchFaceOffer } from "@/lib/watch-faces";
         <>
           <h3>How do I add a Horizon Time watch face?</h3>
           <p>
-            Open <a href={APPLE_WATCH_PATH}>the Apple Watch page</a> on the
+            Open <a href={`${APPS_PATH}#apple-watch`}>the apps page</a> on the
             iPhone your watch is paired with and choose a face, or find them in
             Horizon Time &amp; Calendar under the More menu (•••) → Settings →
             Apple Watch Faces.

@@ -7,7 +7,7 @@
     below is arithmetic on its own round sunrise and sunset, not a place's. */
 import ProsePage from "@/components/ProsePage.astro";
 import ProseSection from "@/components/ProseSection.astro";
-import { APPLE_WATCH_PATH, HELP_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
+import { APPS_PATH, HELP_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
 
 const HORIZON_TIME_HREF = "https://paragonday.systems/";
 
@@ -130,8 +130,8 @@ const CYCLE = [
         calendar out from sunrise to sunrise, with widgets for the Home Screen.
       </li>
       <li>
-        Horizon Time for <a href={APPLE_WATCH_PATH}>Apple Watch</a> fills the screen
-        with the reading, and puts it on Apple&apos;s own faces as complications.
+        Horizon Time for <a href={`${APPS_PATH}#apple-watch`}>Apple Watch</a> fills
+        the screen with the reading, and puts it on Apple&apos;s own faces as complications.
       </li>
       <li>
         The Horizon Time watch face, for Garmin&apos;s round AMOLED watches.

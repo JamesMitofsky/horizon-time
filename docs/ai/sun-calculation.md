@@ -1,8 +1,8 @@
 # How the iOS app calculates the sun
 
 The technical notes that used to be on the site's iOS app page (`/ios-app`,
-`apps/web/src/pages/ios-app.astro`), kept here as reference once the page was
-cut down to its bands of day, golden hour, twilight and night. They describe
+now part of `/apps`, `apps/web/src/pages/apps.astro`), kept here as
+reference once the page was cut down to its bands of day, golden hour, twilight and night. They describe
 the code as it was written: `packages/horizon-time` (the specification),
 suncalc 2.0.2 beneath it, and the iOS app's `HorizonTimeKit`
 (`SunCalc.swift`, `Daylight.swift`, `Day.swift`). Nothing checks this prose
@@ -117,7 +117,7 @@ closes in the middle of a night.
 
 ## Day, golden hour, twilight and night
 
-Still on the page (`/ios-app`), which is where to read it.
+Still on the page (`/apps`), which is where to read it.
 
 ## Where the sun misses a boundary
 

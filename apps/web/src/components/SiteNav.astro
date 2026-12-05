@@ -9,39 +9,34 @@
  * Rendered once per page by Base.astro, as a child of the body that the
  * router keeps in place across navigations (lib/page-swap), so it is never
  * redrawn: the pill slides from the page left to the page arrived at, and the
- * capsule keeps its shape as the new page comes in. A shared moment, the
- * policies and a page not found mark no page, and there the pill fades out.
+ * capsule keeps its shape as the new page comes in. A shared moment, support,
+ * the policies and a page not found mark no page, and there the pill fades
+ * out.
  *
  * The music's switch (SkyMusicToggle.svelte) closes the capsule, since the
  * music carries on across pages as the nav does. Kept in the nav, it is
  * mounted once for the visit and never comes and goes between pages.
  *
- * The policies are left to the foot of the page (SiteFooter.astro), which
- * every page has; support is in both, since readers do come looking for it.
+ * Support and the policies are left to the foot of the page
+ * (SiteFooter.astro), which every page has; what Horizon Time is (Info) is
+ * in both, since a reader arriving at a reading may come looking for it.
  */
 import SkyMusicToggle from "@/components/islands/SkyMusicToggle.svelte";
 import { siteName } from "@/constants";
-import {
-  APPLE_WATCH_PATH,
-  HELP_PATH,
-  IOS_APP_PATH,
-  NOW_PATH,
-  PLAN_PATH,
-} from "@/lib/routes";
+import { APPS_PATH, INFO_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
 
 const LINKS = [
   { href: NOW_PATH, text: "Now" },
   { href: PLAN_PATH, text: "With Friends" },
-  { href: IOS_APP_PATH, text: "iPhone" },
-  { href: APPLE_WATCH_PATH, text: "Apps" },
-  { href: HELP_PATH, text: "Info" },
+  { href: APPS_PATH, text: "Apps" },
+  { href: INFO_PATH, text: "Info" },
 ];
 
 const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 ---
 
 <header class="site-header" transition:persist="site-nav">
-  <div class="page-column max-sm:px-3">
+  <div class="page-column">
     <nav aria-label="Site" class="site-nav">
       <span class="site-nav-surface" aria-hidden="true"></span>
       <a href={NOW_PATH} class="site-nav-brand" aria-label={siteName}>
@@ -161,10 +156,9 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     scale: 0.7;
   }
 
-  /* Up to a tablet's width, the name and every page don't fit the column
-     side by side, so the mark stands for the name at the top of the page,
-     too. */
-  @media (width < 48rem) {
+  /* On a phone, the name and every page don't fit the column side by side,
+     so the mark stands for the name there at the top of the page, too. */
+  @media (width < 40rem) {
     .site-nav-wordmark {
       display: none;
     }
@@ -231,19 +225,21 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     }
   }
 
-  /* On the narrowest phones not even the mark fits beside every page, so
-     Now, which leads to the same page, stands for it, and the row closes up
-     a step further. After the rules it overrides, which it outranks by
-     nothing but coming later. */
+  /* The narrowest phones, up to 384 pixels across: the row closes up a step to
+     fit, the gutter, the links and the switch each giving up a little. After
+     the rules it overrides, which it outranks by nothing but coming later. */
   @media (width < 24rem) {
-    .site-nav-brand {
-      display: none;
+    .site-header > .page-column {
+      @apply px-3;
     }
     .site-nav-link {
-      @apply px-1.5 text-xs;
+      @apply px-1.5 text-[0.8125rem];
     }
     .site-nav-music {
       @apply size-8;
+    }
+    .site-nav[data-compact] {
+      @apply pl-2;
     }
   }
 

@@ -57,7 +57,8 @@ the spec's labels or crossings is a change there too.
   slides from page to page rather than being redrawn. It is sticky: a bar
   across the column at the top of a page, drawn in to a capsule once the
   page leaves its top. It lists the pages readers come for (now, the planner,
-  Apple Watch, support); the policies stay in the footer.
+  the apps, what Horizon Time is), and closes with the music's switch;
+  support and the policies stay in the footer.
 - A live page's island is `client:only`, since its moment is the viewer's; its
   shape is rendered on the server as the island's `fallback` slot, so the
   page is laid out before any script and nothing moves when the island mounts.
@@ -65,21 +66,24 @@ the spec's labels or crossings is a change there too.
   the location lookup); the zone lookup's map (`time-zone-at.ts`) is loaded
   on demand, and the shared link's parser (`horizon-moment.ts`) only by pages
   that read links, so neither gates a live page's first reading.
-- `/apple-watch` is the watch app's page, offering Apple Watch faces: Apple's
+- `/apps` is the Apple apps' page, in three parts. First the iOS app and its
+  App Store link. Then the watch app, offering Apple Watch faces: Apple's
   own, set up with the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
   faces themselves in `public/watch-faces`, which `vercel.json` serves as
   `application/vnd.apple.watchface` so Safari offers to add them
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
-  `apps/watch/README.md` says how to add one.
-- `/ios-app` is the iOS app's page: its App Store link, then how the app
+  `apps/watch/README.md` says how to add one. Last, how the iOS app
   shades its day, golden hour, twilight and night bands, written from the
   code (`packages/horizon-time`, suncalc beneath it, and the iOS app's
   `SunCalc.swift`, `Daylight.swift` and `Day.swift`). Nothing checks the
   prose against them, so a change to any of those that changes what the page
   states changes the page too. The rest of how the app calculates the sun,
-  cut from the page, is kept in `docs/ai/sun-calculation.md`.
+  cut from the page, is kept in `docs/ai/sun-calculation.md`. The page was
+  once two, `/ios-app` and `/apple-watch`, which redirect to it
+  (`APP_PAGE_REDIRECTS` in `src/lib/routes.ts`), since the App Store
+  listings and links already out in the world name them.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location

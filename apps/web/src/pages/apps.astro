@@ -1,14 +1,32 @@
 ---
-/** The iOS app, Horizon Time & Calendar: where to get it, then how it shades
-    its timeline into day, golden hour, twilight and night. The second part describes the code as it is —
-    `packages/horizon-time` (the specification), suncalc 2.0.2 beneath it, and
-    the app's `HorizonTimeKit` (`SunCalc.swift`, `Daylight.swift`, `Day.swift`)
-    — so a change to any of those is a change to this page too. */
-import SitePage from "@/components/SitePage.astro";
+/** Horizon Time's Apple apps, on one page: Horizon Time & Calendar for
+    iPhone, with where to get it, then Horizon Time for Apple Watch, with the
+    faces to add from here, then how the iPhone app shades its timeline into
+    day, golden hour, twilight and night.
 
-/** The app's App Store listing. */
+    The watch's part: Apple lets no one else draw a face, so what's offered is
+    Apple's own faces set up with the watch app's complications
+    (lib/watch-faces); nothing here should say otherwise.
+
+    The shading's part describes the code as it is — `packages/horizon-time`
+    (the specification), suncalc 2.0.2 beneath it, and the iOS app's
+    `HorizonTimeKit` (`SunCalc.swift`, `Daylight.swift`, `Day.swift`) — so a
+    change to any of those is a change to this page too.
+
+    This was two pages, `/ios-app` and `/apple-watch`, which now redirect here
+    (`APP_PAGE_REDIRECTS`, lib/routes), since the App Store listings and the
+    links out in the world still name them. */
+import { Image } from "astro:assets";
+import SitePage from "@/components/SitePage.astro";
+import { watchFaceOffer } from "@/lib/watch-faces";
+
+/** The iOS app's App Store listing. */
 const APP_STORE_URL =
   "https://apps.apple.com/us/app/horizon-time-calendar/id6821152242";
+
+// Held here, where TypeScript keeps it narrowed inside the list's callback,
+// as it doesn't an import.
+const offer = watchFaceOffer;
 
 /* The page's headings and table, styled once here rather than at each use. */
 const h3 = "mt-10 font-bitter text-lg font-semibold tracking-tight";
@@ -16,12 +34,12 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
 ---
 
 <SitePage
-  title="iOS App"
-  heading="iPhone App for Scheduling with Horizon Time"
-  description="Horizon Time & Calendar for iPhone, on the App Store, and how it shades its timeline into day, golden hour, twilight and night."
+  title="Apps"
+  heading="Horizon Time for iPhone and Apple Watch"
+  description="Horizon Time & Calendar for iPhone, on the App Store; Horizon Time for Apple Watch, with complications for Apple's own faces; and how the app shades its timeline into day, golden hour, twilight and night."
 >
-  <section aria-labelledby="get" class="flex flex-col gap-4 text-pretty">
-    <h2 id="get" class="sr-only">Get the app</h2>
+  <section aria-labelledby="iphone" class="flex flex-col gap-4 text-pretty">
+    <h2 id="iphone">iPhone</h2>
     <p>
       Horizon Time &amp; Calendar shows the events in Apple Calendar on a
       timeline shaded by the sun&apos;s elevation where you are, with Horizon
@@ -36,6 +54,58 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
     </p>
   </section>
 
+  <section aria-labelledby="apple-watch" class="mt-16 text-pretty">
+    <h2 id="apple-watch" class="mb-4">Apple Watch</h2>
+    <p>
+      Apple doesn&apos;t let other developers make watch faces, so Horizon Time
+      comes to Apple Watch in two parts: an app that fills the screen with the
+      reading while it&apos;s open, and complications that put it on
+      Apple&apos;s own faces.
+    </p>
+
+    {
+      offer && (
+        <section aria-labelledby="faces" class="mt-10">
+          <h3
+            id="faces"
+            class="mb-2 font-bitter text-lg font-semibold tracking-tight"
+          >
+            Faces
+          </h3>
+          <p class="mb-8 text-muted">
+            Apple&apos;s faces, set up with Horizon Time&apos;s complications.
+            Open this page on the iPhone your watch is paired with to add one.
+          </p>
+          <ul class="grid gap-10 sm:grid-cols-2">
+            {offer.faces.map((face) => (
+              <li class="flex flex-col items-center gap-3 text-center">
+                <Image
+                  src={face.preview}
+                  alt={`${face.name}, with Horizon Time's complications`}
+                  class="h-auto w-full max-w-64"
+                />
+                <div>
+                  <p class="font-medium">{face.name}</p>
+                  <p class="text-sm text-muted">{face.watches}</p>
+                </div>
+                {/* Apple's badge, as Apple asks every face to be offered with.
+                    The file is a download, not a page, so the router leaves it
+                    to the browser. */}
+                <a href={face.href} data-astro-reload>
+                  <Image
+                    src={offer.badge}
+                    alt={`Add ${face.name} to Apple Watch`}
+                    class="h-10 w-auto"
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </section>
+
   <section
     aria-labelledby="calculation"
     class="mt-16 text-pretty [&>ol]:mt-4 [&>p]:mt-4 [&>ul]:mt-4"
@@ -44,14 +114,13 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
       How daylight and twilight are calculated
     </h2>
     <p>
-      The app&apos;s sunrise, sunset, daylight and shading all come from one
-      function of an instant and a place: the sun&apos;s geometric altitude, the
-      angle of its centre above the observer&apos;s horizon, with no correction
-      for refraction. Sunrise, sunset and the edges of golden hour and twilight
-      are the instants that altitude crosses a fixed angle. The functions are
-      those of suncalc 2.0.2, a JavaScript library built on Jean Meeus&apos;s{
-        " "
-      }
+      The iPhone app&apos;s sunrise, sunset, daylight and shading all come from
+      one function of an instant and a place: the sun&apos;s geometric altitude,
+      the angle of its centre above the observer&apos;s horizon, with no
+      correction for refraction. Sunrise, sunset and the edges of golden hour
+      and twilight are the instants that altitude crosses a fixed angle. The
+      functions are those of suncalc 2.0.2, a JavaScript library built on Jean
+      Meeus&apos;s{" "}
       <cite>Astronomical Algorithms</cite>. The site computes with suncalc
       itself; the app computes with a Swift port of it, written to keep
       JavaScript&apos;s order of operations and its truncation of every instant
