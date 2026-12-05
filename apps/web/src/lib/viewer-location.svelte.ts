@@ -44,6 +44,11 @@ interface Options {
   /** Called after the place changes, for a caller that recomputes from it
       imperatively rather than by deriving. */
   onchange?: () => void;
+  /** False for a caller that needs only the place, not its zone — the
+      page's sky, which is drawn from coordinates alone. It then never loads
+      the zone map, and never waits on it before it has a place; `timeZone`
+      stays the browser's. */
+  withTimeZone?: boolean;
 }
 
 export class ViewerLocation {
@@ -66,9 +71,11 @@ export class ViewerLocation {
   locateFailed = $state(false);
   #approximateCity = $state<string | null>(null);
   #onchange: () => void;
+  #withTimeZone: boolean;
 
-  constructor({ shared, onchange }: Options = {}) {
+  constructor({ shared, onchange, withTimeZone = true }: Options = {}) {
     this.#onchange = onchange ?? (() => {});
+    this.#withTimeZone = withTimeZone;
     if (shared) {
       this.place = { latitude: shared.latitude, longitude: shared.longitude };
       this.source = "shared";
@@ -94,9 +101,12 @@ export class ViewerLocation {
      device's geolocation, or the location route and a shared link's moment,
      both of which validate what they hand over. The place and its zone land
      together, once the zone can be looked up, so no reading is ever taken in
-     a place under the browser's zone. */
+     a place under the browser's zone — unless the caller has no use for the
+     zone (`withTimeZone`), when the place lands at once. */
   async #set(latitude: number, longitude: number, source: LocationSource) {
-    const { timeZoneAt } = await timeZones();
+    const timeZoneAt = this.#withTimeZone
+      ? (await timeZones()).timeZoneAt
+      : null;
     /* The reader may have used `locate` while the zone was being fetched. */
     if (source === "approximate" && this.source !== "unknown") return;
     this.place = {
@@ -104,7 +114,7 @@ export class ViewerLocation {
       longitude: roundForSharing(longitude),
     };
     this.source = source;
-    this.timeZone = timeZoneAt(latitude, longitude) ?? BROWSER_TIME_ZONE;
+    this.timeZone = timeZoneAt?.(latitude, longitude) ?? BROWSER_TIME_ZONE;
     /* The reader's own place is kept on the device (lib/remembered-place):
        for the next visit's first paint, and, where it is the device's own,
        to open on again. A shared link's is the sender's. */
@@ -148,7 +158,7 @@ export class ViewerLocation {
   locate = async () => {
     this.locating = true;
     this.locateFailed = false;
-    void timeZones();
+    if (this.#withTimeZone) void timeZones();
     const coords = await this.#devicePosition();
     this.locating = false;
     if (coords) await this.#set(coords.latitude, coords.longitude, "device");
@@ -166,7 +176,7 @@ export class ViewerLocation {
     if (this.source !== "unknown") return () => {};
     const controller = new AbortController();
     this.finding = true;
-    void timeZones();
+    if (this.#withTimeZone) void timeZones();
     this.#find(controller.signal).finally(() => (this.finding = false));
     return () => controller.abort();
   }

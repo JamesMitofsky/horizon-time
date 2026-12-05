@@ -12,24 +12,36 @@
  * capsule keeps its shape as the new page comes in. A shared moment, the
  * policies and a page not found mark no page, and there the pill fades out.
  *
+ * The music's switch (SkyMusicToggle.svelte) closes the capsule, since the
+ * music carries on across pages as the nav does. Kept in the nav, it is
+ * mounted once for the visit and never comes and goes between pages.
+ *
  * The policies are left to the foot of the page (SiteFooter.astro), which
  * every page has; support is in both, since readers do come looking for it.
  */
+import SkyMusicToggle from "@/components/islands/SkyMusicToggle.svelte";
 import { siteName } from "@/constants";
-import { APPLE_WATCH_PATH, HELP_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
+import {
+  APPLE_WATCH_PATH,
+  HELP_PATH,
+  IOS_APP_PATH,
+  NOW_PATH,
+  PLAN_PATH,
+} from "@/lib/routes";
 
 const LINKS = [
   { href: NOW_PATH, text: "Now" },
-  { href: PLAN_PATH, text: "Plan" },
-  { href: APPLE_WATCH_PATH, text: "Apple Watch" },
-  { href: HELP_PATH, text: "Support" },
+  { href: PLAN_PATH, text: "With Friends" },
+  { href: IOS_APP_PATH, text: "iPhone" },
+  { href: APPLE_WATCH_PATH, text: "Apps" },
+  { href: HELP_PATH, text: "Info" },
 ];
 
 const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 ---
 
 <header class="site-header" transition:persist="site-nav">
-  <div class="page-column">
+  <div class="page-column max-sm:px-3">
     <nav aria-label="Site" class="site-nav">
       <span class="site-nav-surface" aria-hidden="true"></span>
       <a href={NOW_PATH} class="site-nav-brand" aria-label={siteName}>
@@ -68,6 +80,9 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
           ))
         }
       </ul>
+      <span class="site-nav-music">
+        <SkyMusicToggle client:load />
+      </span>
     </nav>
   </div>
 </header>
@@ -100,7 +115,7 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
      two is a jump in layout, animated by the script below as a FLIP: each
      part is drawn where it was and eased to where it is now. */
   .site-nav {
-    @apply relative mx-auto flex h-12 w-full max-w-2xl items-center gap-4 sm:gap-6 md:h-14 md:gap-8;
+    @apply relative mx-auto flex h-12 w-full max-w-2xl items-center gap-2 sm:gap-6 md:h-14;
 
     &[data-compact] {
       @apply w-fit gap-2 pr-1 pl-3 sm:gap-3 md:gap-4 md:pr-1.5 md:pl-4;
@@ -146,9 +161,10 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     scale: 0.7;
   }
 
-  /* On a phone, the name and every page don't fit the column side by side,
-     so the mark stands for the name there at the top of the page, too. */
-  @media (width < 40rem) {
+  /* Up to a tablet's width, the name and every page don't fit the column
+     side by side, so the mark stands for the name at the top of the page,
+     too. */
+  @media (width < 48rem) {
     .site-nav-wordmark {
       display: none;
     }
@@ -174,8 +190,15 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     @apply relative ml-auto flex items-center;
   }
 
+  /* The switch's round well, as the capsule's last stop: a disc of the
+     same paper a shade brighter, with a hairline edge. The switch takes
+     back its own tapping room in its margins, so it centres in the well. */
+  .site-nav-music {
+    @apply relative z-10 -ml-1 grid size-9 shrink-0 place-items-center rounded-full border border-ink/[0.07] bg-white/60 shadow-[0_1px_2px_rgb(60_40_20/0.08)] sm:-ml-3 md:size-10 dark:border-white/10 dark:bg-white/[0.06] dark:shadow-none;
+  }
+
   .site-nav-link {
-    @apply relative z-10 block rounded-full px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-muted transition-colors hover:text-ink sm:px-3.5 md:px-4 md:py-2.5;
+    @apply relative z-10 block rounded-full px-2 py-1.5 text-[0.875rem] font-medium whitespace-nowrap text-muted transition-colors hover:text-ink sm:px-3 sm:text-sm md:px-3.5 md:py-2.5;
 
     &[aria-current="page"] {
       @apply text-ink;
@@ -205,6 +228,22 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     }
     [data-pill-instant] > & {
       transition: opacity 200ms ease-out;
+    }
+  }
+
+  /* On the narrowest phones not even the mark fits beside every page, so
+     Now, which leads to the same page, stands for it, and the row closes up
+     a step further. After the rules it overrides, which it outranks by
+     nothing but coming later. */
+  @media (width < 24rem) {
+    .site-nav-brand {
+      display: none;
+    }
+    .site-nav-link {
+      @apply px-1.5 text-xs;
+    }
+    .site-nav-music {
+      @apply size-8;
     }
   }
 

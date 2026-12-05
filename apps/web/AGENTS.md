@@ -22,9 +22,10 @@ needs a new version of the policy, with a new effective date.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   share (place line), plus the converter's share button and the page's sky
-  (`PageSky.svelte`). The planner draws its own clock and every city added
-  to it with one component (`ZoneClock.svelte`), each able to set the
-  moment; the converter owns the moment and which clock set it last. Cities
+  (`PageSky.svelte`). The planner reads its moment on one clock
+  (`ZoneClock.svelte`), either side of which sets it; the converter owns the
+  moment and which side set it last. The clock is the reader's own place
+  until they choose a city to plan in instead, for that visit only. Cities
   are found by name (`CitySearch.svelte`) in `src/data/cities.json`, every
   place of 1,000 people or more from GeoNames, which `scripts/cities.ts`
   writes from the `all-the-cities` package (`pnpm --filter
@@ -33,9 +34,15 @@ needs a new version of the policy, with a new effective date.
   (`src/lib/after-page-load.ts`), never before, and GeoNames' licence asks
   for the credit under the search.
 - Navigation is client-side (Astro's `ClientRouter`, in `Base.astro`), so the
-  sky stays up across pages. Each page names its sky to `SitePage` (`sky`): a
-  moment known on the server, or `"live"`, where its island hands the moment
-  over with `drawLiveSky` (`src/lib/page-sky.svelte.ts`). A live page opens
+  sky stays up across pages. Every page has a sky, and names it to `SitePage`
+  (`sky`): a moment known on the server (`/shared`), `"live"`, where its
+  island hands the moment over with `drawLiveSky`
+  (`src/lib/page-sky.svelte.ts`; `/` and `/plan`), or, by default, `"now"`:
+  now where the reader is, which the sky finds itself (`PageSky.svelte`,
+  with its own `ViewerLocation` that skips the zone map). A page leaves the
+  sky out only by saying so, with `"none"`, which keeps the plain ground;
+  none does today. A page whose sky
+  is found in the browser (`"live"` or `"now"`) opens
   under a stand-in sky, rendered on the server as plain day and repainted
   before the first paint as a guess from the place a previous visit kept on
   the device (`src/lib/remembered-place.ts`), else from the reader's clock
@@ -64,6 +71,12 @@ needs a new version of the policy, with a new effective date.
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
   `apps/watch/README.md` says how to add one.
+- `/ios-app` is the iOS app's page: its TestFlight invite, then how the app
+  calculates sunrise, sunset, daylight and its day, golden hour, twilight
+  and night bands, written from the code (`packages/horizon-time`, suncalc
+  beneath it, and the iOS app's `SunCalc.swift`, `Daylight.swift` and
+  `Day.swift`). Nothing checks the prose against them, so a change to any
+  of those that changes what the page states changes the page too.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location
@@ -76,6 +89,19 @@ needs a new version of the policy, with a new effective date.
   named by that offset too (`src/lib/time-zone-name.ts`). UTC is left only
   where a standard or API names the timescale itself: iCalendar's `Z` stamps,
   `Date.UTC`, `getTimezoneOffset`.
+- `src/lib/music/` — the site's music, Kelp Procession, played by
+  `hocket-player.js`, vendored whole from Hocket Walk's export (no edits,
+  left out of Prettier; a new export replaces it). `arrangement.ts` makes the
+  site's version from the decoded piece: slower, with more echo and reverb,
+  and without the pulse. One player for the visit
+  (`sky-music.svelte.ts`): on unless the reader turns it off with the nav's
+  hand-drawn switch (`SkyMusicToggle.svelte`, remembered on the device),
+  which shows whether it can be heard rather than whether it is meant to,
+  starting at their first gesture, since browsers allow audio no sooner, and
+  fading in and out however it starts or stops. It
+  follows the moment the sky is drawn for (`PageSky.svelte`), and
+  `sunset-song.ts` thins it to its drone over the 15 minutes before sunset
+  and fills it back in over the 15 after.
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
 - `src/lib/sky.ts` is also the specification for the iOS widget's sky:
