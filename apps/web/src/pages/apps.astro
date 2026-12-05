@@ -11,8 +11,9 @@
     Sans, an Arial clone, and a plain watch for Garmin rather than Garmin's
     own mark. The Play listing's address follows from the Android app's
     package (apps/android/app/build.gradle.kts) and only answers once the
-    listing is public (marketing/play-store). The watches have no store
-    addresses yet, so their badges link nowhere until they do.
+    listing is public (marketing/play-store). Garmin's links to the face's
+    Connect IQ Store listing. Apple Watch's has no store address yet, so its
+    badge links nowhere until it does.
 
     Apple lets no one else draw a face, so the faces offered are Apple's own
     set up with the watch app's complications (lib/watch-faces); nothing
@@ -52,15 +53,20 @@ const PHONE_BADGES: Badge[] = [
   },
 ];
 
-/** Where to get the watch apps: no links yet, so each badge is drawn
-    without one until it has its store's address. */
+/** Where to get the watch apps. Apple Watch's badge is drawn without a
+    link until it has its store's address. */
 const WATCH_BADGES: Badge[] = [
   {
     label: "Available on Apple Watch",
     light: appleWatchLight,
     dark: appleWatchDark,
   },
-  { label: "Available on Garmin", light: garminLight, dark: garminDark },
+  {
+    href: "https://apps.garmin.com/apps/34d75b74-c910-4b70-a238-29a7450e07db",
+    label: "Available on Garmin",
+    light: garminLight,
+    dark: garminDark,
+  },
 ];
 
 // Held here, where TypeScript keeps it narrowed inside the list's callback,
