@@ -12,12 +12,14 @@ demand (`/now.png`). Route paths live in `src/lib/routes.ts`.
 The privacy policy (`/privacy-policy`), the terms (`/terms-of-service`) and
 support (`/help`) are the pages the App Store listings link to, and every
 page links to them from its foot (`SiteFooter.astro`, rendered by
-`Base.astro`). They are plain reading, set by `ProsePage.astro` and
-`ProseSection.astro`; the policy and the terms are noindex, and with every
+`Base.astro`), beside what Horizon Time is and how to read it (`/info`). They
+are plain reading, set by `ProsePage.astro` and `ProseSection.astro`; the policy and the terms are noindex, and with every
 other noindex page are left out of the sitemap (`UNLISTED_PATHS`). The policy
 describes what the site and the apps actually do with what they learn, so a
 change to that — a new permission, a new service, data sent anywhere new —
-needs a new version of the policy, with a new effective date.
+needs a new version of the policy, with a new effective date. `/info`
+describes the standard as `@horizon-time/core` implements it, so a change to
+the spec's labels or crossings is a change there too.
 
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
@@ -71,12 +73,13 @@ needs a new version of the policy, with a new effective date.
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
   `apps/watch/README.md` says how to add one.
-- `/ios-app` is the iOS app's page: its TestFlight invite, then how the app
-  calculates sunrise, sunset, daylight and its day, golden hour, twilight
-  and night bands, written from the code (`packages/horizon-time`, suncalc
-  beneath it, and the iOS app's `SunCalc.swift`, `Daylight.swift` and
-  `Day.swift`). Nothing checks the prose against them, so a change to any
-  of those that changes what the page states changes the page too.
+- `/ios-app` is the iOS app's page: its App Store link, then how the app
+  shades its day, golden hour, twilight and night bands, written from the
+  code (`packages/horizon-time`, suncalc beneath it, and the iOS app's
+  `SunCalc.swift`, `Daylight.swift` and `Day.swift`). Nothing checks the
+  prose against them, so a change to any of those that changes what the page
+  states changes the page too. The rest of how the app calculates the sun,
+  cut from the page, is kept in `docs/ai/sun-calculation.md`.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location

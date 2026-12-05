@@ -1,0 +1,150 @@
+---
+/** What Horizon Time is and how to read it, for a reader who has met a
+    reading without knowing what it counts. It describes the standard as
+    `@horizon-time/core` implements it — the labels, which half of the pair
+    is the reading, the crossing's altitude, the polar cycles it leaves
+    unread — so a change to the spec is a change here too. The worked cycle
+    below is arithmetic on its own round sunrise and sunset, not a place's. */
+import ProsePage from "@/components/ProsePage.astro";
+import ProseSection from "@/components/ProseSection.astro";
+import { APPLE_WATCH_PATH, HELP_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
+
+const HORIZON_TIME_HREF = "https://paragonday.systems/";
+
+/* A day of sunrise at 7:00 and sunset at 17:00: ten hours of daytime, whose
+   midpoint is 12:00, and fourteen of night, whose midpoint is midnight. */
+const CYCLE = [
+  { clock: "9:30", reading: "2:30 pastrise", flipside: "7:30 tilset" },
+  { clock: "14:00", reading: "3:00 tilset", flipside: "7:00 pastrise" },
+  { clock: "20:00", reading: "3:00 pastset", flipside: "11:00 tilrise" },
+  { clock: "5:00", reading: "2:00 tilrise", flipside: "12:00 pastset" },
+];
+---
+
+<ProsePage
+  title="About Horizon Time"
+  heading="About Horizon Time"
+  description="What Horizon Time is: how long since or until the sun crosses the horizon where you are. How to read pastrise, tilset, pastset and tilrise, and where to find it."
+>
+  <p>
+    Horizon Time tells the time by the sun where you are. Instead of counting
+    from midnight, it says how long it has been since the sun last crossed the
+    horizon, or how long until it crosses next: <strong>2:30 pastrise</strong>{
+      " "
+    }
+    is two and a half hours after sunrise, and <strong>1:15 tilset</strong> is an
+    hour and a quarter before sunset.
+  </p>
+
+  <ProseSection heading="Reading it" id="reading">
+    <p>
+      A day in Horizon Time runs from one sunrise to the next, and sunset splits
+      it into a daytime and a nighttime. Each half is counted from whichever
+      crossing is nearer, so a day reads through four labels in turn:
+    </p>
+    <ul>
+      <li>
+        <strong>pastrise</strong>, counting up from sunrise through the first
+        half of the daytime;
+      </li>
+      <li>
+        <strong>tilset</strong>, counting down to sunset through the second
+        half;
+      </li>
+      <li>
+        <strong>pastset</strong>, counting up from sunset through the first half
+        of the night;
+      </li>
+      <li>
+        <strong>tilrise</strong>, counting down to sunrise through the rest of
+        it.
+      </li>
+    </ul>
+    <p>
+      The number is always positive, because the label already says which way it
+      runs: <em>past</em> means since and <em>til</em> means until.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="The other side" id="flipside">
+    <p>
+      Every moment can be counted from both ends of its half of the day. Beside
+      the reading, Horizon Time shows that other count smaller: the same moment
+      measured from the farther crossing. The two add up to the length of the
+      daytime or the night, so between them they say where you are in it.
+    </p>
+    <p>On a day with sunrise at 7:00 and sunset at 17:00, for instance:</p>
+    <table class="w-full text-left text-sm tabular-nums">
+      <thead class="text-muted">
+        <tr>
+          <th scope="col" class="py-1 pr-4 font-medium">Clock</th>
+          <th scope="col" class="py-1 pr-4 font-medium">Reading</th>
+          <th scope="col" class="py-1 font-medium">Other side</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          CYCLE.map(({ clock, reading, flipside }) => (
+            <tr class="border-t border-gray-200 dark:border-gray-800">
+              <td class="py-1.5 pr-4">{clock}</td>
+              <td class="py-1.5 pr-4 font-medium">{reading}</td>
+              <td class="py-1.5 text-muted">{flipside}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <p>
+      The reading switches from counting up to counting down at the middle of
+      the daytime and the middle of the night, which is when the next crossing
+      becomes the nearer one.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Sunrise and sunset" id="sunrise-and-sunset">
+    <p>
+      Sunrise and sunset are the moments the top edge of the sun meets the
+      horizon, allowing for the way the air bends its light: the convention the
+      U.S. Naval Observatory uses, and the one almanacs and weather apps give.
+      They are worked out from your rough location, which is all Horizon Time
+      needs to know about you, since moving a few kilometres shifts sunrise by
+      seconds.
+    </p>
+    <p>
+      Inside the polar circles there are days when the sun doesn&apos;t both
+      rise and set. With no crossing to count from, there&apos;s no Horizon Time
+      on those days, and you&apos;ll see a note saying so, or the clock&apos;s
+      time alone.
+    </p>
+  </ProseSection>
+
+  <ProseSection heading="Where to find it" id="where">
+    <ul>
+      <li>
+        This website shows <a href={NOW_PATH}>Horizon Time now</a> where you are,
+        and <a href={PLAN_PATH}>the planner</a> turns any clock time, in any city,
+        into Horizon Time and back, to share as a link or add to a calendar.
+      </li>
+      <li>
+        Horizon Time &amp; Calendar, for iPhone, iPad and Android, sets your
+        calendar out from sunrise to sunrise, with widgets for the Home Screen.
+      </li>
+      <li>
+        Horizon Time for <a href={APPLE_WATCH_PATH}>Apple Watch</a> fills the screen
+        with the reading, and puts it on Apple&apos;s own faces as complications.
+      </li>
+      <li>
+        The Horizon Time watch face, for Garmin&apos;s round AMOLED watches.
+      </li>
+    </ul>
+  </ProseSection>
+
+  <ProseSection heading="Where it comes from" id="origin">
+    <p>
+      Horizon Time is a standard of <a href={HORIZON_TIME_HREF}
+        >Paragonday Systems</a
+      >, whose names for the four counts these are. Questions about the site or
+      the apps are answered on the <a href={HELP_PATH}>support page</a>.
+    </p>
+  </ProseSection>
+</ProsePage>
