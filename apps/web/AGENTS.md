@@ -24,9 +24,10 @@ the spec's labels is a change there too.
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   share (place line), plus the converter's share button and the page's sky
   (`PageSky.svelte`). The planner reads its moment on one clock
-  (`ZoneClock.svelte`), either side of which sets it, and whose date opens
-  the calendar (`MonthCalendar.svelte`) to pick another day; the converter
-  owns the moment and which side set it last. The clock is the reader's own place
+  (`ZoneClock.svelte`), either side of which sets it. Its name opens the
+  search for a city to plan in and its date the calendar
+  (`MonthCalendar.svelte`), each inside the card; the converter owns the
+  moment and which side set it last. The clock is the reader's own place
   until they choose a city to plan in instead, for that visit only. Cities
   are found by name (`CitySearch.svelte`) in `src/data/cities.json`, every
   place of 1,000 people or more from GeoNames, which `scripts/cities.ts`

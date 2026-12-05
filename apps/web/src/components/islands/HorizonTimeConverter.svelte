@@ -84,8 +84,6 @@
       or null to plan where they are. Held for this visit only: the planner
       opens where its reader is, or where a shared moment was sent from. */
   let chosen = $state.raw<CityMatch | null>(null);
-  /** Whether the search for a city to plan in is open. */
-  let searching = $state(false);
 
   /** Where the planner's Horizon readings are taken: the chosen city, held
       as every place is (lib/coordinates), else the reader's own place. */
@@ -117,7 +115,6 @@
   /** Plans in a city, or with null, back where the reader is. */
   function choose(city: CityMatch | null) {
     chosen = city;
-    searching = false;
     placeChanged();
   }
 
@@ -532,7 +529,8 @@
   </div>
 
   <!-- The slider follows the clock, and either of its sides sets the
-       moment. Its date opens the calendar, which sets the day. -->
+       moment. Its name opens the search for a city to plan in, and its date
+       the calendar, which sets the day. -->
   <ZoneClock {view} ontime={setTime} onreading={setReading}>
     {#snippet calendar(close: () => void)}
       <MonthCalendar
@@ -549,8 +547,34 @@
         name="Share for {view.name}"
       />
     {/snippet}
+    {#snippet citySearch(close: () => void)}
+      <CitySearch
+        current={isChosen}
+        reading={readingIn}
+        onchoose={(city) => {
+          choose(city);
+          close();
+        }}
+        onclose={close}
+      />
+      <!-- GeoNames' licence (CC BY 4.0) asks for its credit. -->
+      <p class="text-xs text-faint">
+        Cities from <a
+          href="https://www.geonames.org/"
+          class="font-medium text-faint underline"
+          target="_blank"
+          rel="noreferrer">GeoNames</a
+        >, under
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/"
+          class="font-medium text-faint underline"
+          target="_blank"
+          rel="noreferrer">CC BY 4.0</a
+        >.
+      </p>
+    {/snippet}
     {#snippet footer()}
-      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         {#if chosen}
           <!-- Back to wherever the reader is, which may still be unknown:
                then the place line offers to find it. -->
@@ -561,40 +585,7 @@
         {:else}
           <PlaceLine location={here} />
         {/if}
-        <button
-          type="button"
-          class={lineButton}
-          aria-expanded={searching}
-          onclick={() => (searching = !searching)}
-        >
-          {searching ? "Cancel" : "Change city"}
-        </button>
       </div>
-      {#if searching}
-        <div class="flex flex-col gap-1">
-          <CitySearch
-            current={isChosen}
-            reading={readingIn}
-            onchoose={choose}
-            onclose={() => (searching = false)}
-          />
-          <!-- GeoNames' licence (CC BY 4.0) asks for its credit. -->
-          <p class="text-xs text-faint">
-            Cities from <a
-              href="https://www.geonames.org/"
-              class="font-medium text-faint underline"
-              target="_blank"
-              rel="noreferrer">GeoNames</a
-            >, under
-            <a
-              href="https://creativecommons.org/licenses/by/4.0/"
-              class="font-medium text-faint underline"
-              target="_blank"
-              rel="noreferrer">CC BY 4.0</a
-            >.
-          </p>
-        </div>
-      {/if}
     {/snippet}
   </ZoneClock>
 

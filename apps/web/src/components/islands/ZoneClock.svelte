@@ -47,8 +47,9 @@
   /* The clock the planner's moment is read on: a city, with the moment's
      wall-clock time there and its Horizon reading under its sky, either of
      which sets the moment. Named in words: the city's name, the clock it
-     keeps, and the date there. With a calendar to pick another date, the
-     date opens it, inside the card, and picking a day closes it again. */
+     keeps, and the date there. The name and the date open what changes
+     them, inside the card: a search for another city under the heading, a
+     calendar under the readings. One at a time, and choosing closes it. */
 
   let {
     view,
@@ -57,6 +58,7 @@
     actions,
     footer,
     calendar,
+    citySearch,
   }: {
     view: ClockView;
     /** A wall-clock time typed in, as `HH:MM`. */
@@ -70,34 +72,47 @@
     /** A calendar for picking the clock's date, shown under the readings
         while its date is pressed, and handed the means to close itself. */
     calendar?: Snippet<[close: () => void]>;
+    /** A search for another city to read the clock in, shown under the
+        heading while its name is pressed, and handed the means to close
+        itself. */
+    citySearch?: Snippet<[close: () => void]>;
   } = $props();
 
   const id = $props.id();
 
-  /** Whether the calendar is open. */
-  let picking = $state(false);
-  let dateButton = $state<HTMLButtonElement>();
-  let calendarBox = $state<HTMLDivElement>();
+  type Panel = "city" | "calendar";
+  /** Which of the clock's panels is open, if one is. */
+  let open = $state<Panel | null>(null);
+  const triggers = $state<Partial<Record<Panel, HTMLButtonElement>>>({});
+  const boxes = $state<Partial<Record<Panel, HTMLDivElement>>>({});
 
-  /* Opening puts focus on the date picked, as a date picker does, so the
-     arrow keys move through the grid straight away. */
-  async function openCalendar() {
-    picking = true;
+  /* The calendar puts focus on the date picked as it opens, as a date picker
+     does, so the arrow keys move through the grid straight away. The city
+     search focuses its own field. */
+  async function openPanel(panel: Panel) {
+    open = panel;
     await tick();
-    calendarBox
-      ?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
-      ?.focus();
+    if (panel === "calendar")
+      boxes.calendar
+        ?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
+        ?.focus();
   }
 
-  /** Closes the calendar, handing focus back to the date if it was inside,
-      so it isn't left on a button that no longer exists. */
-  function closeCalendar() {
-    const inside = calendarBox?.contains(document.activeElement);
-    picking = false;
-    if (inside) dateButton?.focus();
+  /** Closes whichever panel is open, handing focus back to what opened it
+      if focus was inside, so it isn't left on an element that is gone. */
+  function closePanel() {
+    if (!open) return;
+    const panel = open;
+    const inside = boxes[panel]?.contains(document.activeElement);
+    open = null;
+    if (inside) triggers[panel]?.focus();
   }
 
-  const caption = "text-xs font-semibold tracking-wide text-muted uppercase";
+  const toggle = (panel: Panel) =>
+    open === panel ? closePanel() : openPanel(panel);
+
+  const trigger =
+    "inline-flex max-w-full items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500";
 </script>
 
 <section
@@ -106,11 +121,30 @@
 >
   <div class="flex items-start gap-3">
     <div class="flex min-w-0 flex-1 flex-col">
-      <h2
-        id="{id}-name"
-        class="truncate text-lg text-gray-900 dark:text-gray-100"
-      >
-        {view.name}
+      <h2 id="{id}-name" class="text-lg text-gray-900 dark:text-gray-100">
+        <!-- Truncated inside rather than on the heading, whose overflow
+             would clip the button's focus ring. -->
+        {#if citySearch}
+          <button
+            bind:this={triggers.city}
+            type="button"
+            class="{trigger} hover:text-gray-600 dark:hover:text-gray-300"
+            aria-expanded={open === "city"}
+            aria-controls="{id}-city"
+            onclick={() => toggle("city")}
+          >
+            <span class="truncate">{view.name}</span>
+            <ChevronDown
+              size={16}
+              class="shrink-0 text-muted transition-transform {open === 'city'
+                ? 'rotate-180'
+                : ''}"
+              aria-hidden="true"
+            />
+          </button>
+        {:else}
+          <span class="block truncate">{view.name}</span>
+        {/if}
       </h2>
       <p class="text-xs text-faint">{view.detail}</p>
     </div>
@@ -119,9 +153,16 @@
     {/if}
   </div>
 
+  {#if citySearch && open === "city"}
+    <div bind:this={boxes.city} id="{id}-city" class="flex flex-col gap-1">
+      {@render citySearch(closePanel)}
+    </div>
+  {/if}
+
   <div class="grid gap-4 sm:grid-cols-2">
     <div class="flex min-w-0 flex-col gap-1.5">
-      <span id="{id}-local" class={caption}>Local Time</span>
+      <!-- Not shown, but still the field's name, with the city's. -->
+      <span id="{id}-local" class="sr-only">Local Time</span>
       <!-- Typed in, segment by segment, with no picker: Chromium's clock
            button, the one engine that draws one, is hidden. The native
            appearance is dropped because iOS Safari themes a time input
@@ -139,17 +180,19 @@
       />
       {#if calendar}
         <button
-          bind:this={dateButton}
+          bind:this={triggers.calendar}
           type="button"
-          class="inline-flex items-center gap-1 self-start rounded text-sm text-muted transition-colors hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:hover:text-gray-100 dark:focus-visible:ring-gray-500"
-          aria-expanded={picking}
+          class="{trigger} self-start text-sm text-muted hover:text-gray-900 dark:hover:text-gray-100"
+          aria-expanded={open === "calendar"}
           aria-controls="{id}-calendar"
-          onclick={() => (picking ? closeCalendar() : openCalendar())}
+          onclick={() => toggle("calendar")}
         >
           {view.date}
           <ChevronDown
             size={14}
-            class="transition-transform {picking ? 'rotate-180' : ''}"
+            class="transition-transform {open === 'calendar'
+              ? 'rotate-180'
+              : ''}"
             aria-hidden="true"
           />
         </button>
@@ -159,7 +202,7 @@
     </div>
 
     <div class="flex min-w-0 flex-col gap-1.5">
-      <span id="{id}-horizon" class={caption}>Horizon Time</span>
+      <span id="{id}-horizon" class="sr-only">Horizon Time</span>
       <HorizonTimeField
         labelledby="{id}-name {id}-horizon"
         disabled={view.readingDisabled}
@@ -172,20 +215,20 @@
     </div>
   </div>
 
-  {#if calendar && picking}
+  {#if calendar && open === "calendar"}
     <!-- Escape closes it from anywhere inside, as it would a popup. -->
     <div
-      bind:this={calendarBox}
+      bind:this={boxes.calendar}
       id="{id}-calendar"
       class="min-w-0 sm:w-xs"
       role="presentation"
       onkeydown={(e) => {
         if (e.key !== "Escape") return;
         e.preventDefault();
-        closeCalendar();
+        closePanel();
       }}
     >
-      {@render calendar(closeCalendar)}
+      {@render calendar(closePanel)}
     </div>
   {/if}
 
