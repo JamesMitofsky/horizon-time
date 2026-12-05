@@ -65,7 +65,7 @@ needs a new version of the policy, with a new effective date.
   (`src/lib/watch-faces.ts`). The iOS app offers the same files, and the
   root `scripts/check-watch-faces.mjs` holds the list to them;
   `apps/watch/README.md` says how to add one.
-- `/ios-app` is the iOS app's page: its TestFlight invite, then how the app
+- `/ios-app` is the iOS app's page: its App Store link, then how the app
   calculates sunrise, sunset, daylight and its day, golden hour, twilight
   and night bands, written from the code (`packages/horizon-time`, suncalc
   beneath it, and the iOS app's `SunCalc.swift`, `Daylight.swift` and

@@ -6,8 +6,9 @@
     — so a change to any of those is a change to this page too. */
 import SitePage from "@/components/SitePage.astro";
 
-/** The app's public TestFlight invite, while it's in beta. */
-const TESTFLIGHT_URL = "https://testflight.apple.com/join/VbAErvj1";
+/** The app's App Store listing. */
+const APP_STORE_URL =
+  "https://apps.apple.com/us/app/horizon-time-calendar/id6821152242";
 
 /* The page's formulas and tables, styled once here rather than at each use. */
 const formula =
@@ -19,7 +20,7 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
 <SitePage
   title="iOS App"
   heading="Horizon Time & Calendar for iPhone"
-  description="Horizon Time & Calendar for iPhone, in beta on TestFlight, and how it calculates sunrise, sunset, daylight, golden hour and twilight."
+  description="Horizon Time & Calendar for iPhone, on the App Store, and how it calculates sunrise, sunset, daylight, golden hour and twilight."
 >
   <section aria-labelledby="get" class="flex flex-col gap-4 text-pretty">
     <h2 id="get" class="sr-only">Get the app</h2>
@@ -29,17 +30,10 @@ const cell = "border-b border-foreground/10 py-2 pr-4 align-top";
       Time beside the clock. It reads your calendars without changing them and
       asks only for your approximate location.
     </p>
-    <p>
-      It&apos;s in beta, distributed through TestFlight, Apple&apos;s app for
-      installing apps before release. It needs an iPhone with iOS 18 or later.
-    </p>
-    <ol class="list-decimal space-y-1 pl-6">
-      <li>Install TestFlight from the App Store.</li>
-      <li>On the iPhone, open the invite below and accept it in TestFlight.</li>
-    </ol>
+    <p>It needs an iPhone with iOS 18 or later.</p>
     <p class="mt-2">
-      <a href={TESTFLIGHT_URL} class="button-surface rounded-md px-4">
-        Join the beta on TestFlight
+      <a href={APP_STORE_URL} class="button-surface rounded-md px-4">
+        Get it on the App Store
       </a>
     </p>
   </section>
