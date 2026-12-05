@@ -34,12 +34,7 @@ extension NewEvent {
     start = event.startDate
     end = event.endDate
     calendarID = event.calendar?.calendarIdentifier
-    let rules = series?.recurrenceRules ?? []
-    let rule = rules.first
-    repeats =
-      rules.count > 1
-      ? .custom : EventRepeat(rule, starting: series?.startDate ?? event.startDate, calendar: calendar)
-    repeatsThrough = repeats == .custom ? nil : rule?.recurrenceEnd?.endDate
+    (repeats, repeatsThrough) = EventRepeat.of(series, starting: event.startDate, calendar: calendar)
     alert = EventAlert(event.alarms ?? [])
     self.tether = tether
   }
@@ -55,6 +50,18 @@ enum EventRepeat: CaseIterable {
   /// `current`, so it can't be chosen for an event that doesn't have it.
   static func choices(keeping current: EventRepeat) -> [EventRepeat] {
     allCases.filter { $0 != .custom || current == .custom }
+  }
+
+  /// How `series`, the event holding a series' rule, repeats, and the last
+  /// day it does; `never` for none. More than one rule is `custom`. An
+  /// occurrence starting at `start` stands in for a series that's missing.
+  static func of(
+    _ series: EKEvent?, starting start: Date, calendar: Calendar
+  ) -> (EventRepeat, lastDay: Date?) {
+    let rules = series?.recurrenceRules ?? []
+    if rules.count > 1 { return (.custom, nil) }
+    let kind = EventRepeat(rules.first, starting: series?.startDate ?? start, calendar: calendar)
+    return (kind, kind == .custom ? nil : rules.first?.recurrenceEnd?.endDate)
   }
 
   /// What `rule` is, for an event starting at `start`: `custom` for

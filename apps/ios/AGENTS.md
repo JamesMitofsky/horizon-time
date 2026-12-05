@@ -97,19 +97,21 @@ relative to `apps/ios/`.
   on that date's page (`HorizonMoment` in the kit), with the clock beneath;
   changing the date keeps the reading. Where the sun doesn't cross the
   horizon the clock is entered. It makes timed events only, since the
-  timelines show no others. It edits existing events too: the details are
-  the system's `EKEventViewController` (`EventDetail.swift`) with its own
-  editing off and the app's Edit button, which opens the sheet over them,
-  filled in from the `EKEvent` and its tether, with Delete Event. A repeat or
-  alerts the sheet has no choice for read as Custom and are saved as they
-  were; only what was changed is written. An occurrence of a repeat asks
-  whether a change is for it alone or from it on, the way Calendar does,
-  and a change to the repeat, calendar or what it stays at is only from it
-  on. Every later occurrence of a tethered repeat is detached and holds no
-  rule, so the series is found through its external identifier
-  (`CalendarStore.series(of:)`). From iOS 27 the system's view puts its own
-  Delete Event in its list as well as its toolbar, so the toolbar is hidden
-  there.
+  timelines show no others. It edits existing events too, from their
+  details (`EventDetailsSheet.swift`), which are the app's own as well, not
+  `EKEventViewController`: that shows only the clock and fills itself in a
+  moment after it appears. They show the times as the sheet does
+  (`HorizonReadingLabel`), what the event stays at, and the rest, read up
+  front into `EventDetails` so the sheet opens filled in, and read again
+  when the store's `revision` changes. Edit opens the sheet over them,
+  filled in from the `EKEvent` and its tether; both have Delete Event
+  (`DeleteEventButton`). A repeat or alerts the sheet has no choice for
+  read as Custom and are saved as they were; only what was changed is
+  written. An occurrence of a repeat asks whether a change is for it alone
+  or from it on, the way Calendar does, and a change to the repeat,
+  calendar or what it stays at is only from it on. Every later occurrence
+  of a tethered repeat is detached and holds no rule, so the series is
+  found through its external identifier (`CalendarStore.series(of:)`).
 - Sun tethers. Calendars hold only clock times, so an event kept to the sun
   has a `TetheredEvent` in `sun-tethers.json` (Application Support), chosen in
   the event sheet's "Stays at" (the sun by default), and `SunTetherKeeper.swift` writes the clock times:

@@ -29,22 +29,14 @@ struct EventTimeRows: View {
           .labelsHidden()
           .fixedSize()
         Button(action: onToggle) {
-          VStack(alignment: .trailing, spacing: 0) {
-            Text(moment.text)
-              .strikethrough(isInvalid)
-              // Said outright: a bordered button's own colour would dim it.
-              .foregroundStyle(isInvalid ? Color.red : isOpen ? Color.accentColor : Color.primary)
-            Text(clock(on: moment.date))
-              .font(.caption)
-              .foregroundStyle(Color.secondary)
-          }
-          .monospacedDigit()
-          .lineLimit(1)
-          .minimumScaleFactor(0.8)
+          HorizonReadingLabel(
+            instant: instant, moment: moment, isStruck: isInvalid,
+            // Said outright: a bordered button's own colour would dim it.
+            color: isInvalid ? .red : isOpen ? .accentColor : .primary)
         }
         .buttonStyle(.bordered)
         .tint(isOpen ? .accentColor : .gray)
-        .accessibilityLabel("\(title) time, \(moment.text), \(clock(on: moment.date))")
+        .accessibilityLabel("\(title) time, \(HorizonReadingLabel.spoken(instant, moment))")
       }
       if isOpen {
         HorizonReadingWheel(moment: reading(of: moment), coordinates: coordinates)
@@ -53,16 +45,6 @@ struct EventTimeRows: View {
     } else {
       DatePicker(title, selection: $instant)
     }
-  }
-
-  /// The clock time, with its date where that isn't the page's: late in a
-  /// night, the clock can be a day on from the page it's shown on.
-  private func clock(on page: CalendarDate) -> String {
-    let parts = calendar.dateComponents([.year, .month, .day], from: instant)
-    let onPage = parts.year == page.year && parts.month == page.month && parts.day == page.day
-    return onPage
-      ? clockTime(instant)
-      : "\(clockTime(instant)), \(instant.formatted(.dateTime.month(.abbreviated).day()))"
   }
 
   private func reading(of moment: HorizonMoment) -> Binding<HorizonMoment> {
@@ -88,5 +70,44 @@ struct EventTimeRows: View {
           instant = calendar.date(byAdding: .day, value: days, to: instant) ?? instant
         }
       })
+  }
+}
+
+/// An instant as its Horizon Time reading, with the clock beneath: how the
+/// event sheet and the event's details both show a time.
+struct HorizonReadingLabel: View {
+  let instant: Date
+  /// The reading, on the page it's read on.
+  let moment: HorizonMoment
+  var isStruck = false
+  var color: Color = .primary
+
+  var body: some View {
+    VStack(alignment: .trailing, spacing: 0) {
+      Text(moment.text)
+        .strikethrough(isStruck)
+        .foregroundStyle(color)
+      Text(Self.clock(instant, on: moment.date))
+        .font(.caption)
+        .foregroundStyle(Color.secondary)
+    }
+    .monospacedDigit()
+    .lineLimit(1)
+    .minimumScaleFactor(0.8)
+  }
+
+  /// For VoiceOver: the reading, then the clock.
+  static func spoken(_ instant: Date, _ moment: HorizonMoment) -> String {
+    "\(moment.text), \(clock(instant, on: moment.date))"
+  }
+
+  /// The clock time, with its date where that isn't the page's: late in a
+  /// night, the clock can be a day on from the page it's shown on.
+  static func clock(_ instant: Date, on page: CalendarDate) -> String {
+    let parts = Calendar.current.dateComponents([.year, .month, .day], from: instant)
+    let onPage = parts.year == page.year && parts.month == page.month && parts.day == page.day
+    return onPage
+      ? clockTime(instant)
+      : "\(clockTime(instant)), \(instant.formatted(.dateTime.month(.abbreviated).day()))"
   }
 }

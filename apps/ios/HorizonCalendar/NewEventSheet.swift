@@ -20,8 +20,8 @@ struct NewEventSheet: View {
   /// Whether the event being edited is an occurrence of a repeat, which a
   /// change can be made to alone or from it on.
   private let isOccurrence: Bool
-  /// Called instead of dismissing, where the sheet isn't SwiftUI's to
-  /// dismiss: UIKit presents the editor over the system's event view.
+  /// Called instead of dismissing, for the event's details to hear how the
+  /// editor closed: a deleted event closes them too.
   private let onFinish: ((Outcome) -> Void)?
   @Environment(CalendarStore.self) private var store
   @Environment(\.dismiss) private var dismiss
@@ -31,9 +31,8 @@ struct NewEventSheet: View {
   /// The end whose wheels are open.
   @State private var openWheel: End?
   @State private var asksToDiscard = false
-  /// Asked of a repeat, which occurrences a save or a delete is for.
+  /// Asked of a repeat, which occurrences a save is for.
   @State private var asksSaveSpan = false
-  @State private var asksToDelete = false
   @State private var failure: String?
   @FocusState private var isTitleFocused: Bool
 
@@ -130,22 +129,9 @@ struct NewEventSheet: View {
           TextField("Notes", text: $event.notes, axis: .vertical)
             .lineLimit(3...)
         }
-        if editing != nil {
+        if let editing {
           Section {
-            Button("Delete Event", role: .destructive) { asksToDelete = true }
-              .frame(maxWidth: .infinity)
-              .confirmationDialog(
-                isOccurrence
-                  ? "This is a repeating event." : "Are you sure you want to delete this event?",
-                isPresented: $asksToDelete, titleVisibility: .visible
-              ) {
-                if isOccurrence {
-                  Button("Delete This Event Only", role: .destructive) { delete(.thisEvent) }
-                  Button("Delete All Future Events", role: .destructive) { delete(.futureEvents) }
-                } else {
-                  Button("Delete Event", role: .destructive) { delete(.thisEvent) }
-                }
-              }
+            DeleteEventButton(event: editing, isOccurrence: isOccurrence) { finish(.deleted) }
           }
         }
       }
@@ -277,13 +263,4 @@ struct NewEventSheet: View {
     }
   }
 
-  private func delete(_ span: EKSpan) {
-    guard let editing else { return }
-    do {
-      try store.delete(editing, span: span)
-      finish(.deleted)
-    } catch {
-      failure = error.localizedDescription
-    }
-  }
 }

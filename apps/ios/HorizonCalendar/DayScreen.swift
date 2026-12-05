@@ -92,12 +92,26 @@ struct DayScreen: View {
       }
       .onChange(of: coordinates, initial: true) { updatePageFrame() }
     }
-    .background(EventDetail(event: $selection, coordinates: coordinates))
+    .sheet(item: openEvent) { open in
+      EventDetailsSheet(details: open.details, here: coordinates)
+    }
     .sheet(item: settledDraft) { settled in
       NewEventSheet(
         interval: settled.interval, calendarID: store.defaultNewEventCalendar?.calendarIdentifier,
         coordinates: coordinates)
     }
+  }
+
+  /// The event whose details are open, with what they show read up front,
+  /// so the sheet opens already filled in.
+  private var openEvent: Binding<OpenEvent?> {
+    Binding(
+      get: {
+        selection.map {
+          OpenEvent(details: EventDetails($0, store: store, here: coordinates))
+        }
+      },
+      set: { if $0 == nil { selection = nil } })
   }
 
   /// The draft once the finger has lifted, which the sheet opens for.
@@ -940,4 +954,11 @@ extension View {
       background(.fill.tertiary, in: .capsule)
     }
   }
+}
+
+/// An event whose details are open: one sheet for as long as it's the same
+/// event.
+private struct OpenEvent: Identifiable {
+  let details: EventDetails
+  var id: ObjectIdentifier { ObjectIdentifier(details.event) }
 }
