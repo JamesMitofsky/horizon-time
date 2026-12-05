@@ -20,7 +20,7 @@ import { APPS_PATH, INFO_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
 
 const LINKS = [
   { href: NOW_PATH, text: "Now" },
-  { href: PLAN_PATH, text: "With Friends" },
+  { href: PLAN_PATH, text: "Plan With Friends" },
   { href: APPS_PATH, text: "Apps" },
   { href: INFO_PATH, text: "Info" },
 ];
@@ -179,6 +179,18 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 
     &[aria-current="page"] {
       @apply text-ink;
+    }
+  }
+
+  /* On the narrowest phones the pages don't fit at their usual spacing, so
+     the links close up and their type steps down a little, to keep the last
+     of them inside the column, at the top and drawn in alike. */
+  @media (width < 23rem) {
+    .site-nav-link {
+      @apply px-1 text-[0.8125rem];
+    }
+    .site-nav[data-compact] {
+      @apply pl-2;
     }
   }
 
