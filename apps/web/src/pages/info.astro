@@ -60,41 +60,14 @@ const BANDS = [
   </p>
 
   <ProseSection heading="Reading it" id="reading">
-    <p>
-      A day in Horizon Time runs from one sunrise to the next, and sunset splits
-      it into a daytime and a nighttime. Each half is counted from whichever
-      crossing is nearer, so a day reads through four labels in turn:
-    </p>
-    <ul>
-      <li>
-        <strong>pastrise</strong>, counting up from sunrise through the first
-        half of the daytime;
-      </li>
-      <li>
-        <strong>tilset</strong>, counting down to sunset through the second
-        half;
-      </li>
-      <li>
-        <strong>pastset</strong>, counting up from sunset through the first half
-        of the night;
-      </li>
-      <li>
-        <strong>tilrise</strong>, counting down to sunrise through the rest of
-        it.
-      </li>
-    </ul>
-    <p>
-      The number is always positive, because the label already says which way it
-      runs: <em>past</em> means since and <em>til</em> means until.
-    </p>
+    <p>Each half is counted from whichever crossing is nearer.</p>
   </ProseSection>
 
   <ProseSection heading="The other side" id="flipside">
     <p>
       Every moment can be counted from both ends of its half of the day. Beside
       the reading, Horizon Time shows that other count smaller: the same moment
-      measured from the farther crossing. The two add up to the length of the
-      daytime or the night, so between them they say where you are in it.
+      measured from the farther crossing.
     </p>
     <p>On a day with sunrise at 7:00 and sunset at 17:00, for instance:</p>
     <table class="w-full text-left text-sm tabular-nums">
@@ -118,17 +91,17 @@ const BANDS = [
       </tbody>
     </table>
     <p>
-      The reading switches from counting up to counting down at the middle of
-      the daytime and the middle of the night, which is when the next crossing
-      becomes the nearer one.
+      The most relevant horizon switches at solar noon or midnight, so right
+      before solar noon would refer to pastrise but after solar noon would refer
+      to tilset.
     </p>
   </ProseSection>
 
   <ProseSection heading="Day, golden hour, twilight and night" id="bands">
     <p>
-      Horizon Time &amp; Calendar shades its timeline in four bands, by the
-      sun&apos;s geometric altitude <var>h</var>: the angle of its centre above
-      the horizon, with no allowance for the way the air bends its light.
+      The timeline is shaded in four bands by the sun&apos;s geometric altitude
+      <var>h</var>, the raw angle of its centre above the horizon before
+      atmospheric refraction.
     </p>
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm">
@@ -163,9 +136,7 @@ const BANDS = [
       the sun&apos;s centre is 50′ below the horizon. The app&apos;s twilight
       band is civil and nautical twilight together, from sunset to the end of
       nautical dusk and from the start of nautical dawn to sunrise. It draws no
-      line at −6°, and it shades astronomical twilight as night. Golden hour
-      ends at sunset and twilight begins there, so the two bands meet at the
-      crossing the timeline marks.
+      line at −6°, and it shades astronomical twilight as night.
     </p>
     <p>To cut a stretch of time into bands, the app:</p>
     <ol>
@@ -183,12 +154,11 @@ const BANDS = [
       <li>merges neighbouring intervals in the same band.</li>
     </ol>
     <p>
-      The bands therefore last as long as the sun actually takes to cross them.
-      That time grows with latitude, because the sun meets the horizon at a
-      shallower angle: near the horizon, the sun&apos;s altitude changes at
-      15°&thinsp;/&thinsp;hour · |cos&nbsp;<var>φ</var> cos&nbsp;<var>δ</var>{
-        " "
-      }
+      The time the sun takes to cross a band grows with latitude, because the
+      sun meets the horizon at a shallower angle: near the horizon, the
+      sun&apos;s altitude changes at 15°&thinsp;/&thinsp;hour · |cos&nbsp;<var
+        >φ</var
+      > cos&nbsp;<var>δ</var>{" "}
       sin&nbsp;<var>H</var>|, where <var>φ</var> is the latitude, <var>δ</var>
       the sun&apos;s declination and <var>H</var> its hour angle.
     </p>
