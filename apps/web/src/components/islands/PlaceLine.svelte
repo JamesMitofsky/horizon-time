@@ -10,17 +10,29 @@
       hidden too, and fades in with the name once the look is over, so the
       line arrives whole rather than control first. Hidden in place rather
       than left out, since it is what gives the line its height. */
-  let { location }: { location: ViewerLocation } = $props();
+  let {
+    location,
+    coordinates = true,
+  }: {
+    location: ViewerLocation;
+    /** Whether to name a place by its coordinates — the device's own
+        location and a shared place. False leaves those unnamed, and names
+        only the IP's guess, by its city. */
+    coordinates?: boolean;
+  } = $props();
 
   /* Coordinates are drawn as small and faint as a time zone beside its time:
      they say where the reading is taken, but nobody reads a place off them.
      A city's name is how someone recognises where they are, so it stays as
      prominent as any caption. */
   const isCoordinates = $derived(location.source !== "approximate");
+  const shown = $derived(
+    location.label && (coordinates || !isCoordinates) ? location.label : null,
+  );
 </script>
 
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-  {#if location.label}
+  {#if shown}
     <span
       class="appear {isCoordinates
         ? 'text-xs text-faint'
@@ -29,7 +41,7 @@
         ? "Approximated from your IP address"
         : location.source === "device"
           ? "Your device's location"
-          : undefined}>{location.label}</span
+          : undefined}>{shown}</span
     >
   {/if}
   {#if location.source !== "device"}
