@@ -20,7 +20,7 @@
     zonedNextMidnight,
   } from "@/lib/zoned-time";
   import { dayShift } from "@/lib/zone-difference";
-  import { clockName, timeZoneName } from "@/lib/time-zone-name";
+  import { timeZoneName } from "@/lib/time-zone-name";
   import { cityRegion, type City } from "@/lib/city";
   import { formatPlace, roundForSharing } from "@/lib/coordinates";
   import { afterPageLoad } from "@/lib/after-page-load";
@@ -428,16 +428,16 @@
         ? horizonCounterpart(reading.label, at, place)
         : null;
 
-    /* The offset is told at the moment on screen, or the last one that
-       resolved, since daylight saving moves it. */
+    /* The clock is told by its offset alone, not the zone's name beside it
+       (`Eastern Time`): the city and its region above already say where it
+       is, and the offset is what the reader compares with another clock, as
+       the city search does. Told at the moment on screen, or the last one
+       that resolved, since daylight saving moves it. */
     const offsetAt = instant ?? currentMinute;
     return {
       name,
       located,
-      detail: [
-        city && cityRegion(city),
-        clockName(timeZone, offsetAt, gmtOffsetName(offsetAt, timeZone)),
-      ]
+      detail: [city && cityRegion(city), gmtOffsetName(offsetAt, timeZone)]
         .filter(Boolean)
         .join(" · "),
       time: at ? zonedFields(at, timeZone).time : "",

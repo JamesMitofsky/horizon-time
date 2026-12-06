@@ -22,8 +22,8 @@
         shared moment, or not at all yet. Null for a chosen city, which needs
         no saying. */
     located: Located | null;
-    /** Where the city is and the clock it keeps: `UT, United States ·
-        Mountain Time, GMT−7`. */
+    /** Where the city is and its offset from GMT: `UT, United States ·
+        GMT−7`. */
     detail: string;
     /** The wall-clock time as `HH:MM`, or empty while the clock shows none. */
     time: string;
