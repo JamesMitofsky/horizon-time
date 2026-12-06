@@ -602,7 +602,7 @@
             />
             <span
               class="min-w-0 flex-1 font-semibold text-gray-900 dark:text-gray-100"
-              >Use your location</span
+              >Use Precise Location</span
             >
             <span class="shrink-0 text-xs text-faint">
               {here.locating

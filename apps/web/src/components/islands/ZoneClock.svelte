@@ -119,10 +119,10 @@
   /* The place's source, said first in the detail line, so the name above
      reads as where the reader is rather than a city they chose. */
   const LOCATED: Record<Located, string> = {
-    device: "Your location",
-    approximate: "Your approximate location",
-    shared: "The sender's location",
-    unknown: "Location unknown",
+    device: "Precise Location",
+    approximate: "Approximate Location",
+    shared: "Sender's Location",
+    unknown: "Location Unknown",
   };
 
   const trigger =
