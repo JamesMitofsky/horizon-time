@@ -24,28 +24,8 @@
 </p>
 
 <style>
-  /* GLC Plantin, for Paragonday Systems' name alone. A commercial face, so the
-     file is cut down to exactly what that name needs: its 13 characters, the
-     "st" ligature in "Systems", and kerning (8 KB rather than 439 KB). Other
-     text set in it falls back to the surrounding face. If the name's text ever
-     changes, regenerate it from the original OTF:
-       pyftsubset glc-plantin.otf --text="Paragonday Systems" \
-         --glyphs=uniFB06 --no-layout-closure --layout-features=kern,liga \
-         --no-hinting --desubroutinize --name-IDs=0,1,2 \
-         --drop-tables+=FFTM --flavor=woff2
-     `--no-layout-closure` keeps the font's other ligatures (æ, œ), which this
-     name never triggers, out of the file; `uniFB06` is the one it does use.
-     The face is italic, and declared so: the link is italic too, and a face
-     declared normal would get a synthetic slant on top of its real one. */
-  @font-face {
-    font-family: "GLC Plantin Paragonday";
-    src: url("../assets/fonts/glc-plantin-italic-paragonday.woff2")
-      format("woff2");
-    font-style: italic;
-    font-weight: 400;
-    font-display: swap;
-  }
-
+  /* GLC Plantin, for Paragonday Systems' name alone: declared with the
+     site's other faces (styles/fonts.css), which says how it was cut. */
   .paragonday-name {
     /* Falls back to the face it would otherwise inherit, so a failed load
        — or a letter outside the subset — reads as the line around it. */

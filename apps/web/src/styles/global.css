@@ -22,7 +22,7 @@
    channel triplets declared in `:root` further down and mapped in via
    `@theme inline` below, so the scheme swap resolves per-element. */
 @theme {
-  /* Fontsource variable fonts, imported in Base.astro. */
+  /* Fontsource variable fonts, declared in fonts.css. */
   --font-mulish: "Mulish Variable", system-ui, sans-serif;
   --font-bitter: "Bitter Variable", Georgia, serif;
 

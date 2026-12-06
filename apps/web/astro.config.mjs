@@ -76,8 +76,11 @@ export default defineConfig({
   ],
   build: {
     // Shipping the site's CSS as a <link> costs a render-blocking round trip on
-    // first paint. The site's pages share one small stylesheet, cheaper to
-    // repeat in each than to fetch once: inline it.
+    // first paint. The site's stylesheet is small, cheaper to repeat in each
+    // page than to fetch once: inline it. Each page's differs a little with
+    // the components on it, so navigating swaps one for the other; the fonts
+    // are declared apart from it (src/styles/fonts.css) so they aren't swapped
+    // with it.
     inlineStylesheets: "always",
   },
   vite: {
