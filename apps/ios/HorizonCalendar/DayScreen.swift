@@ -164,7 +164,7 @@ struct DayScreen: View {
 
   /// The block held by a finger at `y`, on a quarter hour of Horizon Time:
   /// starting above the finger by `creationGrip` of its length, so the
-  /// finger rests in its lower part. Worked out in time rather than points,
+  /// finger rests in its middle. Worked out in time rather than points,
   /// since an hour's height changes with pinching.
   private func draftInterval(at y: CGFloat, in extent: DateInterval, hourHeight: CGFloat) -> DateInterval {
     let held = DayTimeline.instant(at: y, in: extent, hourHeight: hourHeight)
