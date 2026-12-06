@@ -21,13 +21,23 @@
       itself again. */
   const CONFIRM_MS = 2000;
 
-  let status = $state<"idle" | "copied" | "failed">("idle");
+  type Status = "idle" | "copied" | "failed";
+
+  let status = $state<Status>("idle");
+  /** The face that was up before this one, which is still on its way out. */
+  let previous = $state<Status | null>(null);
   let reset: ReturnType<typeof setTimeout> | undefined;
 
-  const show = (next: typeof status) => {
-    clearTimeout(reset);
+  const set = (next: Status) => {
+    if (next === status) return;
+    previous = status;
     status = next;
-    reset = setTimeout(() => (status = "idle"), CONFIRM_MS);
+  };
+
+  const show = (next: Status) => {
+    clearTimeout(reset);
+    set(next);
+    reset = setTimeout(() => set("idle"), CONFIRM_MS);
   };
 
   /* The system share sheet where there is one, since it reaches the apps a
@@ -55,32 +65,109 @@
     }
   }
 
-  const label = $derived(
-    status === "copied"
-      ? "Link copied"
-      : status === "failed"
-        ? "Couldn't copy"
-        : "Share",
-  );
+  const faces = [
+    { status: "idle", label: "Share", Icon: Share },
+    { status: "copied", label: "Link copied", Icon: Check },
+    { status: "failed", label: "Couldn't copy", Icon: X },
+  ] as const;
+
+  const label = $derived(faces.find((face) => face.status === status)!.label);
 
   onDestroy(() => clearTimeout(reset));
 </script>
 
-<!-- Wide enough for its longest label, so it doesn't change size as the
-     label changes and shift the heading beside it. -->
+<!-- Every face is drawn, stacked in one cell, so the button is always as
+     wide as its longest label and the heading beside it never shifts; only
+     the one up shows. The one leaving rises out as the next rises in from
+     below, and the rest wait below, out of sight. -->
 <button
   type="button"
-  class="button-primary min-w-34"
+  class="button-primary"
   onclick={share}
   disabled={!url}
   title={name}
 >
-  {#if status === "copied"}
-    <Check size={16} aria-hidden="true" />
-  {:else if status === "failed"}
-    <X size={16} aria-hidden="true" />
-  {:else}
-    <Share size={16} aria-hidden="true" />
-  {/if}
-  <span aria-live="polite">{label}</span>
+  <span class="grid">
+    {#each faces as face (face.status)}
+      <span
+        class="face"
+        class:up={face.status === status}
+        class:leaving={face.status === previous && face.status !== status}
+        class:check={face.Icon === Check}
+        aria-hidden="true"
+      >
+        <face.Icon size={16} />
+        {face.label}
+      </span>
+    {/each}
+  </span>
+  <span class="sr-only" aria-live="polite">{label}</span>
 </button>
+
+<style>
+  .face {
+    grid-area: 1 / 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+
+    /* Waiting below. It snaps here once out of sight, so the next time it
+       comes up it rises from below like any other. */
+    opacity: 0;
+    transform: translateY(70%);
+    filter: blur(2px);
+    transition: none;
+  }
+
+  .face.up {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition:
+      opacity 220ms ease-out 60ms,
+      transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      filter 220ms ease-out 60ms;
+  }
+
+  /* Faded out quicker than the next fades in, and before it starts, so the
+     two are never read on top of each other. */
+  .face.leaving {
+    opacity: 0;
+    transform: translateY(-70%);
+    filter: blur(2px);
+    transition:
+      opacity 140ms ease-out,
+      transform 260ms cubic-bezier(0.4, 0, 1, 1),
+      filter 140ms ease-out;
+  }
+
+  /* The check draws itself as it arrives. Lucide's check is a path a little
+     under 23 units long, so a dash of 24 covers all of it. */
+  .check :global(path) {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 0;
+  }
+
+  .check:not(.up, .leaving) :global(path) {
+    stroke-dashoffset: 24;
+  }
+
+  .check.up :global(path) {
+    transition: stroke-dashoffset 300ms cubic-bezier(0.6, 0, 0.3, 1) 120ms;
+  }
+
+  /* No travel where motion is turned down: the faces only cross-fade. */
+  @media (prefers-reduced-motion: reduce) {
+    .face,
+    .face.up,
+    .face.leaving {
+      transform: none;
+      filter: none;
+    }
+
+    .check :global(path) {
+      stroke-dashoffset: 0 !important;
+    }
+  }
+</style>

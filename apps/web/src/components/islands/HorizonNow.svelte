@@ -142,5 +142,5 @@
     {/if}
   </div>
 
-  <PlaceLine location={here} />
+  <PlaceLine location={here} coordinates={false} />
 </div>
