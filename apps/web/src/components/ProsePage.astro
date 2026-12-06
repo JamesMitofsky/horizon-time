@@ -9,10 +9,7 @@
 import type { ComponentProps } from "astro/types";
 import SitePage from "@/components/SitePage.astro";
 
-type Props = Omit<
-  ComponentProps<typeof SitePage>,
-  "sky" | "scheme" | "hideHeading"
-> & {
+type Props = Omit<ComponentProps<typeof SitePage>, "sky" | "scheme"> & {
   /** The day the document took effect, as `YYYY-MM-DD`. */
   effective?: string;
 };
