@@ -11,6 +11,7 @@
     day into bands is a change here too. The rest of how it calculates the
     sun is in docs/ai/sun-calculation.md. */
 import ProsePage from "@/components/ProsePage.astro";
+import ParagondayCredit from "@/components/ParagondayCredit.svelte";
 import ProseSection from "@/components/ProseSection.astro";
 
 /* A day of sunrise at 7:00 am and sunset at 5:00 pm: ten hours of daytime,
@@ -160,4 +161,10 @@ const BANDS = [
       the sun&apos;s declination and <var>H</var> its hour angle.
     </p>
   </ProseSection>
+
+  <!-- Horizon Time is Paragonday Systems' standard, so the page about it
+       closes on the credit. -->
+  <div class="mt-12">
+    <ParagondayCredit />
+  </div>
 </ProsePage>
