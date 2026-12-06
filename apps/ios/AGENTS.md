@@ -90,8 +90,9 @@ relative to `apps/ios/`.
   creating events), `LocationModel` (CoreLocation, reduced accuracy), and the
   views. Pressing and holding on a day or week timeline places a 1-hour
   draft block on a quarter hour of Horizon Time (`SunSnap`,
-  `EventCreation.swift`), which can be dragged into position before releasing
-  to open `NewEventSheet`.
+  `EventCreation.swift`) that the finger holds by its middle, so the time
+  pill above the block stays clear of it, and that can be dragged
+  into position before releasing to open `NewEventSheet`.
 - `NewEventSheet.swift` is the app's own, not `EKEventEditViewController`,
   which only reads the clock. Each end is a date and a Horizon Time reading
   on that date's page (`HorizonMoment` in the kit), with the clock beneath;
