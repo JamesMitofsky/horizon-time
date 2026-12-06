@@ -162,11 +162,16 @@ struct DayScreen: View {
     }
   }
 
-  /// The block under a finger at `y`, on a quarter hour of Horizon Time.
+  /// The block held by a finger at `y`, on a quarter hour of Horizon Time:
+  /// starting above the finger by `creationGrip` of its length, so the
+  /// finger rests in its lower part. Worked out in time rather than points,
+  /// since an hour's height changes with pinching.
   private func draftInterval(at y: CGFloat, in extent: DateInterval, hourHeight: CGFloat) -> DateInterval {
-    SunSnap.interval(
-      startingNear: DayTimeline.instant(at: y, in: extent, hourHeight: hourHeight),
-      duration: DayTimeline.creationDuration, in: extent, coordinates)
+    let held = DayTimeline.instant(at: y, in: extent, hourHeight: hourHeight)
+    let duration = DayTimeline.creationDuration
+    return SunSnap.interval(
+      startingNear: held.addingTimeInterval(-duration * DayTimeline.creationGrip),
+      duration: duration, in: extent, coordinates)
   }
 
   /// A new event from the menu: coming up shortly on today, and otherwise
