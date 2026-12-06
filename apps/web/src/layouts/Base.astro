@@ -1,7 +1,6 @@
 ---
-import "@fontsource-variable/bitter";
-import "@fontsource-variable/mulish";
 import "@/styles/global.css";
+import fontFaces from "@/styles/fonts.css?inline";
 import Analytics from "@vercel/analytics/astro";
 import { ClientRouter } from "astro:transitions";
 import PageSky from "@/components/islands/PageSky.svelte";
@@ -111,6 +110,12 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
          reading of it. */
       isFoundInBrowser(sky) && <script is:inline set:html={skyGuess} />
     }
+    {
+      /* The site's faces, in a <style> of their own that is the same text on
+         every page, so the router keeps it across navigations rather than
+         declaring every face again, unloaded (styles/fonts.css). */
+    }
+    <style is:inline set:html={fontFaces}></style>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href={canonical} />
 
@@ -226,7 +231,17 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
 </html>
 
 <script>
-  import { swapPage } from "@/lib/page-swap";
+  import { loadImages, swapPage } from "@/lib/page-swap";
+
+  /* The new page is swapped in once its pictures are in hand, as its
+     stylesheets already are, not as they trickle in after it. */
+  document.addEventListener("astro:before-preparation", (event) => {
+    const load = event.loader;
+    event.loader = async () => {
+      await load();
+      await loadImages(event.newDocument, event.signal);
+    };
+  });
 
   document.addEventListener("astro:before-swap", (event) => {
     event.swap = () => swapPage(event.newDocument);

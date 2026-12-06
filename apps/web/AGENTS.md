@@ -55,7 +55,14 @@ the spec's labels is a change there too.
   and zone (`src/lib/sky-guess.ts`, run inline from the head by way of the
   `?inline-script` Vite plugin in `src/integrations/inline-script.mjs`);
   the page's own sky eases in over it once the place is known. The swap
-  that keeps the sky in place is `src/lib/page-swap.ts`.
+  that keeps the sky in place is `src/lib/page-swap.ts`. It also waits
+  briefly for the new page's eagerly loaded pictures, so none comes in as
+  its alt text. Each page's stylesheet is inlined and differs with its
+  components, so the swap replaces it; a face declared there would be
+  declared again, unloaded, on every such navigation, and every line of
+  text, the nav's included, would blink. So every `@font-face` lives in
+  `src/styles/fonts.css`, written into each page as a `<style>` of its own
+  that is the same on every page, which the swap keeps.
 - The nav (`SiteNav.astro`) is kept in place the same way, as a child of the
   body that `Base.astro` renders, so the pill marking the current page
   slides from page to page rather than being redrawn. It is sticky: a bar

@@ -1,0 +1,40 @@
+/* Every face the site sets type in, and nothing else. Base.astro writes this
+   into each page's head as a <style> of its own rather than letting it join
+   the page's stylesheet, so it is the same text on every page.
+
+   That sameness is what keeps the fonts loaded from page to page. The router
+   swaps the head for the new page's (lib/page-swap), keeping a <style> only
+   where the new page has one with the same text, and each page's own
+   stylesheet differs with the components on it. A face declared there would
+   be dropped with the old sheet and declared again by the new one, as a face
+   that has yet to load, though its file is long since in the cache: every
+   line in it, the nav's included, would be laid out in the fallback face, or
+   not drawn at all, until the file had been read again. Declared here, the
+   faces outlive the swap, loaded. */
+
+/* The site's own faces (`--font-mulish`, `--font-bitter`). */
+@import "@fontsource-variable/bitter";
+@import "@fontsource-variable/mulish";
+
+/* GLC Plantin, for Paragonday Systems' name alone (ParagondayCredit.svelte,
+   in every page's foot). A commercial face, so the file is cut down to
+   exactly what that name needs: its 13 characters, the "st" ligature in
+   "Systems", and kerning (8 KB rather than 439 KB). Other text set in it
+   falls back to the surrounding face. If the name's text ever changes,
+   regenerate it from the original OTF:
+     pyftsubset glc-plantin.otf --text="Paragonday Systems" \
+       --glyphs=uniFB06 --no-layout-closure --layout-features=kern,liga \
+       --no-hinting --desubroutinize --name-IDs=0,1,2 \
+       --drop-tables+=FFTM --flavor=woff2
+   `--no-layout-closure` keeps the font's other ligatures (æ, œ), which this
+   name never triggers, out of the file; `uniFB06` is the one it does use.
+   The face is italic, and declared so: the link is italic too, and a face
+   declared normal would get a synthetic slant on top of its real one. */
+@font-face {
+  font-family: "GLC Plantin Paragonday";
+  src: url("../assets/fonts/glc-plantin-italic-paragonday.woff2")
+    format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
