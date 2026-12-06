@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { Search } from "@lucide/svelte";
   import type { CityIndex, CityMatch } from "@/lib/cities";
   import { cityRegion } from "@/lib/city";
@@ -15,13 +15,17 @@
 
      The cities are fetched once the page has loaded (HorizonTimeConverter),
      so they are usually here before the first key; if not, the first search
-     asks for them, and its matches follow when they arrive. */
+     asks for them, and its matches follow when they arrive.
+
+     Before anything is typed, the list's place is the reader's own location
+     (`own`), the one place not found by name. */
 
   let {
     current,
     reading,
     onchoose,
     onclose,
+    own,
   }: {
     /** Whether a city is the one the planner already reads in. */
     current: (city: CityMatch) => boolean;
@@ -30,6 +34,8 @@
     onchoose: (city: CityMatch) => void;
     /** Escape pressed with nothing typed: the search is put away. */
     onclose: () => void;
+    /** The reader's own location, offered while nothing is typed. */
+    own?: Snippet;
   } = $props();
 
   const id = $props.id();
@@ -204,6 +210,8 @@
       </li>
     {/each}
   </ul>
+
+  {#if own && !query.trim()}{@render own()}{/if}
 
   <p class="text-sm text-muted" role="status">{status ?? ""}</p>
 </div>

@@ -22,16 +22,19 @@ the spec's labels is a change there too.
 
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
-  share (place line), plus the converter's share button and the page's sky
+  use (the now view's place line), plus the converter's share button and the page's sky
   (`PageSky.svelte`). The planner reads its moment on one clock
   (`ZoneClock.svelte`), either side of which sets it. Its name opens the
-  search for a city to plan in and its date the calendar
+  search for a city to plan in, which offers the reader's own location
+  ahead of any match, and its date the calendar
   (`MonthCalendar.svelte`), each inside the card. Both its times are typed
   into fields drawn as segments (`LocalTimeField.svelte`,
   `HorizonTimeField.svelte`, sharing `src/lib/time-segments.ts`), not
   native time inputs, into which Firefox draws a clock button no CSS
   reaches. The converter owns the moment and which side set it last. The clock is the reader's own place
-  until they choose a city to plan in instead, for that visit only. Cities
+  until they choose a city to plan in instead, for that visit only; where
+  its place came from (the device, the IP's guess, a shared moment) is said
+  in the clock's heading, never as coordinates under it. Cities
   are found by name (`CitySearch.svelte`) in `src/data/cities.json`, every
   place of 1,000 people or more from GeoNames, which `scripts/cities.ts`
   writes from the `all-the-cities` package (`pnpm --filter
