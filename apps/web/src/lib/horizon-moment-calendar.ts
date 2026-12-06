@@ -9,7 +9,6 @@
  */
 import { formatCoordinates } from "./coordinates";
 import { momentReadings, type HorizonMoment } from "./horizon-moment";
-import { clockName } from "./time-zone-name";
 import { gmtOffsetName } from "./zoned-time";
 
 /** A moment is an instant, but a calendar event needs a span to be drawn as
@@ -34,7 +33,7 @@ function momentEvent(moment: HorizonMoment, url: string): MomentEvent {
     title: `${horizonPair} · Horizon Time`,
     description:
       `${horizonPair} at ${formatCoordinates(moment.latitude, moment.longitude)}` +
-      ` — ${localTime} (${clockName(moment.timeZone, moment.at, gmtOffsetName(moment.at, moment.timeZone))}).\n\n${url}`,
+      ` — ${localTime} (${gmtOffsetName(moment.at, moment.timeZone)}).\n\n${url}`,
     url,
   };
 }

@@ -1,6 +1,8 @@
 <script lang="ts" module>
   import type { HorizonLabel } from "@horizon-time/core";
 
+  export type Located = "device" | "approximate" | "shared" | "unknown";
+
   export interface ClockReading {
     hours: number;
     minutes: number;
@@ -15,8 +17,13 @@
         named for, which can be far from the sky its reading is taken
         under. */
     name: string;
-    /** Where the city is and the clock it keeps: `UT, United States ·
-        Mountain Time, GMT−7`. */
+    /** How the clock's place was found, where it isn't a city chosen by
+        name: the reader's device, their IP's rough guess, the sender of a
+        shared moment, or not at all yet. Null for a chosen city, which needs
+        no saying. */
+    located: Located | null;
+    /** Where the city is and its offset from GMT: `UT, United States ·
+        GMT−7`. */
     detail: string;
     /** The wall-clock time as `HH:MM`, or empty while the clock shows none. */
     time: string;
@@ -41,7 +48,7 @@
 
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
-  import { ChevronDown } from "@lucide/svelte";
+  import { ChevronDown, LocateFixed, MapPin } from "@lucide/svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import LocalTimeField from "@/components/islands/LocalTimeField.svelte";
 
@@ -57,7 +64,6 @@
     ontime,
     onreading,
     actions,
-    footer,
     calendar,
     citySearch,
   }: {
@@ -68,8 +74,6 @@
     onreading: (reading: ClockReading) => void;
     /** Buttons at the end of the clock's heading. */
     actions?: Snippet;
-    /** What follows the readings: the place they are taken at. */
-    footer?: Snippet;
     /** A calendar for picking the clock's date, shown under the readings
         while its date is pressed, and handed the means to close itself. */
     calendar?: Snippet<[close: () => void]>;
@@ -112,6 +116,15 @@
   const toggle = (panel: Panel) =>
     open === panel ? closePanel() : openPanel(panel);
 
+  /* The place's source, said first in the detail line, so the name above
+     reads as where the reader is rather than a city they chose. */
+  const LOCATED: Record<Located, string> = {
+    device: "Precise Location",
+    approximate: "Approximate Location",
+    shared: "Sender's Location",
+    unknown: "Location Unknown",
+  };
+
   const trigger =
     "inline-flex max-w-full items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500";
 </script>
@@ -147,7 +160,20 @@
           <span class="block truncate">{view.name}</span>
         {/if}
       </h2>
-      <p class="text-xs text-faint">{view.detail}</p>
+      <p class="text-xs text-faint">
+        {#if view.located}
+          <span
+            class="inline-flex items-center gap-1 align-[-0.125em] whitespace-nowrap"
+          >
+            {#if view.located === "shared"}
+              <MapPin size={11} aria-hidden="true" />
+            {:else if view.located !== "unknown"}
+              <LocateFixed size={11} aria-hidden="true" />
+            {/if}
+            {LOCATED[view.located]}</span
+          >{#if view.detail}{" · "}{/if}
+        {/if}{view.detail}
+      </p>
     </div>
     {#if actions}
       <div class="flex shrink-0 items-center gap-2">{@render actions()}</div>
@@ -228,6 +254,4 @@
       {view.note}
     </p>
   {/if}
-
-  {#if footer}{@render footer()}{/if}
 </section>

@@ -21,7 +21,6 @@ import {
   SHARED_PATH,
 } from "@/lib/routes";
 import { skyAt } from "@/lib/sky";
-import { clockName } from "@/lib/time-zone-name";
 import { gmtOffsetName } from "@/lib/zoned-time";
 
 // On-demand (serverless) — one shared moment, as the planner's share button
@@ -58,13 +57,9 @@ const shown = moment && {
   pair: horizonPair(moment.at, moment),
   localTime: momentReadings(moment).localTime,
   /* Where the reading is taken and the clock the time is on, by the
-     coordinates and the clock's own name rather than the zone's IANA name:
-     the place can be far from the city that name carries. */
-  where: `${formatCoordinates(moment.latitude, moment.longitude)} · ${clockName(
-    moment.timeZone,
-    moment.at,
-    gmtOffsetName(moment.at, moment.timeZone),
-  )}`,
+     coordinates and the clock's offset from GMT rather than the zone's IANA
+     name: the place can be far from the city that name carries. */
+  where: `${formatCoordinates(moment.latitude, moment.longitude)} · ${gmtOffsetName(moment.at, moment.timeZone)}`,
   date: moment.at.toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",

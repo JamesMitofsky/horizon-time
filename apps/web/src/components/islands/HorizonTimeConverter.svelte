@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { MapPin } from "@lucide/svelte";
+  import { LocateFixed } from "@lucide/svelte";
   import {
     daylightWithin,
     horizonCounterpart,
@@ -20,7 +20,7 @@
     zonedNextMidnight,
   } from "@/lib/zoned-time";
   import { dayShift } from "@/lib/zone-difference";
-  import { clockName, timeZoneName } from "@/lib/time-zone-name";
+  import { timeZoneName } from "@/lib/time-zone-name";
   import { cityRegion, type City } from "@/lib/city";
   import { formatPlace, roundForSharing } from "@/lib/coordinates";
   import { afterPageLoad } from "@/lib/after-page-load";
@@ -31,11 +31,11 @@
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import CitySearch from "@/components/islands/CitySearch.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
-  import PlaceLine from "@/components/islands/PlaceLine.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
   import ZoneClock, {
     type ClockReading,
     type ClockView,
+    type Located,
   } from "@/components/islands/ZoneClock.svelte";
   import { drawLiveSky } from "@/lib/page-sky.svelte";
 
@@ -118,6 +118,24 @@
     placeChanged();
   }
 
+  /** Whether the clock is at the device's own location, leaving the search
+      nothing to offer by way of the reader's location. */
+  const atDevice = $derived(!chosen && here.source === "device");
+
+  /** The reader's location, offered in the search for a city: the device's,
+      asked for unless it is already the place, and back from any chosen
+      city to it. Where the device can't say, the clock still goes back from
+      a chosen city to whatever place the reader is known by, said in its
+      heading, but the search stays open to show the device couldn't. */
+  async function useOwnLocation(close: () => void) {
+    const before = chosen;
+    if (here.source !== "device") await here.locate();
+    /* A city chosen while the device was being asked has the last word. */
+    if (chosen !== before || !here.place) return;
+    if (chosen) choose(null);
+    if (here.source === "device") close();
+  }
+
   /* The world's cities, fetched once the page has loaded (lib/cities), to
      name the reader's own place by the city it is in. Until they come, or
      if they don't, the clock is named for its zone. */
@@ -141,6 +159,19 @@
   const city = $derived<City | null>(
     chosen ??
       (cities && here.place ? cities.near(cities.index, here.place) : null),
+  );
+
+  /** How the clock's place was found, said beside its name; nothing for a
+      city chosen by name, nor while the quiet look for the reader's place is
+      still out. */
+  const located = $derived<Located | null>(
+    chosen
+      ? null
+      : here.source !== "unknown"
+        ? here.source
+        : here.finding
+          ? null
+          : "unknown",
   );
 
   /** What the clock is called: the city it is in, or, at a place no city is
@@ -397,15 +428,16 @@
         ? horizonCounterpart(reading.label, at, place)
         : null;
 
-    /* The offset is told at the moment on screen, or the last one that
-       resolved, since daylight saving moves it. */
+    /* The clock is told by its offset alone, not the zone's name beside it
+       (`Eastern Time`): the city and its region above already say where it
+       is, and the offset is what the reader compares with another clock, as
+       the city search does. Told at the moment on screen, or the last one
+       that resolved, since daylight saving moves it. */
     const offsetAt = instant ?? currentMinute;
     return {
       name,
-      detail: [
-        city && cityRegion(city),
-        clockName(timeZone, offsetAt, gmtOffsetName(offsetAt, timeZone)),
-      ]
+      located,
+      detail: [city && cityRegion(city), gmtOffsetName(offsetAt, timeZone)]
         .filter(Boolean)
         .join(" · "),
       time: at ? zonedFields(at, timeZone).time : "",
@@ -472,9 +504,6 @@
     match.latitude === chosen.latitude &&
     match.longitude === chosen.longitude &&
     match.name === chosen.name;
-
-  const lineButton =
-    "inline-flex items-center gap-1 rounded-md border border-current px-2 py-0.5 text-xs text-faint transition-colors hover:bg-gray-50 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:hover:bg-gray-900 dark:hover:text-gray-300 dark:focus-visible:ring-gray-500";
 </script>
 
 <div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
@@ -529,8 +558,9 @@
   </div>
 
   <!-- The slider follows the clock, and either of its sides sets the
-       moment. Its name opens the search for a city to plan in, and its date
-       the calendar, which sets the day. -->
+       moment. Its name opens the search for a city to plan in, which offers
+       the reader's own location too, and its date the calendar, which sets
+       the day. -->
   <ZoneClock {view} ontime={setTime} onreading={setReading}>
     {#snippet calendar(close: () => void)}
       <MonthCalendar
@@ -556,7 +586,36 @@
           close();
         }}
         onclose={close}
-      />
+      >
+        {#snippet own()}
+          <!-- Drawn as one of the matches, ahead of any. -->
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-gray-800/60 dark:focus-visible:ring-gray-500"
+            disabled={atDevice || here.locating}
+            onclick={() => useOwnLocation(close)}
+          >
+            <LocateFixed
+              size={14}
+              class="shrink-0 text-muted"
+              aria-hidden="true"
+            />
+            <span
+              class="min-w-0 flex-1 font-semibold text-gray-900 dark:text-gray-100"
+              >Use Precise Location</span
+            >
+            <span class="shrink-0 text-xs text-faint">
+              {here.locating
+                ? "Locating…"
+                : atDevice
+                  ? "Current"
+                  : here.locateFailed
+                    ? "Unavailable"
+                    : ""}
+            </span>
+          </button>
+        {/snippet}
+      </CitySearch>
       <!-- GeoNames' licence (CC BY 4.0) asks for its credit. -->
       <p class="text-xs text-faint">
         Cities from <a
@@ -572,20 +631,6 @@
           rel="noreferrer">CC BY 4.0</a
         >.
       </p>
-    {/snippet}
-    {#snippet footer()}
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {#if chosen}
-          <!-- Back to wherever the reader is, which may still be unknown:
-               then the place line offers to find it. -->
-          <button type="button" class={lineButton} onclick={() => choose(null)}>
-            <MapPin size={12} aria-hidden="true" />
-            Back to your location
-          </button>
-        {:else}
-          <PlaceLine location={here} />
-        {/if}
-      </div>
     {/snippet}
   </ZoneClock>
 
