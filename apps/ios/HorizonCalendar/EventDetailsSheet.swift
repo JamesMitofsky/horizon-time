@@ -40,11 +40,12 @@ struct EventDetailsSheet: View {
           .padding(.vertical, 4)
         }
         Section {
-          timeRow("Starts", details.start, details.startMoment)
-          timeRow("Ends", details.end, details.endMoment)
+          // Above the times, as in the editor.
           if let tiedTo = details.tiedTo {
             LabeledContent("Tied to", value: tiedTo)
           }
+          timeRow("Starts", details.start, details.startMoment)
+          timeRow("Ends", details.end, details.endMoment)
         }
         Section {
           if details.repeats != .never {
