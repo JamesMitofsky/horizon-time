@@ -23,10 +23,13 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
 
 - `/home-base` is unlisted (noindex, out of the sitemap, linked from
   nowhere) and stands apart from the rest: its own document rather than a
-  `SitePage`, with no nav, footer, sky or words, only a list of people by
-  name, each with Horizon Time now where they are and a tiny glyph of where
-  the sun is in their day (`HomeBase.svelte`). The people and their places
-  are listed in the page itself.
+  `SitePage`, with no nav, footer, page sky or words, only a card for each
+  person by name (`HomeBaseCard.svelte`), with Horizon Time now where they
+  are and a tiny glyph of where the sun is in their day, under the sky over
+  them now. That sky is `src/lib/sky.ts`'s, painted into the card rather
+  than behind the page, so a change to how the sky is drawn there
+  (`Sky.svelte`) may want making here too. The people and their places are
+  listed in the page itself.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky
