@@ -7,6 +7,8 @@ crosses the horizon where you are.
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | [`apps/web`](apps/web)                           | The site: Horizon Time now, and a planner for sharing a moment in it.                      |
 | [`apps/ios`](apps/ios)                           | Horizon Time & Calendar, an iOS app: your Apple Calendar with each day sunrise to sunrise. |
+| [`apps/watch`](apps/watch)                       | Horizon Time for Apple Watch: the reading over the sky, and complications for any face.    |
+| [`apps/android`](apps/android)                   | Horizon Time & Calendar for Android: the iOS app's calendar and widgets, in Kotlin.        |
 | [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.           |
 
 ## Development
@@ -20,7 +22,8 @@ pnpm build    # the site, after the repository's checks
 pnpm fixtures # regenerate fixtures/horizon-time.json after changing the spec
 ```
 
-The iOS app builds with Xcode; see [`apps/ios`](apps/ios).
+The iOS app builds with Xcode; see [`apps/ios`](apps/ios). The Android app
+builds with Gradle or Android Studio; see [`apps/android`](apps/android).
 
 # License
 

@@ -12,8 +12,12 @@ on:
       - "apps/ios/**"
       - "fixtures/**"
       - ".github/workflows/ios.yml"
-  # The macOS job runs only from here: macOS minutes bill at ten times the
-  # Linux rate on a private repository.
+  # The macOS jobs run only from here: macOS minutes bill at ten times the
+  # Linux rate on a private repository. They run on GitHub's Xcode 27 image,
+  # which has its own label (`macos-26` stops at Xcode 26), so the apps are
+  # built against the iOS 27 and watchOS 27 SDKs, the newest Apple ships.
+  # The SDK is separate from the deployment targets in each project.yml:
+  # Xcode 27 still ships to iOS 15 and watchOS 9, below both apps' floors.
   workflow_dispatch:
 
 permissions:
@@ -21,7 +25,8 @@ permissions:
 
 jobs:
   # The Swift port of Horizon Time against the TypeScript's fixtures, plus
-  # the rest of HorizonTimeKit's tests. Foundation-only, so Linux suffices.
+  # the rest of HorizonTimeKit's tests, which the watch app (apps/watch) is
+  # built on too. Foundation-only, so Linux suffices.
   # It uses the Swift that GitHub's Ubuntu image comes with rather than a
   # swift container: anonymous pulls from Docker Hub, and from ECR's mirror
   # of it, are rate-limited per IP, and the runners' shared addresses keep
@@ -30,7 +35,7 @@ jobs:
   kit-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the Swift version
         run: swift --version
       - name: Test HorizonTimeKit
@@ -41,9 +46,11 @@ jobs:
   # app ships with.
   app-macos:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Show the Xcode version
+        run: xcodebuild -version
       - name: Test HorizonTimeKit
         working-directory: apps/ios/HorizonTimeKit
         run: swift test
@@ -59,4 +66,38 @@ jobs:
             -project HorizonCalendar.xcodeproj \
             -scheme HorizonCalendar \
             -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+
+  # The watch app (apps/watch), which shares HorizonTimeKit and the widget's
+  # sky with the app above. Nothing of its own runs on Linux: all of it is
+  # SwiftUI and WidgetKit. Built twice: for the watch simulator, and as the
+  # App Store package, the iOS stub with the watch app inside, which builds
+  # the watch app for devices, 64-bit slice and all.
+  watch-macos:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show the Xcode version
+        run: xcodebuild -version
+      - name: Generate the Xcode project
+        working-directory: apps/watch
+        run: |
+          brew install xcodegen
+          xcodegen
+      - name: Build the watch app
+        working-directory: apps/watch
+        run: |
+          xcodebuild build \
+            -project HorizonTimeWatch.xcodeproj \
+            -scheme HorizonTimeWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Build the App Store package
+        working-directory: apps/watch
+        run: |
+          xcodebuild build \
+            -project HorizonTimeWatch.xcodeproj \
+            -scheme HorizonTime \
+            -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO

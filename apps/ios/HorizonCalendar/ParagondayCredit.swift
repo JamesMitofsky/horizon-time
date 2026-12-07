@@ -8,38 +8,72 @@ import SwiftUI
 /// The site's face is a commercial one licensed for the web, so the name is
 /// set in the system serif instead.
 struct ParagondayCredit: View {
-  private static let url = URL(string: "https://paragonday.systems/")!
+  private static let ordinaryShapesURL = URL(string: "https://ordinaryshapes.com/")!
+  private static let paragondayURL = URL(string: "https://paragonday.systems/")!
   /// #008080.
   private static let linkColor = Color(.sRGB, red: 0, green: 128 / 255, blue: 128 / 255)
 
-  /// The body text's size above it, scaled with it by Dynamic Type.
-  @ScaledMetric(relativeTo: .body) private var nameSize: CGFloat = 16
-
-  // A no-break space and a word joiner keep the name and its arrow on one
-  // line, as the site's whitespace-nowrap does.
-  private var name: Text {
-    var name = AttributedString("Paragonday\u{00A0}Systems")
-    name[AttributeScopes.FoundationAttributes.LinkAttribute.self] = Self.url
-    return Text(name)
-      .font(.system(size: nameSize, design: .serif).italic())
-      .underline(color: Color(uiColor: .tertiaryLabel))
-  }
+  @ScaledMetric(relativeTo: .title2) private var textSize: CGFloat = 21
+  @ScaledMetric(relativeTo: .title2) private var arrowSize: CGFloat = 19
+  @ScaledMetric(relativeTo: .title2) private var rowHeight: CGFloat = 48
+  @ScaledMetric(relativeTo: .title2) private var logoHeight: CGFloat = 41
+  @ScaledMetric(relativeTo: .title2) private var paragondayHeight: CGFloat = 24.5
 
   var body: some View {
-    // Sized with the name it follows, not the line above.
-    let arrow = Text(Image(systemName: "arrow.up.right"))
-      .font(.system(size: nameSize))
+    VStack(spacing: 0) {
+      Text("An artefact of")
+        .frame(height: rowHeight)
+      ordinaryShapesLink
+        .offset(y: 1.9)
+        .frame(height: rowHeight)
+      Text("in dialogue with")
+        .frame(height: rowHeight)
+      paragondayLink
+        .frame(height: rowHeight)
+    }
+    .font(.system(size: textSize))
+    // Between the label colour and the secondary grey (the label at 60%).
+    // Built from the label colour itself rather than the hierarchical
+    // .primary, which a list footer would resolve to its own grey.
+    .foregroundStyle(Color.primary.opacity(0.72))
+    // Text draws its links in the tint.
+    .tint(Self.linkColor)
+    .multilineTextAlignment(.center)
+    .frame(maxWidth: .infinity)
+  }
+
+  private var ordinaryShapesLink: some View {
+    Link(destination: Self.ordinaryShapesURL) {
+      HStack(alignment: .center, spacing: 6) {
+        arrowIcon.hidden()
+        Image("OrdinaryShapesLogo")
+          .resizable()
+          .scaledToFit()
+          .frame(height: logoHeight)
+        arrowIcon
+      }
+    }
+    .accessibilityLabel("Ordinary Shapes")
+  }
+
+  private var paragondayLink: some View {
+    Link(destination: Self.paragondayURL) {
+      HStack(alignment: .center, spacing: 6) {
+        arrowIcon.hidden()
+        Image("ParagondaySystemsLogo")
+          .resizable()
+          .scaledToFit()
+          .frame(height: paragondayHeight)
+          .foregroundStyle(Self.linkColor)
+        arrowIcon
+      }
+    }
+    .accessibilityLabel("Paragonday Systems")
+  }
+
+  private var arrowIcon: some View {
+    Image(systemName: "arrow.up.right")
+      .font(.system(size: arrowSize))
       .foregroundStyle(.tertiary)
-    Text("An artifact in dialogue with\n\(name)\u{2060}\(arrow)")
-      .font(.body)
-      .lineSpacing(5)
-      // Between the label colour and the secondary grey (the label at 60%).
-      // Built from the label colour itself rather than the hierarchical
-      // .primary, which a list footer would resolve to its own grey.
-      .foregroundStyle(Color.primary.opacity(0.72))
-      // Text draws its links in the tint.
-      .tint(Self.linkColor)
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
   }
 }

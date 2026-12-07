@@ -8,6 +8,25 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 - `apps/ios/` — Horizon Time & Calendar, the iOS app: SwiftUI, built from
   an XcodeGen spec. Its Horizon Time is a Swift port tested against the
   fixtures below; the site skips deploying for commits that only touch it.
+- `apps/watch/` — Horizon Time for Apple Watch, a watch-only app with
+  complications: SwiftUI and WidgetKit, built from an XcodeGen spec, for
+  watchOS 10 and later. Apple allows no third-party watch faces, so the
+  app is the face full-screen and the complications carry it onto Apple's.
+  It reads Horizon Time from the iOS app's HorizonTimeKit and draws the iOS
+  widget's sky, so it has no port of its own. The site skips deploying for
+  commits that only touch it.
+- `apps/android/` — Horizon Time & Calendar for Android, the iOS app ported
+  to Kotlin, Jetpack Compose and Glance widgets, built with Gradle. Its
+  Horizon Time (`horizontimekit`, a plain JVM library) is another port
+  tested against the fixtures below, and its widget draws the site's sky,
+  from the site's own images. The site skips deploying for commits that only
+  touch it.
+- `apps/garmin/` — Horizon Time for Garmin, a Connect IQ watch face in
+  Monkey C for Garmin's round AMOLED watches, first made for the
+  Forerunner 965. Its Horizon Time is another
+  port tested against the fixtures below: under Node in CI, since Garmin's
+  SDK can't run there, and in Garmin's simulator by hand. The site skips
+  deploying for commits that only touch it, too.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package
@@ -15,13 +34,20 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   by hand. `pnpm check` fails when it's out of date, so a change to the spec
   forces a fixture update, which in turn fails any port that hasn't followed.
   `fixtures/sky.json` does the same for the site's sky, which the iOS
-  widget ports. Its check compares the values rather than the file's text,
+  widget, the Android widget and the watch face port. Its check compares the values rather than the file's text,
   allowing the few ulps by which platform libms differ, so a file generated
   on a Mac passes on Linux and only a change to the spec fails it.
 - `scripts/` — checks that hold across the whole repository, run by
-  `pnpm check`.
+  `pnpm check`: raster images are WebP, and the Apple Watch faces the site
+  and the iOS app share match their files.
 - `.github/workflows/ios.yml` — the Swift tests on Linux for changes to the
-  app or the fixtures, and a macOS build of the app, started by hand.
+  app or the fixtures, and macOS builds of the iOS app and the watch app,
+  started by hand.
+- `.github/workflows/garmin.yml` — the watch face's port against the
+  fixtures, for changes to the face or the fixtures.
+- `.github/workflows/android.yml` — the Android app's port against the
+  fixtures, and a build of the app, on Linux, for changes to the app, the
+  site's sky images or the fixtures.
 
 Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc` and the
 lockfile. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.

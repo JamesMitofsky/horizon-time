@@ -1,0 +1,6 @@
+# The watch face with its Connect IQ unit tests: test/, and the fixture cases
+# scripts/fixture-tests.mjs generates into build/fixtures from
+# fixtures/horizon-time.json. scripts/test-simulator.sh builds from this.
+project.manifest = manifest.xml
+base.sourcePath = source;test;build/fixtures
+base.resourcePath = resources

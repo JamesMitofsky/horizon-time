@@ -123,6 +123,14 @@ public struct Sky: Hashable, Sendable {
     )
   }
 
+  /// The colour the sky is painted with the sun at `elevation` degrees, the
+  /// same all over: the glow's colour at the sun's own place, less the lift
+  /// the glow gives it there. The app's Lock Screen wallpapers are flat
+  /// colours taken from it, so they're the site's sky's colours.
+  public static func color(atElevation elevation: Double) -> SkyColor {
+    skyColor(linearSrgb(tintAt(elevation).color))
+  }
+
   // MARK: Keyframes
 
   /// A colour as OKLCH: lightness 0–1, chroma, hue in degrees.

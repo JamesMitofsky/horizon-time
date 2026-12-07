@@ -1,0 +1,6 @@
+<drawables>
+    <!-- Drawn at the Forerunner 965's launcher icon size, 65×65. Watches
+         whose launcher icons are another size (54 to 70 pixels) have it
+         scaled to theirs by the compiler, which warns that it does. -->
+    <bitmap id="LauncherIcon" filename="launcher_icon.svg"/>
+</drawables>

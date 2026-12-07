@@ -1,0 +1,7 @@
+<!-- Written by scripts/fonts.mjs (pnpm garmin-fonts): don't edit by hand. -->
+<fonts>
+    <font id="ReadingDigits" filename="ReadingDigits.fnt" antialias="true"/>
+    <font id="ReadingLabel" filename="ReadingLabel.fnt" antialias="true"/>
+    <font id="Time" filename="Time.fnt" antialias="true"/>
+    <font id="DimDigits" filename="DimDigits.fnt" antialias="true"/>
+</fonts>

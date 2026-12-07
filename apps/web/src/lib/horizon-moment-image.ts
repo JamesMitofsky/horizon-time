@@ -1,7 +1,7 @@
 /**
- * The link-preview images, each a card with the Horizon reading large, its
- * flipside smaller beneath it, and its wall-clock time under both — nothing
- * else, so a chat preview reads as the time at a glance. A shared moment's card adds the day it falls on in the
+ * The link-preview images, each a card with the Horizon reading large and its
+ * wall-clock time beneath it — nothing else, so a chat preview reads as the
+ * time at a glance. A shared moment's card adds the day it falls on in the
  * bottom-right corner; the current reading's, which previews every page with
  * no moment of its own, has no day to name, since it is always today.
  *
@@ -370,10 +370,10 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
     [
       ...stars,
       ...clouds,
-      /* The reading and its flipside as one block, closer to each other
-         than to the wall-clock time, since they are two halves of one
-         reading. The flipside in the reading's face, at the size the
-         widget sets it against its own reading, in the secondary grey. */
+      /* The reading, and below it the room its flipside once took, held
+         open so the reading and the wall-clock time sit where they did
+         when the card showed both halves of the pair. Kept only when there
+         is a flipside to have shown, so the polar dash sits as it did too. */
       div(
         {
           display: "flex",
@@ -393,21 +393,7 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
             },
             horizon,
           ),
-          ...(flipside
-            ? [
-                div(
-                  {
-                    fontFamily: "Bitter",
-                    fontWeight: 600,
-                    fontSize: 72,
-                    lineHeight: 1,
-                    letterSpacing: "-0.01em",
-                    color: text.secondary,
-                  },
-                  flipside,
-                ),
-              ]
-            : []),
+          ...(flipside ? [div({ height: 72 }, "")] : []),
         ],
       ),
       div(

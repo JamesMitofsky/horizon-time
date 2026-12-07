@@ -26,6 +26,17 @@ const BANNED = new Set([
 const EXEMPT = [
   // iOS: asset catalogs compile app icons from PNG only.
   /^apps\/ios\/.*\.xcassets\/AppIcon\.appiconset\/[^/]+\.png$/,
+  // iOS: asset catalogs don't accept webp for image sets (in-app logos).
+  /^apps\/ios\/.*\.xcassets\/[^/]+\.imageset\/[^/]+\.png$/,
+  // watchOS: the same, for the watch app.
+  /^apps\/watch\/.*\.xcassets\/AppIcon\.appiconset\/[^/]+\.png$/,
+  // Garmin: Connect IQ's resource compiler reads a bitmap font's glyphs from
+  // BMFont PNG pages only (written by apps/garmin/scripts/fonts.mjs, one
+  // set for each screen, into resources-round-<w>x<h>/fonts/).
+  /^apps\/garmin\/resources-round-\d+x\d+\/fonts\/[^/]+\.png$/,
+  // Google Play: Play Console requires PNG or JPEG for the store icon,
+  // feature graphic, and screenshots (marketing/play-store/ writes them).
+  /^marketing\/play-store\/metadata\/[^/]+\/images\/(?:[^/]+\/)?[^/]+\.png$/,
 ];
 
 const staged = process.argv.includes("--staged");

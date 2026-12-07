@@ -43,15 +43,15 @@
      re-aimed each time rather than run as an interval, which would drift,
      and a tab coming back from the background catches up at once, since
      background timers are throttled. Re-aimed when the place changes too,
-     since that moves the Horizon counts' own ticks. */
+     since that moves the Horizon counts' own ticks. With no reading on
+     screen, the wall-clock minute keeps the sky moving instead. */
   $effect(() => {
-    const nextWallMinute =
-      Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
-    const next = Math.min(
-      nextWallMinute,
-      pair?.reading.changesAt.getTime() ?? nextWallMinute,
-      pair?.flipside.changesAt.getTime() ?? nextWallMinute,
-    );
+    const next = pair
+      ? Math.min(
+          pair.reading.changesAt.getTime(),
+          pair.flipside.changesAt.getTime(),
+        )
+      : Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
     const timer = setTimeout(
       () => (now = new Date()),
       Math.max(0, next - Date.now()),
@@ -67,15 +67,6 @@
     return () =>
       document.removeEventListener("visibilitychange", onVisibilityChange);
   });
-
-  /* In the place's zone rather than the browser's, so the clock is the one
-     on the wall under the sky being read. */
-  const clockTime = (at: Date) =>
-    at.toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone: here.timeZone,
-    });
 
   /** What the reading is waiting on while there is none: a place, or a sun
       that crosses the horizon there now. Nothing while the quiet look for a
@@ -128,7 +119,7 @@
          why there is none. -->
     {#if pair || pending}
       <p
-        class="grid font-bitter text-xl font-semibold tracking-tight text-muted tabular-nums md:text-2xl"
+        class="mt-1 grid font-bitter text-xl font-semibold tracking-tight text-muted tabular-nums md:text-2xl"
       >
         <span
           class="col-start-1 row-start-1 transition-opacity duration-500 ease-out motion-reduce:transition-none"
@@ -151,15 +142,5 @@
     {/if}
   </div>
 
-  <!-- Blank before the island mounts (HorizonNow.astro), so the clock fades
-       in as the island does. -->
-  <div class="flex items-baseline gap-2">
-    <span
-      class="text-lg font-bold text-gray-900 tabular-nums appear dark:text-gray-100"
-      >{clockTime(now)}</span
-    >
-    <span class="truncate text-xs text-faint appear">{here.timeZone}</span>
-  </div>
-
-  <PlaceLine location={here} />
+  <PlaceLine location={here} coordinates={false} />
 </div>

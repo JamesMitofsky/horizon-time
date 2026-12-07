@@ -1,0 +1,11 @@
+<settings>
+    <setting propertyKey="@Properties.UseManualLocation" title="@Strings.UseManualLocationTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <setting propertyKey="@Properties.Latitude" title="@Strings.LatitudeTitle" prompt="@Strings.LatitudePrompt">
+        <settingConfig type="numeric" min="-90" max="90"/>
+    </setting>
+    <setting propertyKey="@Properties.Longitude" title="@Strings.LongitudeTitle" prompt="@Strings.LongitudePrompt">
+        <settingConfig type="numeric" min="-180" max="180"/>
+    </setting>
+</settings>

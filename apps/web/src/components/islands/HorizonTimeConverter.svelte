@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { LocateFixed } from "@lucide/svelte";
   import {
     daylightWithin,
     horizonCounterpart,
     horizonTime,
     instantFromHorizonTimeWithin,
-    type HorizonLabel,
   } from "@horizon-time/core";
   import { readingText } from "@/lib/horizon-pair";
   import {
@@ -14,17 +14,29 @@
     type HorizonMoment,
   } from "@/lib/horizon-moment";
   import {
+    gmtOffsetName,
     zonedFields,
     zonedInstant,
     zonedNextMidnight,
   } from "@/lib/zoned-time";
+  import { dayShift } from "@/lib/zone-difference";
+  import { timeZoneName } from "@/lib/time-zone-name";
+  import { cityRegion, type City } from "@/lib/city";
+  import { formatPlace, roundForSharing } from "@/lib/coordinates";
+  import { afterPageLoad } from "@/lib/after-page-load";
+  import type { CityIndex, CityMatch } from "@/lib/cities";
+  import { parseLocalDate } from "@/lib/local-date";
+  import { forgetKeptTimeZones } from "@/lib/kept-time-zones";
   import { SHARED_PATH } from "@/lib/routes";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
+  import CitySearch from "@/components/islands/CitySearch.svelte";
   import MonthCalendar from "@/components/islands/MonthCalendar.svelte";
-  import PlaceLine from "@/components/islands/PlaceLine.svelte";
-  import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import ShareButton from "@/components/islands/ShareButton.svelte";
-  import OtherTimeZones from "@/components/islands/OtherTimeZones.svelte";
+  import ZoneClock, {
+    type ClockReading,
+    type ClockView,
+    type Located,
+  } from "@/components/islands/ZoneClock.svelte";
   import { drawLiveSky } from "@/lib/page-sky.svelte";
 
   const MINUTE_MS = 60 * 1000;
@@ -33,14 +45,21 @@
   const floorToMinute = (d: Date) =>
     new Date(Math.floor(d.getTime() / MINUTE_MS) * MINUTE_MS);
 
-  /* One date, shared by both sides: a Horizon reading is resolved to the
-     instant it names on that date at the place, so the two sides always describe the
-     same day. Within the day, each side keeps its own fields, and whichever was
-     edited last is the source the other is recomputed from. Deriving both from
-     one shared instant instead would rewrite the side being typed into:
-     `9:00 pastrise` is a valid reading, but read back from its instant it
-     becomes `3:20 tilset`. */
-  let source = $state<"local" | "horizon">("local");
+  /* One instant, read on the planner's clock as a wall-clock time in its
+     zone and as a Horizon reading under its place's sky. Either side can set
+     it, and the side edited last is the source the other is recomputed
+     from. A Horizon reading typed in is held as typed rather than read back
+     from the instant it resolves to, which would rewrite it under the
+     reader's hands: `9:00 pastrise` is a valid reading, but read back from
+     its instant it becomes `3:20 tilset`. */
+  let source = $state.raw<
+    { side: "local" } | { side: "horizon"; reading: ClockReading }
+  >({ side: "local" });
+
+  /** Why the reading typed in could not be resolved, if it could not. While
+      it stands, the instant is the last one that did, and the clock's other
+      side reads none. */
+  let problem = $state<string | null>(null);
 
   /* The moment this page's own address names, to open on instead of now —
      the one a planner link carrying a moment, or a reload of one, lands on.
@@ -55,79 +74,162 @@
   const here = new ViewerLocation({
     shared: opened ?? undefined,
     onchange: () => {
-      /* A new place can bring a new zone, and in it the instant on screen may
-         fall on another date: the instant is kept and its date re-read there,
-         so the day and the slider describe the same moment as before. */
-      if (instant) date = zonedFields(instant, timeZone).date;
-      resync();
+      /* A city the reader has chosen stands in for wherever they are, so
+         their own place moving changes nothing on the clock. */
+      if (!chosen) placeChanged();
     },
   });
 
-  /** The zone every wall-clock time here is read and written in — the
-      place's, not the browser's, so the local side is the clock on the wall
-      under the sky the Horizon side is read from. */
-  const timeZone = $derived(here.timeZone);
+  /** A city chosen by name to plan in, in place of the reader's own place,
+      or null to plan where they are. Held for this visit only: the planner
+      opens where its reader is, or where a shared moment was sent from. */
+  let chosen = $state.raw<CityMatch | null>(null);
+
+  /** Where the planner's Horizon readings are taken: the chosen city, held
+      as every place is (lib/coordinates), else the reader's own place. */
+  const place = $derived(
+    chosen
+      ? {
+          latitude: roundForSharing(chosen.latitude),
+          longitude: roundForSharing(chosen.longitude),
+        }
+      : here.place,
+  );
+
+  /** The zone the planner's wall-clock times are read and written in — the
+      place's, not the browser's, so its clock is the one on the wall under
+      the sky its Horizon reading is taken from. */
+  const timeZone = $derived(chosen?.zone ?? here.timeZone);
   const toTimeValue = (d: Date) => zonedFields(d, timeZone).time;
 
-  let date = $state("");
-  /* The local side is held as an instant rather than an `HH:MM` string,
-     because on the day clocks fall back that string names two moments: the
-     slider has to be able to sit in either 1:30 AM. */
-  let instant = $state<Date | null>(null);
-
-  let label = $state<HorizonLabel>("pastrise");
-  let hours = $state(0);
-  let minutes = $state(0);
-
-  /** Why the side not being edited could not be filled in, if it could not. */
-  let problem = $state<string | null>(null);
-
-  /** Midnight at the start of the shared date in the place's zone, and at
-      the start of the next one — 23 or 25 hours apart across a DST change,
-      not always 24. */
-  const bounds = $derived.by((): { start: Date; end: Date } | null => {
-    const start = zonedInstant(date, "00:00", timeZone);
-    return start ? { start, end: zonedNextMidnight(start, timeZone) } : null;
-  });
-
-  /** A wall-clock time on the shared date, in the place's zone. */
-  const atWallClock = (h: number, m: number): Date | null =>
-    zonedInstant(date, `${pad(h)}:${pad(m)}`, timeZone);
-
-  /* With no place known, the Horizon side has nothing to be read under: it
-     stays blank (see `horizonResolved`) and its fields disabled until one arrives,
-     when `here` resyncs. */
-  function syncFromLocal() {
-    source = "local";
-    if (!instant || !here.place) {
-      problem = null;
-      return;
-    }
-    const time = horizonTime(instant, here.place);
-    if (!time) {
-      problem = "The sun doesn't cross the horizon here then.";
-      return;
-    }
-    problem = null;
-    label = time.label;
-    hours = Math.floor(time.seconds / 3600);
-    minutes = Math.floor(time.seconds / 60) % 60;
+  /** After the place the planner reads at has changed. It can bring a new
+      zone, and in it the instant on screen may fall on another date: the
+      instant is kept and its date re-read there, so the day and the slider
+      describe the same moment as before. A reading typed in was typed under
+      the old place's sky, so it is resolved again under the new one. */
+  function placeChanged() {
+    if (instant) date = zonedFields(instant, timeZone).date;
+    resolveTyped(bounds);
   }
 
-  function syncFromHorizon() {
-    source = "horizon";
-    if (!bounds || !here.place) {
+  /** Plans in a city, or with null, back where the reader is. */
+  function choose(city: CityMatch | null) {
+    chosen = city;
+    placeChanged();
+  }
+
+  /** Whether the clock is at the device's own location, leaving the search
+      nothing to offer by way of the reader's location. */
+  const atDevice = $derived(!chosen && here.source === "device");
+
+  /** The reader's location, offered in the search for a city: the device's,
+      asked for unless it is already the place, and back from any chosen
+      city to it. Where the device can't say, the clock still goes back from
+      a chosen city to whatever place the reader is known by, said in its
+      heading, but the search stays open to show the device couldn't. */
+  async function useOwnLocation(close: () => void) {
+    const before = chosen;
+    if (here.source !== "device") await here.locate();
+    /* A city chosen while the device was being asked has the last word. */
+    if (chosen !== before || !here.place) return;
+    if (chosen) choose(null);
+    if (here.source === "device") close();
+  }
+
+  /* The world's cities, fetched once the page has loaded (lib/cities), to
+     name the reader's own place by the city it is in. Until they come, or
+     if they don't, the clock is named for its zone. */
+  let cities = $state.raw<{
+    index: CityIndex;
+    near: typeof import("@/lib/cities").cityNear;
+  } | null>(null);
+  onMount(() =>
+    afterPageLoad(() => {
+      void import("@/lib/cities")
+        .then(async ({ loadCities, cityNear }) => {
+          cities = { index: await loadCities(), near: cityNear };
+        })
+        .catch(() => {});
+    }),
+  );
+  /* The planner once kept a list of other cities on the device; it keeps
+     none now, so what an earlier visit left there goes. */
+  onMount(forgetKeptTimeZones);
+
+  const city = $derived<City | null>(
+    chosen ??
+      (cities && here.place ? cities.near(cities.index, here.place) : null),
+  );
+
+  /** How the clock's place was found, said beside its name; nothing for a
+      city chosen by name, nor while the quiet look for the reader's place is
+      still out. */
+  const located = $derived<Located | null>(
+    chosen
+      ? null
+      : here.source !== "unknown"
+        ? here.source
+        : here.finding
+          ? null
+          : "unknown",
+  );
+
+  /** What the clock is called: the city it is in, or, at a place no city is
+      near, that place's coordinates. The zone names it only while there is
+      no place at all; at a place, the city in the zone's name may be nowhere
+      near the sky its reading is taken under. */
+  const name = $derived(
+    city?.name ?? (place ? formatPlace(place) : timeZoneName(timeZone)),
+  );
+
+  /** The planner's date, as `YYYY-MM-DD` in its zone: the calendar's, and
+      the day the slider spans. */
+  let date = $state("");
+  /* Held as an instant rather than an `HH:MM` string, because on the day
+     clocks fall back that string names two moments: the slider has to be
+     able to sit in either 1:30 AM. */
+  let instant = $state<Date | null>(null);
+
+  /** Midnight at the start of a date in a zone, and at the start of the next
+      one — 23 or 25 hours apart across a DST change, not always 24. */
+  const dayBounds = (day: string, zone: string) => {
+    const start = zonedInstant(day, "00:00", zone);
+    return start ? { start, end: zonedNextMidnight(start, zone) } : null;
+  };
+  const bounds = $derived(dayBounds(date, timeZone));
+
+  /** A wall-clock time typed into the clock, on the planner's date. */
+  function setTime(time: string) {
+    const at = zonedInstant(date, time, timeZone);
+    if (!at) return;
+    setInstant(at);
+  }
+
+  /** A Horizon reading typed into the clock, resolved on the planner's
+      date. */
+  function setReading(reading: ClockReading) {
+    source = { side: "horizon", reading };
+    resolveTyped(bounds);
+  }
+
+  /** Resolves the reading typed in, if that is the source, within a day.
+      With no place to read the sky at, the reading stays as typed and
+      nothing moves (the field is shut until there is one). */
+  function resolveTyped(within: { start: Date; end: Date } | null) {
+    if (source.side !== "horizon") return;
+    const { label, hours, minutes } = source.reading;
+    if (!within || !place) {
       problem = null;
       return;
     }
     const result = instantFromHorizonTimeWithin(
       label,
       hours * 3600 + minutes * 60,
-      here.place,
+      place,
       {
-        ...bounds,
-        // Where the reading matches twice on this date, stay with the time
-        // already on screen rather than jumping to the other end of the day.
+        ...within,
+        // Where the reading matches twice in the day, stay with the time
+        // already on screen rather than jumping to the other end of it.
         near: instant ?? undefined,
         resolutionSeconds: 60,
       },
@@ -145,44 +247,52 @@
     instant = result.instant;
   }
 
-  const resync = () =>
-    source === "local" ? syncFromLocal() : syncFromHorizon();
+  /** Sets the moment from the wall clock, as the time field, the slider and
+      the minute timer do. */
+  function setInstant(at: Date | null) {
+    source = { side: "local" };
+    problem = null;
+    instant = at;
+  }
 
   function setDate(value: string) {
-    // Carry the wall-clock time over to the new date, so the local side keeps
-    // its time and a Horizon reading resolves near where it was.
+    // Carry the wall-clock time over to the new date, so the clock keeps its
+    // time and a typed reading resolves near where it was, within the date
+    // picked, so the calendar lands where it was pressed.
     const previous = instant;
     date = value;
     if (previous)
       instant = zonedInstant(value, toTimeValue(previous), timeZone);
-    resync();
+    resolveTyped(bounds);
   }
 
   /** The current minute, advanced by the timer in `onMount`. */
-  let clock = $state(floorToMinute(new Date()));
+  let currentMinute = $state(floorToMinute(new Date()));
 
   function setNow(minute = floorToMinute(new Date())) {
-    clock = minute;
+    currentMinute = minute;
     date = zonedFields(minute, timeZone).date;
-    instant = minute;
-    syncFromLocal();
+    setInstant(minute);
   }
+
+  /** Whether the instant is stale: a typed reading failed to resolve, so the
+      instant is the last one that did, and the wall clock reads none. */
+  const stale = $derived(problem !== null && source.side === "horizon");
 
   /* Whether the converter is showing the current minute. Compared against the
      instant rather than tracked as a flag, so landing on the current minute by
-     hand counts too, and a Horizon reading that failed to resolve (leaving the
-     local side blank) doesn't. */
+     hand counts too, and a Horizon reading that failed to resolve (leaving
+     the clock blank) doesn't. */
   const showingNow = $derived(
     instant !== null &&
       // A Horizon reading can resolve to a moment partway through a minute.
-      floorToMinute(instant).getTime() === clock.getTime() &&
-      !(problem && source === "horizon"),
+      floorToMinute(instant).getTime() === currentMinute.getTime() &&
+      !stale,
   );
 
   if (opened) {
     date = zonedFields(opened.at, timeZone).date;
-    instant = opened.at;
-    syncFromLocal();
+    setInstant(opened.at);
   } else {
     setNow();
   }
@@ -198,9 +308,9 @@
     const tick = () => {
       clearTimeout(timer);
       const minute = floorToMinute(new Date());
-      if (minute.getTime() !== clock.getTime()) {
+      if (minute.getTime() !== currentMinute.getTime()) {
         if (showingNow) setNow(minute);
-        else clock = minute;
+        else currentMinute = minute;
       }
       timer = setTimeout(tick, MINUTE_MS - (Date.now() % MINUTE_MS));
     };
@@ -218,14 +328,15 @@
   onMount(() => here.find());
 
   /* The sky of the moment being planned, not of now: it follows the slider
-     and both cards. A Horizon reading that failed to resolve leaves the last
-     good instant standing, and the sky with it. While the place is still
-     being looked for, the sky the reader came from stays up — after the look
-     is started above, since effects run in the order they are declared. */
+     and the clock. A Horizon reading that failed to resolve leaves the last
+     good instant standing, and the sky with it. While the reader's place is
+     still being looked for, and no city stands in for it, the sky the reader
+     came from stays up — after the look is started above, since effects run
+     in the order they are declared. */
   drawLiveSky(() =>
-    instant && here.place
-      ? { at: instant, place: here.place }
-      : here.finding
+    instant && place
+      ? { at: instant, place }
+      : !chosen && here.finding
         ? undefined
         : null,
   );
@@ -235,9 +346,7 @@
       standing, and the share link with it, and a moment with no place is
       only half of one. */
   const shownMoment = $derived(
-    instant && here.place && !(problem && source === "horizon")
-      ? { at: instant, ...here.place, timeZone }
-      : null,
+    instant && place && !stale ? { at: instant, ...place, timeZone } : null,
   );
 
   /** The link a share button hands out: the moment's own page, which
@@ -248,13 +357,6 @@
       window.location.origin,
     ).href;
   const shareUrl = $derived(shownMoment ? shareUrlOf(shownMoment) : null);
-
-  /** The link for one of the other zones: the same instant, with its
-      Horizon reading taken where that zone was chosen and its wall-clock
-      time read on that zone's clock, so whoever it is sent to sees the
-      moment under their own sky as well as on their own clock. */
-  const shareUrlAt = (other: Omit<HorizonMoment, "at">) =>
-    shownMoment ? shareUrlOf({ ...other, at: shownMoment.at }) : null;
 
   /* The slider counts real minutes from local midnight, not wall-clock ones,
      so a 23- or 25-hour day is exactly as long as it really is. */
@@ -278,13 +380,13 @@
       : 0;
 
   const daylight = $derived(
-    bounds && here.place ? daylightWithin(bounds, here.place) : null,
+    bounds && place ? daylightWithin(bounds, place) : null,
   );
 
   const ticks = $derived(
     bounds
       ? [0, 6, 12, 18].map((h) => {
-          const at = atWallClock(h, 0)!;
+          const at = zonedInstant(date, `${pad(h)}:00`, timeZone)!;
           return {
             hour: h,
             at: along(at),
@@ -297,68 +399,114 @@
       : [],
   );
 
-  /* Whether each side holds a reading of the moment on screen. The side
-     being edited always shows what was entered; the side computed from it
-     goes blank when it can't be, rather than keep a stale reading that no
-     longer matches the other. */
-  const horizonResolved = $derived(
-    !!here.place && !(problem && source === "local"),
-  );
-  const localResolved = $derived(
-    !!instant && !(problem && source === "horizon"),
+  /** How the moment reads on the clock. A reading typed in shows as typed;
+      every other side is read from the instant, and goes blank when it
+      can't be, rather than keep a stale reading that no longer matches the
+      rest. */
+  const view = $derived.by((): ClockView => {
+    const typed = source.side === "horizon" ? source.reading : null;
+    const at = stale ? null : instant;
+
+    let reading = typed;
+    let note = typed ? problem : null;
+    if (!typed && at && place) {
+      const time = horizonTime(at, place);
+      if (time)
+        reading = {
+          label: time.label,
+          hours: Math.floor(time.seconds / 3600),
+          minutes: Math.floor(time.seconds / 60) % 60,
+        };
+      else note = "The sun doesn't cross the horizon here then.";
+    }
+    /* The other half of whatever the field holds, not of the reading
+       `horizonTime` would choose, since a reading typed in needn't be that
+       one: `9:00 pastrise` pairs with `3:20 tilset`, not with `9:00
+       pastrise` again. */
+    const counterpart =
+      reading && at && place
+        ? horizonCounterpart(reading.label, at, place)
+        : null;
+
+    /* The clock is told by its offset alone, not the zone's name beside it
+       (`Eastern Time`): the city and its region above already say where it
+       is, and the offset is what the reader compares with another clock, as
+       the city search does. Told at the moment on screen, or the last one
+       that resolved, since daylight saving moves it. */
+    const offsetAt = instant ?? currentMinute;
+    return {
+      name,
+      located,
+      detail: [city && cityRegion(city), gmtOffsetName(offsetAt, timeZone)]
+        .filter(Boolean)
+        .join(" · "),
+      time: at ? zonedFields(at, timeZone).time : "",
+      timeText: at
+        ? at.toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone,
+          })
+        : "—",
+      /* The planner's date rather than the instant's, which is always the
+         same day but goes blank with a reading that didn't resolve, while
+         the date can still be changed. Parsed as a local midnight, so read
+         back in the browser's zone. */
+      date: (parseLocalDate(date) ?? new Date()).toLocaleDateString(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }),
+      reading,
+      readingText: reading
+        ? `${reading.hours}:${pad(reading.minutes)} ${reading.label}`
+        : "—",
+      counterpart: counterpart ? readingText(counterpart) : null,
+      readingDisabled: !place,
+      note,
+    };
+  });
+
+  /** The clock's Horizon reading with its other half, as said aloud. */
+  const spoken = $derived(
+    view.readingText + (view.counterpart ? ` (${view.counterpart})` : ""),
   );
 
-  /** The other half of the reading in the Horizon field: the same moment
-      counted from the other end of its phase. Of whatever the field holds,
-      not of the reading `horizonTime` would choose, since a reading typed in
-      needn't be that one: `9:00 pastrise` pairs with `3:20 tilset`, not with
-      `9:00 pastrise` again. Null while either side is blank. */
-  const counterpart = $derived(
-    horizonResolved && localResolved && instant && here.place
-      ? horizonCounterpart(label, instant, here.place)
-      : null,
+  /* What an edit converted to, for a screen reader: the fields themselves
+     announce only when focused, so the side not being edited says its new
+     reading here. */
+  const announcement = $derived(
+    source.side === "local"
+      ? `Horizon Time ${spoken}`
+      : `Local Time ${view.timeText}` +
+          (view.counterpart ? `. Also ${view.counterpart}` : ""),
   );
 
-  const readout = $derived(
-    horizonResolved
-      ? `${hours}:${pad(minutes)} ${label}` +
-          (counterpart ? ` (${readingText(counterpart)})` : "")
-      : "—",
-  );
-  const localReadout = $derived(
-    localResolved && instant
-      ? instant.toLocaleTimeString(undefined, {
-          hour: "numeric",
-          minute: "2-digit",
-          timeZone,
-        })
-      : "—",
-  );
+  /** The moment as it falls in a city the search finds, said briefly beside
+      it: its time there, its day against the planner's, and its zone's
+      offset from GMT. With no moment on screen, the offset is today's. */
+  const readingIn = ({ zone }: CityMatch) => {
+    const at = stale ? null : instant;
+    const offset = gmtOffsetName(at ?? new Date(), zone);
+    if (!at) return offset;
+    const time = at.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: zone,
+    });
+    const shift = dayShift(zonedFields(at, zone).date, date);
+    return [time, shift, offset].filter(Boolean).join(" · ");
+  };
 
-  const caption = "text-xs font-semibold tracking-wide text-muted uppercase";
-  /* Both sides are drawn alike, whichever was edited last: they are two
-     readings of one moment, and neither outranks the other. Where the reader
-     is typing shows in the focused field's ring. */
-  const card =
-    "flex flex-col gap-3 rounded-lg border border-gray-200 bg-white px-4 py-4 dark:border-gray-800 dark:bg-gray-900";
+  /** Whether a city the search finds is the one already chosen. */
+  const isChosen = (match: CityMatch) =>
+    chosen !== null &&
+    match.latitude === chosen.latitude &&
+    match.longitude === chosen.longitude &&
+    match.name === chosen.name;
 </script>
 
-<div class="mx-auto flex max-w-2xl flex-col gap-4">
-  <div
-    class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-  >
-    <div class="min-w-0 sm:w-xs">
-      <MonthCalendar
-        value={date}
-        today={zonedFields(clock, timeZone).date}
-        onselect={setDate}
-      />
-    </div>
-    <div class="self-end sm:self-start">
-      <ShareButton url={shareUrl} title="A moment in Horizon Time" />
-    </div>
-  </div>
-
+<div class="mx-auto flex w-full max-w-2xl flex-col gap-4">
   <div class="flex flex-col gap-1">
     <!-- The track is drawn underneath a transparent native range input, so
          dragging, keyboard steps and screen-reader semantics stay the
@@ -387,13 +535,15 @@
         value={sliderValue}
         disabled={!bounds}
         aria-label="Time of day"
-        aria-valuetext="{localReadout}, {readout}"
+        aria-valuetext="{view.timeText}, {spoken}"
         oninput={(e) => {
           if (!bounds) return;
-          instant = new Date(
-            bounds.start.getTime() + e.currentTarget.valueAsNumber * MINUTE_MS,
+          setInstant(
+            new Date(
+              bounds.start.getTime() +
+                e.currentTarget.valueAsNumber * MINUTE_MS,
+            ),
           );
-          syncFromLocal();
         }}
       />
     </div>
@@ -407,77 +557,84 @@
     </div>
   </div>
 
-  <div class="grid gap-4 sm:grid-cols-2">
-    <section class={card} aria-labelledby="ht-local">
-      <div class="flex items-baseline justify-between gap-2">
-        <h2 id="ht-local" class={caption}>Local Time</h2>
-        <span class="truncate text-xs text-faint">{timeZone}</span>
-      </div>
-      <label class="flex flex-col gap-1">
-        <span class="sr-only">Local time</span>
-        <!-- Typed in, segment by segment, with no picker: Chromium's clock
-             button, the one engine that draws one, is hidden. The native
-             appearance is dropped because iOS Safari themes a time input
-             with a minimum width of its own, which outlasts `w-full` and
-             pushes the field past its card on a narrow screen. -->
-        <input
-          type="time"
-          class="field appearance-none [&::-webkit-calendar-picker-indicator]:hidden"
-          value={localResolved && instant ? toTimeValue(instant) : ""}
-          oninput={(e) => {
-            const match = /^(\d{2}):(\d{2})/.exec(e.currentTarget.value);
-            if (!match) return;
-            instant = atWallClock(+match[1], +match[2]);
-            syncFromLocal();
-          }}
-        />
-      </label>
-    </section>
-
-    <section class={card} aria-labelledby="ht-horizon">
-      <h2 id="ht-horizon" class={caption}>Horizon Time</h2>
-      <HorizonTimeField
-        labelledby="ht-horizon"
-        disabled={!here.place}
-        value={horizonResolved ? { hours, minutes, label } : null}
-        onchange={(reading) => {
-          ({ hours, minutes, label } = reading);
-          syncFromHorizon();
-        }}
+  <!-- The slider follows the clock, and either of its sides sets the
+       moment. Its name opens the search for a city to plan in, which offers
+       the reader's own location too, and its date the calendar, which sets
+       the day. -->
+  <ZoneClock {view} ontime={setTime} onreading={setReading}>
+    {#snippet calendar(close: () => void)}
+      <MonthCalendar
+        value={date}
+        today={zonedFields(currentMinute, timeZone).date}
+        onselect={setDate}
+        onpick={close}
       />
-      <!-- A line held open while there's no other half, so the card keeps
-           its height as the reading comes and goes. -->
-      <p class="text-sm text-muted tabular-nums">
-        {counterpart ? readingText(counterpart) : "\u00a0"}
+    {/snippet}
+    {#snippet actions()}
+      <ShareButton
+        url={shareUrl}
+        title="A moment in Horizon Time"
+        name="Share for {view.name}"
+      />
+    {/snippet}
+    {#snippet citySearch(close: () => void)}
+      <CitySearch
+        current={isChosen}
+        reading={readingIn}
+        onchoose={(city) => {
+          choose(city);
+          close();
+        }}
+        onclose={close}
+      >
+        {#snippet own()}
+          <!-- Drawn as one of the matches, ahead of any. -->
+          <button
+            type="button"
+            class="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-gray-800/60 dark:focus-visible:ring-gray-500"
+            disabled={atDevice || here.locating}
+            onclick={() => useOwnLocation(close)}
+          >
+            <LocateFixed
+              size={14}
+              class="shrink-0 text-muted"
+              aria-hidden="true"
+            />
+            <span
+              class="min-w-0 flex-1 font-semibold text-gray-900 dark:text-gray-100"
+              >Use Precise Location</span
+            >
+            <span class="shrink-0 text-xs text-faint">
+              {here.locating
+                ? "Locating…"
+                : atDevice
+                  ? "Current"
+                  : here.locateFailed
+                    ? "Unavailable"
+                    : ""}
+            </span>
+          </button>
+        {/snippet}
+      </CitySearch>
+      <!-- GeoNames' licence (CC BY 4.0) asks for its credit. -->
+      <p class="text-xs text-faint">
+        Cities from <a
+          href="https://www.geonames.org/"
+          class="font-medium text-faint underline"
+          target="_blank"
+          rel="noreferrer">GeoNames</a
+        >, under
+        <a
+          href="https://creativecommons.org/licenses/by/4.0/"
+          class="font-medium text-faint underline"
+          target="_blank"
+          rel="noreferrer">CC BY 4.0</a
+        >.
       </p>
-    </section>
-  </div>
+    {/snippet}
+  </ZoneClock>
 
-  <!-- What an edit converted to, for a screen reader: the fields themselves
-       announce only when focused, so the side not being edited says its new
-       reading here. -->
-  <p class="sr-only" aria-live="polite">
-    {source === "local"
-      ? `Horizon Time ${readout}`
-      : `Local Time ${localReadout}` +
-        (counterpart ? `. Also ${readingText(counterpart)}` : "")}
-  </p>
-
-  {#if problem}
-    <p class="text-sm text-red-700 dark:text-red-400" role="status">
-      {problem}
-    </p>
-  {/if}
-
-  <PlaceLine location={here} />
-
-  <OtherTimeZones
-    at={localResolved ? instant : null}
-    {date}
-    place={here.place}
-    homeZone={timeZone}
-    shareUrl={shareUrlAt}
-  />
+  <p class="sr-only" aria-live="polite">{announcement}</p>
 </div>
 
 <style>

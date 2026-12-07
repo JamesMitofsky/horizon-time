@@ -13,9 +13,6 @@ struct HorizonWaveWidget: Widget {
       HorizonWaveView(entry: entry)
     }
     .configurationDisplayName("Horizon Wave")
-    .description(
-      "Day and night as a wave through the horizon, with a dot for now. Made for StandBy and the Lock Screen."
-    )
     // The only size StandBy shows, and the Lock Screen's widest, which gives
     // the wave about the proportions it has in StandBy's landscape.
     .supportedFamilies([.systemSmall, .accessoryRectangular])

@@ -1,0 +1,10 @@
+<strings>
+    <string id="AppName">Horizon Time</string>
+
+    <!-- Settings, in the Connect IQ app on the phone. -->
+    <string id="UseManualLocationTitle">Use the coordinates below</string>
+    <string id="LatitudeTitle">Latitude</string>
+    <string id="LatitudePrompt">Degrees north, -90 to 90</string>
+    <string id="LongitudeTitle">Longitude</string>
+    <string id="LongitudePrompt">Degrees east, -180 to 180</string>
+</strings>

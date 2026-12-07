@@ -1,0 +1,49 @@
+---
+/**
+ * The foot of every page, rendered once by Base.astro so no page can be
+ * without it: the pages every page has to reach — the privacy policy and
+ * the terms, which the App Store listings link to as well. (Paragonday
+ * Systems' credit closes the info page instead.) Nobody comes to the site for those, so they sit
+ * here, small and in the muted ink, rather than in the nav. Both are listed
+ * on every page, the one being read among them, so the row never shifts from
+ * page to page.
+ */
+import { PRIVACY_POLICY_PATH, TERMS_OF_SERVICE_PATH } from "@/lib/routes";
+
+const LINKS = [
+  { href: PRIVACY_POLICY_PATH, text: "Privacy Policy" },
+  { href: TERMS_OF_SERVICE_PATH, text: "Terms of Service" },
+];
+
+const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
+---
+
+{
+  /* On a phone, room under the last line for the music's switch, fixed in
+     the corner (Base.astro), so at the foot of the page it sits below the
+     links rather than over the end of them. */
+}
+<footer
+  class="page-column flex flex-col items-center gap-2 pt-6 pb-16 text-center sm:pb-4 md:pb-6"
+>
+  <nav aria-label="Policies">
+    <ul
+      class="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted"
+    >
+      {
+        LINKS.map(({ href, text }, i) => (
+          <li class="flex items-center gap-x-3">
+            {i > 0 && <span aria-hidden="true">·</span>}
+            <a
+              href={href}
+              aria-current={href === here ? "page" : undefined}
+              class="font-medium text-muted transition-colors hover:text-ink"
+            >
+              {text}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</footer>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { tick } from "svelte";
   import {
     addLocalDays,
@@ -6,16 +7,20 @@
     toLocalDateValue,
   } from "@/lib/local-date";
 
-  /* An always-open month grid for picking one date, in place of a native
-     `<input type="date">`, whose calendar only exists while its popup is open.
-     Keyboard handling follows the WAI-ARIA date grid pattern, except that
-     selection follows focus: picking a date here is cheap and undoable, so
-     there is no separate "confirm" step to make the user take. */
+  /* A month grid for picking one date, drawn in the page rather than as a
+     native `<input type="date">`'s popup. Keyboard handling follows the
+     WAI-ARIA date grid pattern, except that selection follows focus: picking
+     a date here is cheap and undoable, so moving to a day selects it. A day
+     chosen outright, by a click, Enter or Space, is also told to `onpick`,
+     so whatever opened the grid can close it. The arrows either side of
+     the grid page through months without selecting anything, so looking
+     ahead doesn't move the moment the page is showing. */
 
   let {
     value,
     today,
     onselect,
+    onpick,
   }: {
     /** The selected date, as `YYYY-MM-DD`. */
     value: string;
@@ -25,6 +30,8 @@
         caller, so a page left open past midnight moves it on. */
     today: string;
     onselect: (value: string) => void;
+    /** After a day is chosen outright, rather than moved to by arrow key. */
+    onpick?: (value: string) => void;
   } = $props();
 
   const id = $props.id();
@@ -82,12 +89,12 @@
 
   const selected = $derived(parseLocalDate(value));
 
-  /* The month on screen: the selection's. There is no paging away from it —
-     another month comes up only by selecting a date in it, from the days
-     either side of this one or by keyboard. */
-  const view = $derived(
-    monthOf(selected ?? parseLocalDate(today) ?? new Date()),
-  );
+  /* The month on screen: the selection's, until the arrows page away from
+     it. Paging writes over the derived value, and a new selection — a day
+     picked in the month paged to, or moved to by keyboard — derives it
+     afresh, so the grid always comes back to the day chosen. */
+  let view = $derived(monthOf(selected ?? parseLocalDate(today) ?? new Date()));
+  const page = (n: number) => (view = addMonths(view, n));
 
   /* Always six weeks, so moving between months never changes the grid's
      height and shoves the rest of the page up and down. */
@@ -98,9 +105,21 @@
     );
   });
 
-  /** The one day Tab lands on: the selection, or with none, the first of the
-      month being shown. */
-  const tabStop = $derived(toLocalDateValue(selected ?? view));
+  /** The one day Tab lands on: the selection, if it is in the month being
+      shown, or else the first of that month. A selection elsewhere may not
+      be in the grid at all, and Tab would then skip it. */
+  const tabStop = $derived(
+    toLocalDateValue(
+      selected &&
+        selected.getFullYear() === view.getFullYear() &&
+        selected.getMonth() === view.getMonth()
+        ? selected
+        : view,
+    ),
+  );
+
+  const arrow =
+    "inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 dark:focus-visible:ring-gray-500";
 
   async function onkeydown(e: KeyboardEvent, day: Date) {
     let target: Date;
@@ -155,63 +174,87 @@
     {monthFormat.format(view)}
   </p>
 
-  <table
-    role="grid"
-    aria-labelledby="{id}-month"
-    class="w-full table-fixed border-collapse"
-  >
-    <thead>
-      <tr>
-        {#each weekdays as weekday (weekday.long)}
-          <th
-            scope="col"
-            abbr={weekday.long}
-            class="pb-1 text-xs font-medium text-faint">{weekday.short}</th
-          >
-        {/each}
-      </tr>
-    </thead>
-    <tbody>
-      {#each weeks as week (week[0].getTime())}
+  <!-- The arrows flank the grid, centred on its height. -->
+  <div class="flex items-center gap-2">
+    <button
+      type="button"
+      class={arrow}
+      aria-label="Previous month"
+      onclick={() => page(-1)}
+    >
+      <ChevronLeft size={16} aria-hidden="true" />
+    </button>
+
+    <table
+      role="grid"
+      aria-labelledby="{id}-month"
+      class="min-w-0 flex-1 table-fixed border-collapse"
+    >
+      <thead>
         <tr>
-          {#each week as day (day.getTime())}
-            {@const dayValue = toLocalDateValue(day)}
-            {@const isSelected = dayValue === value}
-            <!-- Days outside the month shown, and days already gone, are
-                 drawn back alike; both can still be picked. -->
-            {@const muted =
-              day.getMonth() !== view.getMonth() || dayValue < today}
-            <!-- Weekends sit on a faint wash of the foreground colour,
-                 thinned by alpha rather than a fixed grey so it reads on
-                 every sky behind the grid, day or night. -->
-            {@const isWeekend = weekend.has(day.getDay())}
-            <td class="p-0.5" aria-selected={isSelected}>
-              <button
-                type="button"
-                data-date={dayValue}
-                tabindex={dayValue === tabStop ? 0 : -1}
-                aria-label={dayFormat.format(day)}
-                aria-current={dayValue === today ? "date" : undefined}
-                onclick={() => onselect(dayValue)}
-                onkeydown={(e) => onkeydown(e, day)}
-                class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-gray-500 dark:focus-visible:ring-offset-gray-900 {isSelected
-                  ? 'bg-gray-900 font-semibold text-white dark:bg-gray-100 dark:text-gray-900'
-                  : `hover:bg-gray-100 dark:hover:bg-gray-800 ${
-                      isWeekend ? 'bg-foreground/5' : ''
-                    } ${
-                      muted
-                        ? 'text-gray-400 dark:text-gray-600'
-                        : 'text-gray-900 dark:text-gray-100'
-                    }`} {dayValue === today && !isSelected
-                  ? 'font-semibold underline decoration-2 underline-offset-4'
-                  : ''}"
-              >
-                {day.getDate()}
-              </button>
-            </td>
+          {#each weekdays as weekday (weekday.long)}
+            <th
+              scope="col"
+              abbr={weekday.long}
+              class="pb-1 text-xs font-medium text-faint">{weekday.short}</th
+            >
           {/each}
         </tr>
-      {/each}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {#each weeks as week (week[0].getTime())}
+          <tr>
+            {#each week as day (day.getTime())}
+              {@const dayValue = toLocalDateValue(day)}
+              {@const isSelected = dayValue === value}
+              <!-- Days outside the month shown, and days already gone, are
+                 drawn back alike; both can still be picked. -->
+              {@const muted =
+                day.getMonth() !== view.getMonth() || dayValue < today}
+              <!-- Weekends sit on a faint wash of the foreground colour,
+                   thinned by alpha rather than a fixed grey so it reads on
+                   every sky behind the grid, day or night. -->
+              {@const isWeekend = weekend.has(day.getDay())}
+              <td class="p-0.5" aria-selected={isSelected}>
+                <button
+                  type="button"
+                  data-date={dayValue}
+                  tabindex={dayValue === tabStop ? 0 : -1}
+                  aria-label={dayFormat.format(day)}
+                  aria-current={dayValue === today ? "date" : undefined}
+                  onclick={() => {
+                    onselect(dayValue);
+                    onpick?.(dayValue);
+                  }}
+                  onkeydown={(e) => onkeydown(e, day)}
+                  class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-gray-500 dark:focus-visible:ring-offset-gray-900 {isSelected
+                    ? 'bg-gray-900 font-semibold text-white dark:bg-gray-100 dark:text-gray-900'
+                    : `hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                        isWeekend ? 'bg-foreground/5' : ''
+                      } ${
+                        muted
+                          ? 'text-gray-400 dark:text-gray-600'
+                          : 'text-gray-900 dark:text-gray-100'
+                      }`} {dayValue === today && !isSelected
+                    ? 'font-semibold underline decoration-2 underline-offset-4'
+                    : ''}"
+                >
+                  {day.getDate()}
+                </button>
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+
+    <button
+      type="button"
+      class={arrow}
+      aria-label="Next month"
+      onclick={() => page(1)}
+    >
+      <ChevronRight size={16} aria-hidden="true" />
+    </button>
+  </div>
 </div>

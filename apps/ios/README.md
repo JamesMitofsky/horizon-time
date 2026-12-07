@@ -7,8 +7,19 @@ event shows its start both ways, its Horizon reading with its flipside. A week l
 each shaded by its own daylight. A calendar picker, in Settings, chooses
 which calendars appear, and remembers.
 
-It only reads your calendars, and only uses your approximate location, to
-know where the sun rises.
+It accesses your calendars so you can view, add and edit events, and only uses
+your approximate location, to know where the sun rises.
+
+Press and hold the timeline to add an event, entering its times in Horizon
+Time. It lands on a quarter hour of Horizon Time, and can be kept to the sun: as it repeats or moves to another
+date it stays, say, at solar noon, whatever the clock says then. Open the app
+now and then for an endless repeat, which it moves a year ahead at a time.
+
+Settings also makes a Lock Screen wallpaper that the clock disappears into:
+one flat colour at your screen's exact size, black or one of the sky's, which
+you match the clock to with the steps beside it. iOS has no setting that
+hides the clock, so this is the nearest thing. Saving it asks only to add to
+your photos, never to see them.
 
 Its widget shows Horizon Time now, with its flipside beneath in smaller type:
 the same moment counted the other way, `7:11 tilrise` under `5:18 pastset`.
@@ -25,9 +36,21 @@ A second widget, Horizon Wave, is made for StandBy and the Lock Screen, where
 it's two blocks wide: it draws the day and night as a wave through the horizon,
 with a mark where the sun crosses it and a dot for now.
 
+## Which devices
+
+iOS 18 or later, on iPhone and iPad, built with the newest SDK, iOS 27's from
+Xcode 27. The two are separate settings. The SDK decides which APIs the app
+can call and how the newest iOS treats it: an app built with an older SDK runs
+on iOS 27 in compatibility with the iOS it was built for. The deployment
+target (`deploymentTarget` in `project.yml`) decides the oldest iOS it
+installs on, and Xcode 27 can ship to iOS 15 at the oldest and debug on iOS 17
+at the oldest ([Xcode support](https://developer.apple.com/support/xcode/)),
+so building with it costs no one. Anything newer than iOS 18 goes behind
+`if #available`, as the bar's Liquid Glass does for iOS 26.
+
 ## Building
 
-Needs Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs Xcode 27 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 brew install xcodegen
@@ -63,7 +86,9 @@ pnpm ios-upload    # UPLOAD=1 apps/ios/scripts/build-ipa.sh
 ```
 
 Archives the app and uploads it to App Store Connect for TestFlight, signed with
-the Apple account in Xcode → Settings → Accounts. Without `UPLOAD=1` it only
+the Apple account in Xcode → Settings → Accounts. It stops before archiving if
+the selected Xcode's iOS SDK is older than iOS 27's, so nothing ships built for
+an older iOS. Without `UPLOAD=1` it only
 writes an `.ipa` to `apps/ios/build/`. Each run takes a new build number from
 the date and time; the version is `MARKETING_VERSION` in `project.yml`.
 

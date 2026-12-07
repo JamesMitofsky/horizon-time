@@ -34,5 +34,26 @@ xcuserdata/
 DerivedData/
 # archives, exported .ipa files and their export options from local builds
 apps/ios/build/
+# the watch app's simulator builds
+apps/watch/build/
+# the watch face's builds, and the fixture tests generated for each
+apps/garmin/build/
+# the Android app's Gradle state and builds, and the SDK path Android Studio
+# writes for this machine
+apps/android/.gradle/
+apps/android/.kotlin/
+apps/android/build/
+apps/android/*/build/
+apps/android/local.properties
+apps/android/.idea/
+*.iml
+# Android release signing keys and Play Console credentials
+*.jks
+*.keystore
+apps/android/keystore.properties
+apps/android/play-service-account.json
+apps/android/release/
+# Connect IQ developer keys, which sign every watch face build
+*.der
 .build/
 .swiftpm/
