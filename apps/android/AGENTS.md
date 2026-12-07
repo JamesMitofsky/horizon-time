@@ -38,7 +38,10 @@ Android differs and why.
 - `app/` — the app:
   - `CalendarStore` reads the calendar provider (`CalendarContract`),
     read-only: calendars that sync events, and occurrences from `Instances`,
-    all-day and cancelled ones left out. It watches the provider and bumps
+    all-day and cancelled ones left out, each in the colour its colour key
+    names in the `Colors` table where it has one: AOSP's provider updates
+    `DISPLAY_COLOR` for a key only when an event is inserted, so an event
+    recoloured since would show its calendar's colour. It watches the provider and bumps
     `revision` after a burst of changes settles. `LocationModel` asks the
     platform's `LocationManager` for an approximate fix (no Play services).
     `PlaceStore` keeps the last place; the widgets run in the app's
