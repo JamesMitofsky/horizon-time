@@ -30,6 +30,7 @@
     place,
     now,
     index,
+    scrubbing = false,
   }: {
     name: string;
     place: HorizonCoordinates;
@@ -37,6 +38,10 @@
     /** The card's place in the list, which picks its stars and how far
         along its clouds are, so no two cards show the same sky. */
     index: number;
+    /** Whether the page's scrubber is being dragged, when the sky follows it
+        at once rather than easing after it, which would leave it trailing
+        the readings. */
+    scrubbing?: boolean;
   } = $props();
 
   const IMAGES: Record<CloudImage, string> = {
@@ -118,6 +123,7 @@
 
 <article
   class="card relative isolate flex aspect-[2/1] flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 text-ink shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-1 ring-black/5 sm:aspect-[3/2] sm:p-6"
+  class:scrubbing
   data-scheme={sky.scheme}
 >
   <div class="ground absolute inset-0 -z-10" style={ground}></div>
@@ -353,6 +359,10 @@
 
   .cloud {
     transition: opacity 700ms ease-out;
+  }
+
+  .scrubbing :is(.ground, .star, .sun, .cloud) {
+    transition-duration: 0ms;
   }
 
   /* The page's own (Sky.svelte), uneven as a star's light is. */
