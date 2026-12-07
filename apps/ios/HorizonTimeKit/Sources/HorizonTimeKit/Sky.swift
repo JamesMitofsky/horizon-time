@@ -9,9 +9,9 @@ import Foundation
 // The colour follows the sun's elevation rather than the clock: blue by day,
 // warm either side of a crossing, rose and then lavender through twilight,
 // deep at night. And the sky is painted as a glow round the sun's place on
-// it, the sky's dome squashed to fit the frame: east on the right, west on the
-// left, the zenith at the top and the horizon along the bottom. So the glow
-// rises out of the bottom-right corner and sets into the bottom-left.
+// it, the sky's dome squashed to fit the frame: east on the left, west on the
+// right, the zenith at the top and the horizon along the bottom. So the glow
+// rises out of the bottom-left corner and sets into the bottom-right.
 
 /// Light while the sky is pale enough for dark text, dark after.
 public enum SkyScheme: String, Sendable {
@@ -95,8 +95,9 @@ public struct Sky: Hashable, Sendable {
     let (altitude, azimuth) = SunCalc.position(
       atMs: epochMs(moment), latitude: coordinates.latitude, longitude: coordinates.longitude)
 
-    // The sun's place in the frame, its easting flattened by its height.
-    let x = (1 + sin(azimuth * rad) * cos(altitude * rad)) / 2
+    // The sun's place in the frame, east on the left, its easting flattened
+    // by its height.
+    let x = (1 - sin(azimuth * rad) * cos(altitude * rad)) / 2
     let y = 1 - altitude / 90
     let reach = hypot(max(x, 1 - x), max(y, 1 - y))
 

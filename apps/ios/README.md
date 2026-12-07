@@ -24,8 +24,8 @@ your photos, never to see them.
 Its widget shows Horizon Time now, with its flipside beneath in smaller type:
 the same moment counted the other way, `7:11 tilrise` under `5:18 pastset`.
 On the Home Screen it sits over the site's sky as it stands where you are: a
-glow round the sun's place, rising out of the bottom-right corner and setting
-into the bottom-left, with stars by night and clouds that fade into it.
+glow round the sun's place, rising out of the bottom-left corner and setting
+into the bottom-right, with stars by night and clouds that fade into it.
 StandBy takes every widget's background away, so there it's the readings
 alone, the label beside the digits. On the Lock Screen, where the system tints
 every widget, it's the reading inline, in a ring that fills through the day or

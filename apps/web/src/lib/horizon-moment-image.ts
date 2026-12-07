@@ -77,7 +77,7 @@ const CARD_INSET = 96;
 const CARD_TEXT_FOCUS = { x: 0.3, y: 0.5 };
 
 /** Where the day sits, pinned in the bottom-right corner: where the glow
-    rises at dawn and the far side of it at dusk, so its sky can call for
+    sets at dusk and the far side of it at dawn, so its sky can call for
     the other scheme from the readings'. */
 const CARD_DAY_FOCUS = { x: 0.8, y: 0.85 };
 
