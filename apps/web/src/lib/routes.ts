@@ -48,6 +48,10 @@ export const TERMS_OF_SERVICE_PATH = "/terms-of-service";
 /** What Horizon Time is and how to read it, and where it can be had. Static. */
 export const INFO_PATH = "/info";
 
+/** Horizon Time now at a few people's home bases, listed by name. Reached
+    only by its address: noindex, and linked from nowhere. Static. */
+export const HOME_BASE_PATH = "/home-base";
+
 /** Pages marked noindex, which the sitemap leaves out too (astro.config.mjs):
     a sitemap that listed them would ask a search engine to crawl what each
     one asks it not to index. A shared moment's page only means something with
@@ -57,4 +61,5 @@ export const UNLISTED_PATHS = [
   SHARED_PATH,
   PRIVACY_POLICY_PATH,
   TERMS_OF_SERVICE_PATH,
+  HOME_BASE_PATH,
 ];

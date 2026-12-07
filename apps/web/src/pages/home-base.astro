@@ -1,0 +1,51 @@
+---
+/**
+ * Horizon Time now at a few people's home bases. A page of its own rather
+ * than one of the site's: no nav, no footer, no sky, no words but the names,
+ * so it is its own document here rather than a SitePage. Unlisted
+ * (routes.ts's `UNLISTED_PATHS`), and noindex.
+ */
+import "@/styles/global.css";
+import fontFaces from "@/styles/fonts.css?inline";
+import HomeBase from "@/components/islands/HomeBase.svelte";
+import type { HomeBasePerson } from "@/components/islands/HomeBase.svelte";
+
+/* Where a home base was given only as a region or a zone, a city in it
+   stands for it: New York for the east coast, San Francisco for SF time. */
+const NEW_YORK = { latitude: 40.7128, longitude: -74.006 };
+const SAN_FRANCISCO = { latitude: 37.7749, longitude: -122.4194 };
+
+const people: HomeBasePerson[] = [
+  {
+    name: "James M",
+    place: { latitude: 38.906557050591275, longitude: -77.0076427555227 },
+  },
+  { name: "slow chaz", place: NEW_YORK },
+  { name: "Norm", place: SAN_FRANCISCO },
+  { name: "Yatú", place: SAN_FRANCISCO },
+  { name: "Melissa T", place: SAN_FRANCISCO },
+  {
+    name: "Aaron",
+    place: { latitude: 38.916078285708856, longitude: -77.02932988923367 },
+  },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Home-base Horizon Time</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style is:inline set:html={fontFaces}></style>
+  </head>
+  <body class="grid min-h-dvh place-items-center p-6 font-mulish antialiased">
+    {
+      /* Client-only: the readings are now's, which a page built ahead of time
+        can't know. */
+    }
+    <HomeBase client:only="svelte" {people} />
+  </body>
+</html>
