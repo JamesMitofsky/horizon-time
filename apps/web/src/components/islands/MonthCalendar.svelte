@@ -49,21 +49,27 @@
 
   const locale = new Intl.DateTimeFormat().resolvedOptions().locale;
 
-  /** The locale's first day of the week, as `Date#getDay` counts (0 = Sunday).
-      `Intl.Locale#getWeekInfo` isn't in every engine yet (older engines
-      exposed it as a `weekInfo` getter), so this falls back to Sunday. */
-  const firstDay = (() => {
+  /** The locale's week: which day it starts on and which days are its
+      weekend. `Intl.Locale#getWeekInfo` isn't in every engine yet (older
+      engines exposed it as a `weekInfo` getter), so this falls back to a
+      week starting on Sunday with Saturday and Sunday off. Days count
+      ISO-style, 1 = Monday through 7 = Sunday. */
+  const weekInfo = (() => {
     try {
       const l = new Intl.Locale(locale) as unknown as {
-        getWeekInfo?: () => { firstDay: number };
-        weekInfo?: { firstDay: number };
+        getWeekInfo?: () => { firstDay?: number; weekend?: number[] };
+        weekInfo?: { firstDay?: number; weekend?: number[] };
       };
-      // `firstDay` counts ISO-style, 1 = Monday through 7 = Sunday.
-      return ((l.getWeekInfo?.() ?? l.weekInfo)?.firstDay ?? 7) % 7;
+      return l.getWeekInfo?.() ?? l.weekInfo;
     } catch {
-      return 0;
+      return undefined;
     }
   })();
+  /** The locale's first day of the week, as `Date#getDay` counts (0 = Sunday). */
+  const firstDay = (weekInfo?.firstDay ?? 7) % 7;
+  /** The locale's weekend days, as `Date#getDay` counts. Not always Saturday
+      and Sunday: much of the Middle East rests Friday and Saturday. */
+  const weekend = new Set((weekInfo?.weekend ?? [6, 7]).map((d) => d % 7));
   /** How many days into its displayed week a date falls. */
   const column = (d: Date) => (d.getDay() - firstDay + 7) % 7;
 
@@ -205,6 +211,10 @@
                  drawn back alike; both can still be picked. -->
               {@const muted =
                 day.getMonth() !== view.getMonth() || dayValue < today}
+              <!-- Weekends sit on a faint wash of the foreground colour,
+                   thinned by alpha rather than a fixed grey so it reads on
+                   every sky behind the grid, day or night. -->
+              {@const isWeekend = weekend.has(day.getDay())}
               <td class="p-0.5" aria-selected={isSelected}>
                 <button
                   type="button"
@@ -220,6 +230,8 @@
                   class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-gray-500 dark:focus-visible:ring-offset-gray-900 {isSelected
                     ? 'bg-gray-900 font-semibold text-white dark:bg-gray-100 dark:text-gray-900'
                     : `hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                        isWeekend ? 'bg-foreground/5' : ''
+                      } ${
                         muted
                           ? 'text-gray-400 dark:text-gray-600'
                           : 'text-gray-900 dark:text-gray-100'
