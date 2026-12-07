@@ -20,7 +20,7 @@
    * One person on the home-base page: Horizon Time now where they are, under
    * the sky over them now. The sky is the site's (lib/sky.ts), as the page
    * backdrop (Sky.svelte) and the shared moment's preview image paint it —
-   * the glow round the sun's place, east on the right and the horizon along
+   * the glow round the sun's place, east on the left and the horizon along
    * the bottom, the clouds drifting across it and the stars by night — but
    * held in the card rather than fixed behind the page, and setting only the
    * card's own scheme, since the six of them each have their own.
@@ -95,9 +95,9 @@
   });
 
   /** Where the sun is on its circuit, as an angle on a circle cut by the
-      horizon, east on the right as the sky has it: up from the east (0)
-      over to the west (π) through the day, on under the horizon back to the
-      east (2π) through the night. Each phase fills its half, whatever its
+      horizon, east on the left as the sky has it: up from the east (π)
+      over to the west (0) through the day, on under the horizon back to the
+      east (−π) through the night. Each phase fills its half, whatever its
       length, so noon is always at the top and midnight at the bottom.
       Counted between the two crossings bracketing now, the reading's and the
       flipside's, the earlier of which names the phase. */
@@ -110,7 +110,7 @@
     const through =
       (now.getTime() - start) / (until.crossing.getTime() - start);
     const up = since.crossingKind === "sunrise";
-    return { angle: Math.PI * (up ? through : 1 + through), up };
+    return { angle: up ? Math.PI * (1 - through) : -Math.PI * through, up };
   }
 
   const position = $derived(pair && circuit(pair));
@@ -198,7 +198,7 @@
     {#if position}
       <!-- Where the sun is in their day: the horizon as a line through the
            sun's circuit, and the sun on it, filled while up and hollow once
-           down. Rising on the right, as the sky behind it does. -->
+           down. Rising on the left, as the sky behind it does. -->
       <svg viewBox="-12 -12 24 24" class="size-6 shrink-0 text-ink">
         <path
           d="M8 0A8 8 0 0 0-8 0"
