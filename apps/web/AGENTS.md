@@ -28,8 +28,11 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   are and a tiny glyph of where the sun is in their day, under the sky over
   them now. That sky is `src/lib/sky.ts`'s, painted into the card rather
   than behind the page, so a change to how the sky is drawn there
-  (`Sky.svelte`) may want making here too. The people and their places are
-  listed in the page itself.
+  (`Sky.svelte`) may want making here too. Under the cards, a scrubber
+  (`HomeBaseScrubber.svelte`) moves every card together up to twelve hours
+  either side of now, as an offset that keeps running with the clock; its
+  glyph, Escape or a double-click bring it back to now. The people and
+  their places are listed in the page itself.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky
