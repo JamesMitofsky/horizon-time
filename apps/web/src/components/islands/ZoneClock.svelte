@@ -237,7 +237,7 @@
     <div
       bind:this={boxes.calendar}
       id="{id}-calendar"
-      class="min-w-0 sm:w-xs"
+      class="min-w-0 sm:w-sm"
       role="presentation"
       onkeydown={(e) => {
         if (e.key !== "Escape") return;
