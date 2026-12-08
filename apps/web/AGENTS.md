@@ -55,17 +55,20 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   service.
 - `/unlisted/documents` floats a few documents, each a title and then its
   links and pictures, as sheets of paper in the sky over the reader
-  (`FloatingDocuments.svelte`, each sheet `DocumentSheet.svelte`). The
+  (`FloatingDocuments.svelte`, each sheet `DocumentSheet.svelte`), around a
+  search that narrows them as the reader types (`src/lib/document-search.ts`:
+  every word somewhere in a document's title, links or pictures' words). The
   documents are listed in `src/data/documents.ts`, pictures imported from
-  `src/assets/documents`. The sheets are scattered around a plate naming
-  the page, none covering another (`src/lib/floating-layout.ts`, dealt
-  afresh each visit), as large as the window lets every one stand apart;
-  where even the smallest can't, they stack in a grid that scrolls. A
-  click opens a sheet in the middle of the window, where its links work and
-  it scrolls; Escape or a click off it puts it back. Its sky is
-  `Sky.svelte`, now where the reader is, drawn by the island rather than
-  `PageSky.svelte`, which would start the music with no switch here to
-  stop it.
+  `src/assets/documents`. The sheets never open: they are for leaving by, and
+  every link on them opens in a new tab. They are scattered around the
+  search, none covering another (`src/lib/floating-layout.ts`, dealt afresh
+  each visit and on each search), as large as the window lets every match
+  stand apart; where even the smallest sheets can't all stand apart, they
+  stack in a grid under the search that scrolls. Which of the two is decided
+  for every document, not for the matches, so typing never moves the search
+  between them. Its sky is `Sky.svelte`, now where the reader is, drawn by
+  the island rather than `PageSky.svelte`, which would start the music with
+  no switch here to stop it.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky

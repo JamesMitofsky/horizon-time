@@ -1,7 +1,8 @@
 ---
 /**
  * A few documents, each a page of links and pictures, floating as sheets of
- * paper in the sky over the reader (FloatingDocuments.svelte). Its own
+ * paper in the sky over the reader around a search that narrows them
+ * (FloatingDocuments.svelte). Every link on them opens in a new tab. Its own
  * document, as the other unlisted pages are: no nav, no footer, and no page
  * sky, since the island draws the sky itself. Unlisted (routes.ts's
  * `UNLISTED_PATHS`), and noindex. The documents are data/documents.ts.
@@ -9,7 +10,11 @@
 import "@/styles/global.css";
 import fontFaces from "@/styles/fonts.css?inline";
 import FloatingDocuments from "@/components/islands/FloatingDocuments.svelte";
-import { DOCUMENTS, DOCUMENTS_TITLE } from "@/data/documents";
+import {
+  DOCUMENTS,
+  DOCUMENTS_SEARCH_PLACEHOLDER,
+  DOCUMENTS_TITLE,
+} from "@/data/documents";
 ---
 
 <!doctype html>
@@ -35,7 +40,7 @@ import { DOCUMENTS, DOCUMENTS_TITLE } from "@/data/documents";
     }
     <FloatingDocuments
       client:only="svelte"
-      title={DOCUMENTS_TITLE}
+      placeholder={DOCUMENTS_SEARCH_PLACEHOLDER}
       documents={DOCUMENTS}
     />
   </body>

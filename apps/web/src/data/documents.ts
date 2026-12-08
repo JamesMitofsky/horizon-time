@@ -2,14 +2,23 @@
  * The documents floating on their page (pages/unlisted/documents.astro):
  * each a title, then its links and pictures in reading order. To add, remove
  * or reorder one, change the list here; the page arranges however many there
- * are (lib/floating-layout.ts). The sample documents below are placeholders.
+ * are (lib/floating-layout.ts), and the search finds them by their words
+ * (lib/document-search.ts). "Around the site", "Horizon Time & Calendar for
+ * Android" and "Elsewhere" are samples, to be replaced.
  */
-import { APPS_PATH, INFO_PATH, NOW_PATH, PLAN_PATH } from "@/lib/routes";
+import {
+  APPS_PATH,
+  HOME_BASE_PATH,
+  INFO_PATH,
+  NOW_PATH,
+  PLAN_PATH,
+  RETREAT_PATH,
+} from "@/lib/routes";
 import androidDay from "@/assets/documents/android-01-day-sunrise.webp";
 import androidWeek from "@/assets/documents/android-02-week.webp";
 
-/** A link. One with a scheme (`https://`) opens in a new tab; a path stays
-    on the site. */
+/** A link: a full URL, or a path on this site. Every link opens in a new
+    tab, so the sheets stay where the reader left them. */
 export interface DocumentLink {
   kind: "link";
   href: string;
@@ -27,17 +36,42 @@ export interface DocumentPicture {
 export type DocumentEntry = DocumentLink | DocumentPicture;
 
 export interface FloatingDocument {
-  /** Unique among the documents: what keeps a sheet itself as it opens and
-      closes. */
+  /** Unique among the documents: what keeps a sheet itself, gliding to a new
+      place rather than leaving and arriving, as a search narrows the rest. */
   id: string;
   title: string;
   entries: DocumentEntry[];
 }
 
-/** The page's title, on the plate the documents float around. */
+/** The page's title, in its tab. */
 export const DOCUMENTS_TITLE = "Documents";
 
+/** What the search the documents float around asks for. */
+export const DOCUMENTS_SEARCH_PLACEHOLDER = "Search documents";
+
 export const DOCUMENTS: FloatingDocument[] = [
+  {
+    id: "unlisted-pages",
+    title: "Unlisted pages",
+    entries: [
+      /* By path rather than by the production address, so each preview
+         deployment links its own copy, and straight to where the page lives
+         now rather than through its old address's redirect. */
+      { kind: "link", href: RETREAT_PATH, label: "Retreat weekend" },
+      { kind: "link", href: HOME_BASE_PATH, label: "Home-base Horizon Time" },
+    ],
+  },
+  {
+    id: "paragonday",
+    title: "Paragonday",
+    entries: [
+      {
+        kind: "link",
+        href: "https://www.figma.com/design/4iOsKKHEjtgyhPgRZPKGIj/Paragonday?node-id=3271-5494&p=f&t=mh7XRfVOGMeUU6hJ-0",
+        label: "Paragonday Figma",
+      },
+    ],
+  },
   {
     id: "around-the-site",
     title: "Around the site",
