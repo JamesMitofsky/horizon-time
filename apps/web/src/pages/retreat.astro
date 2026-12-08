@@ -1,0 +1,39 @@
+---
+/**
+ * The retreat weekend's tentative schedule, along the sky over the house
+ * (AgendaTimeline.svelte). Its own document, as the home-base page is: no
+ * nav, no footer, no page sky (the agenda carries its own). Unlisted
+ * (routes.ts's `UNLISTED_PATHS`), and noindex. The schedule itself is
+ * data/retreat.ts; its forecast is fetched once the page is in the browser.
+ */
+import "@/styles/global.css";
+import fontFaces from "@/styles/fonts.css?inline";
+import AgendaTimeline from "@/components/islands/AgendaTimeline.svelte";
+import { RETREAT } from "@/data/retreat";
+import { RETREAT_FORECAST_PATH } from "@/lib/routes";
+import paperNoise from "@/assets/sky/paper-noise.webp";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Retreat weekend in Horizon Time</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style is:inline set:html={fontFaces}></style>
+  </head>
+  <body
+    class="min-h-dvh bg-[#f3efe8] font-mulish antialiased dark:bg-[#0c0e14]"
+    style={`background-image: url(${paperNoise.src})`}
+  >
+    <AgendaTimeline
+      client:load
+      agenda={RETREAT}
+      forecastPath={RETREAT_FORECAST_PATH}
+      title="Retreat weekend"
+      subtitle="Friday to Sunday, December 11–13, in Washington, DC."
+    />
+  </body>
+</html>

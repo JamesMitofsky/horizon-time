@@ -52,6 +52,14 @@ export const INFO_PATH = "/info";
     only by its address: noindex, and linked from nowhere. Static. */
 export const HOME_BASE_PATH = "/home-base";
 
+/** The retreat weekend's schedule along the sky over the house. Reached
+    only by its address: noindex, and linked from nowhere. Static. */
+export const RETREAT_PATH = "/retreat";
+/** The hourly forecast over that page's house, from the National Weather
+    Service by way of the site, so a reader's browser asks only the site.
+    On demand, and cached at the edge for half an hour. */
+export const RETREAT_FORECAST_PATH = "/api/retreat-forecast";
+
 /** Pages marked noindex, which the sitemap leaves out too (astro.config.mjs):
     a sitemap that listed them would ask a search engine to crawl what each
     one asks it not to index. A shared moment's page only means something with
@@ -62,4 +70,5 @@ export const UNLISTED_PATHS = [
   PRIVACY_POLICY_PATH,
   TERMS_OF_SERVICE_PATH,
   HOME_BASE_PATH,
+  RETREAT_PATH,
 ];
