@@ -11,8 +11,8 @@ import Base from "@/layouts/Base.astro";
 import FloatingDocuments from "@/components/islands/FloatingDocuments.svelte";
 import {
   DOCUMENTS,
-  SKY_SEARCH_PLACEHOLDER,
-  SKY_SEARCH_TITLE,
+  DOCUMENTS_SEARCH_PLACEHOLDER,
+  DOCUMENTS_TITLE,
 } from "@/data/documents";
 
 /* Every document must have a picture, and somewhere to lead
@@ -32,14 +32,14 @@ if (incomplete.length > 0) {
 }
 ---
 
-<Base exactTitle={SKY_SEARCH_TITLE} noindex bare>
+<Base exactTitle={DOCUMENTS_TITLE} noindex bare>
   {
     /* Client-only: the sheets are placed by measuring the reader's window,
       which a page built ahead of time can't know. */
   }
   <FloatingDocuments
     client:only="svelte"
-    placeholder={SKY_SEARCH_PLACEHOLDER}
+    placeholder={DOCUMENTS_SEARCH_PLACEHOLDER}
     documents={DOCUMENTS}
   />
 </Base>

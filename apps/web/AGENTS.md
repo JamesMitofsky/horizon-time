@@ -53,7 +53,7 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   at the edge for half an hour (`/api/retreat-forecast`), so the reader's
   browser asks only the site, and nothing about any reader goes to the
   service.
-- `/unlisted/sky-search` (Sky Search) floats a few documents as sheets of paper in the sky
+- `/unlisted/documents` floats a few documents as sheets of paper in the sky
   over the reader (`FloatingDocuments.svelte`, each sheet
   `DocumentSheet.svelte`), around a search that narrows them as the reader
   types (`src/lib/document-search.ts`: every word somewhere in a document's
@@ -65,7 +65,9 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   area, not one width. The sheets never open: each is one link, and opens
   in a new tab. They are scattered around the
   search, none covering another (`src/lib/floating-layout.ts`, dealt afresh
-  each visit and on each search), as large as the window lets every match
+  on each search, but seeded by the documents' ids rather than at random, so
+  the same documents land in the same places on every visit to a window the
+  same size until one is added, removed or renamed), as large as the window lets every match
   stand apart; where even the smallest sheets can't all stand apart, they
   stack in a grid under the search that scrolls. Which of the two is decided
   for every document, not for the matches, so typing never moves the search

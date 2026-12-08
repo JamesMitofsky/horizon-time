@@ -1,10 +1,15 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { fade } from "svelte/transition";
   import { Search } from "@lucide/svelte";
   import type { FloatingDocument } from "@/data/documents";
   import { searchDocuments } from "@/lib/document-search";
-  import { layOut, type Field, type Place } from "@/lib/floating-layout";
+  import {
+    layOut,
+    seedFor,
+    type Field,
+    type Place,
+  } from "@/lib/floating-layout";
   import DocumentSheet, {
     sheetAspect,
   } from "@/components/islands/DocumentSheet.svelte";
@@ -37,9 +42,11 @@
 
   /* ---------------------------------------------------------------- layout */
 
-  /** Drawn once a visit: the same window always gets the same arrangement,
-      and the next visit a new one. */
-  const seed = Math.floor(Math.random() * 2 ** 31);
+  /** Drawn from the documents themselves, not at random: a window the same
+      size always gets the same arrangement, visit after visit, until a
+      document is added, removed or renamed. The documents never change
+      while the page is open, so this is read once. */
+  const seed = seedFor(untrack(() => documents.map((doc) => doc.id)));
 
   let plate = $state<HTMLElement | null>(null);
   let field = $state<Field | null>(null);

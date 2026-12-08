@@ -12,9 +12,9 @@
  * Pure, with no DOM: the island measures the window and the search field and
  * hands them in, with each sheet's shape, and this works out the rest, in
  * pixels, with the origin at the window's centre. The same window, shapes
- * and seed always give the same picture, so a page keeps its arrangement
- * while it is open and deals a new one on the next visit, when the island
- * draws a new seed.
+ * and seed always give the same picture. The seed is drawn from the
+ * documents themselves (`seedFor`), so every visit deals them the same way
+ * until a document is added, removed or renamed.
  *
  * The method is subtractive. A sheet may stand anywhere its whole drifting,
  * tilted box stays inside the window, off every blocked rectangle (the
@@ -110,6 +110,18 @@ interface Sheet {
   width: number;
   height: number;
   half: Point;
+}
+
+/** A seed for a set of sheets, from their ids in order (32-bit FNV-1a): the
+    same ids always give the same seed, so the same documents are dealt the
+    same way on every visit, and any change to them deals them afresh. */
+export function seedFor(ids: string[]): number {
+  let hash = 0x811c9dc5;
+  for (const char of ids.join("\n")) {
+    hash ^= char.codePointAt(0)!;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 }
 
 /** A deterministic random stream, so a seed always deals the same picture. */
