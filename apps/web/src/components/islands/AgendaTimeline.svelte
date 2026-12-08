@@ -183,9 +183,6 @@
 
 <main class="mx-auto w-full max-w-3xl px-4 py-10 text-ink sm:px-8 sm:py-16">
   <header class="flex flex-col gap-2">
-    <p class="text-xs font-bold tracking-[0.18em] text-muted uppercase">
-      Tentative schedule
-    </p>
     <h1 class="font-bitter text-4xl font-semibold tracking-tight sm:text-5xl">
       {title}
     </h1>
