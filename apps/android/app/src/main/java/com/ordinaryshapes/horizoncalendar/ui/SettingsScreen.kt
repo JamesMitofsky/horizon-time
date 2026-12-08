@@ -25,6 +25,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,13 +65,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ordinaryshapes.horizoncalendar.CalendarInfo
+import com.ordinaryshapes.horizoncalendar.clock.ClockActivity
+import com.ordinaryshapes.horizoncalendar.clock.ClockDreamService
+import com.ordinaryshapes.horizoncalendar.clock.ClockFace
+import com.ordinaryshapes.horizoncalendar.clock.ClockPreferences
 import com.ordinaryshapes.horizoncalendar.cover.CoverPreferences
 import com.ordinaryshapes.horizoncalendar.cover.CoverScreenService
 import com.ordinaryshapes.horizoncalendar.horizonApp
 
 /** The app's settings, pushed from the bar's menu, each a page of its own, with the site's credit at the foot. */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onCalendars: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onCalendars: () -> Unit, onClock: () -> Unit) {
   val context = LocalContext.current
   // Whether the widgets can change on the dot. Read again on coming back from
   // the system's page for it.
@@ -85,6 +92,13 @@ fun SettingsScreen(onBack: () -> Unit, onCalendars: () -> Unit) {
   Page(title = "Settings", onBack = onBack) {
     Column(Modifier.fillMaxSize()) {
       SettingsRow(Icons.Filled.DateRange, "Calendars", onClick = onCalendars)
+      HorizontalDivider(Modifier.padding(start = 56.dp))
+      SettingsRow(
+        Icons.Filled.Home,
+        "Clock",
+        detail = "Horizon Time full screen, to leave on in a room.",
+        onClick = onClock,
+      )
       HorizontalDivider(Modifier.padding(start = 56.dp))
       SettingsRow(
         Icons.Filled.Lock,
@@ -134,6 +148,76 @@ fun SettingsScreen(onBack: () -> Unit, onCalendars: () -> Unit) {
 private fun canScheduleExactAlarms(context: android.content.Context): Boolean =
   Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
     context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+/**
+ * The clock: open it, make it the screen saver, and choose its face. Made
+ * for a reflective monochrome tablet such as the Daylight DC-1, and as at
+ * home on any Android tablet on a stand.
+ */
+@Composable
+fun ClockSettings(onBack: () -> Unit) {
+  val context = LocalContext.current
+  var face by remember { mutableStateOf(ClockPreferences.face(context)) }
+  var noSettings by remember { mutableStateOf(false) }
+  Page(title = "Clock", onBack = onBack) {
+    LazyColumn(Modifier.fillMaxSize()) {
+      item {
+        SettingsRow(
+          Icons.Filled.PlayArrow,
+          "Open the Clock",
+          detail = "Full screen and kept on until you go back. Also a long press on the app's icon away.",
+          onClick = { ClockActivity.open(context) },
+        )
+        HorizontalDivider(Modifier.padding(start = 56.dp))
+        SettingsRow(
+          Icons.Filled.Settings,
+          "Use as Screen Saver",
+          detail =
+            if (noSettings) {
+              "This device has no screen saver settings to open. The clock above stays on while it's open."
+            } else {
+              "Shows the clock whenever the tablet sits idle on its charger. Choose Horizon Time under Screen saver."
+            },
+          onClick = { noSettings = !ClockDreamService.openSettings(context) },
+        )
+        Text(
+          "Face",
+          Modifier.padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 6.dp),
+          color = LocalHorizonColors.current.secondaryText,
+          fontSize = 13.sp,
+        )
+      }
+      items(ClockFace.entries, key = { it.key }) { option ->
+        FaceRow(option, selected = option == face) {
+          ClockPreferences.setFace(context, option)
+          face = option
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun FaceRow(face: ClockFace, selected: Boolean, onClick: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(14.dp),
+  ) {
+    if (selected) {
+      Icon(Icons.Filled.CheckCircle, contentDescription = null, Modifier.size(26.dp), tint = Accent)
+    } else {
+      val ring = LocalHorizonColors.current.tertiaryText
+      Canvas(Modifier.size(26.dp)) {
+        drawCircle(ring, size.minDimension / 2 - 2.dp.toPx(), Offset(size.width / 2, size.height / 2), style = Stroke(1.5.dp.toPx()))
+      }
+    }
+    Column(Modifier.weight(1f)) {
+      Text(face.title, fontSize = 17.sp)
+      Text(face.detail, fontSize = 13.sp, color = LocalHorizonColors.current.secondaryText)
+    }
+  }
+}
 
 /** Which calendars the timeline shows, by account. Choices are kept across launches (`HiddenCalendars`). */
 @Composable

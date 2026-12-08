@@ -59,6 +59,7 @@ private enum class Screen {
   CALENDAR,
   SETTINGS,
   CALENDARS,
+  CLOCK,
 }
 
 /**
@@ -107,7 +108,7 @@ private fun Navigation(coordinates: HorizonCoordinates) {
   var selected by remember { mutableStateOf<CalendarEvent?>(null) }
 
   BackHandler(enabled = screen != Screen.CALENDAR) {
-    screen = if (screen == Screen.CALENDARS) Screen.SETTINGS else Screen.CALENDAR
+    screen = if (screen == Screen.CALENDARS || screen == Screen.CLOCK) Screen.SETTINGS else Screen.CALENDAR
   }
 
   when (screen) {
@@ -122,8 +123,13 @@ private fun Navigation(coordinates: HorizonCoordinates) {
         },
       )
     Screen.SETTINGS ->
-      SettingsScreen(onBack = { screen = Screen.CALENDAR }, onCalendars = { screen = Screen.CALENDARS })
+      SettingsScreen(
+        onBack = { screen = Screen.CALENDAR },
+        onCalendars = { screen = Screen.CALENDARS },
+        onClock = { screen = Screen.CLOCK },
+      )
     Screen.CALENDARS -> CalendarPicker(onBack = { screen = Screen.SETTINGS })
+    Screen.CLOCK -> ClockSettings(onBack = { screen = Screen.SETTINGS })
   }
   selected?.let { EventSheet(it, onDismiss = { selected = null }) }
 }

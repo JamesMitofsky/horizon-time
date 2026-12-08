@@ -16,6 +16,25 @@ over the site's sky as it stands where you are. A second widget, Horizon
 Wave, draws the day and night as a wave through the horizon on black, with a
 mark where the sun crosses it and a dot for now.
 
+## As a clock
+
+Settings → Clock turns a tablet on a stand into a Horizon Time clock: the
+reading large, its flipside beneath, and the sun's cycle as a wave through
+the horizon above them. It's drawn in greys for reflective monochrome screens
+such as the Daylight DC-1's: black on white by day, dim grey on black by
+night, or either always.
+
+Choose it as the screen saver (Settings → Display → Screen saver, Horizon
+Time) to have it whenever the tablet sits on its charger, or open it from
+Settings or a long press on the app's icon to keep it on until you leave.
+
+To preview a moment, place and face from a computer:
+
+```bash
+adb shell am start -n com.ordinaryshapes.horizoncalendar/.clock.ClockActivity \
+  --es lat 45.76 --es lon 4.84 --es time 2026-12-08T16:30:00Z --es face night
+```
+
 ## Which devices
 
 Android 10 (API 29) or later, built against Android 17 (API 37), the newest

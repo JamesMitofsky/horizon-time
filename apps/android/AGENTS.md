@@ -29,7 +29,10 @@ Android differs and why.
   - `Sky.kt` ports `apps/web/src/lib/sky.ts`, checked against
     `fixtures/sky.json`, as the iOS port is.
   - `Day.kt`, `Daylight.kt`, `SunPhase.kt`, `TimelineLayout.kt`, `Week.kt`
-    and `HiddenCalendars.kt` port their Swift namesakes. `Week.kt` numbers
+    and `HiddenCalendars.kt` port their Swift namesakes. `HorizonWave.kt`
+    is the iOS wave widget's private `Wave`, made public here so the clock
+    can draw it and the JVM can test it against the reading
+    (`HorizonWaveTests`). `Week.kt` numbers
     weekdays as `java.time.DayOfWeek` does (Monday 1), where the Swift
     numbers them as Foundation does (Sunday 1). Where the kit takes a
     `Calendar` on iOS it takes a `ZoneId` here.
@@ -94,6 +97,28 @@ Android differs and why.
     alarms (Settings links to the system page), else up to most of a minute
     late. Glance recomposes a running session only when its state changes, so
     each redraw bumps `TICK` in the widget's state first.
+- `app/.../clock/` — the clock, with no iOS counterpart: Horizon Time full
+  screen, to leave on in a room, made first for the Daylight DC-1, whose
+  10.5" reflective LCD is monochrome and lit by the room by day and an amber
+  backlight at night.
+  - `ClockView` draws it with Android's canvas: the reading, its flipside,
+    and the iOS wave widget's wave across the whole width with the night's
+    lobe shaded. Opaque greys only, never the sky: a monochrome panel shows
+    colour as its brightness, where the sky's hues collapse into one another.
+    The Paper face is black on white, the panel's widest contrast in room
+    light; Night is nothing brighter than mid-grey on black, so dark pixels
+    hold back the backlight; Automatic turns between them where the site's
+    sky does (`Sky.scheme`). It redraws at each change of either reading
+    (`WidgetTicks.nextChange`), at most a minute apart, and drifts a few
+    pixels a minute, which an LCD doesn't need but an OLED phone left on a
+    charger does.
+  - `ClockDreamService` is it as Android's screen saver, which runs while
+    the device is idle on its charger or dock: the way to keep it on in a
+    room without holding the tablet awake off the charger.
+    `ClockActivity` is it full screen with `keepScreenOn`, for devices whose
+    screen saver can't be chosen; the launcher shortcut
+    (`res/xml/shortcuts.xml`) opens it.
+  - Settings → Clock opens either and chooses the face (`ClockPreferences`).
 - Icons are vectors: the launcher icon redraws `apps/ios/AppIcon.svg`'s mark
   as an adaptive icon (`res/drawable/ic_launcher_foreground.xml`). Keep the
   two in step.
