@@ -94,3 +94,41 @@ export function clockTime(instant: number, timeZone: string): string {
   }
   return formatter.format(instant);
 }
+
+const HOUR_MS = 3_600_000;
+const daysBetween = (from: CalendarDate, to: CalendarDate) =>
+  Math.round(
+    (Date.UTC(to.year, to.month - 1, to.day) -
+      Date.UTC(from.year, from.month - 1, from.day)) /
+      86_400_000,
+  );
+
+/**
+ * The instant that reads `hours` past midnight on `date` in `timeZone`: the
+ * inverse of `wallClock`, for turning a height on Calendar's grid back into
+ * a moment. Each round moves the guess by how far its clock reading is off,
+ * which settles in two wherever the offset is the same either side. In the
+ * hour a spring change skips, no instant reads that, and it settles on one
+ * an hour either side.
+ */
+export function instantAt(
+  date: CalendarDate,
+  hours: number,
+  timeZone: string,
+): number {
+  let guess = Date.UTC(date.year, date.month - 1, date.day) + hours * HOUR_MS;
+  for (let round = 0; round < 4; round++) {
+    const clock = wallClock(guess, timeZone);
+    const off = daysBetween(clock.date, date) * 24 + hours - clock.hours;
+    if (Math.abs(off) < 1e-9) break;
+    guess += off * HOUR_MS;
+  }
+  return guess;
+}
+
+/** How many minutes `timeZone` runs ahead of UTC at `instant`. */
+export const offsetMinutes = (instant: number, timeZone: string) => {
+  const { date, hours } = wallClock(instant, timeZone);
+  const asUTC = Date.UTC(date.year, date.month - 1, date.day) + hours * HOUR_MS;
+  return Math.round((asUTC - instant) / 60_000);
+};

@@ -15,13 +15,16 @@
 import { horizonFlipside, horizonTime } from "@horizon-time/core";
 import {
   coarsen,
+  onCalendarClockChanged,
   onSettingsChanged,
+  readCalendarClock,
   REFRESH_MINUTES,
   readSettings,
   writeSettings,
+  type CalendarClock,
   type Settings,
 } from "./settings.ts";
-import { browserTimeZone } from "./zoned.ts";
+import { browserTimeZone, offsetMinutes } from "./zoned.ts";
 
 const $ = <T extends HTMLElement>(id: string) =>
   document.getElementById(id) as T;
@@ -58,14 +61,30 @@ function describeInterval(minutes: number) {
   return `Updates every ${every}.`;
 }
 
-function fillTimeZones() {
-  const zones = ["", ...Intl.supportedValuesOf("timeZone")];
-  for (const zone of zones) {
+/**
+ * The zone menu: the browser's zone first, standing for following it, then
+ * every zone. Where Calendar's now line has shown its clock disagrees with
+ * the zone chosen, the menu is marked, and the zones whose clocks read as
+ * Calendar's does now come straight after the first entry.
+ */
+function fillTimeZones(clock: CalendarClock | null) {
+  const chosen = timeZone.value;
+  const now = Date.now();
+  const all = Intl.supportedValuesOf("timeZone");
+  const agreeing =
+    clock && !clock.agrees
+      ? all.filter((zone) => offsetMinutes(now, zone) === clock.offsetMinutes)
+      : [];
+  const rest = all.filter((zone) => !agreeing.includes(zone));
+  timeZone.replaceChildren();
+  for (const zone of ["", ...agreeing, ...rest]) {
     const option = document.createElement("option");
     option.value = zone;
     option.textContent = (zone || browserTimeZone()).replaceAll("_", " ");
     timeZone.append(option);
   }
+  timeZone.value = chosen;
+  timeZone.classList.toggle("disagrees", Boolean(clock && !clock.agrees));
 }
 
 useDevice.addEventListener("click", () => {
@@ -96,8 +115,10 @@ timeZone.addEventListener("change", () => {
 });
 
 refreshInterval.textContent = describeInterval(REFRESH_MINUTES);
-fillTimeZones();
+fillTimeZones(null);
 readSettings().then(render);
+readCalendarClock().then(fillTimeZones);
+onCalendarClockChanged(fillTimeZones);
 onSettingsChanged(render);
 // Keeps the reading current while the page is open.
 setInterval(() => readSettings().then(render), 30_000);

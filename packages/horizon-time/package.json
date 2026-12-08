@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/horizon-time.ts"
+    ".": "./src/horizon-time.ts",
+    "./sun-tether": "./src/sun-tether.ts"
   },
   "scripts": {
     "fixtures": "node scripts/fixtures.ts",
-    "fixtures:check": "node scripts/fixtures.ts --check"
+    "fixtures:check": "node scripts/fixtures.ts --check",
+    "test": "node --test test/*.test.ts"
   },
   "dependencies": {
     "suncalc": "^2.0.2"

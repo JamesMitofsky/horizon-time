@@ -80,6 +80,12 @@ select {
   max-width: 100%;
 }
 
+/* Calendar's clock disagrees with the zone chosen. */
+select.disagrees {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+
 button {
   font: inherit;
   cursor: pointer;

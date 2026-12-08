@@ -55,6 +55,37 @@ export function onSettingsChanged(listener: (settings: Settings) => void) {
  */
 export const coarsen = (value: number) => Math.round(value * 100) / 100;
 
+/**
+ * What the content script last learned of Calendar's own clock from its now
+ * line: how far ahead of UTC its zone runs, in minutes, and whether that
+ * agrees with the zone set here. The options page points at the zones that
+ * would agree. Null where Calendar showed no now line to read.
+ */
+export interface CalendarClock {
+  offsetMinutes: number;
+  agrees: boolean;
+  at: number;
+}
+
+const CLOCK_KEY = "calendarClock";
+
+export async function readCalendarClock(): Promise<CalendarClock | null> {
+  return ((await chrome.storage.local.get(CLOCK_KEY))[CLOCK_KEY] ??
+    null) as CalendarClock | null;
+}
+
+export const writeCalendarClock = (clock: CalendarClock) =>
+  chrome.storage.local.set({ [CLOCK_KEY]: clock });
+
+export function onCalendarClockChanged(
+  listener: (clock: CalendarClock | null) => void,
+) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && CLOCK_KEY in changes)
+      listener((changes[CLOCK_KEY].newValue ?? null) as CalendarClock | null);
+  });
+}
+
 /** Messages the extension's pages and scripts send its service worker. */
 export type Message = { type: "open-options" } | { type: "refresh-location" };
 
