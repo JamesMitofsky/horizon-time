@@ -7,9 +7,11 @@
     and location models (apps/ios, apps/watch), the Android manifest and
     location/calendar stores (apps/android), the iOS calendar store
     (apps/ios/HorizonCalendar/CalendarStore.swift), the Garmin face's place
-    (apps/garmin/source/Place.mc), the Chrome extension's place and what it
-    reads of Google Calendar (apps/chrome/src/background.ts, settings.ts and
-    content.ts), and the site's location
+    (apps/garmin/source/Place.mc), the Chrome extension's place, what it
+    reads of Google Calendar's page and what it reads and writes through
+    Google Calendar's API (apps/chrome/src/background.ts, settings.ts,
+    content.ts, card.ts, api.ts, calendar.ts and tethers.ts, and the OAuth
+    scope scripts/build.mjs puts in its manifest), and the site's location
     (lib/viewer-location.svelte.ts, lib/request-location.ts), its storage
     (lib/remembered-place.ts, lib/kept-time-zones.ts), its links
     (lib/coordinates.ts) and its analytics (Base.astro). */
@@ -170,10 +172,55 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
   <ProseSection heading="Google Calendar in Chrome" id="google-calendar">
     <p>
       Horizon Time for Google Calendar runs only on Google Calendar&apos;s
-      pages. There it reads which days the page is showing and where their hours
-      are drawn, so it can draw Horizon Time over them. It doesn&apos;t read
-      your events or anything else of your calendars, and it sends nothing from
-      the page anywhere.
+      pages. There it reads which days the page is showing, where their hours
+      are drawn, whether its theme is dark, and where Calendar draws the current
+      time, so it can draw Horizon Time over them and tell whether Calendar
+      shows its hours in another time zone. When you click an event, it reads
+      which event that is from the page. It keeps the difference between
+      Calendar&apos;s time zone and the one you chose in its storage in this
+      browser, and sends nothing from the page anywhere.
+    </p>
+    <p>
+      Reading an event&apos;s times in Horizon Time, and adding or changing
+      events in Horizon Time, needs access to your Google Calendar, which the
+      extension asks for only when you first press <strong>Connect</strong> or save
+      an event in it, and Google then asks you to allow. It asks only to see and change
+      the events on calendars you own, not other people&apos;s calendars or your calendars&apos;
+      settings. Chrome holds the sign-in, and the extension asks Google&apos;s Calendar
+      API directly from your browser, so your events pass between your browser and
+      Google and nowhere else, never through us. With that access, the extension:
+    </p>
+    <ul>
+      <li>
+        reads an event when you click it, to show its start and end in Horizon
+        Time, and when you open it to edit;
+      </li>
+      <li>
+        adds, changes and deletes the events you add, change or delete in it,
+        with the title, times and repeat you give them;
+      </li>
+      <li>
+        for an event you keep to the sun, stores with the event in your Google
+        Calendar where it sits in the day and the approximate place whose sun it
+        follows, rounded to about a kilometre, as private properties of your
+        copy of the event: people you invite don&apos;t get them, but other apps
+        you&apos;ve let read that calendar can;
+      </li>
+      <li>
+        moves those events, and the coming three months of those that repeat, to
+        stay with the sun, every six hours while Chrome is open, and remembers
+        in its storage in this browser which of your calendars hold them. People
+        you&apos;ve invited see the new times, as they would if you&apos;d moved
+        the event yourself.
+      </li>
+    </ul>
+    <p>
+      It reads no other events, and it uses what it reads only to show and keep
+      your events as described here. Its use of information received from
+      Google&apos;s APIs adheres to the <a
+        href="https://developers.google.com/terms/api-services-user-data-policy"
+        >Google API Services User Data Policy</a
+      >, including its Limited Use requirements.
     </p>
   </ProseSection>
 
@@ -250,9 +297,10 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       </li>
       <li>
         <strong>Google</strong> distributes the Android app through Google Play, makes
-        Chrome, which the extension runs in and asks for your location, and receives
-        what you send if you choose to add a shared moment from the website to Google
-        Calendar.
+        Chrome, which the extension runs in and asks for your location, holds your
+        calendar and the events the extension reads and changes there once you connect
+        it, and receives what you send if you choose to add a shared moment from the
+        website to Google Calendar.
       </li>
     </ul>
     <p>
@@ -282,7 +330,9 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       </li>
       <li>
         <strong>In Chrome</strong>, the extension keeps its place and choices
-        until you remove the extension, which deletes them too.
+        until you remove the extension, which deletes them too. What it stored
+        with an event you kept to the sun stays with that event in your Google
+        Calendar until you untie or delete the event.
       </li>
       <li>
         <strong>On the website</strong>, your browser keeps its places until you
@@ -321,7 +371,11 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
         <strong>Chrome:</strong> turn Chrome off in your computer&apos;s location
         settings (on a Mac, System Settings → Privacy &amp; Security → Location Services),
         and the extension keeps the last place it had; or remove the extension, which
-        removes that place too.
+        removes that place too. To take back its access to your Google Calendar, remove
+        Horizon Time for Google Calendar from <a
+          href="https://myaccount.google.com/connections"
+          >your Google Account&apos;s third-party connections</a
+        >; your events stay as they are.
       </li>
       <li>
         <strong>The website:</strong> block its use of your location in your browser&apos;s

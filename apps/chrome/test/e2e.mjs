@@ -40,7 +40,8 @@ import { fakeCalendarApi, PRIMARY } from "./fake-calendar-api.mjs";
 import { GOOGLE_GUTTER, HOUR_HEIGHT, mockCalendar } from "./mock-calendar.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const DIST = path.join(ROOT, "dist");
+/** The build under test, apart from `dist/`, as it's made for the fake API. */
+const DIST = mkdtempSync(path.join(tmpdir(), "htz-e2e-dist-"));
 const ZONE = "Europe/Paris";
 const LYON = { latitude: 45.76, longitude: 4.84 };
 const TOKYO = { latitude: 35.68, longitude: 139.65 };
@@ -136,10 +137,11 @@ async function check(name, run) {
 }
 
 const api = await fakeCalendarApi();
-execFileSync(process.execPath, [path.join(ROOT, "scripts/build.mjs")], {
-  env: { ...process.env, HORIZON_E2E_API: api.base },
-  stdio: "inherit",
-});
+execFileSync(
+  process.execPath,
+  [path.join(ROOT, "scripts/build.mjs"), "--out", DIST],
+  { env: { ...process.env, HORIZON_E2E_API: api.base }, stdio: "inherit" },
+);
 
 const userDataDir = mkdtempSync(path.join(tmpdir(), "htz-e2e-"));
 const context = await chromium.launchPersistentContext(userDataDir, {
@@ -1062,6 +1064,7 @@ try {
   await context.close();
   await api.close();
   rmSync(userDataDir, { recursive: true, force: true });
+  rmSync(DIST, { recursive: true, force: true });
 }
 
 if (failures) {

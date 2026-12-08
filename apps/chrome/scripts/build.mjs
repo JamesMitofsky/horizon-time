@@ -2,8 +2,9 @@
  * Builds the extension into `dist/`, ready to load unpacked or to zip for the
  * Chrome Web Store:
  *
- *   node scripts/build.mjs          # dist/
- *   node scripts/build.mjs --zip    # and build/horizon-time-chrome-<version>.zip
+ *   node scripts/build.mjs              # dist/
+ *   node scripts/build.mjs --zip        # and build/horizon-time-chrome-<version>.zip
+ *   node scripts/build.mjs --out <dir>  # <dir> instead of dist/
  *
  * Each script is bundled whole with `@horizon-time/core`, the specification
  * itself rather than a port, since an extension runs the same JavaScript the
@@ -28,7 +29,10 @@
  * instead, and nothing is kept.
  *
  * The end-to-end test builds with HORIZON_E2E_API, the address of its fake
- * of the API, which also stands a fixed token in for Chrome's sign-in.
+ * of the API, which also stands a fixed token in for Chrome's sign-in. It
+ * builds into a directory of its own with `--out`, so `dist/` is never a
+ * build that talks to a server that's gone, and such a build is never
+ * zipped.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -45,7 +49,15 @@ import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "src");
-const DIST = path.join(ROOT, "dist");
+const outAt = process.argv.indexOf("--out");
+const DIST =
+  outAt === -1
+    ? path.join(ROOT, "dist")
+    : path.resolve(process.argv[outAt + 1] ?? "");
+if (outAt !== -1 && !process.argv[outAt + 1])
+  throw new Error("--out needs a directory");
+if (process.env.HORIZON_E2E_API && process.argv.includes("--zip"))
+  throw new Error("A build for the end-to-end test is never packaged");
 const FAVICON = path.join(ROOT, "../web/public/favicon.svg");
 const ICON_SIZES = [16, 32, 48, 128];
 
@@ -130,4 +142,7 @@ if (process.argv.includes("--zip")) {
   execFileSync("zip", ["-qr", out, "."], { cwd: DIST, stdio: "inherit" });
   console.log(`Packaged ${path.relative(process.cwd(), out)}`);
 }
-console.log(`Built Horizon Time for Google Calendar ${version} into dist/`);
+const shown = path.relative(process.cwd(), DIST);
+console.log(
+  `Built Horizon Time for Google Calendar ${version} into ${shown.startsWith("..") ? DIST : shown || "."}/`,
+);

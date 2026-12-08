@@ -29,7 +29,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   deploying for commits that only touch it, too.
 - `apps/chrome/` — Horizon Time for Google Calendar, a Chrome extension
   (Manifest V3) that draws Horizon Time down the left of Calendar's day and
-  week views in place of its hours. It bundles `@horizon-time/core`
+  week views in place of its hours, and enters, reads and keeps events to
+  the sun in it through Calendar's API. It bundles `@horizon-time/core`
   itself with esbuild, so it has no port, and its icons are rendered from
   the site's favicon at build time. The site skips deploying for commits
   that only touch it.

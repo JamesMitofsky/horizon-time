@@ -1,6 +1,6 @@
 /**
  * Keeping Google Calendar events to the sun, with no DOM and no network: what
- * the service worker's keeper (`keeper.ts`) decides, and what the event sheet
+ * the service worker's keeper (`calendar.ts`) decides, and what the event sheet
  * writes. The iOS app's `TetheredEvent` and `SunTetherKeeper` do the same
  * for EventKit; the arithmetic underneath is the spec's own
  * (`@horizon-time/core/sun-tether`), so an anchor means the same instant on
