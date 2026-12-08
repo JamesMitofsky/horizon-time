@@ -13,7 +13,7 @@
     Wind,
   } from "@lucide/svelte";
   import { horizonTime } from "@horizon-time/core";
-  import { buildTimeline, type Agenda } from "@/lib/agenda";
+  import { buildTimeline, fractionThrough, type Agenda } from "@/lib/agenda";
   import {
     forecastOver,
     type Forecast,
@@ -61,11 +61,7 @@
     if (!now) return null;
     const row = rows.findIndex(({ from, to }) => now! >= from && now! < to);
     if (row < 0) return null;
-    const { from, to } = rows[row];
-    return {
-      row,
-      at: (now.getTime() - from.getTime()) / (to.getTime() - from.getTime()),
-    };
+    return { row, at: fractionThrough(rows[row], now) };
   });
 
   /* Repaints when the now mark's reading next changes, or within a minute,
@@ -237,6 +233,27 @@
               style:mask-image="linear-gradient(to bottom, {row.stars})"
             ></div>
           {/if}
+          {#if row.skip}
+            <!-- The hours cut from a night: a gap in the sky, cut across at
+                 either end, as an axis is broken. -->
+            <div
+              class="skip-gap"
+              style:top="{row.skip.from * 100}%"
+              style:height="{(row.skip.to - row.skip.from) * 100}%"
+            >
+              {#each ["top", "bottom"] as side (side)}
+                <svg
+                  class="cut {side}"
+                  viewBox="0 0 24 6"
+                  preserveAspectRatio="none"
+                >
+                  <polyline
+                    points="0,3 3,0.5 7,5.5 11,0.5 15,5.5 19,0.5 24,4"
+                  />
+                </svg>
+              {/each}
+            </div>
+          {/if}
           {#each row.ticks as at, j (j)}
             <span class="tick" style:top="{at * 100}%"></span>
           {/each}
@@ -335,6 +352,8 @@
 
 <style>
   .timeline {
+    /* The page's ground (pages/retreat.astro), which a cut is drawn in. */
+    --paper: #f3efe8;
     --margin: 5.25rem;
     --ribbon: 1.1rem;
     --gap: 0.6rem;
@@ -387,6 +406,11 @@
     line-height: 1rem;
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
+  }
+  .margin-label.skip {
+    font-family: var(--font-bitter);
+    font-style: italic;
+    color: var(--color-faint);
   }
   .margin-label.hour {
     font-family: var(--font-bitter);
@@ -456,6 +480,43 @@
     margin-top: -1px;
     border-radius: 1px;
     background: hsl(var(--ink) / 0.7);
+  }
+
+  .skip-gap {
+    position: absolute;
+    left: -0.35rem;
+    right: -0.35rem;
+    background: var(--paper);
+  }
+  /* The axis carried across the gap, dotted, as a line that goes on unseen. */
+  .skip-gap::before {
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    bottom: 0.45rem;
+    left: 50%;
+    border-left: 2px dotted hsl(var(--ink) / 0.35);
+    transform: translateX(-50%);
+  }
+  .cut {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 0.55rem;
+    overflow: visible;
+  }
+  .cut.top {
+    top: -0.275rem;
+  }
+  .cut.bottom {
+    bottom: -0.275rem;
+  }
+  .cut polyline {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
   }
 
   /* The sun at its highest, and at its lowest under the horizon: a sun on
@@ -571,6 +632,9 @@
   }
 
   @media (prefers-color-scheme: dark) {
+    .timeline {
+      --paper: #0c0e14;
+    }
     .card {
       background: rgb(255 255 255 / 0.07);
       box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);

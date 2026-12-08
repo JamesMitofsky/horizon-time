@@ -103,14 +103,14 @@ export interface ResolvedSpan {
 
 /** How tall an hour is, in pixels, before a card stretches its row. */
 export const HOUR_PX = 72;
-/** A gap longer than this is a night's sleep or near it, and drawn at
-    `QUIET_PX` rather than to scale, so the page isn't mostly dark. */
+/** A gap longer than this is a night's sleep or near it, and is cut short,
+    so the page isn't mostly dark: its first and last `QUIET_EDGE_MS` are
+    drawn to scale, and the hours between are skipped, the cut drawn
+    `SKIP_PX` tall and marked as one. A sleep on the agenda is cut the same
+    way. */
 const QUIET_AFTER_MS = 3 * 60 * 60 * 1000;
-const QUIET_PX = 120;
-/** A sleep on the agenda is drawn this tall, its card at the top and the
-    day it turns to named this far down it. */
-const REST_PX = 160;
-const REST_DAY_AT = 0.76;
+const QUIET_EDGE_MS = 60 * 60 * 1000;
+const SKIP_PX = 64;
 /** How much sky shows before the first thing on the agenda. */
 const LEAD_MS = 30 * 60 * 1000;
 /** How long an open-ended span is drawn before it trails off. */
@@ -250,7 +250,8 @@ function resolveSpan(
 
 /** A label in the margin beside the sky. */
 export interface MarginLabel {
-  kind: "sunrise" | "sunset" | "zenith" | "nadir" | "hour" | "milestone";
+  kind:
+    "sunrise" | "sunset" | "zenith" | "nadir" | "hour" | "milestone" | "skip";
   title: string;
   detail: string[];
   /** Where it points to, through its row. */
@@ -266,8 +267,12 @@ export interface TimelineRow {
   /** The row's height before its card stretches it. */
   minHeight: number;
   span: ResolvedSpan | null;
-  /** Drawn shorter than its time: a night's sleep. */
-  quiet: boolean;
+  /** Where through the row each instant is, as knots of a piecewise-linear
+      map from milliseconds to the fraction of the row's height: its ends
+      alone, unless hours are skipped in it. */
+  knots: [ms: number, at: number][];
+  /** The hours cut from a night, as the stretch of the row the cut fills. */
+  skip: { from: number; to: number } | null;
   /** A night's sleep on the agenda, its card at the row's top. */
   rest: boolean;
   /** The sky down the row, as a CSS gradient's stops. */
@@ -284,6 +289,42 @@ export interface TimelineRow {
   /** Whether the row is the agenda's last and trails off. */
   open: boolean;
 }
+
+/** The segment of a row's knots that holds `value` in the `axis`th place
+    of each knot, the last segment holding its own end. */
+const segment = (knots: [number, number][], axis: 0 | 1, value: number) => {
+  const next = knots.findIndex((knot) => knot[axis] > value);
+  const i =
+    next === -1
+      ? knots.length - 2
+      : Math.max(0, Math.min(knots.length - 2, next - 1));
+  return [knots[i], knots[i + 1]] as const;
+};
+
+/** How far down its row `instant` is drawn, from 0 at its top to 1. */
+export function fractionThrough(
+  { knots }: Pick<TimelineRow, "knots">,
+  instant: Date,
+) {
+  const t = instant.getTime();
+  const [[t0, y0], [t1, y1]] = segment(knots, 0, t);
+  return y0 + ((t - t0) / (t1 - t0)) * (y1 - y0);
+}
+
+/** The instant drawn at `at` down a row: the inverse of `fractionThrough`. */
+const instantAt = ({ knots }: Pick<TimelineRow, "knots">, at: number) => {
+  const [[t0, y0], [t1, y1]] = segment(knots, 1, at);
+  return new Date(t0 + ((at - y0) / (y1 - y0)) * (t1 - t0));
+};
+
+/** `5:49`, a duration as Horizon Time writes one. */
+const hoursMinutes = (ms: number) => {
+  const minutes = Math.round(ms / MINUTE_MS);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+/** How tall a sample of the sky is down a row, in pixels. */
+const SKY_SAMPLE_PX = 12;
 
 export interface Timeline {
   start: Date;
@@ -422,29 +463,41 @@ export function buildTimeline(agenda: Agenda): Timeline {
         instant >= from &&
         (instant < to || (i === bounds.length - 1 && instant <= to)),
     );
-  const through = (i: number, instant: Date) =>
-    (instant.getTime() - bounds[i].from.getTime()) /
-    (bounds[i].to.getTime() - bounds[i].from.getTime());
-
   const rows: TimelineRow[] = bounds.map(({ from, to, span }, i) => {
-    const length = to.getTime() - from.getTime();
+    const t0 = from.getTime();
+    const t1 = to.getTime();
+    const length = t1 - t0;
     const rest = span?.rest ?? false;
-    const quiet = rest || (!span && length > QUIET_AFTER_MS);
-    const steps = Math.max(1, Math.ceil(length / SKY_STEP_MS));
+    /* Cut only where the cut is worth making: a sleep on the agenda
+       shorter than its two drawn ends plus the cut is drawn whole. */
+    const cut =
+      (rest || (!span && length > QUIET_AFTER_MS)) &&
+      length - 2 * QUIET_EDGE_MS > (SKIP_PX / HOUR_PX) * HOUR_MS;
+    const edge = (QUIET_EDGE_MS / HOUR_MS) * HOUR_PX;
+    const minHeight = cut ? 2 * edge + SKIP_PX : (length / HOUR_MS) * HOUR_PX;
+    const knots: [number, number][] = cut
+      ? [
+          [t0, 0],
+          [t0 + QUIET_EDGE_MS, edge / minHeight],
+          [t1 - QUIET_EDGE_MS, (edge + SKIP_PX) / minHeight],
+          [t1, 1],
+        ]
+      : [
+          [t0, 0],
+          [t1, 1],
+        ];
+    const steps = Math.max(1, Math.ceil(minHeight / SKY_SAMPLE_PX));
     const samples = Array.from({ length: steps + 1 }, (_, k) => {
-      const sky = skyAt(new Date(from.getTime() + (length * k) / steps), place);
-      return { at: (k / steps) * 100, sky };
+      const at = k / steps;
+      return { at: at * 100, sky: skyAt(instantAt({ knots }, at), place) };
     });
     return {
       from,
       to,
-      minHeight: rest
-        ? REST_PX
-        : quiet
-          ? QUIET_PX
-          : (length / HOUR_MS) * HOUR_PX,
+      minHeight,
       span,
-      quiet,
+      knots,
+      skip: cut ? { from: knots[1][1], to: knots[2][1] } : null,
       rest,
       sky: samples
         .map(({ at, sky }) => `${sky.color} ${+at.toFixed(2)}%`)
@@ -462,6 +515,13 @@ export function buildTimeline(agenda: Agenda): Timeline {
       open: span !== null && span.to === null && i === bounds.length - 1,
     };
   });
+  const through = (i: number, instant: Date) =>
+    fractionThrough(rows[i], instant);
+  /** Whether a fraction of a row falls in the hours cut from it. */
+  const skipped = (i: number, at: number) => {
+    const skip = rows[i].skip;
+    return skip !== null && at > skip.from && at < skip.to;
+  };
 
   /* Each row's top, before cards stretch any, for keeping the margin's
      labels apart: a row only ever grows, which only moves them further. */
@@ -482,11 +542,22 @@ export function buildTimeline(agenda: Agenda): Timeline {
     if (row < 0) continue;
     const at = through(row, instant);
     if (label.kind === "hour") {
-      if (rows[row].quiet) continue;
+      if (skipped(row, at)) continue;
       rows[row].ticks.push(at);
     }
     candidates.push({ ...label, row, at, priority: label.kind !== "hour" });
   }
+  rows.forEach(({ skip, knots }, row) => {
+    if (skip)
+      candidates.push({
+        kind: "skip",
+        title: `${hoursMinutes(knots[2][0] - knots[1][0])} skipped`,
+        detail: [],
+        row,
+        at: (skip.from + skip.to) / 2,
+        priority: true,
+      });
+  });
   for (const { instant, title, detail } of milestones) {
     const row = rowOf(instant);
     if (row < 0) continue;
@@ -540,18 +611,15 @@ export function buildTimeline(agenda: Agenda): Timeline {
     midnight = zonedNextMidnight(midnight, timeZone)
   ) {
     const row = rowOf(midnight);
-    /* A night's sleep is drawn shorter than its time, so the day it turns
-       to is named halfway down it, clear of the cards either side, or below
-       the card of a sleep on the agenda. */
-    if (row >= 0)
+    /* The day a cut night turns to is named across the cut, clear of the
+       cards either side of it and of a sleep's own card above it. */
+    if (row >= 0) {
+      const skip = rows[row].skip;
       rows[row].midnights.push({
-        at: rows[row].rest
-          ? REST_DAY_AT
-          : rows[row].quiet
-            ? 0.5
-            : through(row, midnight),
+        at: skip ? (skip.from + skip.to) / 2 : through(row, midnight),
         day: dayName(midnight, timeZone),
       });
+    }
   }
 
   return { start, end, firstDay: dayName(start, timeZone), rows };
