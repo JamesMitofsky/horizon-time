@@ -4,9 +4,9 @@
  * (see AGENTS.md).
  *
  * Locate asks for the device's place itself, which an extension page can do
- * with the `geolocation` permission and no prompt of its own; the service
- * worker then keeps that place current while it's the one in use. A place
- * saved from the fields is never replaced.
+ * with the `geolocation` permission and no prompt of its own, and shows the
+ * browser's error when it can't; the service worker asks again every
+ * `REFRESH_MINUTES`, which the subtitle under Place says.
  *
  * The zone menu's first entry, the browser's own zone, stands for following
  * the browser (an empty setting), so it keeps up if the computer's zone
@@ -16,6 +16,7 @@ import { horizonFlipside, horizonTime } from "@horizon-time/core";
 import {
   coarsen,
   onSettingsChanged,
+  REFRESH_MINUTES,
   readSettings,
   writeSettings,
   type Settings,
@@ -28,9 +29,7 @@ const $ = <T extends HTMLElement>(id: string) =>
 const reading = $<HTMLParagraphElement>("reading");
 const useDevice = $<HTMLButtonElement>("use-device");
 const deviceError = $<HTMLParagraphElement>("device-error");
-const typedPlace = $<HTMLFormElement>("typed-place");
-const latitude = $<HTMLInputElement>("latitude");
-const longitude = $<HTMLInputElement>("longitude");
+const refreshInterval = $<HTMLParagraphElement>("refresh-interval");
 const timeZone = $<HTMLSelectElement>("time-zone");
 
 function render({ place, timeZone: zone }: Settings) {
@@ -43,12 +42,20 @@ function render({ place, timeZone: zone }: Settings) {
       ? `${time.display} ${time.label}` +
         (flipside ? ` (${flipside.display} ${flipside.label})` : "")
       : "—";
-    if (document.activeElement !== latitude)
-      latitude.value = String(place.latitude);
-    if (document.activeElement !== longitude)
-      longitude.value = String(place.longitude);
   }
   timeZone.value = zone;
+}
+
+/** "Updates every hour", or every so many hours or minutes. */
+function describeInterval(minutes: number) {
+  const hours = minutes / 60;
+  const every =
+    hours === 1
+      ? "hour"
+      : Number.isInteger(hours)
+        ? `${hours} hours`
+        : `${minutes} minutes`;
+  return `Updates every ${every}.`;
 }
 
 function fillTimeZones() {
@@ -70,7 +77,6 @@ useDevice.addEventListener("click", () => {
         place: {
           latitude: coarsen(coords.latitude),
           longitude: coarsen(coords.longitude),
-          source: "device",
           at: Date.now(),
         },
       });
@@ -85,22 +91,11 @@ useDevice.addEventListener("click", () => {
   );
 });
 
-typedPlace.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  await writeSettings({
-    place: {
-      latitude: coarsen(latitude.valueAsNumber),
-      longitude: coarsen(longitude.valueAsNumber),
-      source: "typed",
-      at: Date.now(),
-    },
-  });
-});
-
 timeZone.addEventListener("change", () => {
   void writeSettings({ timeZone: timeZone.value });
 });
 
+refreshInterval.textContent = describeInterval(REFRESH_MINUTES);
 fillTimeZones();
 readSettings().then(render);
 onSettingsChanged(render);

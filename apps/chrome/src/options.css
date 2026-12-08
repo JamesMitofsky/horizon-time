@@ -40,9 +40,19 @@ section {
   justify-items: start;
 }
 
+hgroup {
+  margin: 0;
+}
+
 h2 {
   font-size: 1rem;
   margin: 0;
+}
+
+hgroup p {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.65;
 }
 
 .reading {
@@ -57,13 +67,6 @@ h2 {
   color: var(--error);
 }
 
-form {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-input,
 select {
   font: inherit;
   color: var(--text);
@@ -71,10 +74,6 @@ select {
   border: 1px solid var(--line);
   border-radius: 6px;
   background: transparent;
-}
-
-input {
-  width: 8rem;
 }
 
 select {
@@ -89,11 +88,6 @@ button {
   border: 1px solid var(--accent);
   background: var(--accent);
   color: white;
-}
-
-button[type="submit"] {
-  background: transparent;
-  color: var(--accent);
 }
 
 button:disabled {

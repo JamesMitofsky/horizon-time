@@ -6,17 +6,18 @@
  *   pnpm --filter @horizon-time/chrome test:e2e
  *   SCREENSHOTS=dir pnpm --filter @horizon-time/chrome test:e2e
  *
- * It checks what the script promises: room is made beside Calendar's hours
- * without covering them or misaligning the columns from their headers, the
- * lines sit at their instants on Calendar's clock and follow its scrolling,
- * nothing is drawn or padded outside the timed views, and the options page
- * sets a place from the device's location.
+ * It checks what the script promises: the column covers Calendar's hours,
+ * padding the layout only where they're too narrow and never misaligning the
+ * columns from their headers, the lines sit at their instants on Calendar's
+ * clock and follow its scrolling, nothing is drawn or padded outside the
+ * timed views, the options page sets a place from the device's location, and
+ * the service worker's hourly refresh does too.
  *
  * It can't check Google's real markup, which needs a signed-in account;
  * the mock holds only what the script relies on.
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +47,69 @@ const week = Array.from({ length: 7 }, (_, i) => {
   };
 });
 
+/** A connection to Chromium's DevTools protocol, for what Playwright doesn't
+    reach: the extension's offscreen documents and its service worker's life. */
+async function devtools() {
+  const [port, browserPath] = readFileSync(
+    path.join(userDataDir, "DevToolsActivePort"),
+    "utf8",
+  ).split("\n");
+  const socket = new WebSocket(`ws://127.0.0.1:${port}${browserPath}`);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+  });
+  let id = 0;
+  const pending = new Map();
+  const listeners = [];
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.id) {
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    } else for (const listener of listeners) listener(message);
+  };
+  return {
+    send: (method, params = {}, sessionId) =>
+      new Promise((resolve, reject) => {
+        pending.set(++id, { resolve, reject });
+        socket.send(JSON.stringify({ id, method, params, sessionId }));
+      }),
+    on: (listener) => listeners.push(listener),
+    close: () => socket.close(),
+  };
+}
+
+/**
+ * Gives the offscreen documents the extension opens a geolocation, as
+ * `context.setGeolocation` does for pages, which Playwright doesn't track:
+ * each new target is held at its start until the override is set. Returns
+ * a function that stops it.
+ */
+async function overrideOffscreenGeolocation({ latitude, longitude }) {
+  const cdp = await devtools();
+  cdp.on(({ method, params }) => {
+    if (method !== "Target.attachedToTarget") return;
+    // An offscreen document attaches as an `other` target, before it has
+    // loaded its URL.
+    if (params.targetInfo.type === "other")
+      void cdp.send(
+        "Emulation.setGeolocationOverride",
+        { latitude, longitude, accuracy: 100 },
+        params.sessionId,
+      );
+    void cdp.send("Runtime.runIfWaitingForDebugger", {}, params.sessionId);
+  });
+  await cdp.send("Target.setAutoAttach", {
+    autoAttach: true,
+    waitForDebuggerOnStart: true,
+    flatten: true,
+  });
+  return () => cdp.close();
+}
+
 let failures = 0;
 async function check(name, run) {
   try {
@@ -63,7 +127,12 @@ const userDataDir = mkdtempSync(path.join(tmpdir(), "htz-e2e-"));
 const context = await chromium.launchPersistentContext(userDataDir, {
   channel: "chromium",
   headless: true,
-  args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
+  args: [
+    `--disable-extensions-except=${DIST}`,
+    `--load-extension=${DIST}`,
+    // For `devtools`, below.
+    "--remote-debugging-port=0",
+  ],
   timezoneId: ZONE,
   locale: "en-US",
   viewport: { width: 1280, height: 800 },
@@ -83,7 +152,7 @@ try {
     );
 
   await setSettings({
-    place: { ...LYON, source: "typed", at: Date.now() },
+    place: { ...LYON, at: Date.now() },
     timeZone: "",
   });
 
@@ -260,7 +329,7 @@ try {
 
   await check("follows the place as it changes", async () => {
     await setSettings({
-      place: { ...TOKYO, source: "typed", at: Date.now() },
+      place: { ...TOKYO, at: Date.now() },
       timeZone: "",
     });
     await settle();
@@ -279,7 +348,7 @@ try {
 
   await check("reads Calendar's own zone where it's set apart", async () => {
     await setSettings({
-      place: { ...LYON, source: "typed", at: Date.now() },
+      place: { ...LYON, at: Date.now() },
       timeZone: "America/New_York",
     });
     await settle();
@@ -331,16 +400,103 @@ try {
     );
     const { place } = await getSettings();
     assert.deepEqual(
-      {
-        latitude: place.latitude,
-        longitude: place.longitude,
-        source: place.source,
-      },
-      { latitude: 48.86, longitude: 2.35, source: "device" },
+      { latitude: place.latitude, longitude: place.longitude },
+      { latitude: 48.86, longitude: 2.35 },
+    );
+    // Locate is the only way to set the place, and the page says how often
+    // it updates.
+    assert.equal(await options.locator("input").count(), 0);
+    assert.equal(
+      await options.textContent("#refresh-interval"),
+      "Updates every hour.",
     );
     await page.waitForSelector("#horizon-time-gutter .htz-line");
     if (SCREENSHOTS)
       await options.screenshot({ path: path.join(SCREENSHOTS, "options.png") });
+    await options.close();
+  });
+
+  await check("the service worker refreshes the place every hour", async () => {
+    const alarm = await worker.evaluate(() =>
+      chrome.alarms.get("refresh-location"),
+    );
+    assert.equal(alarm?.periodInMinutes, 60);
+    // What the alarm runs: the worker asks its offscreen document, which has
+    // the geolocation the worker lacks, and keeps the answer.
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionId}/options.html`);
+    const stop = await overrideOffscreenGeolocation({
+      latitude: 45.764,
+      longitude: 4.8357,
+    });
+    try {
+      const hasPlace = await options.evaluate(() =>
+        chrome.runtime.sendMessage({ type: "refresh-location" }),
+      );
+      assert.equal(hasPlace, true);
+    } finally {
+      stop();
+    }
+    const { place } = await getSettings();
+    assert.deepEqual(
+      { latitude: place.latitude, longitude: place.longitude },
+      { latitude: 45.76, longitude: 4.84 },
+    );
+    await options.close();
+  });
+
+  // Last, since it stops the worker Playwright's `worker` handle points to.
+  await check("the hourly alarm outlives Chrome clearing it", async () => {
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionId}/options.html`);
+    const alarm = () =>
+      options.evaluate(() => chrome.alarms.get("refresh-location"));
+    // Chrome may clear alarms when it restarts, which is this and a stopped
+    // worker; the worker's next start must put the alarm back.
+    await options.evaluate(() => chrome.alarms.clear("refresh-location"));
+    assert.equal(await alarm(), undefined);
+    const cdp = await devtools();
+    try {
+      const { targetInfos } = await cdp.send("Target.getTargets");
+      const { targetId } = targetInfos.find((t) =>
+        t.url.endsWith("/options.html"),
+      );
+      const { sessionId } = await cdp.send("Target.attachToTarget", {
+        targetId,
+        flatten: true,
+      });
+      // Playwright doesn't report a worker stopping, but DevTools does.
+      const stopped = new Promise((resolve) =>
+        cdp.on(({ method, params }) => {
+          if (
+            method === "ServiceWorker.workerVersionUpdated" &&
+            params.versions.some(
+              (v) =>
+                v.scriptURL.endsWith("/background.js") &&
+                v.runningStatus === "stopped",
+            )
+          )
+            resolve();
+        }),
+      );
+      await cdp.send("ServiceWorker.enable", {}, sessionId);
+      await cdp.send("ServiceWorker.stopAllWorkers", {}, sessionId);
+      await stopped;
+    } finally {
+      cdp.close();
+    }
+    // Any message wakes it; this one has no answer.
+    await options
+      .evaluate(() => chrome.runtime.sendMessage({ type: "wake" }))
+      .catch(() => {});
+    // The worker puts it back as it starts, without waiting on the message,
+    // so it's polled for. (`waitForFunction` can't wait on a promise.)
+    let restored;
+    for (let tries = 0; !restored && tries < 50; tries++) {
+      restored = await alarm();
+      if (!restored) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(restored?.periodInMinutes, 60, "no alarm after a restart");
     await options.close();
   });
 } finally {

@@ -12,8 +12,10 @@ explanations, tooltips, hints, status sentences or footers, in the column
 on Calendar or on the options page. What's on screen is Horizon Time itself
 (readings, the crossings' names and the labels' initials), the options
 page's headings naming each setting (`Place`, `Calendar's time zone`), the
-controls, with the fewest words that name them (`Set place`, `Save`,
-`Locate`, placeholders), and the browser's own error text. Don't add
+one subtitle under Place saying how often it updates (built from
+`REFRESH_MINUTES`, so it can't drift from the alarm), the controls, with
+the fewest words that name them (`Set place`, `Locate`), and the browser's
+own error text. Don't add
 copy, even to explain something; if a control can't be understood without
 a sentence, change the control. Explanations belong in these docs and the
 README, not in the extension.
@@ -55,12 +57,16 @@ specification itself, as the site does, so it needs no fixtures.
   marks fall between them. In a week the gutter reads today, or the first
   day, as the iOS week does.
 - `src/background.ts` — the service worker. It keeps the device's place
-  current, asking once an hour through an offscreen document
-  (`src/offscreen.ts`), since workers have no `navigator.geolocation`; a
-  typed place is never replaced. It opens the options page for the action
+  current, asking every `REFRESH_MINUTES` through an offscreen document
+  (`src/offscreen.ts`), since workers have no `navigator.geolocation`. Chrome
+  may clear alarms on restart, so the worker recreates the alarm whenever it
+  starts and finds it gone; creating it unconditionally would restart its
+  period each time the worker wakes. Where Chrome can't give a place, the
+  last one stays. There's no typed place: the place is always the device's.
+  It opens the options page for the action
   and for the column's "Set place".
 - `src/options.html`, `src/options.ts` — the reading there now, the place
-  (latitude and longitude, saved as typed, or found by Locate), and
+  (found by Locate, with how often it updates beneath its heading), and
   Calendar's zone, whose first entry, the browser's zone, means following
   the browser. Settings live in `chrome.storage.local`,
   never `sync`, since one of them is where the person is, and the place is

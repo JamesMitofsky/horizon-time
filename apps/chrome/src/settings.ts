@@ -4,9 +4,8 @@
  */
 import type { HorizonCoordinates } from "@horizon-time/core";
 
+/** The device's place, as Chrome last gave it. */
 export interface Place extends HorizonCoordinates {
-  /** `device`: Chrome's location, refreshed while it lasts; `typed`: entered. */
-  source: "device" | "typed";
   /** When it was last set, in Unix milliseconds. */
   at: number;
 }
@@ -19,6 +18,10 @@ export interface Settings {
    */
   timeZone: string;
 }
+
+/** How often the service worker asks for the device's place again, for
+    someone travelling. The options page says so, from this. */
+export const REFRESH_MINUTES = 60;
 
 export const DEFAULT_SETTINGS: Settings = { place: null, timeZone: "" };
 

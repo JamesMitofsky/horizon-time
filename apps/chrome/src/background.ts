@@ -7,11 +7,15 @@
  * document, as Chrome's guide to geolocation in extensions lays out, and
  * closes it once answered. Chrome grants the `geolocation` permission to the
  * extension at install, so this never prompts; the system's own location
- * setting for Chrome still applies, and when it refuses, the person can type
- * a place in instead.
+ * setting for Chrome still applies, and when it refuses, the last place
+ * stays.
+ *
+ * Chrome may clear alarms when it restarts, so every start of the worker
+ * makes sure the hourly one is there.
  */
 import {
   coarsen,
+  REFRESH_MINUTES,
   readSettings,
   writeSettings,
   type LocationReply,
@@ -20,30 +24,23 @@ import {
 
 const OFFSCREEN_PATH = "offscreen.html";
 const REFRESH_ALARM = "refresh-location";
-/** How often the device's place is asked for again, for someone travelling. */
-const REFRESH_MINUTES = 60;
 
 let refreshing: Promise<boolean> | null = null;
 
-/** Asks for the device's place and keeps it, unless one was typed in.
-    Resolves to whether there's a place to show. */
+/** Asks for the device's place and keeps it. Resolves to whether there's a
+    place to show. */
 function refreshLocation(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
-      const { place } = await readSettings();
-      if (place?.source === "typed") return true;
       const reply = await askOffscreen();
       if (!reply.ok) {
         console.warn("Horizon Time: no location from Chrome:", reply.error);
-        return place !== null;
+        return (await readSettings()).place !== null;
       }
-      // A place typed in while Chrome was finding this one wins.
-      if ((await readSettings()).place?.source === "typed") return true;
       await writeSettings({
         place: {
           latitude: coarsen(reply.latitude),
           longitude: coarsen(reply.longitude),
-          source: "device",
           at: Date.now(),
         },
       });
@@ -83,10 +80,19 @@ async function askOffscreen(): Promise<LocationReply> {
   }
 }
 
+/** Creates the refresh alarm where it's missing. Creating one that exists
+    would restart its period, so it's left alone. */
+async function ensureAlarm() {
+  if (!(await chrome.alarms.get(REFRESH_ALARM)))
+    await chrome.alarms.create(REFRESH_ALARM, {
+      periodInMinutes: REFRESH_MINUTES,
+    });
+}
+
+void ensureAlarm();
+
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  await chrome.alarms.create(REFRESH_ALARM, {
-    periodInMinutes: REFRESH_MINUTES,
-  });
+  await ensureAlarm();
   const hasPlace = await refreshLocation();
   // Where Chrome can't say where the device is, the options page asks.
   if (reason === "install" && !hasPlace) await chrome.runtime.openOptionsPage();

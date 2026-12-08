@@ -29,8 +29,9 @@ extension's reload button there and reload Calendar.
 Once installed, the extension asks Chrome for the computer's location and
 asks again every hour. If Chrome can't give it one (on a Mac, Chrome must be
 allowed under System Settings → Privacy & Security → Location Services), the
-options page opens to type in a latitude and longitude instead. Open it any
-time from the extension's toolbar button.
+options page opens, with Chrome's error under **Locate**; allow Chrome there
+and press it again. Open the page any time from the extension's toolbar
+button.
 
 If Google Calendar shows its hours in a time zone other than the computer's
 (Calendar's Settings → Time zone → Primary time zone), choose the same one
