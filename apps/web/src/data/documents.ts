@@ -3,19 +3,9 @@
  * each a title, then its links and pictures in reading order. To add, remove
  * or reorder one, change the list here; the page arranges however many there
  * are (lib/floating-layout.ts), and the search finds them by their words
- * (lib/document-search.ts). "Around the site", "Horizon Time & Calendar for
- * Android" and "Elsewhere" are samples, to be replaced.
+ * (lib/document-search.ts).
  */
-import {
-  APPS_PATH,
-  HOME_BASE_PATH,
-  INFO_PATH,
-  NOW_PATH,
-  PLAN_PATH,
-  RETREAT_PATH,
-} from "@/lib/routes";
-import androidDay from "@/assets/documents/android-01-day-sunrise.webp";
-import androidWeek from "@/assets/documents/android-02-week.webp";
+import { HOME_BASE_PATH, RETREAT_PATH } from "@/lib/routes";
 
 /** A link: a full URL, or a path on this site. Every link opens in a new
     tab, so the sheets stay where the reader left them. */
@@ -25,8 +15,9 @@ export interface DocumentLink {
   label: string;
 }
 
-/** A picture: imported from `src/assets` (which gives its size), or a full
-    URL with its size given, so the sheet holds its space while it loads. */
+/** A picture: a WebP imported from `src/assets` (which gives its size), or
+    a full URL with its size given, so the sheet holds its space while it
+    loads. None of the documents has one yet. */
 export interface DocumentPicture {
   kind: "picture";
   image: { src: string; width: number; height: number };
@@ -73,45 +64,13 @@ export const DOCUMENTS: FloatingDocument[] = [
     ],
   },
   {
-    id: "around-the-site",
-    title: "Around the site",
-    entries: [
-      { kind: "link", href: NOW_PATH, label: "Horizon Time now" },
-      { kind: "link", href: PLAN_PATH, label: "Plan a moment" },
-      { kind: "link", href: INFO_PATH, label: "What Horizon Time is" },
-      { kind: "link", href: APPS_PATH, label: "The apps" },
-    ],
-  },
-  {
-    id: "android",
-    title: "Horizon Time & Calendar for Android",
-    entries: [
-      {
-        kind: "picture",
-        image: androidDay,
-        alt: "A day in the calendar, shaded from sunrise",
-      },
-      { kind: "link", href: APPS_PATH, label: "Get the app" },
-      {
-        kind: "picture",
-        image: androidWeek,
-        alt: "A week in the calendar, each day shaded by its daylight",
-      },
-    ],
-  },
-  {
-    id: "elsewhere",
-    title: "Elsewhere",
+    id: "airbnb",
+    title: "Airbnb",
     entries: [
       {
         kind: "link",
-        href: "https://www.geonames.org",
-        label: "GeoNames, where the planner's cities come from",
-      },
-      {
-        kind: "link",
-        href: "https://github.com/mourner/suncalc",
-        label: "SunCalc, which places the sun",
+        href: "https://www.airbnb.com/trips/v1/1820660341325203373/ro/RESERVATION2_CHECKIN/HMMFKBXNA9?confirmationCode=HMMFKBXNA9&reservationType=STAY&joinSuccess=true",
+        label: "Retreat weekend reservation",
       },
     ],
   },

@@ -58,8 +58,8 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   (`FloatingDocuments.svelte`, each sheet `DocumentSheet.svelte`), around a
   search that narrows them as the reader types (`src/lib/document-search.ts`:
   every word somewhere in a document's title, links or pictures' words). The
-  documents are listed in `src/data/documents.ts`, pictures imported from
-  `src/assets/documents`. The sheets never open: they are for leaving by, and
+  documents are listed in `src/data/documents.ts`; a sheet can carry
+  pictures too, imported from `src/assets` as WebP. The sheets never open: they are for leaving by, and
   every link on them opens in a new tab. They are scattered around the
   search, none covering another (`src/lib/floating-layout.ts`, dealt afresh
   each visit and on each search), as large as the window lets every match
