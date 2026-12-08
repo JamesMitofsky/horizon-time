@@ -1,0 +1,117 @@
+/**
+ * A stand-in for Google Calendar's day and week views, for the end-to-end
+ * test: none of Calendar's look, only the parts of its markup the content
+ * script reads, which is all it may assume.
+ *
+ * - `[role="main"]` holding the view, with `[role="columnheader"]`s over the
+ *   columns.
+ * - An all-day row of short `[role="gridcell"][data-datekey]`s, which the
+ *   script must not take for the timed grid.
+ * - The timed grid: a column of Calendar's own hour labels, then a
+ *   `[role="gridcell"][data-datekey]` for each day, a whole day of hours tall,
+ *   inside an element that scrolls.
+ *
+ * `layout` varies how the view is laid out, to check the script finds where
+ * it can make room rather than assuming one element: `flow` puts the grid in
+ * the view's own flow, so padding the view makes room; `absolute` fills the
+ * view with an absolutely positioned layer, which padding the view doesn't
+ * move, so room has to be made in the layer instead. `month` is a month view,
+ * where nothing should be drawn.
+ */
+export const HOUR_HEIGHT = 48;
+export const GOOGLE_GUTTER = 56;
+
+const dateKey = ({ year, month, day }) =>
+  String(((year - 1970) << 9) | (month << 5) | day);
+
+const hourLabel = (hour) =>
+  hour === 0 ? "" : `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+
+export function mockCalendar({ dates, layout = "flow" }) {
+  if (layout === "month") {
+    const cells = dates
+      .map(
+        (date) =>
+          `<div role="gridcell" data-datekey="${dateKey(date)}" class="month-cell">${date.day}</div>`,
+      )
+      .join("");
+    return page(
+      `<div role="main" class="main"><div class="month">${cells}</div></div>`,
+    );
+  }
+
+  const heads = dates
+    .map(
+      (date) =>
+        `<div role="columnheader" class="head">${new Date(Date.UTC(date.year, date.month - 1, date.day)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} ${date.day}</div>`,
+    )
+    .join("");
+  const allDay = dates
+    .map(
+      (date) =>
+        `<div role="gridcell" data-datekey="${dateKey(date)}" class="all-day"></div>`,
+    )
+    .join("");
+  const hours = Array.from(
+    { length: 24 },
+    (_, hour) =>
+      `<div class="hour" style="top:${hour * HOUR_HEIGHT}px">${hourLabel(hour)}</div>`,
+  ).join("");
+  const columns = dates
+    .map(
+      (date) =>
+        `<div role="gridcell" data-datekey="${dateKey(date)}" class="day"></div>`,
+    )
+    .join("");
+
+  const view = `
+    <div class="row heads"><div class="spacer"></div>${heads}</div>
+    <div class="row"><div class="spacer"></div>${allDay}</div>
+    <div class="scroller" data-test="scroller">
+      <div class="row grid">
+        <div class="gutter" data-test="google-gutter">${hours}</div>
+        ${columns}
+      </div>
+    </div>`;
+  return page(
+    layout === "absolute"
+      ? `<div role="main" class="main" style="position:relative"><div class="layer">${view}</div></div>`
+      : `<div role="main" class="main">${view}</div>`,
+  );
+}
+
+const page = (main) => `<!doctype html>
+<html><head><meta charset="utf-8"><title>Calendar (mock)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column;
+         font-family: Arial, sans-serif; color: #3c4043; background: #fff; }
+  .bar { height: 64px; flex: none; border-bottom: 1px solid #dadce0;
+         display: flex; align-items: center; padding: 0 24px; font-size: 22px; }
+  .body { flex: 1; display: flex; min-height: 0; }
+  nav { width: 240px; flex: none; padding: 16px 24px; font-size: 13px; color: #70757a; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .layer { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .row { display: flex; flex: none; }
+  .spacer, .gutter { width: ${GOOGLE_GUTTER}px; flex: none; }
+  .heads { height: 72px; align-items: flex-end; }
+  .head { flex: 1; min-width: 0; text-align: center; font-size: 12px;
+          padding-bottom: 8px; border-left: 1px solid #dadce0; }
+  .all-day { flex: 1; height: 24px; border-left: 1px solid #dadce0;
+             border-bottom: 1px solid #dadce0; }
+  .scroller { flex: 1; overflow-y: auto; min-height: 0; }
+  .gutter { position: relative; height: ${24 * HOUR_HEIGHT}px; }
+  .hour { position: absolute; right: 8px; transform: translateY(-50%);
+          font-size: 10px; color: #70757a; }
+  .day { flex: 1; min-width: 0; height: ${24 * HOUR_HEIGHT}px;
+         border-left: 1px solid #dadce0;
+         background: repeating-linear-gradient(to bottom, transparent 0,
+           transparent ${HOUR_HEIGHT - 1}px, #dadce0 ${HOUR_HEIGHT - 1}px,
+           #dadce0 ${HOUR_HEIGHT}px); }
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); flex: 1; }
+  .month-cell { border: 1px solid #dadce0; padding: 4px; font-size: 12px; height: 120px; }
+</style></head>
+<body>
+  <header role="banner" class="bar">Calendar</header>
+  <div class="body"><nav>My calendars</nav>${main}</div>
+</body></html>`;

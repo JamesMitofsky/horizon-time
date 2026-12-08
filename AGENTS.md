@@ -27,6 +27,12 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   port tested against the fixtures below: under Node in CI, since Garmin's
   SDK can't run there, and in Garmin's simulator by hand. The site skips
   deploying for commits that only touch it, too.
+- `apps/chrome/` — Horizon Time for Google Calendar, a Chrome extension
+  (Manifest V3) that draws Horizon Time down the left of Calendar's day and
+  week views, like a second time zone. It bundles `@horizon-time/core`
+  itself with esbuild, so it has no port, and its icons are rendered from
+  the site's favicon at build time. The site skips deploying for commits
+  that only touch it.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package
@@ -45,6 +51,9 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   started by hand.
 - `.github/workflows/garmin.yml` — the watch face's port against the
   fixtures, for changes to the face or the fixtures.
+- `.github/workflows/chrome.yml` — the extension's tests, type check and
+  build, and its end-to-end test in Chromium, for changes to it, the spec
+  or the favicon its icons come from.
 - `.github/workflows/android.yml` — the Android app's port against the
   fixtures, and a build of the app, on Linux, for changes to the app, the
   site's sky images or the fixtures.

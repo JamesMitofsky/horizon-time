@@ -1,0 +1,90 @@
+/* The Horizon Time column beside Google Calendar's hours. Everything is
+   scoped under its id, and the root starts from `all: initial`, so none of
+   Calendar's own rules reach in. Its colour is Calendar's text colour, set
+   by the script, so it follows Calendar's light and dark themes; the labels
+   take it at Calendar's own muted strength for its hours. */
+#horizon-time-gutter {
+  all: initial;
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+#horizon-time-gutter[hidden] {
+  display: none;
+}
+
+#horizon-time-gutter .htz-head {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  padding: 0 8px 6px 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  pointer-events: auto;
+  text-align: right;
+}
+
+#horizon-time-gutter .htz-title {
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.4px;
+  opacity: 0.62;
+}
+
+#horizon-time-gutter .htz-reading {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#horizon-time-gutter .htz-set-place {
+  all: unset;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#horizon-time-gutter .htz-frame {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+}
+
+#horizon-time-gutter .htz-lines {
+  position: relative;
+  will-change: transform;
+}
+
+/* Centred on the moment it marks, as Calendar centres its hours on theirs. */
+#horizon-time-gutter .htz-line {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+  opacity: 0.72;
+  pointer-events: auto;
+  cursor: default;
+}
+
+#horizon-time-gutter .htz-crossing {
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+#horizon-time-gutter .htz-label {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
