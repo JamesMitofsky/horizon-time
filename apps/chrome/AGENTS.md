@@ -6,6 +6,16 @@ Calendar's own hours, the way Calendar shows a secondary time zone. Paths
 below are relative to `apps/chrome/`; the repository's layout and checks are
 in the root `AGENTS.md`.
 
+**No copy.** The extension says nothing it doesn't have to: no titles,
+headings, explanations, tooltips, hints, status sentences or footers, in
+the column on Calendar or on the options page. What's on screen is
+Horizon Time itself (readings, the crossings' names and the labels'
+initials), the controls, with the fewest words that name them (`Set place`,
+`Save`, `Locate`, placeholders), and the browser's own error text. Don't add
+copy, even to explain something; if a control can't be understood without
+a sentence, change the control. Explanations belong in these docs and the
+README, not in the extension.
+
 It has no port of Horizon Time: it bundles `@horizon-time/core`, the
 specification itself, as the site does, so it needs no fixtures.
 
@@ -42,8 +52,10 @@ specification itself, as the site does, so it needs no fixtures.
   (`src/offscreen.ts`), since workers have no `navigator.geolocation`; a
   typed place is never replaced. It opens the options page for the action
   and for the column's "Set place".
-- `src/options.html`, `src/options.ts` — the place, from the device or
-  typed in, and Calendar's zone. Settings live in `chrome.storage.local`,
+- `src/options.html`, `src/options.ts` — the reading there now, the place
+  (latitude and longitude, saved as typed, or found by Locate), and
+  Calendar's zone, whose first entry, the browser's zone, means following
+  the browser. Settings live in `chrome.storage.local`,
   never `sync`, since one of them is where the person is, and the place is
   rounded to two decimals, about a kilometre, as the apps keep it. The
   site's privacy policy describes all of this (`/privacy-policy`, "In

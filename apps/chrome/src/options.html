@@ -3,79 +3,38 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Horizon Time for Google Calendar</title>
+    <title>Horizon Time</title>
     <link rel="icon" href="icons/icon-32.png" />
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
     <main>
-      <header>
-        <img src="icons/icon-128.png" alt="" width="48" height="48" />
-        <div>
-          <h1>Horizon Time for Google Calendar</h1>
-          <p class="lede">
-            Horizon Time down the left of Calendar's day and week views, beside
-            its hours.
-          </p>
-        </div>
-      </header>
-
-      <section>
-        <h2>Place</h2>
-        <p id="place-status" class="status">No place yet.</p>
-        <p id="reading" class="reading" hidden></p>
-        <div class="actions">
-          <button id="use-device" type="button">
-            Use this device's location
-          </button>
-        </div>
-        <p id="device-error" class="error" hidden></p>
-        <form id="typed-place">
-          <p class="hint">Or type a place in, which stays put:</p>
-          <div class="fields">
-            <label>
-              Latitude
-              <input
-                id="latitude"
-                type="number"
-                step="any"
-                min="-90"
-                max="90"
-                required
-                placeholder="45.76"
-              />
-            </label>
-            <label>
-              Longitude
-              <input
-                id="longitude"
-                type="number"
-                step="any"
-                min="-180"
-                max="180"
-                required
-                placeholder="4.84"
-              />
-            </label>
-            <button type="submit">Use these</button>
-          </div>
-        </form>
-      </section>
-
-      <section>
-        <h2>Calendar's time zone</h2>
-        <p class="hint">
-          The zone Google Calendar shows its hours in, under Calendar's Settings
-          → Time zone → Primary time zone. Leave it on this computer's unless
-          you've set Calendar to another.
-        </p>
-        <select id="time-zone"></select>
-      </section>
-
-      <footer>
-        Your place stays in this browser, rounded to about a kilometre, and is
-        sent nowhere. Sunrise and sunset are worked out on this computer.
-      </footer>
+      <img src="icons/icon-128.png" alt="" width="48" height="48" />
+      <p id="reading" class="reading" hidden></p>
+      <form id="typed-place">
+        <input
+          id="latitude"
+          type="number"
+          step="any"
+          min="-90"
+          max="90"
+          required
+          placeholder="Latitude"
+        />
+        <input
+          id="longitude"
+          type="number"
+          step="any"
+          min="-180"
+          max="180"
+          required
+          placeholder="Longitude"
+        />
+        <button type="submit">Save</button>
+        <button id="use-device" type="button">Locate</button>
+      </form>
+      <p id="device-error" class="error" hidden></p>
+      <select id="time-zone"></select>
     </main>
     <script src="options.js"></script>
   </body>

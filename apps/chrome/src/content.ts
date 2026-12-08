@@ -23,13 +23,12 @@
  * over the room it made, so Calendar's own rendering never removes or moves
  * it, and it follows the grid's scrolling as it happens.
  */
-import { horizonFlipside, horizonTime } from "@horizon-time/core";
+import { horizonTime } from "@horizon-time/core";
 import {
   ABBREVIATIONS,
   decodeDateKey,
   gutterDay,
   shownLines,
-  type GutterDay,
   type GutterLine,
 } from "./gutter.ts";
 import {
@@ -41,7 +40,6 @@ import {
 } from "./settings.ts";
 import {
   browserTimeZone,
-  clockTime,
   isValidTimeZone,
   sameDate,
   wallClock,
@@ -190,7 +188,6 @@ function makeRoom(grid: Grid): boolean {
 interface View {
   root: HTMLElement;
   head: HTMLElement;
-  title: HTMLElement;
   reading: HTMLElement;
   frame: HTMLElement;
   lines: HTMLElement;
@@ -209,13 +206,11 @@ function ensureView(): View {
   const root = make("htz-root");
   root.id = ROOT_ID;
   const head = make("htz-head", root);
-  const title = make("htz-title", head);
-  title.textContent = "Horizon";
   const reading = make("htz-reading", head);
   const frame = make("htz-frame", root);
   const lines = make("htz-lines", frame);
   document.body.append(root);
-  view = { root, head, title, reading, frame, lines };
+  view = { root, head, reading, frame, lines };
   drawnKey = drawnReading = "";
   return view;
 }
@@ -276,35 +271,17 @@ function sync() {
   const key = JSON.stringify([date, zone, place, grid.hourHeight]);
   if (key !== drawnKey) {
     drawnKey = key;
-    const day = place ? gutterDay(date, zone, place) : null;
-    drawLines(v, day, grid.hourHeight, zone);
-    const name = new Intl.DateTimeFormat(undefined, {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(Date.UTC(date.year, date.month - 1, date.day));
-    v.lines.title = !day
-      ? ""
-      : day.isComplete
-        ? `Horizon Time on ${name}`
-        : `Horizon Time on ${name}, part of which the sun doesn't rise or set through`;
+    drawLines(v, place ? gutterDay(date, zone, place) : [], grid.hourHeight);
   }
   drawReading(v);
   position(v);
 }
 
-function drawLines(
-  v: View,
-  day: GutterDay | null,
-  hourHeight: number,
-  zone: string,
-) {
+function drawLines(v: View, lines: GutterLine[], hourHeight: number) {
   v.lines.replaceChildren();
   v.lines.style.height = `${24 * hourHeight}px`;
-  if (!day) return;
   const y = (line: GutterLine) => line.hours * hourHeight;
-  for (const line of shownLines(day.lines, y, MINIMUM_SPACING)) {
+  for (const line of shownLines(lines, y, MINIMUM_SPACING)) {
     const el = document.createElement("div");
     el.className = line.crossing ? "htz-line htz-crossing" : "htz-line";
     el.style.top = `${y(line)}px`;
@@ -315,7 +292,6 @@ function drawLines(
       label.textContent = ABBREVIATIONS[line.label];
       el.append(" ", label);
     }
-    el.title = `${line.description} · ${clockTime(line.instant, zone)}`;
     v.lines.append(el);
   }
 }
@@ -330,7 +306,6 @@ function drawReading(v: View) {
   const { place } = settings;
   const now = new Date();
   const reading = place && horizonTime(now, place);
-  const flipside = place && horizonFlipside(now, place);
   const key = JSON.stringify([place, reading?.label, reading?.display]);
   if (key === drawnReading) return;
   drawnReading = key;
@@ -344,13 +319,10 @@ function drawReading(v: View) {
       chrome.runtime.sendMessage({ type: "open-options" } satisfies Message),
     );
     v.reading.replaceChildren(button);
-    v.head.title = "Choose where Horizon Time is read for";
     return;
   }
   if (!reading) {
-    v.reading.textContent = "No crossing";
-    v.head.title =
-      "The sun doesn't rise and set here today, so there's no Horizon Time to read.";
+    v.reading.textContent = "—";
     tick = setTimeout(queueSync, 60_000);
     return;
   }
@@ -358,12 +330,6 @@ function drawReading(v: View) {
   label.className = "htz-label";
   label.textContent = ABBREVIATIONS[reading.label];
   v.reading.replaceChildren(reading.display, " ", label);
-  v.head.title = [
-    `${reading.display} ${reading.label}`,
-    flipside && `(${flipside.display} ${flipside.label})`,
-  ]
-    .filter(Boolean)
-    .join(" ");
   // Sync again when the reading changes, which also catches the day turning
   // over, where the gutter moves on to the new today.
   tick = setTimeout(

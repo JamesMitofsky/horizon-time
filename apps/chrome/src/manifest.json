@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Horizon Time for Google Calendar",
-  "description": "Horizon Time down the left of Google Calendar's day and week views, like a second time zone.",
+  "description": "Horizon Time in Google Calendar.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon-16.png",
@@ -10,7 +10,6 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Horizon Time settings",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"

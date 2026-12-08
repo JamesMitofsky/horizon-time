@@ -57,8 +57,7 @@ describe("hourMarks", () => {
 describe("gutterDay", () => {
   it("keeps only what falls on the date, in order, on Calendar's clock", () => {
     const date = { year: 2026, month: 12, day: 8 };
-    const { lines, isComplete } = gutterDay(date, "Europe/Paris", LYON);
-    assert.ok(isComplete);
+    const lines = gutterDay(date, "Europe/Paris", LYON);
     assert.deepEqual(
       lines,
       [...lines].sort((a, b) => a.instant - b.instant),
@@ -82,7 +81,7 @@ describe("gutterDay", () => {
   });
 
   it("labels every mark as a reading at its instant would", () => {
-    const { lines } = gutterDay(
+    const lines = gutterDay(
       { year: 2026, month: 6, day: 21 },
       "Australia/Sydney",
       SYDNEY,
@@ -101,7 +100,7 @@ describe("gutterDay", () => {
     // sunrise, after it, is an hour later on the clock than the hours
     // elapsed since midnight.
     const date = { year: 2026, month: 3, day: 8 };
-    const { lines } = gutterDay(date, "America/New_York", WASHINGTON);
+    const lines = gutterDay(date, "America/New_York", WASHINGTON);
     const sunrise = lines.find((l) => l.crossing === "sunrise")!;
     const midnight = Date.UTC(2026, 2, 8, 5); // 00:00 EST
     const elapsed = (sunrise.instant - midnight) / 3_600_000;
@@ -113,8 +112,8 @@ describe("gutterDay", () => {
     // Tokyo's sun read on a calendar kept in Los Angeles: its sunrise lands
     // in the afternoon before, on Los Angeles' clock.
     const date = { year: 2026, month: 12, day: 8 };
-    const { lines, isComplete } = gutterDay(date, "America/Los_Angeles", TOKYO);
-    assert.ok(isComplete);
+    const lines = gutterDay(date, "America/Los_Angeles", TOKYO);
+    assert.equal(lines.filter((l) => l.crossing).length, 2);
     const sunrise = lines.find((l) => l.crossing === "sunrise")!;
     assert.ok(sunrise.hours > 13 && sunrise.hours < 15);
     for (const line of lines)
@@ -124,14 +123,13 @@ describe("gutterDay", () => {
       );
   });
 
-  it("says when the sun skips a crossing", () => {
+  it("marks no crossing where the sun makes none", () => {
     for (const month of [6, 12]) {
-      const { lines, isComplete } = gutterDay(
+      const lines = gutterDay(
         { year: 2026, month, day: 21 },
         "Europe/Oslo",
         TROMSO,
       );
-      assert.equal(isComplete, false);
       assert.equal(lines.filter((l) => l.crossing).length, 0);
     }
   });

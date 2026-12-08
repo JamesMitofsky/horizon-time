@@ -128,9 +128,7 @@ try {
     (d) => d.day === today.day && d.month === today.month,
   );
   const expected = gutterDay(today, ZONE, LYON);
-  const sunriseHours = expected.lines.find(
-    (l) => l.crossing === "sunrise",
-  ).hours;
+  const sunriseHours = expected.find((l) => l.crossing === "sunrise").hours;
 
   for (const layout of ["flow", "absolute"]) {
     html = mockCalendar({ dates: week, layout });
@@ -243,7 +241,7 @@ try {
     await settle();
     await settle();
     const m = await measure();
-    const tokyoSunrise = gutterDay(today, ZONE, TOKYO).lines.find(
+    const tokyoSunrise = gutterDay(today, ZONE, TOKYO).find(
       (l) => l.crossing === "sunrise",
     );
     const sunrise = m.lines.find((l) => l.text === "Sunrise");
@@ -304,7 +302,7 @@ try {
     await options.goto(`chrome-extension://${extensionId}/options.html`);
     await options.click("#use-device");
     await options.waitForFunction(() =>
-      document.getElementById("reading").textContent.startsWith("Now there:"),
+      /^\d+:\d\d /.test(document.getElementById("reading").textContent),
     );
     const { place } = await getSettings();
     assert.deepEqual(

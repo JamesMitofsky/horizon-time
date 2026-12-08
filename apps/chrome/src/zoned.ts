@@ -77,11 +77,3 @@ export function isValidTimeZone(timeZone: string): boolean {
     return false;
   }
 }
-
-/** A clock time for a tooltip, in the reader's own locale and `timeZone`. */
-export const clockTime = (instant: number, timeZone: string) =>
-  new Intl.DateTimeFormat(undefined, {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(instant);

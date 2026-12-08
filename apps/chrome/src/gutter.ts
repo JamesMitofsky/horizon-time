@@ -82,18 +82,6 @@ export interface GutterLine {
   /** The mark's label; none for a crossing. */
   label?: HorizonLabel;
   crossing?: "sunrise" | "sunset";
-  /** Spelled out, for the line's tooltip: `3 hours pastrise`. */
-  description: string;
-}
-
-export interface GutterDay {
-  lines: GutterLine[];
-  /**
-   * False where some part of the day lies in a sun cycle missing a crossing
-   * (past the polar circles, under midnight sun or polar night), so stretches
-   * of it have no Horizon Time to mark.
-   */
-  isComplete: boolean;
 }
 
 /**
@@ -102,13 +90,15 @@ export interface GutterDay {
  *
  * The sun cycles are taken by solar date, which a calendar date in an
  * arbitrary zone can sit up to a day either side of, so two dates either side
- * are asked for and only what lands on `date` in `timeZone` is kept.
+ * are asked for and only what lands on `date` in `timeZone` is kept. Past
+ * the polar circles, a cycle missing a crossing adds nothing, so stretches
+ * of the day go unmarked.
  */
 export function gutterDay(
   date: CalendarDate,
   timeZone: string,
   coordinates: HorizonCoordinates,
-): GutterDay {
+): GutterLine[] {
   const cycles = [-2, -1, 0, 1, 2].map((offset) =>
     sunCycleOn(addDays(date, offset), coordinates),
   );
@@ -119,12 +109,10 @@ export function gutterDay(
     // One cycle's next sunrise is the next cycle's sunrise.
     if (crossingsSeen.has(at.getTime())) return;
     crossingsSeen.add(at.getTime());
-    const name = kind === "sunrise" ? "Sunrise" : "Sunset";
     candidates.push({
       instant: at.getTime(),
-      text: name,
+      text: kind === "sunrise" ? "Sunrise" : "Sunset",
       crossing: kind,
-      description: name,
     });
   };
   for (const cycle of cycles) {
@@ -137,7 +125,6 @@ export function gutterDay(
         instant: mark.instant,
         text: `${mark.hours}:00`,
         label: mark.label,
-        description: `${mark.hours} ${mark.hours === 1 ? "hour" : "hours"} ${mark.label}`,
       });
   }
 
@@ -149,11 +136,7 @@ export function gutterDay(
   }
   lines.sort((a, b) => a.instant - b.instant);
 
-  // The day is covered when every cycle that could reach it was found: the
-  // date's own and its neighbours, which hold its small hours and its
-  // evening wherever the zone sits against the sun.
-  const isComplete = cycles.slice(1, 4).every(Boolean);
-  return { lines, isComplete };
+  return lines;
 }
 
 /**

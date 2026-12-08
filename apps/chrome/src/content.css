@@ -31,13 +31,6 @@
   text-align: right;
 }
 
-#horizon-time-gutter .htz-title {
-  font-size: 10px;
-  line-height: 14px;
-  letter-spacing: 0.4px;
-  opacity: 0.62;
-}
-
 #horizon-time-gutter .htz-reading {
   font-size: 12px;
   line-height: 16px;
