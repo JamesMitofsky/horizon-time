@@ -1,4 +1,4 @@
-package com.ordinaryshapes.horizoncalendar.clock
+package com.ordinaryshapes.horizonclock
 
 import android.content.Context
 import androidx.core.content.edit
@@ -20,15 +20,17 @@ enum class ClockFace(val key: String, val title: String, val detail: String) {
   }
 }
 
-/** The clock's face, kept with the app's other shared preferences. */
+/** The app's one preferences file, which [PlaceStore] keeps the place in too. */
+internal const val PREFERENCES = "clock"
+
+/** The clock's face. */
 object ClockPreferences {
-  private const val PREFS = "horizon_shared"
-  private const val KEY_FACE = "clock_face"
+  private const val KEY_FACE = "face"
 
   fun face(context: Context): ClockFace =
-    ClockFace.of(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_FACE, null))
+    ClockFace.of(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(KEY_FACE, null))
 
   fun setFace(context: Context, face: ClockFace) {
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_FACE, face.key) }
+    context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit { putString(KEY_FACE, face.key) }
   }
 }

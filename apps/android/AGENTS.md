@@ -1,14 +1,23 @@
-# AGENTS.md — the Android app
+# AGENTS.md — the Android apps
 
-Horizon Time & Calendar for Android: the iOS app (`apps/ios`) ported to
-Kotlin and Jetpack Compose, with its two widgets in Jetpack Glance. Package
-and application ID `com.ordinaryshapes.horizoncalendar`, the iOS bundle ID.
-compileSdk and targetSdk 37, the newest platform; minSdk 29 (Android 10),
-which the README's Which devices explains. Paths below are relative to
+Two apps in one Gradle build, installed and released apart:
+
+- Horizon Time & Calendar (`app/`): the iOS app (`apps/ios`) ported to
+  Kotlin and Jetpack Compose, with its two widgets in Jetpack Glance.
+  Package and application ID `com.ordinaryshapes.horizoncalendar`, the iOS
+  bundle ID.
+- Horizon Clock (`clock/`): Horizon Time full screen for a tablet left on in
+  a room, with no iOS counterpart. Application ID
+  `com.ordinaryshapes.horizonclock`.
+
+Both take compileSdk and targetSdk 37, the newest platform, and minSdk 29
+(Android 10), which the README's Which devices explains. They share
+`horizontimekit/` and the bundled font (`assets/`), and nothing else: neither
+app's code reaches into the other's. Paths below are relative to
 `apps/android/`.
 
-It follows the iOS app screen for screen and rule for rule, so read
-`apps/ios/AGENTS.md` for the why of each behaviour; this file says where
+The calendar follows the iOS app screen for screen and rule for rule, so
+read `apps/ios/AGENTS.md` for the why of each behaviour; this file says where
 Android differs and why.
 
 - Gradle, Kotlin DSL, versions in `gradle/libs.versions.toml`. AGP 9 builds
@@ -30,8 +39,8 @@ Android differs and why.
     `fixtures/sky.json`, as the iOS port is.
   - `Day.kt`, `Daylight.kt`, `SunPhase.kt`, `TimelineLayout.kt`, `Week.kt`
     and `HiddenCalendars.kt` port their Swift namesakes. `HorizonWave.kt`
-    is the iOS wave widget's private `Wave`, made public here so the clock
-    can draw it and the JVM can test it against the reading
+    is the iOS wave widget's private `Wave`, made public here so Horizon
+    Clock can draw it and the JVM can test it against the reading
     (`HorizonWaveTests`). `Week.kt` numbers
     weekdays as `java.time.DayOfWeek` does (Monday 1), where the Swift
     numbers them as Foundation does (Sunday 1). Where the kit takes a
@@ -97,10 +106,14 @@ Android differs and why.
     alarms (Settings links to the system page), else up to most of a minute
     late. Glance recomposes a running session only when its state changes, so
     each redraw bumps `TICK` in the widget's state first.
-- `app/.../clock/` — the clock, with no iOS counterpart: Horizon Time full
-  screen, to leave on in a room, made first for the Daylight DC-1, whose
-  10.5" reflective LCD is monochrome and lit by the room by day and an amber
-  backlight at night.
+- `assets/` — what both apps bundle, added to each one's assets by its
+  `build.gradle.kts`: Nunito (OFL), the rounded face the calendar's cover
+  screen and the clock draw their digits in, since AOSP has none.
+- `clock/` — Horizon Clock, its own app: Horizon Time full screen, to leave
+  on in a room, made first for the Daylight DC-1, whose 10.5" reflective LCD
+  is monochrome and lit by the room by day and an amber backlight at night.
+  It's apart from the calendar so a tablet that's only ever a clock never
+  asks for calendars, exact alarms or the overlay permission.
   - `ClockView` draws it with Android's canvas: the reading, its flipside,
     and the iOS wave widget's wave across the whole width with the night's
     lobe shaded. Opaque greys only, never the sky: a monochrome panel shows
@@ -109,7 +122,7 @@ Android differs and why.
     light; Night is nothing brighter than mid-grey on black, so dark pixels
     hold back the backlight; Automatic turns between them where the site's
     sky does (`Sky.scheme`). It redraws at each change of either reading
-    (`WidgetTicks.nextChange`), at most a minute apart, and drifts a few
+    (each one's `changesAt`), at most a minute apart, and drifts a few
     pixels a minute, which an LCD doesn't need but an OLED phone left on a
     charger does.
   - `ClockDreamService` is it as Android's screen saver, which runs while
@@ -118,9 +131,23 @@ Android differs and why.
     `ClockActivity` is it full screen with `keepScreenOn`, for devices whose
     screen saver can't be chosen; the launcher shortcut
     (`res/xml/shortcuts.xml`) opens it.
-  - Settings → Clock opens either and chooses the face (`ClockPreferences`).
+  - `SettingsActivity` is what the launcher opens, and what the system's
+    screen saver page opens for the dream's settings
+    (`res/xml/clock_dream.xml`): it opens either, chooses the face
+    (`ClockPreferences`), and sets the place. In Compose and Material 3,
+    in black and white rather than Material's tinted surfaces.
+  - `Place.kt` is the clock's own place, not the calendar's: `Locator`
+    takes one fix from `LocationManager` as the calendar's `LocationModel`
+    does, each time the settings, the clock or the screen saver open, and
+    `PlaceStore` keeps it. A tablet with no GPS and no Google services may
+    never find itself, so the place can be typed in instead, and a typed
+    place stays until the person asks for the device's again. A screen
+    saver may be refused a fix as a background app; the saved place stands
+    then.
+  - Its launcher icon is the calendar's mark on black, a copy of the
+    calendar's foreground; keep the two in step.
 - Icons are vectors: the launcher icon redraws `apps/ios/AppIcon.svg`'s mark
   as an adaptive icon (`res/drawable/ic_launcher_foreground.xml`). Keep the
   two in step.
-- `.github/workflows/android.yml` runs the kit's tests and builds the app on
-  Linux for changes to it or the fixtures.
+- `.github/workflows/android.yml` runs the kit's tests and builds both apps
+  on Linux for changes to them or the fixtures.

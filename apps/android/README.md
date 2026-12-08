@@ -16,22 +16,28 @@ over the site's sky as it stands where you are. A second widget, Horizon
 Wave, draws the day and night as a wave through the horizon on black, with a
 mark where the sun crosses it and a dot for now.
 
-## As a clock
+## Horizon Clock
 
-Settings → Clock turns a tablet on a stand into a Horizon Time clock: the
-reading large, its flipside beneath, and the sun's cycle as a wave through
-the horizon above them. It's drawn in greys for reflective monochrome screens
-such as the Daylight DC-1's: black on white by day, dim grey on black by
-night, or either always.
+A second app, built beside this one (`clock/`) and installed on its own,
+turns a tablet on a stand into a Horizon Time clock: the reading large, its
+flipside beneath, and the sun's cycle as a wave through the horizon above
+them. It's drawn in greys for reflective monochrome screens such as the
+Daylight DC-1's: black on white by day, dim grey on black by night, or
+either always. It asks only for approximate location, and where the tablet
+can't find itself the place can be typed in.
 
 Choose it as the screen saver (Settings → Display → Screen saver, Horizon
 Time) to have it whenever the tablet sits on its charger, or open it from
-Settings or a long press on the app's icon to keep it on until you leave.
+the app or a long press on its icon to keep it on until you leave.
+
+```bash
+./gradlew :clock:installDebug
+```
 
 To preview a moment, place and face from a computer:
 
 ```bash
-adb shell am start -n com.ordinaryshapes.horizoncalendar/.clock.ClockActivity \
+adb shell am start -n com.ordinaryshapes.horizonclock/.ClockActivity \
   --es lat 45.76 --es lon 4.84 --es time 2026-12-08T16:30:00Z --es face night
 ```
 
@@ -60,7 +66,7 @@ gradle wrapper
 Then:
 
 ```bash
-./gradlew installDebug
+./gradlew :app:installDebug
 ```
 
 ## Testing
@@ -73,8 +79,8 @@ cd apps/android
 `horizontimekit` is Horizon Time in Kotlin, ported from
 `packages/horizon-time` by way of the iOS app's Swift, and its tests check it
 against `fixtures/horizon-time.json` and `fixtures/sky.json`, as the Swift's
-do. It needs only a JDK. CI runs it, and builds the app, on Linux for every
-pull request that touches the app or the fixtures.
+do. It needs only a JDK. CI runs it, and builds both apps, on Linux for every
+pull request that touches them or the fixtures.
 
 ## Widgets on the minute
 

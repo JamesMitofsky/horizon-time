@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The clock, a long press on the app's icon away. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
   <shortcut
     android:enabled="true"
     android:icon="@mipmap/ic_launcher"
     android:shortcutId="clock"
-    android:shortcutLongLabel="@string/clock"
-    android:shortcutShortLabel="@string/clock_short">
+    android:shortcutLongLabel="@string/open_clock"
+    android:shortcutShortLabel="@string/open_clock_short">
     <intent
       android:action="android.intent.action.VIEW"
-      android:targetClass="com.ordinaryshapes.horizoncalendar.clock.ClockActivity"
-      android:targetPackage="com.ordinaryshapes.horizoncalendar" />
+      android:targetClass="com.ordinaryshapes.horizonclock.ClockActivity"
+      android:targetPackage="com.ordinaryshapes.horizonclock" />
   </shortcut>
 </shortcuts>

@@ -36,36 +36,7 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-      <!-- The clock, a long press on the app's icon away. -->
-      <meta-data
-        android:name="android.app.shortcuts"
-        android:resource="@xml/shortcuts" />
     </activity>
-
-    <!-- Horizon Time as a clock to leave on in a room, made for reflective
-         monochrome tablets such as the Daylight DC-1. Exported so the
-         launcher's shortcut and adb can open it. -->
-    <activity
-      android:name=".clock.ClockActivity"
-      android:exported="true"
-      android:label="@string/clock"
-      android:launchMode="singleTop"
-      android:theme="@style/Theme.HorizonCalendar.Clock" />
-
-    <!-- The same clock as the system's screen saver, while charging or docked. -->
-    <service
-      android:name=".clock.ClockDreamService"
-      android:exported="true"
-      android:label="@string/clock_dream"
-      android:permission="android.permission.BIND_DREAM_SERVICE">
-      <intent-filter>
-        <action android:name="android.service.dreams.DreamService" />
-        <category android:name="android.intent.category.DEFAULT" />
-      </intent-filter>
-      <meta-data
-        android:name="android.service.dream"
-        android:resource="@xml/clock_dream" />
-    </service>
 
     <activity
       android:name=".cover.CoverLockActivity"

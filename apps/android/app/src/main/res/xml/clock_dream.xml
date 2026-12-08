@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The clock draws its own time, so the system's clock and complications
-     stay off it (Android 13 and later; older ones ignore the attribute). -->
-<dream xmlns:android="http://schemas.android.com/apk/res/android"
-  android:showClockAndComplications="false" />

@@ -1,4 +1,4 @@
-package com.ordinaryshapes.horizoncalendar.clock
+package com.ordinaryshapes.horizonclock
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,9 +15,6 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.WindowInsets
 import androidx.core.content.ContextCompat
-import com.ordinaryshapes.horizoncalendar.DemoMode
-import com.ordinaryshapes.horizoncalendar.PlaceStore
-import com.ordinaryshapes.horizoncalendar.widget.WidgetTicks
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
 import com.ordinaryshapes.horizontimekit.HorizonCrossing
 import com.ordinaryshapes.horizontimekit.HorizonTime
@@ -48,7 +45,7 @@ class ClockView @JvmOverloads constructor(
   private val places = PlaceStore(context.applicationContext)
   private val handler = Handler(Looper.getMainLooper())
 
-  /** The bundled rounded face the cover screen and widgets use, at the weight given. */
+  /** The rounded face the calendar's cover screen uses, from the assets the two apps share, at the weight given. */
   private fun nunito(weight: Int): Typeface =
     runCatching {
       Typeface.Builder(context.assets, "fonts/Nunito.ttf").setFontVariationSettings("'wght' $weight").build()
@@ -169,7 +166,7 @@ class ClockView @JvmOverloads constructor(
       val note: String
       if (place == null) {
         title = "Horizon Time"
-        note = "Open Horizon Time & Calendar to find your sunrise."
+        note = "Open Horizon Clock to set where you are."
       } else {
         title = "—"
         note = "The sun doesn’t cross the horizon here now."
@@ -338,10 +335,9 @@ class ClockView @JvmOverloads constructor(
     return if (scheme == SkyScheme.DARK) ClockFace.NIGHT else ClockFace.PAPER
   }
 
-  private fun currentMoment(): Instant = momentOverride ?: DemoMode.now ?: Instant.now()
+  private fun currentMoment(): Instant = momentOverride ?: Instant.now()
 
-  private fun currentPlace(): HorizonCoordinates? =
-    placeOverride ?: (if (DemoMode.isOn) DemoMode.coordinates else null) ?: places.saved()
+  private fun currentPlace(): HorizonCoordinates? = placeOverride ?: places.saved()
 
   /**
    * At the next change of either reading, a quarter second late so it's
@@ -352,7 +348,10 @@ class ClockView @JvmOverloads constructor(
     handler.removeCallbacks(tick)
     if (momentOverride != null || !isAttachedToWindow) return
     val now = Instant.now()
-    val next = WidgetTicks.nextChange(currentPlace(), now)
+    val next =
+      currentPlace()?.let { place ->
+        listOfNotNull(HorizonTime.at(now, place)?.changesAt, HorizonTime.flipside(now, place)?.changesAt).minOrNull()
+      }
     val delay =
       if (next != null) (next.toEpochMilli() - now.toEpochMilli() + 250L).coerceIn(1_000L, 60_000L) else 60_000L
     handler.postDelayed(tick, delay)

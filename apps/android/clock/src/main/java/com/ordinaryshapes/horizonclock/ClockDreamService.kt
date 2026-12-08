@@ -1,4 +1,4 @@
-package com.ordinaryshapes.horizoncalendar.clock
+package com.ordinaryshapes.horizonclock
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -21,7 +21,11 @@ class ClockDreamService : DreamService() {
     isInteractive = false
     isFullscreen = true
     isScreenBright = true
-    setContentView(ClockView(this))
+    val clock = ClockView(this)
+    setContentView(clock)
+    // A fix where the system gives one to a screen saver; the saved place
+    // where it doesn't.
+    Locator.locate(this) { clock.refresh() }
   }
 
   companion object {

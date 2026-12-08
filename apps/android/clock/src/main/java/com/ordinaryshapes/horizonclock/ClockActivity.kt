@@ -1,4 +1,4 @@
-package com.ordinaryshapes.horizoncalendar.clock
+package com.ordinaryshapes.horizonclock
 
 import android.app.Activity
 import android.content.Context
@@ -16,7 +16,7 @@ import java.time.Instant
  * tablet on a stand, where the screen saver ([ClockDreamService]) can't be
  * chosen or the tablet isn't charging. Back leaves it.
  *
- * Extras for previewing a moment, as the cover screen takes them:
+ * Extras for previewing a moment, as the calendar's cover screen takes them:
  * `lat` and `lon` for a place, `time` for an ISO-8601 instant, and `face`
  * for `automatic`, `paper` or `night`.
  */
@@ -28,6 +28,12 @@ class ClockActivity : Activity() {
     clock = ClockView(this).apply { keepScreenOn = true }
     setContentView(clock)
     applyExtras(intent)
+  }
+
+  /** A fresh fix each time it comes to the front, drawn as soon as it lands. */
+  override fun onStart() {
+    super.onStart()
+    Locator.locate(this) { clock.refresh() }
   }
 
   override fun onNewIntent(intent: Intent) {

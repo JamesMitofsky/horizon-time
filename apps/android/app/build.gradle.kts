@@ -84,9 +84,12 @@ android {
 // The site's own sky images (apps/web/src/assets/sky), read straight from
 // there as the widget's assets, so the widget's sky is drawn from the same art
 // as the site's and the two never drift apart. Renaming one breaks this build.
+// Beside them, the assets this app shares with the clock (`../assets`): the
+// Nunito the cover screen draws in.
 androidComponents {
   onVariants { variant ->
     variant.sources.assets?.addStaticSourceDirectory("../../web/src/assets/sky")
+    variant.sources.assets?.addStaticSourceDirectory("../assets")
   }
 }
 
