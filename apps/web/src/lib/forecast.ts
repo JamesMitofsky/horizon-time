@@ -91,8 +91,10 @@ export function skyFromIcon(icon: string | null): ForecastSky {
   if (code.startsWith("wind_")) return "wind";
   if (code === "skc" || code === "few" || code === "hot" || code === "cold")
     return "clear";
-  if (code === "sct" || code === "bkn") return "partly";
-  if (code === "ovc") return "cloudy";
+  /* Broken cloud is the forecast's "Mostly Cloudy", which shows more cloud
+     than sun. */
+  if (code === "sct") return "partly";
+  if (code === "bkn" || code === "ovc") return "cloudy";
   if (
     code.startsWith("tsra") ||
     ["tornado", "hurricane", "tropical_storm"].includes(code)
