@@ -107,11 +107,13 @@ export const HOUR_PX = 72;
 /** A gap longer than this is a night's sleep or near it, and is cut short,
     so the page isn't mostly dark: its first and last `QUIET_EDGE_MS` are
     drawn to scale (its last more, where that would skip the night's last
-    hour), and the hours between are skipped, the cut drawn `SKIP_PX` tall
+    hour or crowd it, which keeps `LAST_HOUR_CLEAR_MS` of sky before it),
+    and the hours between are skipped, the cut drawn `SKIP_PX` tall
     and marked as one. A sleep on the agenda is cut the same way. */
 const QUIET_AFTER_MS = 3 * 60 * 60 * 1000;
 const QUIET_EDGE_MS = 60 * 60 * 1000;
 const SKIP_PX = 64;
+const LAST_HOUR_CLEAR_MS = 30 * 60 * 1000;
 /** How much sky shows before the first thing on the agenda. */
 const LEAD_MS = 30 * 60 * 1000;
 /** How long an open-ended span is drawn before it trails off. */
@@ -494,12 +496,14 @@ export function buildTimeline(agenda: Agenda): Timeline {
     const length = t1 - t0;
     const rest = span?.rest ?? false;
     /* The hours a cut would skip: all but an hour at either end, and
-       never the last hour of a night, which ends the cut where it falls in
-       it. */
+       never the last hour of a night, which ends the cut a little before
+       it, so its label stands on drawn sky, clear of the cut's own. */
     const cutFrom = t0 + QUIET_EDGE_MS;
     const cutTo = Math.min(
       t1 - QUIET_EDGE_MS,
-      ...lastHours.filter((t) => t > cutFrom),
+      ...lastHours
+        .filter((t) => t > cutFrom)
+        .map((t) => t - LAST_HOUR_CLEAR_MS),
     );
     /* Cut only where the cut is worth making: a sleep on the agenda
        shorter than its two drawn ends plus the cut is drawn whole. */
