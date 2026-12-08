@@ -56,7 +56,14 @@ export const RETREAT: Agenda = {
           tentative: true,
           notes: ["Around DC and the Mall, down to the Potomac?"],
         },
-        { kind: "milestone", title: "Home to bed", at: "7:12 pastset" },
+        {
+          kind: "span",
+          title: "Home to bed",
+          from: "7:12 pastset",
+          to: "sunrise",
+          when: "from 7:12 pastset",
+          rest: true,
+        },
       ],
     },
     {

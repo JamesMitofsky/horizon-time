@@ -12,13 +12,14 @@
     Sun,
     Wind,
   } from "@lucide/svelte";
-  import { buildTimeline, clockTime, type Agenda } from "@/lib/agenda";
+  import { horizonTime } from "@horizon-time/core";
+  import { buildTimeline, type Agenda } from "@/lib/agenda";
   import {
     forecastOver,
     type Forecast,
     type StretchForecast,
   } from "@/lib/forecast";
-  import { horizonPair } from "@/lib/horizon-pair";
+  import { horizonPair, readingText } from "@/lib/horizon-pair";
 
   /**
    * An agenda along the sky it happens under (lib/agenda.ts): down the page
@@ -119,7 +120,23 @@
     };
   });
 
-  const clock = (instant: Date) => clockTime(instant, agenda.timeZone);
+  /** A reading at the agenda's place, `1:05 tilset`, or an empty string
+      where the sun doesn't bracket the moment. */
+  function readingAt(instant: Date) {
+    const reading = horizonTime(instant, agenda.place);
+    return reading ? readingText(reading) : "";
+  }
+
+  /** Keeps each reading on one line, and a dash with what it follows, so a
+      line breaks between readings, never inside one: `1:00 pastrise –` and
+      `3:00 pastrise`, not `1:00 pastrise – 3:00` and `pastrise`. */
+  const unbroken = (text: string) =>
+    text
+      .replace(
+        /(\d+:\d{2}|solar) (pastrise|tilset|pastset|tilrise|noon)/g,
+        "$1\u00a0$2",
+      )
+      .replace(/ –/g, "\u00a0–");
 
   /** The glyph for a stretch's sky, the sun or the moon by its time of day. */
   function skyGlyph({ sky, daytime }: StretchForecast): Component {
@@ -188,7 +205,7 @@
     </p>
     {#if forecast}
       <p class="text-xs text-muted">
-        Forecasts from the National Weather Service, updated {clock(
+        Forecasts from the National Weather Service, updated {readingAt(
           new Date(forecast.updated),
         )}.
       </p>
@@ -215,9 +232,9 @@
               class="margin-label {label.kind}"
               style:top="calc({label.at * 100}% + {label.nudge}px)"
             >
-              <p class="title">{label.title}</p>
+              <p class="title">{unbroken(label.title)}</p>
               {#each label.detail as line, k (k)}
-                <p class:clock={k === label.detail.length - 1}>{line}</p>
+                <p class="detail">{unbroken(line)}</p>
               {/each}
             </div>
           {/each}
@@ -242,6 +259,9 @@
           {#each row.labels as label, j (j)}
             {#if label.kind === "sunrise" || label.kind === "sunset"}
               <span class="horizon" style:top="{label.at * 100}%"></span>
+            {:else if label.kind === "zenith" || label.kind === "nadir"}
+              <span class="{label.kind}-dot" style:top="{label.at * 100}%"
+              ></span>
             {:else if label.kind === "milestone"}
               <span class="milestone-dot" style:top="{label.at * 100}%"></span>
             {/if}
@@ -255,13 +275,16 @@
               class="card"
               class:tentative={span.tentative}
               class:open={row.open}
+              class:rest={span.rest}
               style:--sky="linear-gradient(to bottom, {row.sky})"
             >
-              <h3 class="text-sm leading-5 font-bold">{span.title}</h3>
+              <h3 class="text-sm leading-5 font-bold text-balance">
+                {span.title}
+              </h3>
               <p
                 class="font-bitter text-[0.9375rem] leading-5 font-semibold tabular-nums"
               >
-                {span.when}
+                {unbroken(span.when)}
               </p>
               {#if forecast}
                 {@const weather = forecastOver(
@@ -316,7 +339,7 @@
 
         {#if nowMark?.row === i && now}
           <div class="now" style:top="{nowMark.at * 100}%">
-            <span class="now-label">now · {clock(now)}</span>
+            <span class="now-label">now · {readingAt(now)}</span>
           </div>
         {/if}
       </div>
@@ -383,15 +406,17 @@
     font-family: var(--font-bitter);
     color: var(--color-faint);
   }
-  .margin-label:is(.sunrise, .sunset) .title {
+  .margin-label p {
+    text-wrap: balance;
+  }
+  .margin-label:is(.sunrise, .sunset, .zenith, .nadir, .milestone) .title {
     font-weight: 700;
     color: var(--color-ink);
   }
-  .margin-label.milestone .title {
-    font-weight: 700;
-    color: var(--color-ink);
+  .margin-label:is(.zenith, .nadir) .detail {
+    font-family: var(--font-bitter);
   }
-  .margin-label.milestone p:not(.title):not(.clock) {
+  .margin-label.milestone .detail {
     font-family: var(--font-bitter);
     font-weight: 600;
     color: var(--color-ink);
@@ -447,6 +472,27 @@
     background: hsl(var(--ink) / 0.7);
   }
 
+  /* The sun at its highest, and at its lowest under the horizon: a sun on
+     the sky, and the same sun hollow. */
+  .zenith-dot,
+  .nadir-dot {
+    position: absolute;
+    left: 50%;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin: -0.3rem 0 0 -0.3rem;
+    border-radius: 50%;
+  }
+  .zenith-dot {
+    background: #fff6d8;
+    box-shadow:
+      0 0 0 1.5px #f2b53c,
+      0 0 8px 2px rgb(255 214 120 / 0.8);
+  }
+  .nadir-dot {
+    box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.7);
+  }
+
   .milestone-dot {
     position: absolute;
     left: 50%;
@@ -480,6 +526,13 @@
     inset: 0 auto 0 0;
     width: 0.3rem;
     background: var(--sky);
+  }
+  /* A sleep: as tall as its words, at the top of its short row, since its
+     length isn't drawn to scale. */
+  .card.rest {
+    height: auto;
+    background: rgb(255 255 255 / 0.35);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05);
   }
   .card.tentative {
     background: rgb(255 255 255 / 0.35);
@@ -536,7 +589,7 @@
       background: rgb(255 255 255 / 0.07);
       box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08);
     }
-    .card.tentative {
+    .card:is(.tentative, .rest) {
       background: rgb(255 255 255 / 0.03);
     }
     .ribbon {

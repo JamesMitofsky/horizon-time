@@ -17,9 +17,11 @@
  * however tall the row grows.
  */
 import {
+  horizonTime,
   instantFromHorizonTime,
   sunCycleOn,
   type CalendarDate,
+  type SunCycle,
   type HorizonCoordinates,
   type HorizonLabel,
 } from "@horizon-time/core";
@@ -46,6 +48,9 @@ export interface AgendaSpan {
   /** Pencilled in more lightly than the rest: drawn dashed. */
   tentative?: boolean;
   parts?: AgendaPart[];
+  /** A night's sleep: drawn short, as the nights between things are, rather
+      than to scale. */
+  rest?: boolean;
 }
 
 /** Something that happens at a moment rather than over a stretch: a landing,
@@ -67,7 +72,7 @@ export interface AgendaDay {
 
 export interface Agenda {
   place: HorizonCoordinates;
-  /** The zone the place keeps, for its clock times and its midnights. */
+  /** The zone the place keeps, for its midnights. */
   timeZone: string;
   days: AgendaDay[];
 }
@@ -93,6 +98,7 @@ export interface ResolvedSpan {
   notes: string[];
   tentative: boolean;
   parts: ResolvedPart[];
+  rest: boolean;
 }
 
 /** How tall an hour is, in pixels, before a card stretches its row. */
@@ -101,6 +107,10 @@ export const HOUR_PX = 72;
     `QUIET_PX` rather than to scale, so the page isn't mostly dark. */
 const QUIET_AFTER_MS = 3 * 60 * 60 * 1000;
 const QUIET_PX = 120;
+/** A sleep on the agenda is drawn this tall, its card at the top and the
+    day it turns to named this far down it. */
+const REST_PX = 160;
+const REST_DAY_AT = 0.76;
 /** How much sky shows before the first thing on the agenda. */
 const LEAD_MS = 30 * 60 * 1000;
 /** How long an open-ended span is drawn before it trails off. */
@@ -135,15 +145,15 @@ const shiftDay = (
   };
 };
 
-/** `16:46` as `4:46 pm`. Built by hand rather than by `Intl`, whose spacing
-    before the period differs between runtimes, and the page is rendered on
-    the server and then hydrated. */
-export function clockTime(instant: Date, timeZone: string) {
-  const [hours, minutes] = zonedFields(instant, timeZone)
-    .time.split(":")
-    .map(Number);
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "am" : "pm"}`;
-}
+/** The sun's highest moment through a cycle's daytime, its transit: the
+    solar noon between that sunrise and that sunset, whatever the place's
+    longitude. */
+const zenithOf = ({ sunrise, sunset }: SunCycle, place: HorizonCoordinates) =>
+  getTimes(
+    new Date((sunrise.getTime() + sunset.getTime()) / 2),
+    place.latitude,
+    place.longitude,
+  ).solarNoon;
 
 /** The instant a moment names on `date` at `place`. */
 export function resolveMoment(
@@ -157,17 +167,7 @@ export function resolveMoment(
 
   if (text === "sunrise" || text === "sunset")
     return { text, instant: cycle[text] };
-  if (text === "solar noon") {
-    /* Asked about the cycle's own daytime, so it is the transit between
-       that sunrise and sunset whatever the place's longitude. */
-    const midday = new Date(
-      (cycle.sunrise.getTime() + cycle.sunset.getTime()) / 2,
-    );
-    return {
-      text,
-      instant: getTimes(midday, place.latitude, place.longitude).solarNoon,
-    };
-  }
+  if (text === "solar noon") return { text, instant: zenithOf(cycle, place) };
 
   const match = READING.exec(text);
   if (!match) throw new Error(`"${text}" names no moment.`);
@@ -211,7 +211,17 @@ function resolveSpan(
   place: HorizonCoordinates,
 ): ResolvedSpan {
   const from = resolveMoment(span.from, date, place);
-  const to = span.to === null ? null : resolveMoment(span.to, date, place);
+  /* An end that would come before its start is the next day's, as
+     `7:12 pastset – sunrise` ends the next morning. */
+  const ending = (on: string) =>
+    span.to === null ? null : resolveMoment(span.to, on, place);
+  let to = ending(date);
+  if (to && to.instant <= from.instant) {
+    const next = shiftDay(parseDate(date), 1);
+    to = ending(
+      `${next.year}-${String(next.month).padStart(2, "0")}-${String(next.day).padStart(2, "0")}`,
+    );
+  }
   const end = to ? to.instant : new Date(from.instant.getTime() + OPEN_MS);
   if (end <= from.instant)
     throw new Error(`"${span.title}" ends before it starts.`);
@@ -234,12 +244,13 @@ function resolveSpan(
     notes: span.notes ?? [],
     tentative: span.tentative ?? false,
     parts,
+    rest: span.rest ?? false,
   };
 }
 
 /** A label in the margin beside the sky. */
 export interface MarginLabel {
-  kind: "sunrise" | "sunset" | "hour" | "milestone";
+  kind: "sunrise" | "sunset" | "zenith" | "nadir" | "hour" | "milestone";
   title: string;
   detail: string[];
   /** Where it points to, through its row. */
@@ -257,6 +268,8 @@ export interface TimelineRow {
   span: ResolvedSpan | null;
   /** Drawn shorter than its time: a night's sleep. */
   quiet: boolean;
+  /** A night's sleep on the agenda, its card at the row's top. */
+  rest: boolean;
   /** The sky down the row, as a CSS gradient's stops. */
   sky: string;
   /** How much of the night's stars show down the row, as a mask's stops. */
@@ -279,16 +292,21 @@ export interface Timeline {
   rows: TimelineRow[];
 }
 
+/** `Saturday, December 12`, its date kept on one line, so a narrow column
+    breaks it after the weekday rather than before the day's number. */
 const dayName = (instant: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-US", {
     timeZone,
     weekday: "long",
     month: "long",
     day: "numeric",
-  }).format(instant);
+  })
+    .format(instant)
+    .replace(/(\p{L}+) (\d+)$/u, "$1\u00a0$2");
 
-/** The sun's crossings, and the whole hours counted from or to whichever is
-    nearer, from `start` to `end`. */
+/** The sun's crossings, its zeniths and nadirs, and the whole hours counted
+    from or to whichever crossing is nearer, from `start` to `end`. Each
+    zenith and nadir is given as Horizon Time reads it there. */
 function horizonMarks(
   start: Date,
   end: Date,
@@ -312,8 +330,30 @@ function horizonMarks(
     ] as const)
       marks.push({
         instant: crossing,
-        label: { kind, title: kind, detail: [clockTime(crossing, timeZone)] },
+        label: { kind, title: kind, detail: [] },
       });
+    /* The nadir is taken halfway between one zenith and the next, which the
+       sun's lowest moment is to within seconds. */
+    const zenith = zenithOf(cycle, place);
+    const after = sunCycleOn(shiftDay(day, 1), place);
+    const nadir =
+      after &&
+      new Date((zenith.getTime() + zenithOf(after, place).getTime()) / 2);
+    for (const [instant, kind] of [
+      [zenith, "zenith"],
+      [nadir, "nadir"],
+    ] as const) {
+      if (!instant) continue;
+      const reading = horizonTime(instant, place);
+      marks.push({
+        instant,
+        label: {
+          kind,
+          title: kind,
+          detail: reading ? [`${reading.display} ${reading.label}`] : [],
+        },
+      });
+    }
     for (const [from, to, up, down] of phases) {
       const mid = (from.getTime() + to.getTime()) / 2;
       for (let h = 1; from.getTime() + h * HOUR_MS <= mid; h++)
@@ -347,7 +387,7 @@ export function buildTimeline(agenda: Agenda): Timeline {
         milestones.push({
           instant: at.instant,
           title: item.title,
-          detail: [item.when ?? at.text, clockTime(at.instant, timeZone)],
+          detail: [item.when ?? at.text],
         });
       }
 
@@ -388,7 +428,8 @@ export function buildTimeline(agenda: Agenda): Timeline {
 
   const rows: TimelineRow[] = bounds.map(({ from, to, span }, i) => {
     const length = to.getTime() - from.getTime();
-    const quiet = !span && length > QUIET_AFTER_MS;
+    const rest = span?.rest ?? false;
+    const quiet = rest || (!span && length > QUIET_AFTER_MS);
     const steps = Math.max(1, Math.ceil(length / SKY_STEP_MS));
     const samples = Array.from({ length: steps + 1 }, (_, k) => {
       const sky = skyAt(new Date(from.getTime() + (length * k) / steps), place);
@@ -397,9 +438,14 @@ export function buildTimeline(agenda: Agenda): Timeline {
     return {
       from,
       to,
-      minHeight: quiet ? QUIET_PX : (length / HOUR_MS) * HOUR_PX,
+      minHeight: rest
+        ? REST_PX
+        : quiet
+          ? QUIET_PX
+          : (length / HOUR_MS) * HOUR_PX,
       span,
       quiet,
+      rest,
       sky: samples
         .map(({ at, sky }) => `${sky.color} ${+at.toFixed(2)}%`)
         .join(", "),
@@ -495,10 +541,15 @@ export function buildTimeline(agenda: Agenda): Timeline {
   ) {
     const row = rowOf(midnight);
     /* A night's sleep is drawn shorter than its time, so the day it turns
-       to is named halfway down it, clear of the cards either side. */
+       to is named halfway down it, clear of the cards either side, or below
+       the card of a sleep on the agenda. */
     if (row >= 0)
       rows[row].midnights.push({
-        at: rows[row].quiet ? 0.5 : through(row, midnight),
+        at: rows[row].rest
+          ? REST_DAY_AT
+          : rows[row].quiet
+            ? 0.5
+            : through(row, midnight),
         day: dayName(midnight, timeZone),
       });
   }
