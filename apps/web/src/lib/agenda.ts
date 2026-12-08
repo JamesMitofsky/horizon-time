@@ -17,7 +17,6 @@
  * however tall the row grows.
  */
 import {
-  horizonCounterpart,
   instantFromHorizonTime,
   sunCycleOn,
   type CalendarDate,
@@ -25,7 +24,6 @@ import {
   type HorizonLabel,
 } from "@horizon-time/core";
 import { getTimes } from "suncalc";
-import { readingText } from "./horizon-pair";
 import { skyAt } from "./sky";
 import { zonedFields, zonedNextMidnight } from "./zoned-time";
 
@@ -79,9 +77,6 @@ export interface ResolvedMoment {
   /** As the agenda writes it. */
   text: string;
   instant: Date;
-  /** The same instant counted from the phase's other end, as the site shows
-      beside every reading; null for the sun's named moments. */
-  flipside: string | null;
 }
 
 export interface ResolvedPart extends AgendaPart {
@@ -161,7 +156,7 @@ export function resolveMoment(
   if (!cycle) throw new Error(`The sun doesn't cross on ${date}.`);
 
   if (text === "sunrise" || text === "sunset")
-    return { text, instant: cycle[text], flipside: null };
+    return { text, instant: cycle[text] };
   if (text === "solar noon") {
     /* Asked about the cycle's own daytime, so it is the transit between
        that sunrise and sunset whatever the place's longitude. */
@@ -171,7 +166,6 @@ export function resolveMoment(
     return {
       text,
       instant: getTimes(midday, place.latitude, place.longitude).solarNoon,
-      flipside: null,
     };
   }
 
@@ -187,12 +181,7 @@ export function resolveMoment(
     place,
   );
   if (!instant) throw new Error(`"${text}" overruns its phase on ${date}.`);
-  const counterpart = horizonCounterpart(label, instant, place);
-  return {
-    text: `${Number(hours)}:${minutes} ${label}`,
-    instant,
-    flipside: counterpart && readingText(counterpart),
-  };
+  return { text: `${Number(hours)}:${minutes} ${label}`, instant };
 }
 
 /** `instant` as a reading on the same crossing as `moment`. */

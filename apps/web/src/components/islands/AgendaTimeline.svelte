@@ -1,11 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import {
-    buildTimeline,
-    clockTime,
-    type Agenda,
-    type ResolvedSpan,
-  } from "@/lib/agenda";
+  import { buildTimeline, clockTime, type Agenda } from "@/lib/agenda";
   import { horizonPair } from "@/lib/horizon-pair";
 
   /**
@@ -73,17 +68,6 @@
   });
 
   const clock = (instant: Date) => clockTime(instant, agenda.timeZone);
-
-  /** Under a span's time as the agenda words it: the same stretch counted
-      from the other ends of its phases, where it was given as readings, and
-      on the house's clocks. */
-  function detail({ from, to }: ResolvedSpan) {
-    const clocks = [from, to].flatMap((m) => (m ? [clock(m.instant)] : []));
-    const flipsides = [from, to].flatMap((m) => (m ? [m.flipside] : []));
-    return flipsides.every((f) => f !== null)
-      ? `${flipsides.join(" – ")} · ${clocks.join(" – ")}`
-      : clocks.join(" – ");
-  }
 </script>
 
 <main class="mx-auto w-full max-w-3xl px-4 py-10 text-ink sm:px-8 sm:py-16">
@@ -177,9 +161,6 @@
                 class="font-bitter text-[0.9375rem] leading-5 font-semibold tabular-nums"
               >
                 {span.when}
-              </p>
-              <p class="text-xs leading-4 text-muted tabular-nums">
-                {detail(span)}
               </p>
               {#if span.parts.length}
                 <ol class="mt-1.5 flex flex-col text-xs leading-5">
