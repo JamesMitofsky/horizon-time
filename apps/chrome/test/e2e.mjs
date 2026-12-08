@@ -553,6 +553,27 @@ try {
           ?.textContent === want,
       `${readingOf(13.5)} – ${readingOf(to)}`,
     );
+    // Calendar draws a chip being dragged out in a layer of its own, hung
+    // off the body outside [role="main"], over the day it's on.
+    await page.evaluate(() => {
+      const day = document
+        .querySelector("[data-eventid]")
+        .closest('[role="gridcell"]')
+        .getBoundingClientRect();
+      const hour = day.height / 24;
+      const layer = document.createElement("div");
+      layer.id = "drag-layer";
+      layer.innerHTML = `<div class="event" style="position:fixed;left:${day.left}px;width:${day.width}px;top:${day.top + 16 * hour}px;height:${hour}px"><div class="time">4 – 5pm</div></div>`;
+      document.body.append(layer);
+    });
+    await page.waitForFunction(
+      (want) =>
+        [
+          ...document.querySelectorAll("#horizon-time-chips .htz-chip-time"),
+        ].some((l) => l.textContent === want),
+      `${readingOf(16)} – ${readingOf(17)}`,
+    );
+    await page.evaluate(() => document.getElementById("drag-layer").remove());
     await page.evaluate(
       (weekHtml) => {
         const doc = new DOMParser().parseFromString(weekHtml, "text/html");

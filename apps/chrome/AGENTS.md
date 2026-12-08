@@ -85,9 +85,12 @@ here means the same instant there, and each day's light
   a draft's as it's dragged out, covered by the same times in Horizon Time:
   labels in a fixed layer of their own outside Calendar's tree, on the
   chip's colours and in its type, never over a `[role="dialog"]`. A chip is
-  any text in `[role="main"]` reading as clock times (`1:15 – 3:15pm`,
+  any text on the page reading as clock times (`1:15 – 3:15pm`,
   `13:15 – 15:15`), in the nearest absolutely placed element holding it,
-  over a day column; text that isn't shown is skipped. The minutes come
+  over a day column; text that isn't shown is skipped. The whole page is
+  searched because Calendar draws a chip being dragged out in a layer of
+  its own off the body, outside `[role="main"]`, and moves it into the grid
+  only when the drag ends. The minutes come
   from the text, the hour from whichever of its possible hours lies nearest
   where the chip is drawn, so a pixel's error never moves a time. That
   Calendar writes the times as text in the chip is an assumption about its

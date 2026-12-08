@@ -298,7 +298,8 @@ function ensureView(): View {
     chips,
     chipLabels,
   };
-  drawnKey = "";
+  // Fresh layers, so whatever was last drawn must be drawn again.
+  drawnKey = chipsKey = pointerKey = "";
   return view;
 }
 
@@ -328,11 +329,45 @@ const timeZone = () =>
 /** Finds the grid again and redraws what changed, at most once a frame. */
 let syncQueued = false;
 function queueSync() {
-  if (syncQueued) return;
   syncQueued = true;
+  queueFrame();
+}
+
+/** The pointer's latest position, read at most once a frame. */
+let pointerAt: { x: number; y: number; dragging: boolean } | null = null;
+let pointerMoved = false;
+function queuePointer(event: PointerEvent) {
+  pointerAt = {
+    x: event.clientX,
+    y: event.clientY,
+    dragging: (event.buttons & 1) !== 0,
+  };
+  pointerMoved = true;
+  queueFrame();
+}
+
+function hidePointer() {
+  pointerAt = null;
+  if (view) view.pointer.hidden = true;
+}
+
+/** One frame's work: the sync, then the pointer's tag, in one callback, so
+    neither reads layout the other has just written in a frame of its own. */
+let frameQueued = false;
+function queueFrame() {
+  if (frameQueued) return;
+  frameQueued = true;
   requestAnimationFrame(() => {
-    syncQueued = false;
-    sync();
+    frameQueued = false;
+    const synced = syncQueued;
+    if (syncQueued) {
+      syncQueued = false;
+      sync();
+    }
+    // A sync can move the grid under a still pointer.
+    if (pointerAt && (pointerMoved || synced))
+      showPointer(pointerAt.x, pointerAt.y, pointerAt.dragging);
+    pointerMoved = false;
   });
 }
 
@@ -398,11 +433,18 @@ function sync() {
     );
     drawSky(v, shown ? place : null, grid.hourHeight, zone);
   }
-  v.sky.hidden = v.chips.hidden = place === null || disagrees;
   // Unkeyed, as Calendar adds, moves and retimes chips without the view
-  // changing, a draft's as it's dragged out among them.
-  drawChipTimes(v, place !== null && !disagrees ? place : null, zone);
-  position(v);
+  // changing, a draft's as it's dragged out among them. All reads, then all
+  // writes: a drag syncs every frame.
+  const writeChips = readChipTimes(
+    v,
+    place !== null && !disagrees ? place : null,
+    zone,
+  );
+  const writePosition = readPosition(v);
+  v.sky.hidden = v.chips.hidden = place === null || disagrees;
+  writeChips();
+  writePosition();
 }
 
 /**
@@ -536,11 +578,26 @@ function backgroundBehind(el: HTMLElement): string {
   return "white";
 }
 
+/** Where chips can be: the grid, and any layer hung off the body beside it,
+    as Calendar draws a chip being dragged out in a layer of its own outside
+    `[role="main"]` and moves it into the grid only once the drag ends. The
+    extension's own layers, Calendar's dialogs, and what holds the grid
+    (its sidebar and header) are left out. */
+function chipRoots(g: Grid): Element[] {
+  const layers = [...document.body.children].filter(
+    (el) =>
+      !el.contains(g.main) &&
+      !el.id.startsWith("horizon-time-") &&
+      el.getAttribute("role") !== "dialog" &&
+      !/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META)$/.test(el.tagName),
+  );
+  return [g.main, ...layers];
+}
+
 /** The clock times Calendar writes on a chip, the chip, and the day it's
     in, for each chip over the timed grid: any text in the view that reads
     as clock times, in the nearest absolutely placed element holding it,
-    over a day column. The whole view is searched, not only the columns, as
-    Calendar may draw a chip being dragged out in a layer of its own. */
+    over a day column. Reads layout only. */
 function chipTimes(g: Grid) {
   const days = dated.map((d) => ({ ...d, box: d.el.getBoundingClientRect() }));
   const found: {
@@ -550,158 +607,205 @@ function chipTimes(g: Grid) {
     date: CalendarDate;
     at: NonNullable<ReturnType<typeof findClockText>>;
   }[] = [];
-  const walker = document.createTreeWalker(g.main, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node as Text;
-    const at = findClockText(text.data);
-    if (!at) continue;
-    let chip: HTMLElement | null = null;
-    for (
-      let el = text.parentElement;
-      el && el !== g.main;
-      el = el.parentElement
-    )
-      if (/^(absolute|fixed)$/.test(getComputedStyle(el).position)) {
-        chip = el;
-        break;
-      }
-    if (!chip) continue;
-    const box = chip.getBoundingClientRect();
-    const centre = box.left + box.width / 2;
-    const day = days.find(
-      (d) =>
-        centre >= d.box.left &&
-        centre < d.box.right &&
-        box.top >= d.box.top - SLACK &&
-        box.bottom <= d.box.bottom + SLACK,
-    );
-    if (day) found.push({ text, chip, box, date: day.date, at });
+  for (const root of chipRoots(g)) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node as Text;
+      // Cheap enough to run on every text node; the rest only on a time.
+      if (!/\d/.test(text.data)) continue;
+      const at = findClockText(text.data);
+      if (!at) continue;
+      if (text.parentElement?.closest('[role="dialog"]')) continue;
+      let chip: HTMLElement | null = null;
+      for (
+        let el = text.parentElement;
+        el && el !== root;
+        el = el.parentElement
+      )
+        if (/^(absolute|fixed)$/.test(getComputedStyle(el).position)) {
+          chip = el;
+          break;
+        }
+      if (!chip) continue;
+      const box = chip.getBoundingClientRect();
+      const centre = box.left + box.width / 2;
+      const day = days.find(
+        (d) =>
+          centre >= d.box.left &&
+          centre < d.box.right &&
+          box.top >= d.box.top - SLACK &&
+          box.bottom <= d.box.bottom + SLACK,
+      );
+      if (day) found.push({ text, chip, box, date: day.date, at });
+    }
   }
   return found;
 }
 
+/** One chip's times in Horizon Time, where and how to draw them. */
+interface ChipLabel {
+  text: string;
+  style: Partial<CSSStyleDeclaration>;
+}
+
+/** What the chip layer last drew, so a sync that changes nothing on the
+    chips writes nothing. */
+let chipsKey = "";
+
 /**
- * Covers the clock times on each event chip with the same times in Horizon
- * Time, on the chip's own colours and in its own type, so the grid reads
- * as the gutter does. The minutes are the chip's own, read from its text,
- * not from where it's drawn (`chip-times.ts`). Calendar's text that isn't
- * shown (screen readers' descriptions, text cut off by a short chip) is
- * left alone, a chip whose times can't be read keeps Calendar's, and
- * nothing is drawn over a dialog of Calendar's, such as an event's popover.
+ * Reads where Calendar's clock times are on each event chip and what they
+ * are in Horizon Time, and returns the writes that cover them, on the
+ * chip's own colours and in its own type, so the grid reads as the gutter
+ * does. Split so a sync reads all its layout before it writes any: a read
+ * after a write makes the browser lay the page out again, once a chip, and
+ * a drag syncs every frame.
+ *
+ * The minutes are the chip's own, read from its text, not from where it's
+ * drawn (`chip-times.ts`). Calendar's text that isn't shown (screen
+ * readers' descriptions, text cut off by a short chip) is left alone, a
+ * chip whose times can't be read keeps Calendar's, and nothing is drawn
+ * over a dialog of Calendar's, such as an event's popover.
  */
-function drawChipTimes(v: View, place: Settings["place"], zone: string) {
-  v.chipLabels.replaceChildren();
-  if (!grid || !place) return;
-  const g = grid;
-  const first = g.columns[0].getBoundingClientRect();
-  const dialogs = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')]
-    .map((d) => d.getBoundingClientRect())
-    .filter((r) => r.width > 0 && r.height > 0);
-  for (const { text, box, date, at } of chipTimes(g)) {
-    const range = document.createRange();
-    range.setStart(text, at.index);
-    range.setEnd(text, at.index + at.length);
-    const shown = range.getBoundingClientRect();
-    if (
-      shown.width < 2 ||
-      shown.height < 2 ||
-      shown.left >= box.right ||
-      shown.top + shown.height / 2 > box.bottom
-    )
-      continue;
-    const right = box.right;
-    if (
-      dialogs.some(
-        (d) =>
-          d.left < right &&
-          d.right > shown.left &&
-          d.top < shown.bottom &&
-          d.bottom > shown.top,
+function readChipTimes(
+  v: View,
+  place: Settings["place"],
+  zone: string,
+): () => void {
+  const labels: ChipLabel[] = [];
+  if (grid && place) {
+    const g = grid;
+    const first = g.columns[0].getBoundingClientRect();
+    const dialogs = [
+      ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
+    ]
+      .map((d) => d.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0);
+    for (const { text, box, date, at } of chipTimes(g)) {
+      const range = document.createRange();
+      range.setStart(text, at.index);
+      range.setEnd(text, at.index + at.length);
+      const shown = range.getBoundingClientRect();
+      if (
+        shown.width < 2 ||
+        shown.height < 2 ||
+        shown.left >= box.right ||
+        shown.top + shown.height / 2 > box.bottom
       )
-    )
-      continue;
-    const top = (box.top - first.top) / g.hourHeight;
-    const near = [top, top + box.height / g.hourHeight];
-    const readings = at.times.map(
-      (time, i) =>
-        readout(instantAt(date, resolveHours(time, near[i]), zone), place, zone)
-          ?.reading,
-    );
-    if (readings.some((r) => !r)) continue;
-    const style = getComputedStyle(text.parentElement!);
-    const label = document.createElement("div");
-    label.className = "htz-chip-time";
-    label.textContent = readings.join(" – ");
-    const width = right - shown.left;
-    Object.assign(label.style, {
-      left: `${shown.left - first.left}px`,
-      top: `${shown.top - first.top}px`,
-      height: `${shown.height}px`,
-      lineHeight: `${shown.height}px`,
-      minWidth: `${Math.min(shown.width, width)}px`,
-      maxWidth: `${width}px`,
-      font: style.font,
-      letterSpacing: style.letterSpacing,
-      color: style.color,
-      backgroundColor: backgroundBehind(text.parentElement!),
-    });
-    v.chipLabels.append(label);
+        continue;
+      const right = box.right;
+      if (
+        dialogs.some(
+          (d) =>
+            d.left < right &&
+            d.right > shown.left &&
+            d.top < shown.bottom &&
+            d.bottom > shown.top,
+        )
+      )
+        continue;
+      const top = (box.top - first.top) / g.hourHeight;
+      const near = [top, top + box.height / g.hourHeight];
+      const readings = at.times.map(
+        (time, i) =>
+          readout(
+            instantAt(date, resolveHours(time, near[i]), zone),
+            place,
+            zone,
+          )?.reading,
+      );
+      if (readings.some((r) => !r)) continue;
+      const style = getComputedStyle(text.parentElement!);
+      const width = right - shown.left;
+      labels.push({
+        text: readings.join(" – "),
+        style: {
+          left: `${shown.left - first.left}px`,
+          top: `${shown.top - first.top}px`,
+          height: `${shown.height}px`,
+          lineHeight: `${shown.height}px`,
+          minWidth: `${Math.min(shown.width, width)}px`,
+          maxWidth: `${width}px`,
+          font: style.font,
+          letterSpacing: style.letterSpacing,
+          color: style.color,
+          backgroundColor: backgroundBehind(text.parentElement!),
+        },
+      });
+    }
   }
+  return () => {
+    const key = JSON.stringify(labels);
+    if (key === chipsKey) return;
+    chipsKey = key;
+    v.chipLabels.replaceChildren(
+      ...labels.map(({ text, style }) => {
+        const label = document.createElement("div");
+        label.className = "htz-chip-time";
+        label.textContent = text;
+        Object.assign(label.style, style);
+        return label;
+      }),
+    );
+  };
 }
 
 /** Lays the column over Calendar's hours in view and lines it up with the
-    grid as it scrolls: reads layout, then writes it, so it costs one. */
-function position(v: View) {
-  if (!grid || !column) return;
+    grid as it scrolls. Reads all its layout first and returns the writes,
+    so a sync or a scroll lays the page out once, not once a day column. */
+function readPosition(v: View): () => void {
+  if (!grid || !column) return () => {};
   const first = grid.columns[0].getBoundingClientRect();
+  const last = grid.columns.at(-1)!.getBoundingClientRect();
   const visible = grid.scroller.getBoundingClientRect();
   const day = column.getBoundingClientRect();
   const width = Math.max(hoursWidth(grid), WIDTH);
+  const mainStyle = getComputedStyle(grid.main);
+  const fontFamily = mainStyle.fontFamily;
+  const color = mainStyle.color;
+  const backgroundColor = backgroundBehind(grid.columns[0]);
+  const boxes = dated.map(({ el }) => el.getBoundingClientRect());
   // The grid in view, clipped to the viewport: where the lines are seen.
   const top = Math.max(visible.top, 0);
   const bottom = Math.min(visible.bottom, window.innerHeight);
-
-  Object.assign(v.root.style, {
-    left: `${first.left - width}px`,
-    top: `${top}px`,
-    width: `${width}px`,
-    height: `${Math.max(0, bottom - top)}px`,
-    fontFamily: getComputedStyle(grid.main).fontFamily,
-    color: getComputedStyle(grid.main).color,
-    backgroundColor: backgroundBehind(grid.columns[0]),
-  });
-  v.lines.style.transform = `translateY(${day.top - top}px)`;
-
-  const last = grid.columns.at(-1)!.getBoundingClientRect();
-  Object.assign(v.sky.style, {
+  const shift = `translateY(${day.top - top}px)`;
+  const over = {
     left: `${first.left}px`,
     top: `${top}px`,
     width: `${last.right - first.left}px`,
     height: `${Math.max(0, bottom - top)}px`,
-  });
-  v.skyDays.style.transform = `translateY(${day.top - top}px)`;
-  Object.assign(v.chips.style, {
-    left: v.sky.style.left,
-    top: v.sky.style.top,
-    width: v.sky.style.width,
-    height: v.sky.style.height,
-  });
-  v.chipLabels.style.transform = `translateY(${day.top - top}px)`;
-  const days = v.skyDays.children;
-  dated.forEach(({ el }, i) => {
-    const box = el.getBoundingClientRect();
-    const target = days[i] as HTMLElement | undefined;
-    if (!target) return;
-    target.style.left = `${box.left - first.left}px`;
-    target.style.width = `${box.width}px`;
-  });
+  };
+
+  return () => {
+    Object.assign(v.root.style, {
+      left: `${first.left - width}px`,
+      top: `${top}px`,
+      width: `${width}px`,
+      height: `${Math.max(0, bottom - top)}px`,
+      fontFamily,
+      color,
+      backgroundColor,
+    });
+    v.lines.style.transform = shift;
+    Object.assign(v.sky.style, over);
+    v.skyDays.style.transform = shift;
+    Object.assign(v.chips.style, over);
+    v.chipLabels.style.transform = shift;
+    const days = v.skyDays.children;
+    boxes.forEach((box, i) => {
+      const target = days[i] as HTMLElement | undefined;
+      if (!target) return;
+      target.style.left = `${box.left - first.left}px`;
+      target.style.width = `${box.width}px`;
+    });
+  };
 }
 
 /** The reading where the pointer is, at its height against the inner right
     edge of the day column under it, so the gutter's own labels stay in view
     and the tag stays put as the pointer moves across the day: the moment
-    it's on, read as the gutter reads. */
-function showPointer(x: number, y: number) {
+    it's on, read as the gutter reads. While a button is held, as an event
+    is dragged out or moved, it reads in Horizon Time alone. */
+function showPointer(x: number, y: number, dragging: boolean) {
   const v = view;
   if (!v) return;
   const { place } = settings;
@@ -728,14 +832,22 @@ function showPointer(x: number, y: number) {
   const lines = [
     ["htz-primary", read.reading],
     ...(read.flipside ? [["htz-flipside", read.flipside]] : []),
-    ["htz-clock", read.clock],
-  ].map(([className, text]) => {
-    const el = document.createElement("div");
-    el.className = className;
-    el.textContent = text;
-    return el;
-  });
-  v.pointer.replaceChildren(...lines);
+    ...(dragging ? [] : [["htz-clock", read.clock]]),
+  ];
+  // Rebuilt only when the reading changes, which is once a minute's worth of
+  // movement rather than every pixel.
+  const key = JSON.stringify(lines);
+  if (key !== pointerKey) {
+    pointerKey = key;
+    v.pointer.replaceChildren(
+      ...lines.map(([className, text]) => {
+        const el = document.createElement("div");
+        el.className = className;
+        el.textContent = text;
+        return el;
+      }),
+    );
+  }
   const { fontFamily, color, backgroundColor } = v.root.style;
   Object.assign(v.pointer.style, { fontFamily, color, backgroundColor });
   v.pointer.hidden = false;
@@ -751,8 +863,12 @@ function showPointer(x: number, y: number) {
   v.pointer.style.top = `${top}px`;
 }
 
+/** The lines the pointer's tag last showed, so an unchanged reading isn't
+    redrawn. */
+let pointerKey = "";
+
 function onScroll() {
-  if (view && grid) position(view);
+  if (view && grid) readPosition(view)();
 }
 
 // MARK: Events
@@ -844,6 +960,8 @@ function startDraft(event: PointerEvent) {
     e.stopPropagation();
     draft.to = snapToSun(instantOn(hit, e.clientY), place);
     drawDraft();
+    // Stopped here, so the document's own listener never sees it.
+    queuePointer(e);
   };
   const up = (e: PointerEvent) => {
     e.preventDefault();
@@ -894,6 +1012,7 @@ async function start() {
           view?.root.contains(r.target) ||
           view?.sky.contains(r.target) ||
           view?.chips.contains(r.target) ||
+          view?.pointer.contains(r.target) ||
           (r.target instanceof Element &&
             r.target.closest("#horizon-time-sheet, #horizon-time-card")),
       )
@@ -915,11 +1034,10 @@ async function start() {
   window.addEventListener("resize", queueSync, { passive: true });
   // Pointer events still arrive while Calendar drags out a new event, so
   // the reading follows the drag.
-  document.addEventListener(
-    "pointermove",
-    (event) => showPointer(event.clientX, event.clientY),
-    { capture: true, passive: true },
-  );
+  document.addEventListener("pointermove", queuePointer, {
+    capture: true,
+    passive: true,
+  });
   document.addEventListener(
     "click",
     (event) => noteClick(event.target, grid?.main ?? null),
@@ -928,9 +1046,7 @@ async function start() {
   window.addEventListener("pointerdown", startDraft, { capture: true });
   window.addEventListener("focus", () => void refreshApi());
   void refreshApi();
-  document.addEventListener("pointerleave", () => {
-    if (view) view.pointer.hidden = true;
-  });
+  document.addEventListener("pointerleave", hidePointer);
   // Once a minute, so the gutter moves on to the new today at midnight.
   setInterval(queueSync, 60_000);
   queueSync();
