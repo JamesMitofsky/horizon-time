@@ -605,7 +605,8 @@ const DAYLIGHT_FLOORS: {
     which `getPosition` adds to the sun's geometric altitude and doesn't
     export. */
 const refraction = (h: number) =>
-  0.0002967 / Math.tan(Math.max(h, 0) + 0.00312536 / (Math.max(h, 0) + 0.08901179));
+  0.0002967 /
+  Math.tan(Math.max(h, 0) + 0.00312536 / (Math.max(h, 0) + 0.08901179));
 
 /**
  * The sun's geometric elevation in degrees, refraction taken back out of
