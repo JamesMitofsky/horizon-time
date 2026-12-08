@@ -1,6 +1,6 @@
 /**
  * The retreat weekend's tentative schedule, as it was posted in the channel,
- * for its page (pages/retreat.astro) and that page's forecast
+ * for its page (pages/unlisted/retreat.astro) and that page's forecast
  * (pages/api/retreat-forecast.ts), which is the weather over its place.
  *
  * Times are written as the schedule writes them; each reading counts from or

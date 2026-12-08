@@ -1,0 +1,42 @@
+---
+/**
+ * A few documents, each a page of links and pictures, floating as sheets of
+ * paper in the sky over the reader (FloatingDocuments.svelte). Its own
+ * document, as the other unlisted pages are: no nav, no footer, and no page
+ * sky, since the island draws the sky itself. Unlisted (routes.ts's
+ * `UNLISTED_PATHS`), and noindex. The documents are data/documents.ts.
+ */
+import "@/styles/global.css";
+import fontFaces from "@/styles/fonts.css?inline";
+import FloatingDocuments from "@/components/islands/FloatingDocuments.svelte";
+import { DOCUMENTS, DOCUMENTS_TITLE } from "@/data/documents";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{DOCUMENTS_TITLE}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style is:inline set:html={fontFaces}></style>
+  </head>
+  <body class="min-h-dvh font-mulish antialiased">
+    {
+      /* No ground of its own: the body stays clear, as Base.astro's does, so
+        the sky the island draws behind it (Sky.svelte, fixed below the page)
+        shows through, grain and all. */
+    }
+    {
+      /* Client-only: the sheets are placed by measuring the reader's window,
+        and the sky is now's where the reader is, neither of which a page
+        built ahead of time can know. */
+    }
+    <FloatingDocuments
+      client:only="svelte"
+      title={DOCUMENTS_TITLE}
+      documents={DOCUMENTS}
+    />
+  </body>
+</html>

@@ -21,8 +21,14 @@ describes the standard as `@horizon-time/core` implements it, so a change to
 the spec's labels is a change there too. It closes on Paragonday Systems' credit
 (`ParagondayCredit.svelte`), the one page that carries it.
 
-- `/home-base` is unlisted (noindex, out of the sitemap, linked from
-  nowhere) and stands apart from the rest: its own document rather than a
+- The unlisted pages live under `/unlisted/` (`UNLISTED_PREFIX` in
+  `src/lib/routes.ts`): noindex, out of the sitemap, linked from nowhere,
+  and each its own document rather than a `SitePage`, under
+  `src/pages/unlisted/`. A new one goes there too, with its path in
+  `UNLISTED_PATHS`. `/home-base` and `/retreat` were at the root before, and
+  redirect there for good (`UNLISTED_PAGE_REDIRECTS`), since their
+  addresses were already handed out.
+- `/unlisted/home-base` stands apart from the rest: its own document rather than a
   `SitePage`, with no nav, footer, page sky or words, only a card for each
   person by name (`HomeBaseCard.svelte`), with Horizon Time now where they
   are and a tiny glyph of where the sun is in their day, under the sky over
@@ -33,7 +39,7 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   either side of now, as an offset that keeps running with the clock; its
   glyph, Escape or a double-click bring it back to now. The people and
   their places are listed in the page itself.
-- `/retreat` is unlisted the same way and stands apart the same way: one
+- `/unlisted/retreat` stands apart the same way: one
   weekend's tentative schedule, written in Horizon Time in
   `src/data/retreat.ts`, laid out down the page along the sky over the house
   (`AgendaTimeline.svelte`, from `src/lib/agenda.ts`). A reading there
@@ -47,6 +53,19 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   at the edge for half an hour (`/api/retreat-forecast`), so the reader's
   browser asks only the site, and nothing about any reader goes to the
   service.
+- `/unlisted/documents` floats a few documents, each a title and then its
+  links and pictures, as sheets of paper in the sky over the reader
+  (`FloatingDocuments.svelte`, each sheet `DocumentSheet.svelte`). The
+  documents are listed in `src/data/documents.ts`, pictures imported from
+  `src/assets/documents`. The sheets are scattered around a plate naming
+  the page, none covering another (`src/lib/floating-layout.ts`, dealt
+  afresh each visit), as large as the window lets every one stand apart;
+  where even the smallest can't, they stack in a grid that scrolls. A
+  click opens a sheet in the middle of the window, where its links work and
+  it scrolls; Escape or a click off it puts it back. Its sky is
+  `Sky.svelte`, now where the reader is, drawn by the island rather than
+  `PageSky.svelte`, which would start the music with no switch here to
+  stop it.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky
