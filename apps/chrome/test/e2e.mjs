@@ -22,8 +22,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { sunCycleOn } from "@horizon-time/core";
+import { columnDay, readout, TINTS } from "../src/columns.ts";
 import { gutterDay } from "../src/gutter.ts";
-import { wallClock } from "../src/zoned.ts";
+import { instantAt, offsetMinutes, wallClock } from "../src/zoned.ts";
 import { chromium } from "playwright";
 import { GOOGLE_GUTTER, HOUR_HEIGHT, mockCalendar } from "./mock-calendar.mjs";
 
@@ -296,6 +297,155 @@ try {
     });
   }
 
+  /** Each column's light and crossing rules as drawn, in page pixels. */
+  const measureSky = () =>
+    page.evaluate(() => {
+      const sky = document.getElementById("horizon-time-sky");
+      if (!sky || sky.hidden) return null;
+      return {
+        blend: getComputedStyle(sky).mixBlendMode,
+        days: [...sky.querySelectorAll(".htz-column")].map((day) => ({
+          ...day.getBoundingClientRect().toJSON(),
+          bands: [...day.querySelectorAll(".htz-band")].map((b) => ({
+            phase: [...b.classList].find((c) => c !== "htz-band").slice(4),
+            colour: getComputedStyle(b).backgroundColor,
+            ...b.getBoundingClientRect().toJSON(),
+          })),
+          rules: [...day.querySelectorAll(".htz-crossing-rule")].map((r) => ({
+            kind: r.classList.contains("htz-sunrise") ? "sunrise" : "sunset",
+            top: r.getBoundingClientRect().top,
+          })),
+        })),
+      };
+    });
+  const hex = (colour) =>
+    "#" +
+    colour
+      .match(/\d+/g)
+      .slice(0, 3)
+      .map((n) => Number(n).toString(16).padStart(2, "0"))
+      .join("");
+
+  await check("each day carries its own light and crossings", async () => {
+    await page.evaluate(() => {
+      document.querySelector('[data-test="scroller"]').scrollTop = 0;
+    });
+    await settle();
+    const m = await measure();
+    const sky = await measureSky();
+    assert.ok(sky, "the sky is drawn");
+    assert.equal(sky.blend, "darken", "darkens over a light grid");
+    assert.equal(sky.days.length, week.length);
+    sky.days.forEach((day, i) => {
+      assert.ok(Math.abs(day.left - m.days[i].left) < 0.5, `day ${i} placed`);
+      assert.ok(Math.abs(day.width - m.days[i].width) < 0.5, `day ${i} wide`);
+      const want = columnDay(week[i], ZONE, LYON);
+      assert.deepEqual(
+        day.bands.map((b) => b.phase),
+        want.bands.map((b) => b.phase),
+        `day ${i}'s light`,
+      );
+      day.bands.forEach((band, j) => {
+        const y = m.days[i].top + want.bands[j].from * HOUR_HEIGHT;
+        assert.ok(Math.abs(band.top - y) < 1, `band ${j} of day ${i}`);
+        assert.equal(hex(band.colour), TINTS.light[band.phase]);
+      });
+      assert.deepEqual(
+        day.rules.map((r) => r.kind),
+        want.crossings.map((c) => c.kind),
+      );
+      day.rules.forEach((rule, j) => {
+        const y = m.days[i].top + want.crossings[j].hours * HOUR_HEIGHT;
+        assert.ok(Math.abs(rule.top - y) < 1, `${rule.kind} on day ${i}`);
+      });
+    });
+    // A week's days don't share a sunrise: the rules aren't the gutter's.
+    const sunrises = sky.days.map(
+      (d, i) => d.rules.find((r) => r.kind === "sunrise").top - m.days[i].top,
+    );
+    assert.ok(new Set(sunrises.map((y) => y.toFixed(1))).size > 1);
+  });
+
+  await check("reads the moment under the pointer", async () => {
+    const m = await measure();
+    const day = m.days[todayIndex];
+    const x = Math.round(day.left + day.width / 2);
+    const y = Math.round(day.top + 9.4 * HOUR_HEIGHT);
+    await page.mouse.move(x, y);
+    await settle();
+    const shown = await page.evaluate(() => {
+      const el = document.querySelector("#horizon-time-gutter .htz-pointer");
+      return el.hidden
+        ? null
+        : {
+            lines: [...el.children].map((c) => c.textContent),
+            centre:
+              el.getBoundingClientRect().top +
+              el.getBoundingClientRect().height / 2,
+          };
+    });
+    assert.ok(shown, "a reading is shown");
+    const want = readout(
+      instantAt(today, (y - day.top) / HOUR_HEIGHT, ZONE),
+      LYON,
+      ZONE,
+    );
+    assert.deepEqual(shown.lines, [want.reading, want.flipside, want.clock]);
+    assert.ok(Math.abs(shown.centre - y) < 1, "at the pointer's height");
+    await page.mouse.move(5, 5);
+    await settle();
+    assert.equal(
+      await page.$eval("#horizon-time-gutter .htz-pointer", (el) => el.hidden),
+      true,
+      "gone once the pointer leaves the grid",
+    );
+  });
+
+  await check(
+    "draws nothing where Calendar's clock disagrees, and says where to fix it",
+    async () => {
+      await setSettings({
+        place: { ...LYON, at: Date.now() },
+        timeZone: "Asia/Tokyo",
+      });
+      await page.waitForSelector("#horizon-time-gutter .htz-set-zone", {
+        state: "visible",
+      });
+      const m = await measure();
+      assert.equal(m.lines.length, 0, "no lines");
+      assert.equal(await measureSky(), null, "no sky");
+      const clock = await worker.evaluate(
+        async () =>
+          (await chrome.storage.local.get("calendarClock")).calendarClock,
+      );
+      assert.equal(clock.agrees, false);
+      assert.equal(clock.offsetMinutes, offsetMinutes(Date.now(), ZONE));
+
+      const options = await context.newPage();
+      await options.goto(`chrome-extension://${extensionId}/options.html`);
+      await options.waitForSelector("#time-zone.disagrees");
+      // The zones that would agree are offered first, after the browser's.
+      const offered = await options.$$eval("#time-zone option", (all) =>
+        all.slice(1, 4).map((o) => o.value),
+      );
+      for (const zone of offered)
+        assert.equal(
+          offsetMinutes(Date.now(), zone),
+          offsetMinutes(Date.now(), ZONE),
+          `${zone} is offered first`,
+        );
+      if (SCREENSHOTS)
+        await options.screenshot({
+          path: path.join(SCREENSHOTS, "options-disagrees.png"),
+        });
+      await options.close();
+
+      await setSettings({ place: { ...LYON, at: Date.now() }, timeZone: "" });
+      await page.waitForSelector("#horizon-time-gutter .htz-line");
+      assert.ok(await measureSky(), "back once they agree");
+    },
+  );
+
   if (SCREENSHOTS) {
     // Morning in view, where sunrise and the first marks are.
     await page.evaluate((h) => {
@@ -304,6 +454,27 @@ try {
     await settle();
     await page.screenshot({ path: path.join(SCREENSHOTS, "week.png") });
   }
+
+  await check("lightens over Calendar's dark theme", async () => {
+    html = mockCalendar({ dates: week, theme: "dark" });
+    await page.goto("https://calendar.google.com/calendar/u/0/r/week");
+    await page.waitForSelector("#horizon-time-gutter .htz-line");
+    await settle();
+    const sky = await measureSky();
+    assert.equal(sky.blend, "lighten");
+    for (const band of sky.days[0].bands)
+      assert.equal(hex(band.colour), TINTS.dark[band.phase]);
+    if (SCREENSHOTS) {
+      await page.evaluate((h) => {
+        document.querySelector('[data-test="scroller"]').scrollTop = 5 * h;
+      }, HOUR_HEIGHT);
+      await settle();
+      await page.screenshot({ path: path.join(SCREENSHOTS, "week-dark.png") });
+    }
+    html = mockCalendar({ dates: week });
+    await page.goto("https://calendar.google.com/calendar/u/0/r/week");
+    await page.waitForSelector("#horizon-time-gutter .htz-line");
+  });
 
   await check(
     "hides, and gives the room back, outside the timed views",
@@ -359,11 +530,14 @@ try {
   });
 
   await check("reads Calendar's own zone where it's set apart", async () => {
+    // Calendar's clock, and so its now line, is New York's.
+    html = mockCalendar({ dates: week, nowZone: "America/New_York" });
     await setSettings({
       place: { ...LYON, at: Date.now() },
       timeZone: "America/New_York",
     });
-    await settle();
+    await page.reload();
+    await page.waitForSelector("#horizon-time-gutter:not([hidden]) .htz-line");
     await settle();
     const m = await measure();
     // The week's columns are New York's dates now; today's column is the
@@ -380,6 +554,10 @@ try {
       Math.abs(centre(sunrise) - y) < 1,
       `sunrise at ${centre(sunrise)}, expected ${y}`,
     );
+    html = mockCalendar({ dates: week });
+    await setSettings({ place: { ...LYON, at: Date.now() }, timeZone: "" });
+    await page.reload();
+    await page.waitForSelector("#horizon-time-gutter:not([hidden]) .htz-line");
   });
 
   await check("asks for a place where there's none", async () => {

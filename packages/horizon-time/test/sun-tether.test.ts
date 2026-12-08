@@ -70,3 +70,21 @@ test("no anchor where the sun doesn't cross", () => {
     null,
   );
 });
+
+test("daylight runs night, twilight, golden hour, day and back", async () => {
+  const { daylightZones } = await import("../src/horizon-time.ts");
+  const lyon = { latitude: 45.76, longitude: 4.84 };
+  const start = new Date(Date.UTC(2026, 9, 15, 0) - 2 * 3_600_000);
+  const zones = daylightZones(
+    { start, end: new Date(start.getTime() + 86_400_000) },
+    lyon,
+  );
+  assert.deepEqual(
+    zones.map((z) => z.phase),
+    ["night", "twilight", "goldenHour", "day", "goldenHour", "twilight", "night"],
+  );
+  const cycle = sunCycleOn({ year: 2026, month: 10, day: 15 }, lyon)!;
+  // Golden hour meets twilight at Horizon Time's own crossings.
+  assert.equal(zones[2].from.getTime(), cycle.sunrise.getTime());
+  assert.equal(zones[5].from.getTime(), cycle.sunset.getTime());
+});

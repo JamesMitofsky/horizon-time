@@ -28,6 +28,7 @@
  * timed grid's height, leaving the corner above it, where Calendar keeps the
  * all-day row's controls, as it was.
  */
+import type { CalendarDate } from "@horizon-time/core";
 import {
   ABBREVIATIONS,
   decodeDateKey,
@@ -35,16 +36,21 @@ import {
   shownLines,
   type GutterLine,
 } from "./gutter.ts";
+import { columnDay, readout, TINTS } from "./columns.ts";
+import { calendarOffsetMinutes, findNowLine, lineAgrees } from "./now-line.ts";
 import {
   DEFAULT_SETTINGS,
   onSettingsChanged,
+  readCalendarClock,
   readSettings,
+  writeCalendarClock,
   type Message,
   type Settings,
 } from "./settings.ts";
 import {
   browserTimeZone,
   clockTime,
+  instantAt,
   isValidTimeZone,
   sameDate,
   wallClock,
@@ -60,6 +66,10 @@ const LEAST_HOUR_HEIGHT = 12;
 /** How far apart two edges can be and still count as the same, in pixels. */
 const SLACK = 1;
 const ROOT_ID = "horizon-time-gutter";
+const SKY_ID = "horizon-time-sky";
+/** How often Calendar's now line is read again, as it moves a minute at a
+    time and reading it walks every element in the columns. */
+const CLOCK_CHECK_MS = 30_000;
 
 interface Grid {
   main: HTMLElement;
@@ -209,25 +219,49 @@ interface View {
   root: HTMLElement;
   lines: HTMLElement;
   setPlace: HTMLButtonElement;
+  /** Shown where Calendar's clock disagrees with the zone assumed. */
+  setZone: HTMLButtonElement;
+  /** The reading where the pointer is over the grid. */
+  pointer: HTMLElement;
+  /** Each day's light and crossings, over the columns. */
+  sky: HTMLElement;
+  skyDays: HTMLElement;
 }
 
 let view: View | null = null;
 
+function promptButton(className: string, text: string) {
+  const button = document.createElement("button");
+  button.className = className;
+  button.textContent = text;
+  button.addEventListener("click", () =>
+    chrome.runtime.sendMessage({ type: "open-options" } satisfies Message),
+  );
+  return button;
+}
+
 function ensureView(): View {
-  if (view?.root.isConnected) return view;
+  if (view?.root.isConnected && view.sky.isConnected) return view;
+  view?.root.remove();
+  view?.sky.remove();
   const root = document.createElement("div");
   root.id = ROOT_ID;
   const lines = document.createElement("div");
   lines.className = "htz-lines";
-  const setPlace = document.createElement("button");
-  setPlace.className = "htz-set-place";
-  setPlace.textContent = "Set place";
-  setPlace.addEventListener("click", () =>
-    chrome.runtime.sendMessage({ type: "open-options" } satisfies Message),
-  );
-  root.append(lines, setPlace);
-  document.body.append(root);
-  view = { root, lines, setPlace };
+  const setPlace = promptButton("htz-set-place", "Set place");
+  const setZone = promptButton("htz-set-zone", "Time zone");
+  const pointer = document.createElement("div");
+  pointer.className = "htz-pointer";
+  pointer.hidden = true;
+  root.append(lines, setPlace, setZone, pointer);
+  const sky = document.createElement("div");
+  sky.id = SKY_ID;
+  const skyDays = document.createElement("div");
+  skyDays.className = "htz-days";
+  sky.append(skyDays);
+  // The sky first, so the gutter is drawn over it where they meet.
+  document.body.append(sky, root);
+  view = { root, lines, setPlace, setZone, pointer, sky, skyDays };
   drawnKey = "";
   return view;
 }
@@ -237,6 +271,14 @@ let grid: Grid | null = null;
 /** The column the gutter reads, and the day it's drawn for. */
 let column: HTMLElement | null = null;
 let drawnKey = "";
+/** Whether Calendar's clock agrees with the zone assumed: null until read,
+    and where there's no now line to read. */
+let clockAgrees: boolean | null = null;
+let clockCheckedAt = 0;
+let clockCheckedKey = "";
+/** The day columns as last drawn, with their dates, for the pointer. */
+let dated: { el: HTMLElement; date: CalendarDate }[] = [];
+let dark = false;
 /** Calendar's view changes size without the window doing so when its side
     panel opens or closes. */
 const resizes = new ResizeObserver(() => queueSync());
@@ -263,7 +305,7 @@ function sync() {
   if (!grid || !makeRoom(grid)) {
     grid = null;
     givePaddingBack();
-    if (view) view.root.hidden = true;
+    if (view) view.root.hidden = view.sky.hidden = true;
     return;
   }
   const v = ensureView();
@@ -277,28 +319,123 @@ function sync() {
   // day: the iOS calendar's week does the same.
   const zone = timeZone();
   const today = wallClock(Date.now(), zone).date;
-  column =
-    grid.columns.find((c) =>
-      sameDate(decodeDateKey(c.getAttribute("data-datekey"))!, today),
-    ) ?? grid.columns[0];
+  dated = grid.columns.map((el) => ({
+    el,
+    date: decodeDateKey(el.getAttribute("data-datekey"))!,
+  }));
+  column = dated.find((d) => sameDate(d.date, today))?.el ?? grid.columns[0];
   const date = decodeDateKey(column.getAttribute("data-datekey"))!;
+  checkClock(grid, zone);
+  dark = isDark(backgroundBehind(grid.columns[0]));
 
   const { place } = settings;
+  const disagrees = clockAgrees === false;
   // Keyed, so a sync that changes nothing draws nothing: syncs follow
-  // Calendar's every change, and redrawing the "Set place" button between a
-  // press and its release would lose the click.
-  const key = JSON.stringify([date, zone, place, grid.hourHeight]);
+  // Calendar's every change, and redrawing a button between a press and its
+  // release would lose the click.
+  const key = JSON.stringify([
+    date,
+    dated.map((d) => d.date),
+    zone,
+    place,
+    grid.hourHeight,
+    disagrees,
+    dark,
+  ]);
   if (key !== drawnKey) {
     drawnKey = key;
-    v.setPlace.hidden = place !== null;
+    v.setPlace.hidden = place !== null || disagrees;
+    v.setZone.hidden = !disagrees;
+    const shown = place !== null && !disagrees;
     drawLines(
       v,
-      place ? gutterDay(date, zone, place) : [],
+      shown ? gutterDay(date, zone, place) : [],
       grid.hourHeight,
       zone,
     );
+    drawSky(v, shown ? place : null, grid.hourHeight, zone);
   }
+  v.sky.hidden = place === null || disagrees;
   position(v);
+}
+
+/**
+ * Reads Calendar's now line, at most every `CLOCK_CHECK_MS` unless the view
+ * or the zone has changed, and keeps what it says for the options page.
+ */
+function checkClock(grid: Grid, zone: string) {
+  const key = JSON.stringify([
+    grid.columns.map((c) => c.getAttribute("data-datekey")),
+    zone,
+    grid.hourHeight,
+  ]);
+  const now = Date.now();
+  if (key === clockCheckedKey && now - clockCheckedAt < CLOCK_CHECK_MS) return;
+  clockCheckedKey = key;
+  clockCheckedAt = now;
+  const line = findNowLine(grid.columns);
+  if (!line) {
+    clockAgrees = null;
+    return;
+  }
+  const date = decodeDateKey(line.column.getAttribute("data-datekey"))!;
+  const hours = line.y / grid.hourHeight;
+  const agrees = lineAgrees(date, hours, zone, now);
+  const offsetMinutes = calendarOffsetMinutes(date, hours, now);
+  if (agrees !== clockAgrees) drawnKey = "";
+  clockAgrees = agrees;
+  void readCalendarClock().then((last) => {
+    if (last?.agrees !== agrees || last.offsetMinutes !== offsetMinutes)
+      void writeCalendarClock({ offsetMinutes, agrees, at: now });
+  });
+}
+
+/** Whether a CSS colour is dark enough to be a dark theme's background. */
+function isDark(colour: string) {
+  const match = /(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)/.exec(
+    colour,
+  );
+  if (!match) return false;
+  const [r, g, b] = match.slice(1).map(Number);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+}
+
+/** Each day's light, in bands the apps' timelines tint, and a rule at each
+    of its own crossings. */
+function drawSky(
+  v: View,
+  place: Settings["place"],
+  hourHeight: number,
+  zone: string,
+) {
+  v.skyDays.replaceChildren();
+  v.skyDays.style.height = `${24 * hourHeight}px`;
+  if (!place) return;
+  const tints = TINTS[dark ? "dark" : "light"];
+  // Darken over a light grid and lighten over a dark one, so Calendar's
+  // events, lines and text, all further from the background than the tints,
+  // show through unchanged.
+  v.sky.style.mixBlendMode = dark ? "lighten" : "darken";
+  for (const { date } of dated) {
+    const day = document.createElement("div");
+    day.className = "htz-column";
+    const { bands, crossings } = columnDay(date, zone, place);
+    for (const band of bands) {
+      const el = document.createElement("div");
+      el.className = `htz-band htz-${band.phase}`;
+      el.style.top = `${band.from * hourHeight}px`;
+      el.style.height = `${(band.to - band.from) * hourHeight}px`;
+      el.style.backgroundColor = tints[band.phase];
+      day.append(el);
+    }
+    for (const crossing of crossings) {
+      const el = document.createElement("div");
+      el.className = `htz-crossing-rule htz-${crossing.kind}`;
+      el.style.top = `${crossing.hours * hourHeight}px`;
+      day.append(el);
+    }
+    v.skyDays.append(day);
+  }
 }
 
 function drawLines(
@@ -363,6 +500,63 @@ function position(v: View) {
     backgroundColor: backgroundBehind(grid.columns[0]),
   });
   v.lines.style.transform = `translateY(${day.top - top}px)`;
+
+  const last = grid.columns.at(-1)!.getBoundingClientRect();
+  Object.assign(v.sky.style, {
+    left: `${first.left}px`,
+    top: `${top}px`,
+    width: `${last.right - first.left}px`,
+    height: `${Math.max(0, bottom - top)}px`,
+  });
+  v.skyDays.style.transform = `translateY(${day.top - top}px)`;
+  const days = v.skyDays.children;
+  dated.forEach(({ el }, i) => {
+    const box = el.getBoundingClientRect();
+    const target = days[i] as HTMLElement | undefined;
+    if (!target) return;
+    target.style.left = `${box.left - first.left}px`;
+    target.style.width = `${box.width}px`;
+  });
+}
+
+/** The reading where the pointer is, over the gutter at its height: the
+    moment it's on in the day column under it, read as the gutter reads. */
+function showPointer(x: number, y: number) {
+  const v = view;
+  if (!v) return;
+  const { place } = settings;
+  const hit =
+    grid && place && clockAgrees !== false
+      ? dated.find(({ el }) => {
+          const r = el.getBoundingClientRect();
+          return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+        })
+      : undefined;
+  const visible = v.root.getBoundingClientRect();
+  if (!hit || !grid || !place || y < visible.top || y > visible.bottom) {
+    v.pointer.hidden = true;
+    return;
+  }
+  const hours = (y - hit.el.getBoundingClientRect().top) / grid.hourHeight;
+  const zone = timeZone();
+  const read = readout(instantAt(hit.date, hours, zone), place, zone);
+  if (!read) {
+    v.pointer.hidden = true;
+    return;
+  }
+  const lines = [
+    ["htz-primary", read.reading],
+    ...(read.flipside ? [["htz-flipside", read.flipside]] : []),
+    ["htz-clock", read.clock],
+  ].map(([className, text]) => {
+    const el = document.createElement("div");
+    el.className = className;
+    el.textContent = text;
+    return el;
+  });
+  v.pointer.replaceChildren(...lines);
+  v.pointer.style.top = `${y - visible.top}px`;
+  v.pointer.hidden = false;
 }
 
 function onScroll() {
@@ -381,7 +575,12 @@ async function start() {
 
   new MutationObserver((records) => {
     // Its own drawing is no reason to look again.
-    if (records.every((r) => view?.root.contains(r.target))) return;
+    if (
+      records.every(
+        (r) => view?.root.contains(r.target) || view?.sky.contains(r.target),
+      )
+    )
+      return;
     queueSync();
   }).observe(document.body, {
     childList: true,
@@ -394,6 +593,16 @@ async function start() {
     passive: true,
   });
   window.addEventListener("resize", queueSync, { passive: true });
+  // Pointer events still arrive while Calendar drags out a new event, so
+  // the reading follows the drag.
+  document.addEventListener(
+    "pointermove",
+    (event) => showPointer(event.clientX, event.clientY),
+    { capture: true, passive: true },
+  );
+  document.addEventListener("pointerleave", () => {
+    if (view) view.pointer.hidden = true;
+  });
   // Once a minute, so the gutter moves on to the new today at midnight.
   setInterval(queueSync, 60_000);
   queueSync();
