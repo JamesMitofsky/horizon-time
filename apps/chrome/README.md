@@ -1,11 +1,12 @@
 # Horizon Time for Google Calendar
 
 A Chrome extension that shows Horizon Time down the left of Google
-Calendar's day and week views, beside Calendar's own hours, the way Calendar
-shows a second time zone. Each sunrise and sunset is named, and between them
-the whole hours since or until the nearer one (`3:00 PR` is three hours
-pastrise), as the Horizon Time & Calendar apps' gutter reads. Above the
-column is the reading now.
+Calendar's day and week views in place of Calendar's own hours, with the
+clock time in small type beneath each line, as the Horizon Time & Calendar
+apps' gutter reads. Each sunrise and sunset is named, and between them the
+whole hours since or until the nearer one (`3:00 PR` is three hours
+pastrise). Calendar's grid lines stay on the clock's hours, so the marks
+fall between them.
 
 In a week, the column reads today where today is shown, or else the week's
 first day.

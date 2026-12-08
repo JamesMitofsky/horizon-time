@@ -1,57 +1,24 @@
-/* The Horizon Time column beside Google Calendar's hours. Everything is
-   scoped under its id, and the root starts from `all: initial`, so none of
-   Calendar's own rules reach in. Its colour is Calendar's text colour, set
-   by the script, so it follows Calendar's light and dark themes; the labels
-   take it at Calendar's own muted strength for its hours. */
+/* Horizon Time as Google Calendar's hours, drawn over Calendar's own. All
+   of it is scoped under its id, and the root starts from `all: initial`, so
+   none of Calendar's rules reach in. Its colour and background are
+   Calendar's, set by the script, so it follows Calendar's light and dark
+   themes; each label is the iOS gutter's, a reading over its clock time in
+   lighter, smaller type. */
 #horizon-time-gutter {
   all: initial;
   position: fixed;
   z-index: 1;
   box-sizing: border-box;
+  overflow: hidden;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-#horizon-time-gutter[hidden] {
-  display: none;
-}
-
-#horizon-time-gutter .htz-head {
-  position: absolute;
-  inset: 0 0 auto 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-end;
-  padding: 0 8px 6px 0;
-  overflow: hidden;
-  box-sizing: border-box;
-  pointer-events: auto;
-  text-align: right;
-}
-
-#horizon-time-gutter .htz-reading {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-#horizon-time-gutter .htz-set-place {
-  all: unset;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-#horizon-time-gutter .htz-frame {
-  position: absolute;
-  left: 0;
-  right: 0;
-  overflow: hidden;
+/* Important, as the button's `all: unset` would otherwise show it. */
+#horizon-time-gutter[hidden],
+#horizon-time-gutter [hidden] {
+  display: none !important;
 }
 
 #horizon-time-gutter .htz-lines {
@@ -64,20 +31,42 @@
   position: absolute;
   right: 8px;
   transform: translateY(-50%);
-  font-size: 10px;
-  line-height: 12px;
+  text-align: right;
   white-space: nowrap;
-  opacity: 0.72;
-  pointer-events: auto;
-  cursor: default;
 }
 
-#horizon-time-gutter .htz-crossing {
+#horizon-time-gutter .htz-primary {
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+#horizon-time-gutter .htz-crossing .htz-primary {
   font-weight: 600;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 #horizon-time-gutter .htz-label {
   font-size: 0.85em;
   opacity: 0.7;
+}
+
+#horizon-time-gutter .htz-clock {
+  font-size: 9px;
+  line-height: 11px;
+  opacity: 0.55;
+}
+
+#horizon-time-gutter .htz-set-place {
+  all: unset;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  pointer-events: auto;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

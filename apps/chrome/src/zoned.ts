@@ -77,3 +77,20 @@ export function isValidTimeZone(timeZone: string): boolean {
     return false;
   }
 }
+
+const clockFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** A clock time in `timeZone`, the way the reader's locale writes one:
+    `8:21 AM`, or `08:21`. */
+export function clockTime(instant: number, timeZone: string): string {
+  let formatter = clockFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(undefined, {
+      timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    clockFormatters.set(timeZone, formatter);
+  }
+  return formatter.format(instant);
+}

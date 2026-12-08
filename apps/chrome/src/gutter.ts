@@ -1,5 +1,5 @@
 /**
- * What the Horizon Time column beside Google Calendar's hours says, and
+ * What the Horizon Time column over Google Calendar's hours says, and
  * where: the gutter the iOS and Android calendars draw (`DayTimeline` there),
  * laid against Calendar's clock instead of the app's own frame.
  *

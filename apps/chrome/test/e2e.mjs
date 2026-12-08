@@ -24,7 +24,7 @@ import { sunCycleOn } from "@horizon-time/core";
 import { gutterDay } from "../src/gutter.ts";
 import { wallClock } from "../src/zoned.ts";
 import { chromium } from "playwright";
-import { HOUR_HEIGHT, mockCalendar } from "./mock-calendar.mjs";
+import { GOOGLE_GUTTER, HOUR_HEIGHT, mockCalendar } from "./mock-calendar.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -65,6 +65,7 @@ const context = await chromium.launchPersistentContext(userDataDir, {
   headless: true,
   args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
   timezoneId: ZONE,
+  locale: "en-US",
   viewport: { width: 1280, height: 800 },
   deviceScaleFactor: SCREENSHOTS ? 2 : 1,
 });
@@ -99,11 +100,15 @@ try {
       const root = document.getElementById("horizon-time-gutter");
       return {
         root: root && !root.hidden ? rect(root) : null,
-        reading: root?.querySelector(".htz-reading")?.textContent ?? null,
+        background: root && getComputedStyle(root).backgroundColor,
         lines: [...(root?.querySelectorAll(".htz-line") ?? [])].map((el) => ({
-          text: el.textContent,
+          text: el.querySelector(".htz-primary").textContent,
+          clock: el.querySelector(".htz-clock").textContent,
           ...rect(el),
         })),
+        padded: [...document.querySelectorAll("[style]")].some((el) =>
+          el.style.getPropertyValue("padding-left"),
+        ),
         googleGutter: rect(
           document.querySelector('[data-test="google-gutter"]'),
         ),
@@ -128,22 +133,38 @@ try {
     (d) => d.day === today.day && d.month === today.month,
   );
   const expected = gutterDay(today, ZONE, LYON);
-  const sunriseHours = expected.find((l) => l.crossing === "sunrise").hours;
+  const expectedSunrise = expected.find((l) => l.crossing === "sunrise");
+  const sunriseHours = expectedSunrise.hours;
+  const sunriseClock = new Intl.DateTimeFormat("en-US", {
+    timeZone: ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(expectedSunrise.instant);
 
-  for (const layout of ["flow", "absolute"]) {
-    html = mockCalendar({ dates: week, layout });
+  for (const { layout, gutter } of [
+    { layout: "flow", gutter: GOOGLE_GUTTER },
+    { layout: "absolute", gutter: GOOGLE_GUTTER },
+    // Wide enough for the column's labels, so nothing need be padded.
+    { layout: "flow", gutter: 80 },
+  ]) {
+    const name = `${layout}, ${gutter}px hours`;
+    html = mockCalendar({ dates: week, layout, gutter });
     await page.goto("https://calendar.google.com/calendar/u/0/r/week");
     await page.waitForSelector("#horizon-time-gutter .htz-line");
     await settle();
 
-    await check(`${layout}: makes room left of Calendar's hours`, async () => {
+    await check(`${name}: covers Calendar's hours`, async () => {
       const m = await measure();
       assert.ok(m.root, "the column is drawn");
       assert.ok(m.root.left >= m.main.left - 0.5, "inside the view");
       assert.ok(
-        m.root.right <= m.googleGutter.left + 0.5,
-        `covers Calendar's hours: column ends at ${m.root.right}, hours start at ${m.googleGutter.left}`,
+        m.root.left <= m.googleGutter.left + 0.5 &&
+          Math.abs(m.root.right - m.days[0].left) < 0.5,
+        `column spans ${m.root.left}–${m.root.right}, Calendar's hours ${m.googleGutter.left}–${m.days[0].left}`,
       );
+      assert.ok(m.root.width >= 63.5, `${m.root.width}px wide`);
+      assert.equal(m.background, "rgb(255, 255, 255)", "on Calendar's white");
+      assert.equal(m.padded, gutter < 64, "padded only where too narrow");
       m.heads.forEach((head, i) =>
         assert.ok(
           Math.abs(head.left - m.days[i].left) < 0.5,
@@ -157,7 +178,7 @@ try {
     });
 
     await check(
-      `${layout}: lines sit at their instants on Calendar's clock`,
+      `${name}: lines sit at their instants on Calendar's clock`,
       async () => {
         const m = await measure();
         const sunrise = m.lines.find((l) => l.text === "Sunrise");
@@ -170,11 +191,15 @@ try {
           Math.abs(centre(sunrise) - y) < 1,
           `sunrise at ${centre(sunrise)}, expected ${y}`,
         );
-        assert.match(m.reading, /^\d+:\d\d (PR|TS|PS|TR)$/);
+        assert.equal(sunrise.clock, sunriseClock, "its clock time beneath");
+        const mark = m.lines.find(
+          (l) => l.text !== "Sunrise" && l.text !== "Sunset",
+        );
+        assert.match(mark.text, /^\d+:00 (PR|TS|PS|TR)$/);
       },
     );
 
-    await check(`${layout}: follows the grid as it scrolls`, async () => {
+    await check(`${name}: follows the grid as it scrolls`, async () => {
       const before = await measure();
       await page.evaluate(() => {
         document.querySelector('[data-test="scroller"]').scrollTop = 300;
@@ -230,7 +255,7 @@ try {
     );
     await page.waitForSelector("#horizon-time-gutter:not([hidden]) .htz-line");
     const m = await measure();
-    assert.ok(m.root.right <= m.googleGutter.left + 0.5);
+    assert.ok(Math.abs(m.root.right - m.days[0].left) < 0.5);
   });
 
   await check("follows the place as it changes", async () => {

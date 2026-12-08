@@ -1,8 +1,9 @@
 # AGENTS.md — the Chrome extension
 
 Horizon Time for Google Calendar, a Manifest V3 extension that draws Horizon
-Time down the left of Google Calendar's day and week views, beside
-Calendar's own hours, the way Calendar shows a secondary time zone. Paths
+Time down the left of Google Calendar's day and week views as Calendar's
+hours: each Horizon Time line with its clock time beneath, as the iOS app's
+gutter reads, over Calendar's own hour labels. Paths
 below are relative to `apps/chrome/`; the repository's layout and checks are
 in the root `AGENTS.md`.
 
@@ -38,16 +39,21 @@ specification itself, as the site does, so it needs no fixtures.
   tells them from the all-day row's and the month view's), their
   `[role="columnheader"]`s, and whichever ancestor scrolls. `data-datekey`
   packs the date as `(year − 1970) << 9 | month << 5 | day`, as the other
-  extensions that read it agree. It makes room by padding the outermost
-  element holding the grid, keeping the padding only where the columns then
-  moved by exactly its width with their headers and nothing spilled out;
-  elsewhere it changes nothing and draws nothing rather than cover
-  Calendar's hours. The column is drawn outside Calendar's tree, fixed over
-  that room, so Calendar's rendering never removes it, and it is moved with
-  the grid on every scroll. Keep both rules: verify any layout change made
-  to Calendar's page, and read Calendar's DOM, never write into it beyond
-  that one padding. In a week the gutter reads today, or the first day, as
-  the iOS week does.
+  extensions that read it agree. The column is drawn over Calendar's own
+  hour labels, on the background behind the grid, so Horizon Time is the
+  time Calendar reads in and the clock is the small line beneath each
+  label; Calendar's labels are covered, never removed. Where they're
+  narrower than the column needs, it makes up the difference by padding
+  the outermost element holding the grid, keeping the padding only where
+  the columns then moved by exactly that much with their headers and
+  nothing spilled out; elsewhere it gives the padding back and draws
+  nothing. The column is drawn outside Calendar's tree, fixed over that
+  room, so Calendar's rendering never removes it, and it is moved with the
+  grid on every scroll. Keep both rules: verify any layout change made to
+  Calendar's page, and read Calendar's DOM, never write into it beyond that
+  one padding. Calendar's grid lines stay on the clock's hours, so the
+  marks fall between them. In a week the gutter reads today, or the first
+  day, as the iOS week does.
 - `src/background.ts` — the service worker. It keeps the device's place
   current, asking once an hour through an offscreen document
   (`src/offscreen.ts`), since workers have no `navigator.geolocation`; a

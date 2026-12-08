@@ -16,9 +16,10 @@
  * the view's own flow, so padding the view makes room; `absolute` fills the
  * view with an absolutely positioned layer, which padding the view doesn't
  * move, so room has to be made in the layer instead. `month` is a month view,
- * where nothing should be drawn.
+ * where nothing should be drawn. `gutter` is how wide Calendar's hours are.
  */
 export const HOUR_HEIGHT = 48;
+/** Calendar's hours are about this wide, narrower than the column wants. */
 export const GOOGLE_GUTTER = 56;
 
 const dateKey = ({ year, month, day }) =>
@@ -27,7 +28,11 @@ const dateKey = ({ year, month, day }) =>
 const hourLabel = (hour) =>
   hour === 0 ? "" : `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
 
-export function mockCalendar({ dates, layout = "flow" }) {
+export function mockCalendar({
+  dates,
+  layout = "flow",
+  gutter = GOOGLE_GUTTER,
+}) {
   if (layout === "month") {
     const cells = dates
       .map(
@@ -37,6 +42,7 @@ export function mockCalendar({ dates, layout = "flow" }) {
       .join("");
     return page(
       `<div role="main" class="main"><div class="month">${cells}</div></div>`,
+      gutter,
     );
   }
 
@@ -77,10 +83,11 @@ export function mockCalendar({ dates, layout = "flow" }) {
     layout === "absolute"
       ? `<div role="main" class="main" style="position:relative"><div class="layer">${view}</div></div>`
       : `<div role="main" class="main">${view}</div>`,
+    gutter,
   );
 }
 
-const page = (main) => `<!doctype html>
+const page = (main, gutter) => `<!doctype html>
 <html><head><meta charset="utf-8"><title>Calendar (mock)</title>
 <style>
   * { box-sizing: border-box; }
@@ -93,7 +100,7 @@ const page = (main) => `<!doctype html>
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .layer { position: absolute; inset: 0; display: flex; flex-direction: column; }
   .row { display: flex; flex: none; }
-  .spacer, .gutter { width: ${GOOGLE_GUTTER}px; flex: none; }
+  .spacer, .gutter { width: ${gutter}px; flex: none; }
   .heads { height: 72px; align-items: flex-end; }
   .head { flex: 1; min-width: 0; text-align: center; font-size: 12px;
           padding-bottom: 8px; border-left: 1px solid #dadce0; }

@@ -1,7 +1,9 @@
 /**
- * Horizon Time down the left of Google Calendar's day and week views, as a
- * second column of hours beside Calendar's own, the way Calendar shows a
- * secondary time zone.
+ * Horizon Time as Google Calendar's hours: in the day and week views, the
+ * column of hours left of the grid reads Horizon Time, each line with its
+ * clock time beneath in smaller type, as the iOS calendar's gutter does
+ * (`GutterLabel` there). Calendar's own hour labels are covered, not
+ * removed: the column is drawn over them on Calendar's own background.
  *
  * Calendar's markup is undocumented and its class names are generated, so
  * this leans on as little of it as it can, and on nothing it can't check:
@@ -11,19 +13,21 @@
  *   grid's columns are each a whole day of hours tall, which tells them apart
  *   from the all-day row's and the month view's, which carry the same marks.
  * - The nearest ancestor of a column that scrolls, which is the part of the
- *   grid in view.
+ *   grid in view. Calendar's hour labels are whatever lies in it left of the
+ *   first column, which is what the column covers.
  *
- * Room for the column is made by padding the outermost element that holds
- * the grid, and kept only if the day columns then moved over by exactly that
- * much, their headers moved with them, and nothing spilled out to the right.
- * Where Calendar lays things out so that padding can't make room, nothing is
- * changed and nothing is drawn, rather than drawing over Calendar's hours.
+ * Where Calendar's labels are narrower than the column's two-line labels
+ * need, room is made by padding the outermost element holding the grid, and
+ * kept only if the day columns then moved over by exactly the extra width,
+ * their headers moved with them, and nothing spilled out to the right.
+ * Where padding can't make room, nothing is changed and nothing is drawn.
  *
- * The column itself is drawn outside Calendar's tree, fixed to the viewport
- * over the room it made, so Calendar's own rendering never removes or moves
- * it, and it follows the grid's scrolling as it happens.
+ * The column is drawn outside Calendar's tree, fixed to the viewport over
+ * the grid in view, so Calendar's own rendering never removes or moves it,
+ * and it follows the grid's scrolling as it happens. It covers only the
+ * timed grid's height, leaving the corner above it, where Calendar keeps the
+ * all-day row's controls, as it was.
  */
-import { horizonTime } from "@horizon-time/core";
 import {
   ABBREVIATIONS,
   decodeDateKey,
@@ -40,15 +44,17 @@ import {
 } from "./settings.ts";
 import {
   browserTimeZone,
+  clockTime,
   isValidTimeZone,
   sameDate,
   wallClock,
 } from "./zoned.ts";
 
-/** The room the column takes, in CSS pixels. */
+/** The least width the column takes, for `10:00 PR` over `10:52 PM`. */
 const WIDTH = 64;
-/** Labels nearer than this to the one above give way (`shownLines`). */
-const MINIMUM_SPACING = 16;
+/** Labels nearer than this to the one above give way (`shownLines`): a
+    label's two lines and a little more, so neighbours never touch. */
+const MINIMUM_SPACING = 28;
 /** Columns any shorter an hour can't be a day of Calendar's hours. */
 const LEAST_HOUR_HEIGHT = 12;
 /** How far apart two edges can be and still count as the same, in pixels. */
@@ -103,48 +109,58 @@ function scrollingAncestor(from: HTMLElement, stop: HTMLElement) {
   return null;
 }
 
+/** How wide Calendar's hours are: the grid in view, left of its first day. */
+function hoursWidth(grid: Grid) {
+  const scroller = grid.scroller.getBoundingClientRect();
+  return (
+    grid.columns[0].getBoundingClientRect().left -
+    (scroller.left + grid.scroller.clientLeft)
+  );
+}
+
 // MARK: Room
 
-/** The element padded to make room, and what its padding was before. */
-let room: {
+/** The element padded to make room, by how much, and its padding before. */
+let padding: {
   holder: HTMLElement;
-  padding: number;
+  before: number;
+  extra: number;
   inline: { value: string; priority: string };
 } | null = null;
 
-function padTo(holder: HTMLElement, padding: number) {
-  holder.style.setProperty("padding-left", `${padding + WIDTH}px`, "important");
-}
-
-function giveBackRoom() {
-  if (!room) return;
-  const { holder, inline } = room;
+function givePaddingBack() {
+  if (!padding) return;
+  const { holder, inline } = padding;
   if (inline.value)
     holder.style.setProperty("padding-left", inline.value, inline.priority);
   else holder.style.removeProperty("padding-left");
-  room = null;
+  padding = null;
 }
 
-/** Whether room is still made where it was, as Calendar may have redrawn
+/** Whether padding is still where it was made, as Calendar may have redrawn
     the holder, replaced it, or reset its style since. */
-const roomHolds = (grid: Grid) =>
-  room !== null &&
-  room.holder.isConnected &&
-  room.holder.contains(grid.columns[0]) &&
+const paddingHolds = (grid: Grid) =>
+  padding !== null &&
+  padding.holder.isConnected &&
+  padding.holder.contains(grid.columns[0]) &&
   Math.abs(
-    parseFloat(getComputedStyle(room.holder).paddingLeft) -
-      (room.padding + WIDTH),
+    parseFloat(getComputedStyle(padding.holder).paddingLeft) -
+      (padding.before + padding.extra),
   ) <= SLACK;
 
 /**
- * Pads the outermost element holding the grid that makes room cleanly, from
- * the view down to the column's parent. Clean means the first column moved
- * right by the room's width, the column headers by as much, and the last
- * column still ends where the view does.
+ * Makes sure the column has room over Calendar's hours, padding the
+ * outermost element holding the grid where they're too narrow: from the view
+ * down to the column's parent, the first that moves the first column right by
+ * the extra width, the column headers by as much, and keeps the last column
+ * ending where the view does.
  */
 function makeRoom(grid: Grid): boolean {
-  if (roomHolds(grid)) return true;
-  giveBackRoom();
+  if (padding ? paddingHolds(grid) : hoursWidth(grid) >= WIDTH - SLACK)
+    return true;
+  givePaddingBack();
+  const extra = Math.ceil(WIDTH - hoursWidth(grid));
+  if (extra <= 0) return true;
 
   const first = grid.columns[0];
   const last = grid.columns.at(-1)!;
@@ -162,9 +178,13 @@ function makeRoom(grid: Grid): boolean {
       value: holder.style.getPropertyValue("padding-left"),
       priority: holder.style.getPropertyPriority("padding-left"),
     };
-    const padding = parseFloat(getComputedStyle(holder).paddingLeft) || 0;
-    padTo(holder, padding);
-    room = { holder, padding, inline };
+    const existing = parseFloat(getComputedStyle(holder).paddingLeft) || 0;
+    holder.style.setProperty(
+      "padding-left",
+      `${existing + extra}px`,
+      "important",
+    );
+    padding = { holder, before: existing, extra, inline };
 
     const moved = first.getBoundingClientRect().left - before;
     const headerMoved =
@@ -173,12 +193,12 @@ function makeRoom(grid: Grid): boolean {
         : moved;
     const mainRight = grid.main.getBoundingClientRect().right;
     if (
-      Math.abs(moved - WIDTH) <= SLACK &&
+      Math.abs(moved - extra) <= SLACK &&
       Math.abs(headerMoved - moved) <= SLACK &&
       last.getBoundingClientRect().right <= mainRight + SLACK
     )
       return true;
-    giveBackRoom();
+    givePaddingBack();
   }
   return false;
 }
@@ -187,31 +207,28 @@ function makeRoom(grid: Grid): boolean {
 
 interface View {
   root: HTMLElement;
-  head: HTMLElement;
-  reading: HTMLElement;
-  frame: HTMLElement;
   lines: HTMLElement;
+  setPlace: HTMLButtonElement;
 }
 
 let view: View | null = null;
 
 function ensureView(): View {
   if (view?.root.isConnected) return view;
-  const make = (className: string, parent?: HTMLElement) => {
-    const el = document.createElement("div");
-    el.className = className;
-    parent?.append(el);
-    return el;
-  };
-  const root = make("htz-root");
+  const root = document.createElement("div");
   root.id = ROOT_ID;
-  const head = make("htz-head", root);
-  const reading = make("htz-reading", head);
-  const frame = make("htz-frame", root);
-  const lines = make("htz-lines", frame);
+  const lines = document.createElement("div");
+  lines.className = "htz-lines";
+  const setPlace = document.createElement("button");
+  setPlace.className = "htz-set-place";
+  setPlace.textContent = "Set place";
+  setPlace.addEventListener("click", () =>
+    chrome.runtime.sendMessage({ type: "open-options" } satisfies Message),
+  );
+  root.append(lines, setPlace);
   document.body.append(root);
-  view = { root, head, reading, frame, lines };
-  drawnKey = drawnReading = "";
+  view = { root, lines, setPlace };
+  drawnKey = "";
   return view;
 }
 
@@ -220,7 +237,6 @@ let grid: Grid | null = null;
 /** The column the gutter reads, and the day it's drawn for. */
 let column: HTMLElement | null = null;
 let drawnKey = "";
-let tick: ReturnType<typeof setTimeout> | undefined;
 /** Calendar's view changes size without the window doing so when its side
     panel opens or closes. */
 const resizes = new ResizeObserver(() => queueSync());
@@ -246,7 +262,7 @@ function sync() {
   grid = findGrid();
   if (!grid || !makeRoom(grid)) {
     grid = null;
-    giveBackRoom();
+    givePaddingBack();
     if (view) view.root.hidden = true;
     return;
   }
@@ -268,16 +284,29 @@ function sync() {
   const date = decodeDateKey(column.getAttribute("data-datekey"))!;
 
   const { place } = settings;
+  // Keyed, so a sync that changes nothing draws nothing: syncs follow
+  // Calendar's every change, and redrawing the "Set place" button between a
+  // press and its release would lose the click.
   const key = JSON.stringify([date, zone, place, grid.hourHeight]);
   if (key !== drawnKey) {
     drawnKey = key;
-    drawLines(v, place ? gutterDay(date, zone, place) : [], grid.hourHeight);
+    v.setPlace.hidden = place !== null;
+    drawLines(
+      v,
+      place ? gutterDay(date, zone, place) : [],
+      grid.hourHeight,
+      zone,
+    );
   }
-  drawReading(v);
   position(v);
 }
 
-function drawLines(v: View, lines: GutterLine[], hourHeight: number) {
+function drawLines(
+  v: View,
+  lines: GutterLine[],
+  hourHeight: number,
+  zone: string,
+) {
   v.lines.replaceChildren();
   v.lines.style.height = `${24 * hourHeight}px`;
   const y = (line: GutterLine) => line.hours * hourHeight;
@@ -285,89 +314,55 @@ function drawLines(v: View, lines: GutterLine[], hourHeight: number) {
     const el = document.createElement("div");
     el.className = line.crossing ? "htz-line htz-crossing" : "htz-line";
     el.style.top = `${y(line)}px`;
-    el.textContent = line.text;
+    const primary = document.createElement("div");
+    primary.className = "htz-primary";
+    primary.textContent = line.text;
     if (line.label) {
       const label = document.createElement("span");
       label.className = "htz-label";
       label.textContent = ABBREVIATIONS[line.label];
-      el.append(" ", label);
+      primary.append(" ", label);
     }
+    const clock = document.createElement("div");
+    clock.className = "htz-clock";
+    clock.textContent = clockTime(line.instant, zone);
+    el.append(primary, clock);
     v.lines.append(el);
   }
 }
 
-/** What the head last showed, so a sync that changes nothing draws nothing:
-    syncs follow Calendar's every change, and redrawing the "Set place"
-    button between a press and its release would lose the click. */
-let drawnReading = "";
-
-/** The reading now, in the head, kept current until the next change. */
-function drawReading(v: View) {
-  const { place } = settings;
-  const now = new Date();
-  const reading = place && horizonTime(now, place);
-  const key = JSON.stringify([place, reading?.label, reading?.display]);
-  if (key === drawnReading) return;
-  drawnReading = key;
-  clearTimeout(tick);
-
-  if (!place) {
-    const button = document.createElement("button");
-    button.className = "htz-set-place";
-    button.textContent = "Set place";
-    button.addEventListener("click", () =>
-      chrome.runtime.sendMessage({ type: "open-options" } satisfies Message),
-    );
-    v.reading.replaceChildren(button);
-    return;
+/** The first colour behind `el` that isn't see-through, for covering
+    Calendar's hours with what they were drawn on. */
+function backgroundBehind(el: HTMLElement): string {
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+    const colour = getComputedStyle(node).backgroundColor;
+    if (!/^(transparent|rgba\(.*,\s*0\))$/.test(colour)) return colour;
   }
-  if (!reading) {
-    v.reading.textContent = "—";
-    tick = setTimeout(queueSync, 60_000);
-    return;
-  }
-  const label = document.createElement("span");
-  label.className = "htz-label";
-  label.textContent = ABBREVIATIONS[reading.label];
-  v.reading.replaceChildren(reading.display, " ", label);
-  // Sync again when the reading changes, which also catches the day turning
-  // over, where the gutter moves on to the new today.
-  tick = setTimeout(
-    queueSync,
-    Math.max(1000, reading.changesAt.getTime() - Date.now()),
-  );
+  return "white";
 }
 
-/** Lays the column over the room made for it and lines it up with the grid
-    as it scrolls: reads layout, then writes it, so it costs one layout. */
+/** Lays the column over Calendar's hours in view and lines it up with the
+    grid as it scrolls: reads layout, then writes it, so it costs one. */
 function position(v: View) {
-  if (!grid || !room || !column) return;
-  const holder = room.holder.getBoundingClientRect();
-  const holderStyle = getComputedStyle(room.holder);
+  if (!grid || !column) return;
+  const first = grid.columns[0].getBoundingClientRect();
   const visible = grid.scroller.getBoundingClientRect();
   const day = column.getBoundingClientRect();
-  const left =
-    holder.left + (parseFloat(holderStyle.borderLeftWidth) || 0) + room.padding;
-  const top = Math.max(holder.top, 0);
-  const bottom = Math.min(holder.bottom, window.innerHeight);
+  const width = Math.max(hoursWidth(grid), WIDTH);
   // The grid in view, clipped to the viewport: where the lines are seen.
-  const windowTop = Math.max(visible.top, top);
-  const windowBottom = Math.min(visible.bottom, bottom);
+  const top = Math.max(visible.top, 0);
+  const bottom = Math.min(visible.bottom, window.innerHeight);
 
   Object.assign(v.root.style, {
-    left: `${left}px`,
+    left: `${first.left - width}px`,
     top: `${top}px`,
-    width: `${WIDTH}px`,
+    width: `${width}px`,
     height: `${Math.max(0, bottom - top)}px`,
-    fontFamily: holderStyle.fontFamily,
+    fontFamily: getComputedStyle(grid.main).fontFamily,
     color: getComputedStyle(grid.main).color,
+    backgroundColor: backgroundBehind(grid.columns[0]),
   });
-  v.head.style.height = `${Math.max(0, windowTop - top)}px`;
-  Object.assign(v.frame.style, {
-    top: `${windowTop - top}px`,
-    height: `${Math.max(0, windowBottom - windowTop)}px`,
-  });
-  v.lines.style.transform = `translateY(${day.top - windowTop}px)`;
+  v.lines.style.transform = `translateY(${day.top - top}px)`;
 }
 
 function onScroll() {
@@ -399,6 +394,8 @@ async function start() {
     passive: true,
   });
   window.addEventListener("resize", queueSync, { passive: true });
+  // Once a minute, so the gutter moves on to the new today at midnight.
+  setInterval(queueSync, 60_000);
   queueSync();
 }
 
