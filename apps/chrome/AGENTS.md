@@ -6,12 +6,13 @@ Calendar's own hours, the way Calendar shows a secondary time zone. Paths
 below are relative to `apps/chrome/`; the repository's layout and checks are
 in the root `AGENTS.md`.
 
-**No copy.** The extension says nothing it doesn't have to: no titles,
-headings, explanations, tooltips, hints, status sentences or footers, in
-the column on Calendar or on the options page. What's on screen is
-Horizon Time itself (readings, the crossings' names and the labels'
-initials), the controls, with the fewest words that name them (`Set place`,
-`Save`, `Locate`, placeholders), and the browser's own error text. Don't add
+**No copy.** The extension says nothing it doesn't have to: no
+explanations, tooltips, hints, status sentences or footers, in the column
+on Calendar or on the options page. What's on screen is Horizon Time itself
+(readings, the crossings' names and the labels' initials), the options
+page's headings naming each setting (`Place`, `Calendar's time zone`), the
+controls, with the fewest words that name them (`Set place`, `Save`,
+`Locate`, placeholders), and the browser's own error text. Don't add
 copy, even to explain something; if a control can't be understood without
 a sentence, change the control. Explanations belong in these docs and the
 README, not in the extension.

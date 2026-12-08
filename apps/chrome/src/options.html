@@ -10,31 +10,37 @@
   <body>
     <main>
       <img src="icons/icon-128.png" alt="" width="48" height="48" />
-      <p id="reading" class="reading" hidden></p>
-      <form id="typed-place">
-        <input
-          id="latitude"
-          type="number"
-          step="any"
-          min="-90"
-          max="90"
-          required
-          placeholder="Latitude"
-        />
-        <input
-          id="longitude"
-          type="number"
-          step="any"
-          min="-180"
-          max="180"
-          required
-          placeholder="Longitude"
-        />
-        <button type="submit">Save</button>
-        <button id="use-device" type="button">Locate</button>
-      </form>
-      <p id="device-error" class="error" hidden></p>
-      <select id="time-zone"></select>
+      <section>
+        <h2>Place</h2>
+        <p id="reading" class="reading" hidden></p>
+        <form id="typed-place">
+          <input
+            id="latitude"
+            type="number"
+            step="any"
+            min="-90"
+            max="90"
+            required
+            placeholder="Latitude"
+          />
+          <input
+            id="longitude"
+            type="number"
+            step="any"
+            min="-180"
+            max="180"
+            required
+            placeholder="Longitude"
+          />
+          <button type="submit">Save</button>
+          <button id="use-device" type="button">Locate</button>
+        </form>
+        <p id="device-error" class="error" hidden></p>
+      </section>
+      <section>
+        <h2>Calendar's time zone</h2>
+        <select id="time-zone"></select>
+      </section>
     </main>
     <script src="options.js"></script>
   </body>

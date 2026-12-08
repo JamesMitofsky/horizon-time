@@ -1,6 +1,7 @@
 /**
  * The options page: where Horizon Time is read for, and which zone Google
- * Calendar keeps its hours in. Controls only, no copy (see AGENTS.md).
+ * Calendar keeps its hours in. Their headings and controls, no other copy
+ * (see AGENTS.md).
  *
  * Locate asks for the device's place itself, which an extension page can do
  * with the `geolocation` permission and no prompt of its own; the service
