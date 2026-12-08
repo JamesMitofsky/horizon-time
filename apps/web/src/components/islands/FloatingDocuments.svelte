@@ -7,14 +7,17 @@
   import { layOut, type Field, type Place } from "@/lib/floating-layout";
   import { ViewerLocation } from "@/lib/viewer-location.svelte";
   import Sky from "@/components/islands/Sky.svelte";
-  import DocumentSheet from "@/components/islands/DocumentSheet.svelte";
+  import DocumentSheet, {
+    sheetAspect,
+  } from "@/components/islands/DocumentSheet.svelte";
 
   /**
    * A few documents as sheets of paper floating in the sky over the reader,
    * around a search field that narrows them as the reader types
    * (lib/document-search). Each sheet drifts where it stands
-   * (lib/floating-layout), and is there to leave by: its links open in a new
-   * tab (DocumentSheet.svelte), so nothing here ever opens or moves forward.
+   * (lib/floating-layout), shaped to its picture, and is there to leave by:
+   * the whole sheet is a link that opens in a new tab (DocumentSheet.svelte),
+   * so nothing here ever opens or moves forward.
    *
    * Where the window can't hold every sheet apart even at their smallest (a
    * phone, or a great many sheets), they stack instead into a grid under the
@@ -137,16 +140,26 @@
   let input = $state<HTMLInputElement | null>(null);
   const matches = $derived(searchDocuments(documents, query));
 
-  /** Scattered or stacked, as every document would stand: see above. */
-  const mode = $derived(
-    field ? layOut(field, documents.length, seed).mode : null,
+  /** Each sheet's shape, its picture's (DocumentSheet.svelte). */
+  const aspectOf = (doc: FloatingDocument) => sheetAspect(doc.picture.image);
+
+  /** Every document laid out: whether the window scatters or stacks them
+      (see above), and where they would all stand. */
+  const full = $derived(
+    field ? layOut(field, documents.map(aspectOf), seed) : null,
   );
-  /** The matches, scattered. As many fewer sheets always fit wherever all of
-      them did, so this is never stacked while `mode` is scattered. */
-  const scattered = $derived.by(() => {
-    if (!field || mode !== "scatter") return null;
-    const layout = layOut(field, matches.length, seed);
-    return layout.mode === "scatter" ? layout : null;
+  const mode = $derived(full?.mode ?? null);
+
+  /** The matches, scattered: dealt afresh, so they grow into the room the
+      others left. Should the deal find no room for them, which fewer sheets
+      than fitted all of them rarely can, they keep their places among all
+      the documents, which are clear of one another by construction. */
+  const scattered = $derived.by((): Place[] | null => {
+    if (!field || full?.mode !== "scatter") return null;
+    if (matches.length === documents.length) return full.places;
+    const layout = layOut(field, matches.map(aspectOf), seed);
+    if (layout.mode === "scatter") return layout.places;
+    return matches.map((doc) => full.places[documents.indexOf(doc)]);
   });
 
   /** How a sheet first arrives: from off the window on its own side, later
@@ -231,18 +244,16 @@
   </div>
 
   {#if scattered && field}
-    <div
-      class="pointer-events-none fixed inset-0 z-10 overflow-hidden"
-      style:--card-w={`${scattered.cardW}px`}
-      style:--card-h={`${scattered.cardH}px`}
-    >
+    <div class="pointer-events-none fixed inset-0 z-10 overflow-hidden">
       {#each matches as doc, i (doc.id)}
-        {@const place = scattered.places[i]}
+        {@const place = scattered[i]}
         <div
           class="anchor pointer-events-auto"
           out:fade={{ duration: 200 }}
           style:left={`calc(50% + ${place.x}px)`}
           style:top={`calc(50% + ${place.y}px)`}
+          style:width={`${place.width}px`}
+          style:height={`${place.height}px`}
           style:rotate={`${place.tilt}deg`}
         >
           <div class="arrive" style={arrival(place, i)}>
@@ -255,10 +266,10 @@
     </div>
   {:else if mode === "stack"}
     <div
-      class="mx-auto mt-8 grid max-w-3xl grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-5 px-5"
+      class="mx-auto mt-8 grid max-w-3xl grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] items-start gap-5 px-5"
     >
       {#each matches as doc, i (doc.id)}
-        <div class="aspect-[210/297]">
+        <div style:aspect-ratio={`1 / ${aspectOf(doc)}`}>
           <div class="arrive h-full" style={arrival(null, i)}>
             {@render sheet(doc)}
           </div>
@@ -269,12 +280,11 @@
 </main>
 
 <style>
-  /* A floating sheet's spot: its centre stands at its place. Eases to a new
-     place when a resize deals the sheets again, rather than jumping. */
+  /* A floating sheet's spot: its centre stands at its place, at its size.
+     Eases to a new place and size when the sheets are dealt again, rather
+     than jumping. */
   .anchor {
     position: absolute;
-    width: var(--card-w);
-    height: var(--card-h);
     translate: -50% -50%;
     transition:
       left 700ms cubic-bezier(0.22, 1, 0.36, 1),

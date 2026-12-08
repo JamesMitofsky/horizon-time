@@ -57,12 +57,13 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   over the reader (`FloatingDocuments.svelte`, each sheet
   `DocumentSheet.svelte`), around a search that narrows them as the reader
   types (`src/lib/document-search.ts`: every word somewhere in a document's
-  title, links or pictures' words). The documents are listed in
-  `src/data/documents.ts`. Every one must have a picture (WebP, in
-  `src/assets/documents`), which is most of its sheet, above its links, with
-  its title set small under them as a footnote; the page's build fails on a
-  document without one. The sheets never open: they are for leaving by, and
-  every link on them, the picture included, opens in a new tab. They are scattered around the
+  title, address or picture's description). The documents are listed in
+  `src/data/documents.ts`, each a title, a link and a picture (WebP, in
+  `src/assets/documents`); the page's build fails on a document missing its
+  link or picture. A sheet is its picture, shown whole and shaped to it,
+  with the title set small under it as a footnote; the sheets share one
+  area, not one width. The sheets never open: each is one link, and opens
+  in a new tab. They are scattered around the
   search, none covering another (`src/lib/floating-layout.ts`, dealt afresh
   each visit and on each search), as large as the window lets every match
   stand apart; where even the smallest sheets can't all stand apart, they

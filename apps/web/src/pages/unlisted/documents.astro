@@ -1,8 +1,8 @@
 ---
 /**
- * A few documents, each a page of links and pictures, floating as sheets of
+ * A few documents, each a picture leading somewhere, floating as sheets of
  * paper in the sky over the reader around a search that narrows them
- * (FloatingDocuments.svelte). Every link on them opens in a new tab. Its own
+ * (FloatingDocuments.svelte). Each opens in a new tab. Its own
  * document, as the other unlisted pages are: no nav, no footer, and no page
  * sky, since the island draws the sky itself. Unlisted (routes.ts's
  * `UNLISTED_PATHS`), and noindex. The documents are data/documents.ts.
@@ -16,16 +16,17 @@ import {
   DOCUMENTS_TITLE,
 } from "@/data/documents";
 
-/* Every document must have a picture (FloatingDocument's `picture`). The
-   type says so, but the build doesn't type-check, so this is what stops a
-   document without one from deploying: a sheet missing it would fail in the
-   reader's browser instead. */
-const unpictured = DOCUMENTS.filter(
-  (doc) => !doc.picture?.image?.src || !doc.picture.alt?.trim(),
+/* Every document must have a picture, and somewhere to lead
+   (FloatingDocument). The type says so, but the build doesn't type-check,
+   so this is what stops a document without them from deploying: its sheet
+   would fail in the reader's browser instead. */
+const incomplete = DOCUMENTS.filter(
+  (doc) =>
+    !doc.href?.trim() || !doc.picture?.image?.src || !doc.picture.alt?.trim(),
 );
-if (unpictured.length > 0) {
+if (incomplete.length > 0) {
   throw new Error(
-    `Every floating document needs a picture with alt text (data/documents.ts). Missing: ${unpictured
+    `Every floating document needs a link and a picture with alt text (data/documents.ts). Missing on: ${incomplete
       .map((doc) => doc.id)
       .join(", ")}`,
   );
