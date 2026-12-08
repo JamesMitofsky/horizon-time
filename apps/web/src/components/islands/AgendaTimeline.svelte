@@ -19,7 +19,7 @@
     type Forecast,
     type StretchForecast,
   } from "@/lib/forecast";
-  import { horizonPair, readingText } from "@/lib/horizon-pair";
+  import { readingText } from "@/lib/horizon-pair";
 
   /**
    * An agenda along the sky it happens under (lib/agenda.ts): down the page
@@ -27,7 +27,7 @@
    * crossings and the whole hours of Horizon Time in the margin, and each
    * thing on the agenda as a card beside the stretch of sky it fills.
    * Rendered on the server, since the agenda and its sky are fixed; once in
-   * the browser it adds where now is, on the ribbon and in the heading, and,
+   * the browser it adds where now is on the ribbon, and,
    * given where to ask, the weather forecast over each card's stretch.
    */
   const {
@@ -54,7 +54,8 @@
       can't know now, matches the first one there. */
   let now = $state<Date | null>(null);
 
-  const pair = $derived(now && horizonPair(now, agenda.place));
+  /** Now at the agenda's place, for the "now" mark on the sky. */
+  const reading = $derived(now && horizonTime(now, agenda.place));
 
   const nowMark = $derived.by(() => {
     if (!now) return null;
@@ -67,13 +68,12 @@
     };
   });
 
-  /* Repaints when the heading's reading next changes, or within a minute,
+  /* Repaints when the now mark's reading next changes, or within a minute,
      re-aimed each time rather than run as an interval, which would drift. */
   $effect(() => {
     if (!now) return;
     const next = Math.min(
-      pair?.reading.changesAt.getTime() ?? Infinity,
-      pair?.flipside.changesAt.getTime() ?? Infinity,
+      reading?.changesAt.getTime() ?? Infinity,
       now.getTime() + MINUTE_MS,
     );
     const timer = setTimeout(
@@ -190,19 +190,6 @@
       {title}
     </h1>
     <p class="max-w-prose text-sm text-muted">{subtitle}</p>
-    <p class="min-h-6 text-sm tabular-nums">
-      {#if pair}
-        Now at the house:
-        <span class="font-bitter font-semibold">
-          <time datetime={pair.reading.duration}>{pair.reading.display}</time>
-          {pair.reading.label}
-        </span>
-        <span class="text-muted">
-          ({pair.flipside.display}
-          {pair.flipside.label})
-        </span>
-      {/if}
-    </p>
     {#if forecast}
       <p class="text-xs text-muted">
         Forecasts from the National Weather Service, updated {readingAt(
@@ -339,7 +326,9 @@
 
         {#if nowMark?.row === i && now}
           <div class="now" style:top="{nowMark.at * 100}%">
-            <span class="now-label">now · {readingAt(now)}</span>
+            <span class="now-label"
+              >now · {reading ? readingText(reading) : ""}</span
+            >
           </div>
         {/if}
       </div>
