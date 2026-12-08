@@ -53,6 +53,8 @@ apps/android/.idea/
 apps/android/keystore.properties
 apps/android/play-service-account.json
 apps/android/release/
+# the Chrome extension's Web Store zips (its dist/ is ignored above)
+apps/chrome/build/
 # Connect IQ developer keys, which sign every watch face build
 *.der
 .build/
