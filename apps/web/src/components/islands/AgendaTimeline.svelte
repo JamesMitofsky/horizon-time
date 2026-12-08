@@ -540,6 +540,15 @@
     box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.7);
   }
 
+  /* The marks on the sky stand above the rows after theirs, since a mark
+     where two rows meet is drawn at the end of the first. */
+  .horizon,
+  .zenith-dot,
+  .nadir-dot,
+  .milestone-dot {
+    z-index: 1;
+  }
+
   .milestone-dot {
     position: absolute;
     left: 50%;
@@ -586,6 +595,11 @@
     box-shadow: none;
     outline: 1.5px dashed hsl(var(--ink) / 0.28);
     outline-offset: -1.5px;
+  }
+
+  /* No word left alone on a card's last line. */
+  .card :is(p, li) {
+    text-wrap: pretty;
   }
 
   .notes {

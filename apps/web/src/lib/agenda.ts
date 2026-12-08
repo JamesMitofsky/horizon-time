@@ -17,6 +17,7 @@
  * however tall the row grows.
  */
 import {
+  horizonCounterpart,
   horizonTime,
   instantFromHorizonTime,
   sunCycleOn,
@@ -105,9 +106,9 @@ export interface ResolvedSpan {
 export const HOUR_PX = 72;
 /** A gap longer than this is a night's sleep or near it, and is cut short,
     so the page isn't mostly dark: its first and last `QUIET_EDGE_MS` are
-    drawn to scale, and the hours between are skipped, the cut drawn
-    `SKIP_PX` tall and marked as one. A sleep on the agenda is cut the same
-    way. */
+    drawn to scale (its last more, where that would skip the night's last
+    hour), and the hours between are skipped, the cut drawn `SKIP_PX` tall
+    and marked as one. A sleep on the agenda is cut the same way. */
 const QUIET_AFTER_MS = 3 * 60 * 60 * 1000;
 const QUIET_EDGE_MS = 60 * 60 * 1000;
 const SKIP_PX = 64;
@@ -115,8 +116,6 @@ const SKIP_PX = 64;
 const LEAD_MS = 30 * 60 * 1000;
 /** How long an open-ended span is drawn before it trails off. */
 const OPEN_MS = 2 * 60 * 60 * 1000;
-/** How often the sky is sampled down a row. */
-const SKY_STEP_MS = 10 * 60 * 1000;
 /** A label's line, in pixels, for keeping labels in the margin apart. */
 const LABEL_LINE_PX = 16;
 const LABEL_GAP_PX = 6;
@@ -347,7 +346,11 @@ const dayName = (instant: Date, timeZone: string) =>
 
 /** The sun's crossings, its zeniths and nadirs, and the whole hours counted
     from or to whichever crossing is nearer, from `start` to `end`. Each
-    zenith and nadir is given as Horizon Time reads it there. */
+    zenith and nadir is given as the count down to the crossing the sun is
+    making for, `tilset` at its highest and `tilrise` at its lowest, however
+    Horizon Time would read it there: the two fall within minutes of a
+    phase's midpoint, where the reading turns, and the count down is the one
+    that says which way it goes from there. */
 function horizonMarks(
   start: Date,
   end: Date,
@@ -380,12 +383,16 @@ function horizonMarks(
     const nadir =
       after &&
       new Date((zenith.getTime() + zenithOf(after, place).getTime()) / 2);
-    for (const [instant, kind] of [
-      [zenith, "zenith"],
-      [nadir, "nadir"],
+    for (const [instant, kind, toward] of [
+      [zenith, "zenith", "tilset"],
+      [nadir, "nadir", "tilrise"],
     ] as const) {
       if (!instant) continue;
-      const reading = horizonTime(instant, place);
+      const nearer = horizonTime(instant, place);
+      const reading =
+        nearer && nearer.label !== toward
+          ? horizonCounterpart(nearer.label, instant, place)
+          : nearer;
       marks.push({
         instant,
         label: {
@@ -411,6 +418,10 @@ function horizonMarks(
   }
   return marks.filter(({ instant }) => instant >= start && instant <= end);
 }
+
+/** The last hour of a night, which every night on the page shows: a cut
+    never covers it, and its label is never dropped for another's. */
+const LAST_HOUR = "1:00 tilrise";
 
 const linesFor = ({ title, detail }: Omit<MarginLabel, "at" | "nudge">) =>
   Math.ceil(title.length / LABEL_LINE_CHARS) + detail.length;
@@ -463,23 +474,47 @@ export function buildTimeline(agenda: Agenda): Timeline {
         instant >= from &&
         (instant < to || (i === bounds.length - 1 && instant <= to)),
     );
+  /* A mark on the sky where one row meets the next is drawn at the end of
+     the first rather than the start of the second, whose ribbon may fade
+     and clip what it holds, as the agenda's open last row does. */
+  const rowOfMark = (instant: Date) => {
+    const row = rowOf(instant);
+    return row > 0 && instant.getTime() === bounds[row].from.getTime()
+      ? row - 1
+      : row;
+  };
+
+  const marks = horizonMarks(start, end, agenda);
+  const lastHours = marks
+    .filter(({ label }) => label.kind === "hour" && label.title === LAST_HOUR)
+    .map(({ instant }) => instant.getTime());
   const rows: TimelineRow[] = bounds.map(({ from, to, span }, i) => {
     const t0 = from.getTime();
     const t1 = to.getTime();
     const length = t1 - t0;
     const rest = span?.rest ?? false;
+    /* The hours a cut would skip: all but an hour at either end, and
+       never the last hour of a night, which ends the cut where it falls in
+       it. */
+    const cutFrom = t0 + QUIET_EDGE_MS;
+    const cutTo = Math.min(
+      t1 - QUIET_EDGE_MS,
+      ...lastHours.filter((t) => t > cutFrom),
+    );
     /* Cut only where the cut is worth making: a sleep on the agenda
        shorter than its two drawn ends plus the cut is drawn whole. */
     const cut =
       (rest || (!span && length > QUIET_AFTER_MS)) &&
-      length - 2 * QUIET_EDGE_MS > (SKIP_PX / HOUR_PX) * HOUR_MS;
-    const edge = (QUIET_EDGE_MS / HOUR_MS) * HOUR_PX;
-    const minHeight = cut ? 2 * edge + SKIP_PX : (length / HOUR_MS) * HOUR_PX;
+      cutTo - cutFrom > (SKIP_PX / HOUR_PX) * HOUR_MS;
+    const px = (ms: number) => (ms / HOUR_MS) * HOUR_PX;
+    const minHeight = cut
+      ? px(QUIET_EDGE_MS) + SKIP_PX + px(t1 - cutTo)
+      : px(length);
     const knots: [number, number][] = cut
       ? [
           [t0, 0],
-          [t0 + QUIET_EDGE_MS, edge / minHeight],
-          [t1 - QUIET_EDGE_MS, (edge + SKIP_PX) / minHeight],
+          [cutFrom, px(QUIET_EDGE_MS) / minHeight],
+          [cutTo, (px(QUIET_EDGE_MS) + SKIP_PX) / minHeight],
           [t1, 1],
         ]
       : [
@@ -537,15 +572,20 @@ export function buildTimeline(agenda: Agenda): Timeline {
     priority: boolean;
   };
   const candidates: Placed[] = [];
-  for (const { instant, label } of horizonMarks(start, end, agenda)) {
-    const row = rowOf(instant);
+  for (const { instant, label } of marks) {
+    const row = rowOfMark(instant);
     if (row < 0) continue;
     const at = through(row, instant);
     if (label.kind === "hour") {
       if (skipped(row, at)) continue;
       rows[row].ticks.push(at);
     }
-    candidates.push({ ...label, row, at, priority: label.kind !== "hour" });
+    candidates.push({
+      ...label,
+      row,
+      at,
+      priority: label.kind !== "hour" || label.title === LAST_HOUR,
+    });
   }
   rows.forEach(({ skip, knots }, row) => {
     if (skip)
@@ -559,7 +599,7 @@ export function buildTimeline(agenda: Agenda): Timeline {
       });
   });
   for (const { instant, title, detail } of milestones) {
-    const row = rowOf(instant);
+    const row = rowOfMark(instant);
     if (row < 0) continue;
     candidates.push({
       kind: "milestone",
