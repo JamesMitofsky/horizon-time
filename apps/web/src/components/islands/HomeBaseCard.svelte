@@ -122,77 +122,84 @@
 </script>
 
 <article
-  class="card relative isolate flex aspect-[2/1] flex-col justify-between overflow-hidden rounded-[1.75rem] p-5 text-ink shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-1 ring-black/5 sm:aspect-[3/2] sm:p-6"
+  class="card relative isolate flex aspect-[2/1] flex-col justify-between overflow-hidden p-5 text-ink shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-1 ring-black/5 sm:aspect-[3/2] sm:p-6"
   class:scrubbing
   data-scheme={sky.scheme}
 >
-  <div class="ground absolute inset-0 -z-10" style={ground}></div>
+  <!-- The sky, clipped to the card's rounded corners by its own clip-path
+       rather than only by the card's overflow: WebKit clips layers it
+       composites apart (the stars' blend, the drifting clouds) to the card's
+       rectangle and not its corners, which left the stars' black ground
+       showing there. Inside the card, so its shadow and ring aren't cut. -->
+  <div class="sky absolute inset-0 -z-10">
+    <div class="ground absolute inset-0" style={ground}></div>
 
-  <!-- The stars as light screened onto the ground, each cloud taking out the
-       stars behind it, as on the page (Sky.svelte). -->
-  <div
-    class="stars absolute inset-0 -z-10"
-    style:--stars={sky.stars}
-    style:--drift-from="{DRIFT_FROM}cqw"
-    style:--drift-to="{DRIFT_TO}cqw"
-  >
-    {#each stars as star, i (i)}
-      <div
-        class="star"
-        style:left="{star.left}%"
-        style:top="{star.top}%"
-        style:color={star.tint}
-        style:--size="{star.size * (star.sparkle ? 0.7 : 1)}px"
-        style:--brightness={star.brightness}
-      >
+    <!-- The stars as light screened onto the ground, each cloud taking out the
+         stars behind it, as on the page (Sky.svelte). -->
+    <div
+      class="stars absolute inset-0"
+      style:--stars={sky.stars}
+      style:--drift-from="{DRIFT_FROM}cqw"
+      style:--drift-to="{DRIFT_TO}cqw"
+    >
+      {#each stars as star, i (i)}
         <div
-          class="twinkle"
-          class:sparkle={star.sparkle}
-          style:--duration="{star.twinkle}s"
-          style:--delay="{-star.twinkle * star.phase}s"
+          class="star"
+          style:left="{star.left}%"
+          style:top="{star.top}%"
+          style:color={star.tint}
+          style:--size="{star.size * (star.sparkle ? 0.7 : 1)}px"
+          style:--brightness={star.brightness}
         >
-          {#if star.sparkle}
-            <svg viewBox="-1 -1 2 2"><path d={SPARKLE_PATH} /></svg>
-          {/if}
+          <div
+            class="twinkle"
+            class:sparkle={star.sparkle}
+            style:--duration="{star.twinkle}s"
+            style:--delay="{-star.twinkle * star.phase}s"
+          >
+            {#if star.sparkle}
+              <svg viewBox="-1 -1 2 2"><path d={SPARKLE_PATH} /></svg>
+            {/if}
+          </div>
         </div>
-      </div>
-    {/each}
+      {/each}
+      {#each CLOUDS as cloud, i (i)}
+        <img
+          class="drift cover"
+          src={IMAGES[cloud.image]}
+          alt=""
+          style:top="{cloud.top}%"
+          style:width="{cloud.width * CLOUD_SCALE}cqw"
+          style:--duration="{cloud.duration}s"
+          style:--delay="{-(cloud.head + index * CLOUD_STAGGER)}s"
+        />
+      {/each}
+    </div>
+
+    <!-- The sun itself, where the glow is centred: in the sky by day, and by
+         night below the card's foot, where only its halo still reaches in
+         through twilight. -->
+    <div
+      class="sun absolute"
+      style:left="{sun.left}%"
+      style:top="{sun.top}%"
+    ></div>
+
     {#each CLOUDS as cloud, i (i)}
       <img
-        class="drift cover"
+        class="drift cloud absolute"
         src={IMAGES[cloud.image]}
         alt=""
         style:top="{cloud.top}%"
         style:width="{cloud.width * CLOUD_SCALE}cqw"
+        style:opacity={cloud.opacity * sky.clouds}
+        style:--drift-from="{DRIFT_FROM}cqw"
+        style:--drift-to="{DRIFT_TO}cqw"
         style:--duration="{cloud.duration}s"
         style:--delay="{-(cloud.head + index * CLOUD_STAGGER)}s"
       />
     {/each}
   </div>
-
-  <!-- The sun itself, where the glow is centred: in the sky by day, and by
-       night below the card's foot, where only its halo still reaches in
-       through twilight. -->
-  <div
-    class="sun absolute -z-10"
-    style:left="{sun.left}%"
-    style:top="{sun.top}%"
-  ></div>
-
-  {#each CLOUDS as cloud, i (i)}
-    <img
-      class="drift cloud absolute -z-10"
-      src={IMAGES[cloud.image]}
-      alt=""
-      style:top="{cloud.top}%"
-      style:width="{cloud.width * CLOUD_SCALE}cqw"
-      style:opacity={cloud.opacity * sky.clouds}
-      style:--drift-from="{DRIFT_FROM}cqw"
-      style:--drift-to="{DRIFT_TO}cqw"
-      style:--duration="{cloud.duration}s"
-      style:--delay="{-(cloud.head + index * CLOUD_STAGGER)}s"
-    />
-  {/each}
 
   <div
     class="flex items-start justify-between gap-4 text-ink"
@@ -264,7 +271,13 @@
 <style>
   /* Sized by its own box, so the clouds' widths and drift are the card's. */
   .card {
+    --radius: 1.75rem;
     container-type: size;
+    border-radius: var(--radius);
+  }
+
+  .sky {
+    clip-path: inset(0 round var(--radius));
   }
 
   /* The card's text in its own sky's scheme, and its top row's in that
