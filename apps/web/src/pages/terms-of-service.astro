@@ -1,7 +1,6 @@
 ---
-/** The terms the site and the apps are offered on. The apps' own licence is
-    the App Store's or the Connect IQ Store's; these add to it, and cover the
-    site. */
+/** The terms the site, the apps and the Chrome extension are offered on. The
+    apps' own licence is their store's; these add to it, and cover the site. */
 import ProsePage from "@/components/ProsePage.astro";
 import ProseSection from "@/components/ProseSection.astro";
 import SupportEmail from "@/components/SupportEmail.astro";
@@ -14,19 +13,20 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
 <ProsePage
   title="Terms of Service"
   heading="Terms of Service"
-  description="The terms Horizon Time's website and its iPhone, Android, Apple Watch and Garmin apps are offered on."
-  effective="2026-12-01"
+  description="The terms Horizon Time's website, its iPhone, Android, Apple Watch and Garmin apps, and its Chrome extension are offered on."
+  effective="2026-12-08"
   noindex
 >
   <p>
     These terms cover Horizon Time: this website, at <a href={NOW_PATH}
       >{siteHost}</a
     >; Horizon Time &amp; Calendar, for iPhone, iPad and Android; Horizon Time,
-    for Apple Watch; and the Horizon Time watch face for Garmin watches, all of
-    which I, {operatorName}, make. By using any of them, you agree to these
-    terms. What they learn about you is covered by the <a
-      href={PRIVACY_POLICY_PATH}>privacy policy</a
-    >.
+    for Apple Watch; the Horizon Time watch face for Garmin watches; and Horizon
+    Time for Google Calendar, an extension for Chrome, all of which {
+      operatorName
+    }
+    makes. By using any of them, you agree to these terms. What they learn about you
+    is covered by the <a href={PRIVACY_POLICY_PATH}>privacy policy</a>.
   </p>
 
   <ProseSection heading="Using Horizon Time" id="use">
@@ -39,9 +39,10 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       >, the Android app under the <a
         href="https://play.google.com/about/play-terms/"
         >Google Play Terms of Service</a
-      >, and the Garmin watch face under the terms of Garmin&apos;s Connect IQ
-      Store. These terms add to those; where they disagree, the store&apos;s
-      terms win for its app.
+      >, the Garmin watch face under the terms of Garmin&apos;s Connect IQ
+      Store, and the Chrome extension, where you add it from the Chrome Web
+      Store, under that store&apos;s terms. These terms add to those; where they
+      disagree, the store&apos;s terms win for its app.
     </p>
   </ProseSection>
 
@@ -52,6 +53,11 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       minute or more, and by further near the poles or when the place is wrong.
       Don&apos;t rely on them for navigation, safety, or anything else where an
       error would matter.
+    </p>
+    <p>
+      Where the iPhone and iPad app or the Chrome extension keeps an event to
+      the sun, it moves the event by the same calculations, and the people
+      you&apos;ve invited see it move. Check the times of events that matter.
     </p>
   </ProseSection>
 
@@ -86,8 +92,8 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
   <ProseSection heading="Ownership" id="ownership">
     <p>
       The website and the apps, with their code, design and artwork, belong to
-      me or to those who license them to me, and all rights not granted in these
-      terms are reserved.
+      {operatorName} or to those who license them to us, and all rights not granted
+      in these terms are reserved.
     </p>
   </ProseSection>
 
@@ -96,7 +102,7 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       The website and the apps rely on others&apos; services, such as
       Apple&apos;s, Google&apos;s, Garmin&apos;s and Vercel&apos;s, and link to
       others&apos; sites, such as Paragonday Systems&apos; and Google Calendar.
-      I&apos;m not responsible for those services or sites, and a link
+      We&apos;re not responsible for those services or sites, and a link
       isn&apos;t an endorsement. Using them is subject to their own terms.
     </p>
   </ProseSection>
@@ -112,7 +118,7 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
 
   <ProseSection heading="Limitation of liability" id="liability">
     <p>
-      To the extent the law allows, I&apos;m not liable for any indirect,
+      To the extent the law allows, we&apos;re not liable for any indirect,
       incidental, special or consequential loss, or for any loss of data,
       revenue or profits, arising from your use of the website or the apps or
       from your being unable to use them.
@@ -137,7 +143,7 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
 
   <ProseSection heading="Contact" id="contact">
     <p>
-      For any question about these terms, email me at <SupportEmail />.
+      For any question about these terms, email us at <SupportEmail />.
     </p>
   </ProseSection>
 </ProsePage>

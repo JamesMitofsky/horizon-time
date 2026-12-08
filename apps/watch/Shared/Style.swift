@@ -5,10 +5,10 @@ import SwiftUI
 // widget has them (apps/ios/HorizonTimeWidget/HorizonTimeWidget.swift).
 
 extension Font {
-  /// The reading's face. The site sets it in Bitter, a slab serif; the
-  /// system's serif is the nearest the watch has without bundling a font.
+  /// The reading's face: the iOS app's and its widget's rounded type, so
+  /// Horizon Time reads the same on the wrist as on the phone.
   static func reading(size: CGFloat) -> Font {
-    .system(size: size, weight: .semibold, design: .serif).monospacedDigit()
+    .system(size: size, weight: .bold, design: .rounded).monospacedDigit()
   }
 }
 

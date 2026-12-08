@@ -13,6 +13,10 @@
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
   <!-- Alarms don't survive a restart: the widgets' next change is set again. -->
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- Keeps Horizon Time painted over the lock screen and secondary cover display. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
   <uses-feature android:name="android.hardware.location" android:required="false" />
 
@@ -33,6 +37,24 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+
+    <activity
+      android:name=".cover.CoverLockActivity"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:launchMode="singleTop"
+      android:showWhenLocked="true"
+      android:theme="@style/Theme.HorizonCalendar.Cover"
+      android:turnScreenOn="true" />
+
+    <service
+      android:name=".cover.CoverScreenService"
+      android:exported="true"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Renders Horizon Time on the lock screen and secondary exterior cover display of dual-screen flip phones." />
+    </service>
 
     <receiver
       android:name=".widget.HorizonTimeWidgetReceiver"

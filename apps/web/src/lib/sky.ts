@@ -20,10 +20,10 @@
  * would have with the sun a little higher (near the sun) or a little lower
  * (away from it), so that it is the light that is round, as a glow is, and
  * the dark that closes in round it. The screen is the sky's dome squashed
- * to fit — east on the right and west on the left, the zenith at the top
+ * to fit — east on the left and west on the right, the zenith at the top
  * and the horizon along the bottom — so the glow rises out of the
- * bottom-right corner, arcs up the screen as far as the sun climbs, and sets
- * into the bottom-left, a set sun sitting just below the frame. Through a
+ * bottom-left corner, arcs up the screen as far as the sun climbs, and sets
+ * into the bottom-right, a set sun sitting just below the frame. Through a
  * dawn each change of light grows out of the rising sun's corner; through a
  * dusk each comes in from the far side of the screen and reaches the setting
  * sun last. By day and by night none of it shows, since the colour holds
@@ -63,7 +63,7 @@ export interface Sky {
 }
 
 /** Where a glow sits on the screen, as fractions of its width and height:
-    the sun's place, east on the right and the zenith at the top, with `y`
+    the sun's place, east on the left and the zenith at the top, with `y`
     past 1 for a sun below the horizon; and its reach, the distance from
     there to the screen's farthest corner, where the glow's last colour
     lands. */
@@ -162,12 +162,12 @@ export function skyAt(
      already, where 1.x gave radians. */
   const { altitude, azimuth } = getPosition(at, latitude, longitude);
 
-  /* The sun's place on the screen: as far right as it stands east, with the
-     zenith at the top edge and the horizon along the bottom. Its easting is
-     flattened by its height, so a sun passing near the zenith, whose azimuth
+  /* The sun's place on the screen: as far left as it stands east, with the
+     zenith at the top edge and the horizon along the bottom, so it rises on
+     the left and sets on the right. Its easting is flattened by its height, so a sun passing near the zenith, whose azimuth
      swings round in minutes, stays near the middle rather than sweeping the
      screen. */
-  const x = (1 + Math.sin(azimuth * RAD) * Math.cos(altitude * RAD)) / 2;
+  const x = (1 - Math.sin(azimuth * RAD) * Math.cos(altitude * RAD)) / 2;
   const y = 1 - altitude / 90;
   const reach = Math.hypot(Math.max(x, 1 - x), Math.max(y, 1 - y));
 

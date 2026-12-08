@@ -33,7 +33,6 @@ chat apps.
 | `/api/approximate-location` | The visitor's rough location from Vercel's IP geolocation.             |
 | `/privacy-policy`           | The privacy policy for the site and the apps. Static, noindex.         |
 | `/terms-of-service`         | The terms of service for the site and the apps. Static, noindex.       |
-| `/help`                     | Support: how to reach me, and common questions. Static.                |
 
 ## Domain
 

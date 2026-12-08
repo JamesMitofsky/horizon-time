@@ -1,30 +1,41 @@
 <script lang="ts">
+  import { onMount, type Snippet } from "svelte";
   import { Search } from "@lucide/svelte";
   import type { CityIndex, CityMatch } from "@/lib/cities";
   import { cityRegion } from "@/lib/city";
   import { formatCoordinates } from "@/lib/coordinates";
 
-  /* A city chosen by name, from every place of 1,000 people or more: a
-     search field whose matches list beneath it as they are typed, each with
-     the moment's time there, and any of them added as a clock by a click or
-     Enter. Drawn and driven as the WAI-ARIA combobox pattern: focus stays in
+  /* A city chosen by name, from every place of 1,000 people or more, for
+     the planner to plan in: a search field whose matches list beneath it as
+     they are typed, each with the moment's time there, and any of them
+     chosen by a click or Enter. Opened on request, so the field takes focus
+     as it appears. Drawn and driven as the WAI-ARIA combobox pattern: focus stays in
      the field while the arrow keys move through the matches, so typing can
      go on at any point.
 
      The cities are fetched once the page has loaded (HorizonTimeConverter),
      so they are usually here before the first key; if not, the first search
-     asks for them, and its matches follow when they arrive. */
+     asks for them, and its matches follow when they arrive.
+
+     Before anything is typed, the list's place is the reader's own location
+     (`own`), the one place not found by name. */
 
   let {
-    added,
+    current,
     reading,
-    onadd,
+    onchoose,
+    onclose,
+    own,
   }: {
-    /** Whether a city is already one of the planner's clocks. */
-    added: (city: CityMatch) => boolean;
+    /** Whether a city is the one the planner already reads in. */
+    current: (city: CityMatch) => boolean;
     /** The moment as it falls in a city: its time there, said briefly. */
     reading: (city: CityMatch) => string;
-    onadd: (city: CityMatch) => void;
+    onchoose: (city: CityMatch) => void;
+    /** Escape pressed with nothing typed: the search is put away. */
+    onclose: () => void;
+    /** The reader's own location, offered while nothing is typed. */
+    own?: Snippet;
   } = $props();
 
   const id = $props.id();
@@ -35,6 +46,9 @@
   let search = $state.raw<typeof import("@/lib/cities") | null>(null);
   let failed = $state(false);
   let loading: Promise<void> | null = null;
+  let field: HTMLInputElement;
+
+  onMount(() => field.focus());
 
   /** The cities, asked for if they haven't come yet. A failure is shown,
       and the next keystroke asks again. */
@@ -82,8 +96,8 @@
   const expanded = $derived(open && matches.length > 0);
 
   function choose(city: CityMatch | undefined) {
-    if (!city || added(city)) return;
-    onadd(city);
+    if (!city || current(city)) return;
+    onchoose(city);
     query = "";
     active = -1;
     open = false;
@@ -107,7 +121,8 @@
         break;
       case "Escape":
         if (expanded) open = false;
-        else query = "";
+        else if (query) query = "";
+        else onclose();
         active = -1;
         break;
       default:
@@ -139,13 +154,14 @@
       placeholder="Search for a city"
       autocomplete="off"
       spellcheck="false"
-      aria-label="Search for a city to add"
+      aria-label="Search for a city to plan in"
       aria-autocomplete="list"
       aria-controls="{id}-matches"
       aria-expanded={expanded}
       aria-activedescendant={expanded && active >= 0
         ? `${id}-match-${active}`
         : undefined}
+      bind:this={field}
       bind:value={query}
       onfocus={load}
       oninput={() => {
@@ -165,7 +181,7 @@
     hidden={!expanded}
   >
     {#each expanded ? matches : [] as city, i (`${city.name}@${city.latitude},${city.longitude}`)}
-      {@const already = added(city)}
+      {@const already = current(city)}
       <!-- The keys are the field's, as the combobox pattern has it: focus
            never leaves the field, so an option takes only the pointer. -->
       <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -189,11 +205,13 @@
           <span class="text-muted">{whereabouts[i]}</span>
         </span>
         <span class="shrink-0 text-xs text-faint tabular-nums">
-          {already ? "Added" : reading(city)}
+          {already ? "Current" : reading(city)}
         </span>
       </li>
     {/each}
   </ul>
+
+  {#if own && !query.trim()}{@render own()}{/if}
 
   <p class="text-sm text-muted" role="status">{status ?? ""}</p>
 </div>

@@ -1,18 +1,7 @@
 <script lang="ts" module>
-  import type { HorizonCoordinates, HorizonLabel } from "@horizon-time/core";
-  import type { City } from "@/lib/city";
+  import type { HorizonLabel } from "@horizon-time/core";
 
-  /** A clock the planner's moment is read on: the planner's own (`id`
-      null), at the place its readings are taken, or a city added to it
-      (`id` its key in kept-time-zones), at the city's place — or nowhere
-      yet, for a zone kept by name alone until the cities place it. */
-  export interface Clock {
-    id: string | null;
-    zone: string;
-    place: HorizonCoordinates | null;
-    /** The city it is named for, or null while it has none to name it by. */
-    city: Pick<City, "name" | "country" | "region"> | null;
-  }
+  export type Located = "device" | "approximate" | "shared" | "unknown";
 
   export interface ClockReading {
     hours: number;
@@ -20,27 +9,28 @@
     label: HorizonLabel;
   }
 
-  /** One clock's reading of the planner's moment, worked out by the planner
-      (HorizonTimeConverter), which owns the moment every clock shows. */
+  /** The clock's reading of the planner's moment, worked out by the planner
+      (HorizonTimeConverter), which owns the moment. */
   export interface ClockView {
     /** The city the clock is in, `Salt Lake City`, or where no city is near,
         the place itself, `42.2°N, 124.1°W`. Never the city its zone is
         named for, which can be far from the sky its reading is taken
         under. */
     name: string;
-    /** Where the city is, the clock it keeps, and for a clock other than
-        the planner's own, how it stands against that one, on the clock and
-        in daylight: `UT, United States · Mountain Time, GMT−7 · 3 hours
-        behind Washington · 14 minutes more daylight than Washington`. */
+    /** How the clock's place was found, where it isn't a city chosen by
+        name: the reader's device, their IP's rough guess, the sender of a
+        shared moment, or not at all yet. Null for a chosen city, which needs
+        no saying. */
+    located: Located | null;
+    /** Where the city is and its offset from GMT: `UT, United States ·
+        GMT−7`. */
     detail: string;
     /** The wall-clock time as `HH:MM`, or empty while the clock shows none. */
     time: string;
     /** The same, as a reader says it: `10:00 AM`, or `—`. */
     timeText: string;
     /** The date on this clock: `Thu, Oct 29`. */
-    date: string | null;
-    /** How far that date is from the planner's: `+1 day`. */
-    shift: string | null;
+    date: string;
     /** The Horizon reading under this clock's place, or null while it has
         none. */
     reading: ClockReading | null;
@@ -57,24 +47,25 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { tick, type Snippet } from "svelte";
+  import { ChevronDown, LocateFixed, MapPin } from "@lucide/svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
+  import LocalTimeField from "@/components/islands/LocalTimeField.svelte";
 
-  /* One clock the planner's moment is read on: a city, with the moment's
-     wall-clock time there and its Horizon reading under its sky. The
-     planner's own clock and every city added to it are drawn by this one
-     component, alike and each as editable as the others, since they are all
-     readings of the one moment and any of them is where it might be set
-     from. What tells them apart is said in words: the city's name, the clock
-     it keeps and how that stands against the planner's own, and the date
-     there. */
+  /* The clock the planner's moment is read on: a city, with the moment's
+     wall-clock time there and its Horizon reading under its sky, either of
+     which sets the moment. Named in words: the city's name, the clock it
+     keeps, and the date there. The name and the date open what changes
+     them, inside the card: a search for another city under the heading, a
+     calendar under the readings. One at a time, and choosing closes it. */
 
   let {
     view,
     ontime,
     onreading,
     actions,
-    footer,
+    calendar,
+    citySearch,
   }: {
     view: ClockView;
     /** A wall-clock time typed in, as `HH:MM`. */
@@ -83,13 +74,59 @@
     onreading: (reading: ClockReading) => void;
     /** Buttons at the end of the clock's heading. */
     actions?: Snippet;
-    /** What follows the readings: the place they are taken at. */
-    footer?: Snippet;
+    /** A calendar for picking the clock's date, shown under the readings
+        while its date is pressed, and handed the means to close itself. */
+    calendar?: Snippet<[close: () => void]>;
+    /** A search for another city to read the clock in, shown under the
+        heading while its name is pressed, and handed the means to close
+        itself. */
+    citySearch?: Snippet<[close: () => void]>;
   } = $props();
 
   const id = $props.id();
 
-  const caption = "text-xs font-semibold tracking-wide text-muted uppercase";
+  type Panel = "city" | "calendar";
+  /** Which of the clock's panels is open, if one is. */
+  let open = $state<Panel | null>(null);
+  const triggers = $state<Partial<Record<Panel, HTMLButtonElement>>>({});
+  const boxes = $state<Partial<Record<Panel, HTMLDivElement>>>({});
+
+  /* The calendar puts focus on the date picked as it opens, as a date picker
+     does, so the arrow keys move through the grid straight away. The city
+     search focuses its own field. */
+  async function openPanel(panel: Panel) {
+    open = panel;
+    await tick();
+    if (panel === "calendar")
+      boxes.calendar
+        ?.querySelector<HTMLButtonElement>('button[tabindex="0"]')
+        ?.focus();
+  }
+
+  /** Closes whichever panel is open, handing focus back to what opened it
+      if focus was inside, so it isn't left on an element that is gone. */
+  function closePanel() {
+    if (!open) return;
+    const panel = open;
+    const inside = boxes[panel]?.contains(document.activeElement);
+    open = null;
+    if (inside) triggers[panel]?.focus();
+  }
+
+  const toggle = (panel: Panel) =>
+    open === panel ? closePanel() : openPanel(panel);
+
+  /* The place's source, said first in the detail line, so the name above
+     reads as where the reader is rather than a city they chose. */
+  const LOCATED: Record<Located, string> = {
+    device: "Precise Location",
+    approximate: "Approximate Location",
+    shared: "Sender's Location",
+    unknown: "Location Unknown",
+  };
+
+  const trigger =
+    "inline-flex max-w-full items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500";
 </script>
 
 <section
@@ -98,52 +135,91 @@
 >
   <div class="flex items-start gap-3">
     <div class="flex min-w-0 flex-1 flex-col">
-      <h2
-        id="{id}-name"
-        class="truncate text-lg text-gray-900 dark:text-gray-100"
-      >
-        {view.name}
+      <h2 id="{id}-name" class="text-lg text-gray-900 dark:text-gray-100">
+        <!-- Truncated inside rather than on the heading, whose overflow
+             would clip the button's focus ring. -->
+        {#if citySearch}
+          <button
+            bind:this={triggers.city}
+            type="button"
+            class="{trigger} hover:text-gray-600 dark:hover:text-gray-300"
+            aria-expanded={open === "city"}
+            aria-controls="{id}-city"
+            onclick={() => toggle("city")}
+          >
+            <span class="truncate">{view.name}</span>
+            <ChevronDown
+              size={16}
+              class="shrink-0 text-muted transition-transform {open === 'city'
+                ? 'rotate-180'
+                : ''}"
+              aria-hidden="true"
+            />
+          </button>
+        {:else}
+          <span class="block truncate">{view.name}</span>
+        {/if}
       </h2>
-      <p class="text-xs text-faint">{view.detail}</p>
+      <p class="text-xs text-faint">
+        {#if view.located}
+          <span
+            class="inline-flex items-center gap-1 align-[-0.125em] whitespace-nowrap"
+          >
+            {#if view.located === "shared"}
+              <MapPin size={11} aria-hidden="true" />
+            {:else if view.located !== "unknown"}
+              <LocateFixed size={11} aria-hidden="true" />
+            {/if}
+            {LOCATED[view.located]}</span
+          >{#if view.detail}{" · "}{/if}
+        {/if}{view.detail}
+      </p>
     </div>
     {#if actions}
       <div class="flex shrink-0 items-center gap-2">{@render actions()}</div>
     {/if}
   </div>
 
+  {#if citySearch && open === "city"}
+    <div bind:this={boxes.city} id="{id}-city" class="flex flex-col gap-1">
+      {@render citySearch(closePanel)}
+    </div>
+  {/if}
+
   <div class="grid gap-4 sm:grid-cols-2">
     <div class="flex min-w-0 flex-col gap-1.5">
-      <span id="{id}-local" class={caption}>Local Time</span>
-      <!-- Typed in, segment by segment, with no picker: Chromium's clock
-           button, the one engine that draws one, is hidden. The native
-           appearance is dropped because iOS Safari themes a time input
-           with a minimum width of its own, which outlasts `w-full` and
-           pushes the field past its card on a narrow screen. -->
-      <input
-        type="time"
-        class="field appearance-none [&::-webkit-calendar-picker-indicator]:hidden"
-        aria-labelledby="{id}-name {id}-local"
+      <!-- Not shown, but still the field's name, with the city's. -->
+      <span id="{id}-local" class="sr-only">Local Time</span>
+      <LocalTimeField
+        labelledby="{id}-name {id}-local"
         value={view.time}
-        oninput={(e) => {
-          const match = /^(\d{2}):(\d{2})/.exec(e.currentTarget.value);
-          if (match) ontime(`${match[1]}:${match[2]}`);
-        }}
+        onchange={ontime}
       />
-      <!-- A line held open while there's no date, so the card keeps its
-           height as the reading comes and goes. -->
-      <p class="text-sm text-muted">
-        {view.date ?? " "}
-        {#if view.shift}
-          <span
-            class="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-900 dark:bg-amber-400/20 dark:text-amber-200"
-            >{view.shift}</span
-          >
-        {/if}
-      </p>
+      {#if calendar}
+        <button
+          bind:this={triggers.calendar}
+          type="button"
+          class="{trigger} self-start text-sm text-muted hover:text-gray-900 dark:hover:text-gray-100"
+          aria-expanded={open === "calendar"}
+          aria-controls="{id}-calendar"
+          onclick={() => toggle("calendar")}
+        >
+          {view.date}
+          <ChevronDown
+            size={14}
+            class="transition-transform {open === 'calendar'
+              ? 'rotate-180'
+              : ''}"
+            aria-hidden="true"
+          />
+        </button>
+      {:else}
+        <p class="text-sm text-muted">{view.date}</p>
+      {/if}
     </div>
 
     <div class="flex min-w-0 flex-col gap-1.5">
-      <span id="{id}-horizon" class={caption}>Horizon Time</span>
+      <span id="{id}-horizon" class="sr-only">Horizon Time</span>
       <HorizonTimeField
         labelledby="{id}-name {id}-horizon"
         disabled={view.readingDisabled}
@@ -156,11 +232,26 @@
     </div>
   </div>
 
+  {#if calendar && open === "calendar"}
+    <!-- Escape closes it from anywhere inside, as it would a popup. -->
+    <div
+      bind:this={boxes.calendar}
+      id="{id}-calendar"
+      class="min-w-0 sm:w-sm"
+      role="presentation"
+      onkeydown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        closePanel();
+      }}
+    >
+      {@render calendar(closePanel)}
+    </div>
+  {/if}
+
   {#if view.note}
     <p class="text-sm text-red-700 dark:text-red-400" role="status">
       {view.note}
     </p>
   {/if}
-
-  {#if footer}{@render footer()}{/if}
 </section>

@@ -11,6 +11,10 @@ struct DayScreen: View {
   @Environment(CalendarStore.self) private var store
   /// The event whose details are open, nil while none is.
   @State private var selection: EKEvent?
+  /// A new event being placed on the timeline by pressing and holding, or
+  /// open in the new event sheet once the finger lifts.
+  @State private var draft: EventDraft?
+  @State private var haptics = DraftHaptics()
   /// A day at a time or a week, which the bar's menu changes.
   @AppStorage(CalendarSpan.defaultsKey) private var span: CalendarSpan = .day
   /// The date paged to, carried from one span to the other so switching
@@ -22,6 +26,13 @@ struct DayScreen: View {
   /// changes rather than with the pager, which is made anew every minute.
   @State private var pageFrame: DayFrame?
 
+  /// Enabled whenever a writable calendar exists and no event sheet is open;
+  /// stays true while the finger is dragging a draft so UIKit never cancels
+  /// the active gesture.
+  private var canCreateOnTimeline: Bool {
+    store.canCreateEvents && selection == nil && (draft == nil || draft?.isDragging == true)
+  }
+
   var body: some View {
     NavigationStack {
       TimelineView(.everyMinute) { context in
@@ -29,6 +40,10 @@ struct DayScreen: View {
         // The current day, which rolls over in the middle of the night
         // rather than at midnight.
         let today = Day.date(onTimelineAt: now, coordinates, calendar: .current)
+        let newEventAction: ((CalendarDate) -> Void)? =
+          store.canCreateEvents
+          ? { date in openNewEvent(on: date, today: today, now: now) }
+          : nil
         if let pageFrame {
           switch span {
           case .day:
@@ -38,8 +53,15 @@ struct DayScreen: View {
               pageFrame: pageFrame,
               coordinates: coordinates,
               now: now,
+              draft: draft,
+              canCreate: canCreateOnTimeline,
               onShow: { focus = $0 == today ? nil : $0 },
-              onSelect: { selection = $0 }
+              onSelect: { event in
+                guard draft == nil else { return }
+                selection = event
+              },
+              onNewEvent: newEventAction,
+              onLongPress: handleLongPress
             )
           case .week:
             WeekPager(
@@ -48,12 +70,19 @@ struct DayScreen: View {
               pageFrame: pageFrame,
               coordinates: coordinates,
               now: now,
+              draft: draft,
+              canCreate: canCreateOnTimeline,
               onShow: { show(weekFrom: $0, today: today) },
               onOpen: { date in
                 focus = date == today ? nil : date
                 span = .day
               },
-              onSelect: { selection = $0 }
+              onSelect: { event in
+                guard draft == nil else { return }
+                selection = event
+              },
+              onNewEvent: newEventAction,
+              onLongPress: handleLongPress
             )
           }
         } else {
@@ -63,12 +92,107 @@ struct DayScreen: View {
       }
       .onChange(of: coordinates, initial: true) { updatePageFrame() }
     }
-    .background(EventDetail(event: $selection))
+    .sheet(item: openEvent) { open in
+      EventDetailsSheet(details: open.details, here: coordinates)
+    }
+    .sheet(item: settledDraft) { settled in
+      NewEventSheet(
+        interval: settled.interval, calendarID: store.defaultNewEventCalendar?.calendarIdentifier,
+        coordinates: coordinates)
+    }
+  }
+
+  /// The event whose details are open, with what they show read up front,
+  /// so the sheet opens already filled in.
+  private var openEvent: Binding<OpenEvent?> {
+    Binding(
+      get: {
+        selection.map {
+          OpenEvent(details: EventDetails($0, store: store, here: coordinates))
+        }
+      },
+      set: { if $0 == nil { selection = nil } })
+  }
+
+  /// The draft once the finger has lifted, which the sheet opens for.
+  private var settledDraft: Binding<EventDraft?> {
+    Binding(
+      get: { draft.flatMap { $0.isDragging ? nil : $0 } },
+      set: { if $0 == nil { draft = nil } })
   }
 
   private func updatePageFrame() {
     let today = Day.date(containing: .now, coordinates, calendar: .current)
     pageFrame = DayFrame.around(today, coordinates, calendar: .current, alignment: .utc)
+  }
+
+  private func handleLongPress(
+    phase: TimelineLongPress.Phase,
+    date: CalendarDate,
+    extent: DateInterval,
+    y: CGFloat,
+    hourHeight: CGFloat
+  ) {
+    switch phase {
+    case .began:
+      guard selection == nil, store.canCreateEvents else { return }
+      let interval = draftInterval(at: y, in: extent, hourHeight: hourHeight)
+      let color = store.defaultNewEventCalendar?.color ?? .accentColor
+      haptics.began()
+      draft = EventDraft.make(
+        date: date,
+        interval: interval,
+        isDragging: true,
+        color: color,
+        coordinates: coordinates
+      )
+    case .changed:
+      guard let current = draft, current.isDragging else { return }
+      let interval = draftInterval(at: y, in: extent, hourHeight: hourHeight)
+      guard date != current.date || interval != current.interval else { return }
+      haptics.snapped()
+      draft = current.moved(to: date, interval: interval, coordinates: coordinates)
+    case .ended:
+      guard let current = draft, current.isDragging else { return }
+      draft = current.settled
+    case .cancelled:
+      if draft?.isDragging == true {
+        draft = nil
+      }
+    }
+  }
+
+  /// The block held by a finger at `y`, on a quarter hour of Horizon Time:
+  /// starting above the finger by `creationGrip` of its length, so the
+  /// finger rests in its middle. Worked out in time rather than points,
+  /// since an hour's height changes with pinching.
+  private func draftInterval(at y: CGFloat, in extent: DateInterval, hourHeight: CGFloat) -> DateInterval {
+    let held = DayTimeline.instant(at: y, in: extent, hourHeight: hourHeight)
+    let duration = DayTimeline.creationDuration
+    return SunSnap.interval(
+      startingNear: held.addingTimeInterval(-duration * DayTimeline.creationGrip),
+      duration: duration, in: extent, coordinates)
+  }
+
+  /// A new event from the menu: coming up shortly on today, and otherwise
+  /// three hours after the date's sunrise.
+  private func openNewEvent(on date: CalendarDate, today: CalendarDate, now: Date) {
+    guard selection == nil, draft == nil, store.canCreateEvents else { return }
+    let midnight = Calendar.current.date(from: date.components()) ?? now
+    let target =
+      date == today
+      ? now.addingTimeInterval(SunSnap.step / 2)
+      : SunCycle.on(date, coordinates)?.sunrise.addingTimeInterval(3 * 3600)
+        ?? midnight.addingTimeInterval(9 * 3600)
+    let start = SunSnap.nearest(target, coordinates)
+    let color = store.defaultNewEventCalendar?.color ?? .accentColor
+    draft = EventDraft.make(
+      date: date,
+      interval: DateInterval(start: start, duration: DayTimeline.creationDuration),
+      isDragging: false,
+      color: color,
+      coordinates: coordinates
+    )
   }
 
   /// Keeps the day paged to while its week is in view, so going from a day
@@ -122,9 +246,13 @@ private struct DayPager: View {
   let pageFrame: DayFrame
   let coordinates: HorizonCoordinates
   let now: Date
+  let draft: EventDraft?
+  let canCreate: Bool
   /// Told the day in view whenever it changes.
   let onShow: (CalendarDate) -> Void
   let onSelect: (EKEvent) -> Void
+  let onNewEvent: ((CalendarDate) -> Void)?
+  let onLongPress: (TimelineLongPress.Phase, CalendarDate, DateInterval, CGFloat, CGFloat) -> Void
 
   @State private var dates: DateSpan
   /// The day in view. While that's today it moves on with the rollover, and
@@ -140,14 +268,21 @@ private struct DayPager: View {
   /// another day before switching from a week.
   init(
     today: CalendarDate, opening: CalendarDate, pageFrame: DayFrame, coordinates: HorizonCoordinates,
-    now: Date, onShow: @escaping (CalendarDate) -> Void, onSelect: @escaping (EKEvent) -> Void
+    now: Date, draft: EventDraft?, canCreate: Bool,
+    onShow: @escaping (CalendarDate) -> Void, onSelect: @escaping (EKEvent) -> Void,
+    onNewEvent: ((CalendarDate) -> Void)?,
+    onLongPress: @escaping (TimelineLongPress.Phase, CalendarDate, DateInterval, CGFloat, CGFloat) -> Void
   ) {
     self.today = today
     self.pageFrame = pageFrame
     self.coordinates = coordinates
     self.now = now
+    self.draft = draft
+    self.canCreate = canCreate
     self.onShow = onShow
     self.onSelect = onSelect
+    self.onNewEvent = onNewEvent
+    self.onLongPress = onLongPress
     // Only read when the pager is first made: SwiftUI keeps the state from
     // then on, and a later `today` moves `position` instead. Starting on a
     // page, rather than setting it once the pager appears, means the first
@@ -173,15 +308,21 @@ private struct DayPager: View {
       openingRequests: openingRequests
     ) { date, metrics in
       let day = Day.on(date, coordinates, calendar: calendar)
+      let extent = pageFrame.interval(of: day, coordinates)
       DayPage(
         day: day,
         next: Day.on(date.adding(days: 1), coordinates, calendar: calendar),
-        extent: pageFrame.interval(of: day, coordinates),
+        extent: extent,
         coordinates: coordinates,
         now: now,
         overhang: metrics.overhang,
         hourHeight: metrics.hourHeight,
-        onSelect: onSelect
+        draft: draft?.date == date ? draft : nil,
+        canCreate: canCreate,
+        onSelect: onSelect,
+        onLongPress: { phase, location in
+          onLongPress(phase, date, extent, location.y, metrics.hourHeight)
+        }
       )
     }
     .onChange(of: today) { old, new in
@@ -197,7 +338,8 @@ private struct DayPager: View {
       onToday: {
         $position.move(to: today, from: shown, within: dates)
         openingRequests += 1
-      }
+      },
+      onNewEvent: onNewEvent.map { action in { action(shown) } }
     ) {
       DaylightSummary(day: Day.on(shown, coordinates, calendar: calendar))
     }
@@ -234,6 +376,7 @@ struct CalendarBar<Summary: View>: ViewModifier {
   let heading: String
   let isAwayFromToday: Bool
   let onToday: () -> Void
+  let onNewEvent: (() -> Void)?
   /// The line beneath the heading.
   let summary: Summary
 
@@ -287,6 +430,11 @@ struct CalendarBar<Summary: View>: ViewModifier {
       // beside it. One menu for the spans and Settings rather than a button
       // each, so the name keeps the room.
       Menu {
+        if let onNewEvent {
+          Button(action: onNewEvent) {
+            Label("New Event", systemImage: "plus")
+          }
+        }
         Picker("View", selection: $span) {
           Label("Day", systemImage: "rectangle.portrait").tag(CalendarSpan.day)
           Label("Week", systemImage: "rectangle.split.3x1").tag(CalendarSpan.week)
@@ -317,12 +465,13 @@ extension View {
   /// `title` where they're the same, with `summary` beneath.
   func calendarBar<Summary: View>(
     title: String, heading: String? = nil, isAwayFromToday: Bool, onToday: @escaping () -> Void,
+    onNewEvent: (() -> Void)? = nil,
     @ViewBuilder summary: () -> Summary
   ) -> some View {
     modifier(
       CalendarBar(
         title: title, heading: heading ?? title, isAwayFromToday: isAwayFromToday, onToday: onToday,
-        summary: summary()))
+        onNewEvent: onNewEvent, summary: summary()))
   }
 }
 
@@ -693,14 +842,26 @@ private struct DayPage: View {
   /// How far the timeline's shading runs on below it.
   let overhang: CGFloat
   let hourHeight: CGFloat
+  let draft: EventDraft?
+  let canCreate: Bool
   let onSelect: (EKEvent) -> Void
+  let onLongPress: (TimelineLongPress.Phase, CGPoint) -> Void
 
   @Environment(CalendarStore.self) private var store
   @State private var models = TimelineModelCache()
 
   var body: some View {
     let model = models.model(day: day, next: next, extent: extent, coordinates: coordinates, store: store)
-    DayTimeline(model: model, now: now, overhang: overhang, hourHeight: hourHeight, onSelect: onSelect)
+    DayTimeline(
+      model: model,
+      now: now,
+      overhang: overhang,
+      hourHeight: hourHeight,
+      draft: draft,
+      canCreate: canCreate,
+      onSelect: onSelect,
+      onLongPress: onLongPress
+    )
   }
 }
 
@@ -798,4 +959,11 @@ extension View {
       background(.fill.tertiary, in: .capsule)
     }
   }
+}
+
+/// An event whose details are open: one sheet for as long as it's the same
+/// event.
+private struct OpenEvent: Identifiable {
+  let details: EventDetails
+  var id: ObjectIdentifier { ObjectIdentifier(details.event) }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import com.ordinaryshapes.horizoncalendar.cover.CoverScreenService
 import com.ordinaryshapes.horizoncalendar.widget.WidgetTicks
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
 
@@ -170,6 +171,7 @@ class LocationModel(private val context: Context, private val places: PlaceStore
     coordinates = new
     places.save(new)
     WidgetTicks.refreshSoon(context)
+    CoverScreenService.refreshIfRunning(context)
   }
 
   private fun currentAccess(): Access =

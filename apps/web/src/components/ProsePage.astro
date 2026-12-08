@@ -1,7 +1,7 @@
 ---
 /**
  * A page of reading rather than of Horizon Time — the privacy policy, the
- * terms, support: the site's page (SitePage) under no sky, its text set in
+ * terms: the site's page (SitePage) under now's sky, its text set in
  * one column, in sections (ProseSection), with a document's effective date
  * under its title where it has one. The lists and subheadings in it are
  * styled here, once, rather than at each of their many call sites.
@@ -9,10 +9,7 @@
 import type { ComponentProps } from "astro/types";
 import SitePage from "@/components/SitePage.astro";
 
-type Props = Omit<
-  ComponentProps<typeof SitePage>,
-  "sky" | "scheme" | "hideHeading"
-> & {
+type Props = Omit<ComponentProps<typeof SitePage>, "sky" | "scheme"> & {
   /** The day the document took effect, as `YYYY-MM-DD`. */
   effective?: string;
 };
@@ -31,7 +28,7 @@ const effectiveDay =
 
 <SitePage {...page}>
   <div
-    class="flex flex-col gap-4 text-pretty [&_h3]:font-semibold [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5"
+    class="flex flex-col gap-4 text-pretty [&_h3]:font-semibold [&_ol]:flex [&_ol]:list-decimal [&_ol]:flex-col [&_ol]:gap-2 [&_ol]:pl-5 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-2 [&_ul]:pl-5"
   >
     {
       effective && (

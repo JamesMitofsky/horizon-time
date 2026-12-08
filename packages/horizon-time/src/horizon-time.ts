@@ -28,7 +28,7 @@
  * Crossings are solved by suncalc at `CROSSING_ALTITUDE`, the USNO convention
  * Paragonday adopts.
  */
-import { addTime, getTimes, times } from "suncalc";
+import { addTime, getPosition, getTimes, times } from "suncalc";
 
 export type HorizonCrossing = "sunrise" | "sunset";
 export type HorizonDirection = "elapsed" | "countdown";
@@ -156,9 +156,19 @@ const crossingsAround = (
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 
 /**
- * Floors to the minute in both directions. A countdown that rounded up would
- * read 0:00 while the sun was still above the horizon, and an elapsed count
- * that rounded up would claim a minute that had not finished.
+ * Floors to the minute in both directions, so either way the number is the
+ * whole minutes that lie between now and the crossing. An elapsed count that
+ * rounded up would claim a minute that had not finished. A countdown is
+ * floored for the same reason, though that comes at a cost: through the last
+ * minute before its crossing it already reads 0:00 while the sun has yet to
+ * cross, which only rounding up would avoid.
+ *
+ * Flooring both halves is what keeps the pair honest. A reading and its
+ * flipside then add up to the phase's length in whole minutes or a minute
+ * short of it, never more. Rounding the countdown up would make them overstate
+ * the phase by a minute about half the time. The minute ticks in `count`'s
+ * `changesAt` are worked out for floored values too, so the countdown changes
+ * the millisecond after it leaves a whole minute rather than as it reaches one.
  */
 const format = (seconds: number) => {
   const totalMinutes = Math.floor(seconds / 60);
@@ -573,4 +583,101 @@ export function daylightWithin(
     if (from < to) spans.push({ from: new Date(from), to: new Date(to) });
   }
   return spans;
+}
+
+/** The light a moment falls in, by where the sun is. */
+export type DaylightPhase = "day" | "goldenHour" | "twilight" | "night";
+
+/** Each phase but night, from the top, with the elevation in degrees the sun
+    has to be above for it, and the `getTimes` keys of its floor's crossings. */
+const DAYLIGHT_FLOORS: {
+  phase: DaylightPhase;
+  angle: number;
+  rise: string;
+  set: string;
+}[] = [
+  { phase: "day", angle: 6, rise: "goldenHourEnd", set: "goldenHour" },
+  { phase: "goldenHour", angle: CROSSING_ALTITUDE, rise: RISE, set: SET },
+  { phase: "twilight", angle: -12, rise: "nauticalDawn", set: "nauticalDusk" },
+];
+
+/** suncalc's refraction, Meeus 16.4, in radians for an altitude in radians,
+    which `getPosition` adds to the sun's geometric altitude and doesn't
+    export. */
+const refraction = (h: number) =>
+  0.0002967 /
+  Math.tan(Math.max(h, 0) + 0.00312536 / (Math.max(h, 0) + 0.08901179));
+
+/**
+ * The sun's geometric elevation in degrees, refraction taken back out of
+ * `getPosition`'s apparent one: the floors are geometric, as `getTimes`'
+ * angles are, and as the kits' `SunCalc.altitude` is. A few rounds of
+ * subtracting the refraction at the last guess settle well within a
+ * millionth of a degree.
+ */
+function geometricElevation(
+  instant: Date,
+  { latitude, longitude }: HorizonCoordinates,
+): number {
+  const apparent =
+    (getPosition(instant, latitude, longitude).altitude * Math.PI) / 180;
+  let h = apparent;
+  for (let i = 0; i < 4; i++) h = apparent - refraction(h);
+  return (h * 180) / Math.PI;
+}
+
+/** The phase of the light at `instant`. */
+export function daylightPhase(
+  instant: Date,
+  coordinates: HorizonCoordinates,
+): DaylightPhase {
+  const elevation = geometricElevation(instant, coordinates);
+  return DAYLIGHT_FLOORS.find((f) => elevation > f.angle)?.phase ?? "night";
+}
+
+/**
+ * `[start, end)` cut into day, golden hour, twilight and night, in order,
+ * each ending where the next begins: day while the sun is more than 6° up,
+ * golden hour from there down to Horizon Time's own crossing, twilight from
+ * there to the end of nautical twilight, 12° down, and night under that. So
+ * golden hour gives way to twilight exactly at the crossings a timeline
+ * marks. Near the poles a stretch can run all day, and a summer night that
+ * never sinks 12° is all twilight.
+ *
+ * This is the specification for `Daylight.zones` in the iOS kit and
+ * `Daylight.kt` on Android, which came first: it cuts at every floor's
+ * crossings on the solar days the window touches, with one to spare either
+ * side, and names each stretch by the sun's height at its middle.
+ */
+export function daylightZones(
+  { start, end }: { start: Date; end: Date },
+  coordinates: HorizonCoordinates,
+): { phase: DaylightPhase; from: Date; to: Date }[] {
+  const from = start.getTime();
+  const to = end.getTime();
+  const cuts = new Set<number>();
+  for (let day = from - DAY_MS; day <= to + DAY_MS; day += DAY_MS) {
+    const result = getTimes(
+      new Date(day),
+      coordinates.latitude,
+      coordinates.longitude,
+    ) as unknown as Record<string, unknown>;
+    for (const { rise, set } of DAYLIGHT_FLOORS)
+      for (const cut of [result[rise], result[set]])
+        if (cut instanceof Date && !Number.isNaN(cut.getTime())) {
+          const t = cut.getTime();
+          if (from < t && t < to) cuts.add(t);
+        }
+  }
+  const edges = [from, ...[...cuts].sort((a, b) => a - b), to];
+  const zones: { phase: DaylightPhase; from: Date; to: Date }[] = [];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const [a, b] = [edges[i], edges[i + 1]];
+    if (a >= b) continue;
+    const phase = daylightPhase(new Date((a + b) / 2), coordinates);
+    const last = zones.at(-1);
+    if (last?.phase === phase) last.to = new Date(b);
+    else zones.push({ phase, from: new Date(a), to: new Date(b) });
+  }
+  return zones;
 }

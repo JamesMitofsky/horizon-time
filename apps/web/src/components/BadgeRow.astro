@@ -1,0 +1,62 @@
+---
+/**
+ * A row of badges saying where to get an app (the apps' page): each drawn
+ * black under a light sky and white under a dark one, swapped by the
+ * `dark:` variant since the sky, not the system, sets the scheme
+ * (styles/global.css), which a `<picture>` source's media query can't
+ * follow. A badge with no address yet is drawn all the same, as a picture
+ * rather than a link. A badge whose address is a file to download, not a
+ * page, says so, so the browser saves it and Astro's router leaves it be.
+ *
+ * Both of a badge's pictures load at once, rather than lazily as Astro's
+ * <Image> would have them: a lazy one starts loading only once it is laid
+ * out, so a badge arriving by the router's swap showed its label for a few
+ * frames before the picture landed, and the one hidden under the other
+ * scheme would wait until the sky turned. Loaded at once, the router has
+ * them in hand before it swaps the page in (lib/page-swap).
+ */
+import { Image } from "astro:assets";
+
+export interface Badge {
+  /** Its store's address, once there is one. */
+  href?: string;
+  /** Whether the address is a file to download rather than a page. */
+  download?: boolean;
+  /** What it says. */
+  label: string;
+  light: ImageMetadata;
+  dark: ImageMetadata;
+}
+
+interface Props {
+  badges: Badge[];
+}
+
+const { badges } = Astro.props;
+---
+
+<div class="flex flex-wrap items-center gap-3">
+  {
+    badges.map(({ href, download, label, light, dark }) => {
+      const Wrapper = href ? "a" : "span";
+      const fileAttributes =
+        href && download ? { download: true, "data-astro-reload": true } : {};
+      return (
+        <Wrapper href={href} {...fileAttributes} class="inline-block">
+          <Image
+            src={light}
+            alt={label}
+            loading="eager"
+            class="h-11 w-auto dark:hidden"
+          />
+          <Image
+            src={dark}
+            alt={label}
+            loading="eager"
+            class="hidden h-11 w-auto dark:block"
+          />
+        </Wrapper>
+      );
+    })
+  }
+</div>

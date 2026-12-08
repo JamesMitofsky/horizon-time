@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ordinaryshapes.horizoncalendar.CalendarInfo
+import com.ordinaryshapes.horizoncalendar.cover.CoverPreferences
+import com.ordinaryshapes.horizoncalendar.cover.CoverScreenService
 import com.ordinaryshapes.horizoncalendar.horizonApp
 
 /** The app's settings, pushed from the bar's menu, each a page of its own, with the site's credit at the foot. */
@@ -70,14 +73,44 @@ fun SettingsScreen(onBack: () -> Unit, onCalendars: () -> Unit) {
   // Whether the widgets can change on the dot. Read again on coming back from
   // the system's page for it.
   var exactAlarms by remember { mutableStateOf(canScheduleExactAlarms(context)) }
+  var coverEnabled by remember { mutableStateOf(CoverPreferences.isEnabled(context)) }
+  var canOverlay by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
   LifecycleResumeEffect(Unit) {
     exactAlarms = canScheduleExactAlarms(context)
+    coverEnabled = CoverPreferences.isEnabled(context)
+    canOverlay = Settings.canDrawOverlays(context)
     onPauseOrDispose {}
   }
 
   Page(title = "Settings", onBack = onBack) {
     Column(Modifier.fillMaxSize()) {
       SettingsRow(Icons.Filled.DateRange, "Calendars", onClick = onCalendars)
+      HorizontalDivider(Modifier.padding(start = 56.dp))
+      SettingsRow(
+        Icons.Filled.Lock,
+        if (coverEnabled) "Outer Cover Screen (On)" else "Outer Cover Screen (Off)",
+        detail =
+          if (!canOverlay) {
+            "Shows Horizon Time exclusively on the exterior cover display. Tap to allow overlay access."
+          } else if (coverEnabled) {
+            "Showing the current sky on the exterior cover display. Tap to turn off."
+          } else {
+            "Replace the exterior cover display with the current Horizon Time sky."
+          },
+        onClick = {
+          if (!canOverlay) {
+            context.startActivity(
+              Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+            )
+          } else if (coverEnabled) {
+            CoverScreenService.stop(context)
+            coverEnabled = false
+          } else {
+            CoverScreenService.start(context)
+            coverEnabled = true
+          }
+        },
+      )
       // Only where Android asks the person to allow it.
       if (!exactAlarms && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         HorizontalDivider(Modifier.padding(start = 56.dp))

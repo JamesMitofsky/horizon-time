@@ -82,6 +82,12 @@ struct ComplicationView: View {
   @Environment(\.widgetFamily) private var family
 
   var body: some View {
+    // Rounded throughout, as the iOS widget is: the labels, notes and
+    // inline line take the system's styles, which this rounds too.
+    familyView.fontDesign(.rounded)
+  }
+
+  @ViewBuilder private var familyView: some View {
     switch family {
     case .accessoryCircular:
       CircularReading(moment: moment)
@@ -132,7 +138,7 @@ private struct CircularReading: View {
             .font(.reading(size: 17))
             .widgetAccentable()
           Text(reading.label.rawValue)
-            .font(.system(size: 9, weight: .semibold))
+            .font(.system(size: 9, weight: .semibold, design: .rounded))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.5)

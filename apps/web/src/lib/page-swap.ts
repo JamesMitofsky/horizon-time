@@ -13,6 +13,9 @@
  *
  * Only the body's own children can be kept in place, since everything else
  * is swapped out around them.
+ *
+ * Before any of that, the new page's pictures are loaded (`loadImages`), so it
+ * comes in drawn whole.
  */
 import { swapFunctions } from "astro:transitions/client";
 
@@ -74,6 +77,39 @@ function swapBody(next: HTMLElement) {
     if (node === cursor) cursor = cursor.nextSibling;
     else body.insertBefore(node, cursor);
   }
+}
+
+/* The longest the router waits on a new page's pictures before swapping it in
+   anyway: long enough for a file the browser already has, or a small one
+   coming down quickly, short enough that a slow one never holds the page up
+   noticeably. It then lands after the swap, as it would have. */
+const IMAGE_WAIT_MS = 300;
+
+/**
+ * Has the browser fetch and decode the pictures the new page shows at once
+ * (every `<img>` not marked lazy), so that they are drawn in the first frame
+ * the page is, rather than a few frames after it, with their alt text showing
+ * in the meantime. Astro's router waits on the new page's stylesheets before
+ * it swaps, but not on its pictures. Pictures in what is kept across pages are
+ * already up, and left alone. Waits `IMAGE_WAIT_MS` at most; a picture that
+ * fails to load is the page's to show as it would.
+ */
+export async function loadImages(next: Document, signal: AbortSignal) {
+  const images = [...next.body.querySelectorAll("img")].filter(
+    (img) => img.loading !== "lazy" && !img.closest(`[${PERSIST_ATTR}]`),
+  );
+  if (images.length === 0 || signal.aborted) return;
+  const decoded = images.map((img) => {
+    const probe = new Image();
+    if (img.sizes) probe.sizes = img.sizes;
+    if (img.srcset) probe.srcset = img.srcset;
+    probe.src = img.src;
+    return probe.decode().catch(() => {});
+  });
+  await Promise.race([
+    Promise.all(decoded),
+    new Promise((resolve) => setTimeout(resolve, IMAGE_WAIT_MS)),
+  ]);
 }
 
 /* A kept island takes the new page's props, as Astro's own swap has it do —

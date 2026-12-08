@@ -1,9 +1,16 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
   import { HORIZON_LABELS, type HorizonLabel } from "@horizon-time/core";
+  import {
+    digitTyper,
+    pad2 as pad,
+    segmentClass as segment,
+    wrapWithin,
+  } from "@/lib/time-segments";
 
   /* A Horizon Time reading as one field, drawn and driven like the browser's
-     own `<input type="time">` that sits beside it. Hours and minutes are
+     own `<input type="time">`, as the local time beside it is too
+     (LocalTimeField). Hours and minutes are
      segments that take typed digits and arrow keys, following the WAI-ARIA
      spinbutton pattern; they are real inputs, so a phone brings up its number
      pad for them. The label is a native select, so it opens the platform's
@@ -39,12 +46,6 @@
   const MAX: Record<NumberPart, number> = { hours: 23, minutes: 59 };
   /** What a blank field's untouched parts become once one part is given. */
   const BLANK: Reading = { hours: 0, minutes: 0, label: HORIZON_LABELS[0] };
-  /** How long a pause ends a run of typed digits, as in a native field. */
-  const TYPEAHEAD_MS = 1000;
-
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const wrap = (n: number, max: number) =>
-    ((n % (max + 1)) + max + 1) % (max + 1);
 
   const set = (patch: Partial<Reading>) =>
     onchange({ ...(value ?? BLANK), ...patch });
@@ -54,7 +55,7 @@
   const step = (part: NumberPart, delta: number) =>
     set({
       [part]: value
-        ? wrap(value[part] + delta, MAX[part])
+        ? wrapWithin(value[part] + delta, 0, MAX[part])
         : delta > 0
           ? 0
           : MAX[part],
@@ -64,21 +65,12 @@
   const focusPart = (part: Part | undefined) => part && segments[part]?.focus();
   const neighbour = (part: Part, by: 1 | -1) => PARTS[PARTS.indexOf(part) + by];
 
-  /* What has been typed into the focused segment so far: digits build a
-     number until it can't grow without passing the part's maximum, then focus
-     moves on. A pause starts the run over. */
-  let typed = "";
-  let typedAt = 0;
+  const typer = digitTyper();
 
   /** Takes one digit into a part, and says whether the part is now full. */
   function typeDigit(part: NumberPart, digit: string): boolean {
-    const now = Date.now();
-    typed = now - typedAt > TYPEAHEAD_MS ? digit : typed + digit;
-    typedAt = now;
-    if (Number(typed) > MAX[part]) typed = digit;
-    set({ [part]: Number(typed) });
-    const full = typed.length === 2 || Number(typed) * 10 > MAX[part];
-    if (full) typed = "";
+    const { value, full } = typer.type(digit, MAX[part]);
+    set({ [part]: value });
     return full;
   }
 
@@ -91,7 +83,7 @@
     e.preventDefault();
     if (disabled) return;
     if (e.inputType.startsWith("delete")) {
-      typed = "";
+      typer.reset();
       set({ [part]: 0 });
       return;
     }
@@ -101,10 +93,13 @@
     for (let i = 0; i < text.length && at !== "label"; i++) {
       const char = text[i];
       if (/\d/.test(char)) {
-        if (typeDigit(at, char)) at = neighbour(at, 1);
+        if (typeDigit(at, char)) {
+          at = neighbour(at, 1);
+          typer.advanced(at);
+        }
       } else if (/[:.\s]/.test(char)) {
-        typed = "";
-        at = neighbour(at, 1);
+        typer.reset();
+        if (typer.separatorMoves(at)) at = neighbour(at, 1);
       } else if (/[a-z]/i.test(char)) {
         at = "label";
       }
@@ -152,9 +147,6 @@
     }
     e.preventDefault();
   }
-
-  const segment =
-    "rounded-sm px-0.5 outline-none focus:bg-gray-200 dark:focus:bg-gray-700";
 </script>
 
 <div
@@ -189,7 +181,7 @@
       aria-valuenow={value ? value[part] : undefined}
       {disabled}
       value={value ? pad(value[part]) : "--"}
-      onfocus={() => (typed = "")}
+      onfocus={typer.reset}
       onbeforeinput={(e) => onbeforeinput(e, part)}
       onkeydown={(e) => onkeydown(e, part)}
     />

@@ -9,9 +9,9 @@ export const siteName = "Horizon Time";
 export const siteDescription =
   "Convert clock time to Horizon Time — how long since or until the sun crosses the horizon where you are — and share any moment as a link.";
 
-/** Who makes the site and the apps, as their policy and terms name him. */
-export const operatorName = "James Mitofsky";
+/** Who makes the site and the apps, as their policy and terms name it. */
+export const operatorName = "Ordinary Shapes";
 
-/** Where readers, and App Review, reach a person: the address the policy,
-    the terms and the support page give. */
+/** Where readers, and App Review, reach a person: the address the policy
+    and the terms give. */
 export const supportEmail = "hey@ordinaryshapes.com";

@@ -118,7 +118,8 @@ than a disk, so it needs an MTP client such as
 Time from the watch faces on the watch.
 
 `IQ=1 pnpm garmin-build` also writes `build/HorizonTime.iq`, the package
-the Connect IQ Store takes, for every watch in `manifest.xml`. The
+the [Connect IQ Store](https://apps.garmin.com/apps/34d75b74-c910-4b70-a238-29a7450e07db)
+takes, for every watch in `manifest.xml`. The
 compiler warns that it scales the launcher icon for watches whose icons
 aren't the 965's 65 pixels; that's expected.
 

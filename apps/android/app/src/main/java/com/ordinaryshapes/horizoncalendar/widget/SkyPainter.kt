@@ -72,10 +72,36 @@ object SkyPainter {
   private const val MAX_SCALE = 2f
 
   /** The sky `widthDp` by `heightDp`, or the site's plain white ground where there's no sky yet. */
-  fun paint(context: Context, sky: Sky?, widthDp: Float, heightDp: Float, textArea: FrameArea): Bitmap {
-    val scale = min(context.resources.displayMetrics.density, MAX_SCALE)
+  fun paint(
+    context: Context,
+    sky: Sky?,
+    widthDp: Float,
+    heightDp: Float,
+    textArea: FrameArea,
+    density: Float = context.resources.displayMetrics.density,
+    maxScale: Float = MAX_SCALE,
+    starArea: Double = STAR_AREA,
+  ): Bitmap {
+    val scale = min(density, maxScale)
     val width = max(1, (widthDp * scale).roundToInt())
     val height = max(1, (heightDp * scale).roundToInt())
+    return paintPixels(context, sky, width, height, scale, widthDp, heightDp, textArea, starArea)
+  }
+
+  /** Paints the sky at an exact pixel size, used by full-screen cover and lock displays. */
+  fun paintPixels(
+    context: Context,
+    sky: Sky?,
+    widthPx: Int,
+    heightPx: Int,
+    density: Float,
+    widthDp: Float = widthPx / max(density, 0.5f),
+    heightDp: Float = heightPx / max(density, 0.5f),
+    textArea: FrameArea = FrameArea(0f, 0f, 0f, 0f),
+    starArea: Double = STAR_AREA,
+  ): Bitmap {
+    val width = max(1, widthPx)
+    val height = max(1, heightPx)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val w = width.toFloat()
@@ -85,11 +111,11 @@ object SkyPainter {
     image(context, "paper-noise", null)?.let { paper ->
       // One pixel of the image to a dp, as the site's CSS draws it.
       val shader = BitmapShader(paper, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-      shader.setLocalMatrix(Matrix().apply { setScale(scale, scale) })
+      shader.setLocalMatrix(Matrix().apply { setScale(density, density) })
       canvas.drawRect(0f, 0f, w, h, Paint().apply { this.shader = shader })
     }
     if (sky != null) {
-      if (sky.stars > 0) paintStars(context, canvas, sky, w, h, scale, widthDp, heightDp, textArea)
+      if (sky.stars > 0) paintStars(context, canvas, sky, w, h, density, widthDp, heightDp, textArea, starArea)
       paintClouds(context, canvas, sky, w, h)
     }
     return bitmap
@@ -132,9 +158,10 @@ object SkyPainter {
     widthDp: Float,
     heightDp: Float,
     textArea: FrameArea,
+    starArea: Double = STAR_AREA,
   ) {
     val shown =
-      SkyStar.all.take(SkyStar.count(widthDp.toDouble(), heightDp.toDouble(), STAR_AREA)).filterNot {
+      SkyStar.all.take(SkyStar.count(widthDp.toDouble(), heightDp.toDouble(), starArea)).filterNot {
         textArea.contains(it.left / 100, it.top / 100)
       }
     if (shown.isEmpty()) return

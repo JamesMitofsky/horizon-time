@@ -106,4 +106,9 @@ dependencies {
   implementation(libs.core.ktx)
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.glance.appwidget)
+  implementation(libs.datastore.preferences)
+  implementation(libs.coroutines.android)
+  // Not used directly: lifts the WorkManager Glance runs on to a current
+  // one (see libs.versions.toml).
+  implementation(libs.work.runtime)
 }

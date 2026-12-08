@@ -1,0 +1,47 @@
+name: Chrome
+
+on:
+  pull_request:
+    paths:
+      - "apps/chrome/**"
+      - "packages/horizon-time/**"
+      - "apps/web/public/favicon.svg"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/chrome.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/chrome/**"
+      - "packages/horizon-time/**"
+      - "apps/web/public/favicon.svg"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/chrome.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  # The models under Node, the type check, the build, and the extension in
+  # Chromium against the mock calendar and a fake of Calendar's API, built
+  # apart from dist/ for it. Google's real Calendar needs a signed-in
+  # account, so it's checked by hand (apps/chrome/AGENTS.md).
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # pnpm at the version package.json's packageManager names.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Test the models
+        run: pnpm --filter @horizon-time/chrome test
+      - name: Type-check
+        run: pnpm --filter @horizon-time/chrome typecheck
+      - name: Install Chromium
+        run: pnpm --filter @horizon-time/chrome exec playwright install --with-deps chromium
+      - name: Build
+        run: pnpm --filter @horizon-time/chrome build
+      - name: Test the extension in Chromium
+        run: pnpm --filter @horizon-time/chrome test:e2e

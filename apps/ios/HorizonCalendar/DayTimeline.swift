@@ -37,10 +37,22 @@ struct DayTimeline: View {
   let overhang: CGFloat
   /// How tall an hour is, which pinching the pages changes.
   let hourHeight: CGFloat
+  /// A draft event being placed on this day, if any.
+  var draft: EventDraft? = nil
+  /// Whether pressing and holding on this timeline can start a new event.
+  var canCreate: Bool = false
   let onSelect: (EKEvent) -> Void
+  /// Receives press-and-hold phases and local coordinates over the timeline.
+  var onLongPress: (TimelineLongPress.Phase, CGPoint) -> Void = { _, _ in }
 
   @Environment(\.displayScale) private var displayScale
 
+  /// Default duration of a newly placed event block.
+  static let creationDuration: TimeInterval = 60 * 60
+  /// How far down a new block the finger holding it sits: its middle, so
+  /// the time pill above the block stays clear of the finger and the hand
+  /// below it.
+  static let creationGrip: Double = 0.5
   /// An hour's height before the person has pinched to change it.
   static let defaultHourHeight: CGFloat = 60
   /// The room a gutter label keeps either side: from the screen's edge, and
@@ -77,7 +89,15 @@ struct DayTimeline: View {
       // page shows any of them.
       nowSpan: model.extent,
       overhang: overhang, hourHeight: hourHeight, leading: Self.gutterWidth, isCompact: false,
+      draft: draft,
       onSelect: onSelect
+    )
+    .gesture(
+      TimelineLongPress(
+        isEnabled: canCreate,
+        shouldBegin: { point in point.x >= Self.gutterWidth },
+        onChanged: onLongPress
+      )
     )
     .overlay(alignment: .topLeading) {
       ZStack(alignment: .topLeading) {
@@ -121,6 +141,13 @@ struct DayTimeline: View {
     _ instant: Date, in extent: DateInterval, hourHeight: CGFloat, displayScale: CGFloat
   ) -> CGFloat {
     (y(instant, in: extent, hourHeight: hourHeight) * displayScale).rounded() / displayScale
+  }
+
+  /// The instant at vertical position `y` in a timeline laying out `extent`.
+  static func instant(at y: CGFloat, in extent: DateInterval, hourHeight: CGFloat) -> Date {
+    let hours = Double((y - edgeInset) / hourHeight)
+    let raw = extent.start.addingTimeInterval(hours * 3600)
+    return min(max(raw, extent.start), extent.end)
   }
 
   /// The model's gutter lines with those too close to the one above left
@@ -252,6 +279,8 @@ struct TimelineColumn: View {
   /// Narrow, as a week's columns are: events take less room either side
   /// and show only their titles.
   let isCompact: Bool
+  /// A draft event being placed on this column, if any.
+  var draft: EventDraft? = nil
   let onSelect: (EKEvent) -> Void
 
   @Environment(\.displayScale) private var displayScale
@@ -262,13 +291,17 @@ struct TimelineColumn: View {
   var body: some View {
     GeometryReader { geometry in
       let width = geometry.size.width
+      let eventsWidth = width - leading - 2 * eventInset
       ZStack(alignment: .topLeading) {
         shading
         rules(width: width)
         boundaries(width: width)
         middays(width: width)
-        eventLayer(width: width - leading - 2 * eventInset)
+        eventLayer(width: eventsWidth)
         nowLine(width: width)
+        if let draft {
+          draftLayer(draft, width: eventsWidth)
+        }
       }
     }
     .frame(height: DayTimeline.height(of: model.extent, hourHeight: hourHeight))
@@ -401,6 +434,23 @@ struct TimelineColumn: View {
         .offset(x: leading, y: y(now) - 0.75)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+  }
+
+  @ViewBuilder private func draftLayer(_ draft: EventDraft, width: CGFloat) -> some View {
+    let top = y(draft.interval.start)
+    let bottom = max(
+      y(draft.interval.end),
+      top + CGFloat(DayTimeline.Model.minimumEventDuration / 3600) * hourHeight)
+    let blockHeight = max(0, bottom - top - 2)
+    let blockX = leading + eventInset
+    DraftEventBlock(draft: draft, height: blockHeight, isCompact: isCompact)
+      .frame(width: max(0, width - 2), height: blockHeight)
+      .offset(x: blockX, y: top + 1)
+    if draft.isDragging {
+      let pillY = top >= 36 ? top - 30 : bottom + 6
+      DraftTimePill(text: draft.pillText(includesWeekday: false), color: draft.color)
+        .offset(x: blockX + 4, y: pillY)
     }
   }
 }
