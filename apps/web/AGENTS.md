@@ -33,6 +33,14 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   either side of now, as an offset that keeps running with the clock; its
   glyph, Escape or a double-click bring it back to now. The people and
   their places are listed in the page itself.
+- `/retreat` is unlisted the same way and stands apart the same way: one
+  weekend's tentative schedule, written in Horizon Time in the page itself,
+  laid out down the page along the sky over the house
+  (`AgendaTimeline.svelte`, from `src/lib/agenda.ts`). A reading there
+  counts from or to that day's own crossing, so `0:50 tilrise` on Sunday is
+  before Sunday's sunrise; one that overruns its phase, or two stretches
+  that overlap, fail the build. The sky down its ribbon is `src/lib/sky.ts`'s
+  colour at each moment.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky
