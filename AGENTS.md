@@ -39,6 +39,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   (`pnpm fixtures`) for other implementations to test against. Never edit it
   by hand. `pnpm check` fails when it's out of date, so a change to the spec
   forces a fixture update, which in turn fails any port that hasn't followed.
+  `fixtures/sun-tether.json` does the same for keeping events to the sun
+  (`@horizon-time/core/sun-tether`), which the iOS kit ports.
   `fixtures/sky.json` does the same for the site's sky, which the iOS
   widget, the Android widget and the watch face port. Its check compares the values rather than the file's text,
   allowing the few ulps by which platform libms differ, so a file generated

@@ -35,9 +35,24 @@ import {
   type HorizonCoordinates,
   type HorizonTime,
 } from "../src/horizon-time.ts";
+import {
+  anchorInstant,
+  captureAnchor,
+  markInstant,
+  nearestMark,
+  snapToSun,
+  SUN_MARKS,
+  SUN_TETHERS,
+  sunCycleContaining,
+  type SunMark,
+  type SunTether,
+} from "../src/sun-tether.ts";
 
 const OUT = fileURLToPath(
   new URL("../../../fixtures/horizon-time.json", import.meta.url),
+);
+const TETHER_OUT = fileURLToPath(
+  new URL("../../../fixtures/sun-tether.json", import.meta.url),
 );
 
 interface Place extends HorizonCoordinates {
@@ -202,22 +217,145 @@ function serialize(): string {
 `;
 }
 
-const expected = serialize();
-if (process.argv.includes("--check")) {
-  let current = "";
-  try {
-    current = readFileSync(OUT, "utf8");
-  } catch {}
-  if (current !== expected) {
-    console.error(
-      "fixtures/horizon-time.json is out of date with packages/horizon-time.\n" +
-        "Run `pnpm fixtures` and commit the result — then make the Swift port\n" +
-        "(apps/ios/HorizonTimeKit) pass against it.",
-    );
-    process.exit(1);
+/**
+ * `fixtures/sun-tether.json`: anchors captured through cycles and resolved on
+ * other dates, and new events' snap points, for the iOS kit's `SunTether`.
+ *
+ * A capture rounds its offset to a whole second, so each instant is put a
+ * quarter second past a whole second from the mark the tether will count
+ * from: an ulp's difference between libms can't round it the other way. A
+ * resolution is rounded to a whole second too, which an ulp can tip, so
+ * ports compare resolved instants to within a second.
+ */
+const TETHER_PLACES = ["Lyon", "Washington", "Sydney", "Quito", "Tromso"];
+const TETHER_DATES = ["2026-03-29", "2026-06-21", "2026-12-21"];
+/** Where each anchor is resolved: a season away, either side of a year, and
+    across a DST change. */
+const RESOLVE_DATES = ["2026-01-15", "2026-09-23", "2027-03-14"];
+
+/** The marks a tether counts from, for placing instants clear of rounding. */
+const countedFrom = (tether: SunTether): readonly SunMark[] | null =>
+  tether === "nearestMark"
+    ? SUN_MARKS
+    : tether === "reading"
+      ? ["sunrise", "sunset", "nextSunrise"]
+      : null;
+
+function buildTethers() {
+  const anchors: unknown[] = [];
+  const snaps: unknown[] = [];
+  for (const name of TETHER_PLACES) {
+    const place = PLACES.find((p) => p.name === name)!;
+    for (const value of TETHER_DATES) {
+      const cycle = sunCycleOn(parseDate(value), place);
+      // Polar dates are covered by a capture that finds no cycle.
+      const start = cycle
+        ? cycle.sunrise.getTime()
+        : Date.UTC(
+            ...(value.split("-").map(Number) as [number, number, number]),
+          );
+      const length = cycle
+        ? cycle.nextSunrise.getTime() - cycle.sunrise.getTime()
+        : 24 * 3_600_000;
+      for (const fraction of [0.02, 0.2, 0.33, 0.49, 0.51, 0.7, 0.9, 0.99]) {
+        const rough = start + Math.round(fraction * length);
+        for (const tether of SUN_TETHERS) {
+          const marks = countedFrom(tether);
+          const at =
+            cycle && marks
+              ? (() => {
+                  const mark = markInstant(
+                    nearestMark(rough, cycle, marks),
+                    cycle,
+                  );
+                  return mark + Math.trunc((rough - mark) / 1000) * 1000 + 250;
+                })()
+              : rough;
+          const captured = captureAnchor(at, tether, place);
+          anchors.push({
+            place: name,
+            at,
+            tether,
+            date: captured && formatDate(captured.date),
+            anchor: captured?.anchor ?? null,
+            resolved: captured
+              ? Object.fromEntries(
+                  [formatDate(captured.date), ...RESOLVE_DATES].map((d) => [
+                    d,
+                    anchorInstant(captured.anchor, parseDate(d), place),
+                  ]),
+                )
+              : null,
+          });
+        }
+        // A snap rounds to a quarter hour from the nearest mark, so it's taken
+        // a minute and a quarter second off one, nowhere near a tie.
+        const containing = sunCycleContaining(rough, place);
+        const snapAt = containing
+          ? markInstant(nearestMark(rough, containing), containing) +
+            (Math.round(
+              (rough -
+                markInstant(nearestMark(rough, containing), containing)) /
+                900_000,
+            ) *
+              900_000 +
+              60_250)
+          : rough + 60_250;
+        snaps.push({
+          place: name,
+          at: snapAt,
+          snapped: snapToSun(snapAt, place),
+        });
+      }
+    }
   }
+  return { anchors, snaps };
+}
+
+const formatDate = ({ year, month, day }: CalendarDate) =>
+  `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+function serializeTethers(): string {
+  const { anchors, snaps } = buildTethers();
+  const list = (items: unknown[]) =>
+    `[\n${items.map((item) => `    ${JSON.stringify(item)}`).join(",\n")}\n  ]`;
+  return `{
+  "about": "Generated by packages/horizon-time/scripts/fixtures.ts from the TypeScript implementation (src/sun-tether.ts). Do not edit: run \`pnpm fixtures\`. Instants are Unix milliseconds; places are horizon-time.json's.",
+  "anchors": ${list(anchors)},
+  "snaps": ${list(snaps)}
+}
+`;
+}
+
+const outputs = [
+  { path: OUT, name: "fixtures/horizon-time.json", content: serialize() },
+  {
+    path: TETHER_OUT,
+    name: "fixtures/sun-tether.json",
+    content: serializeTethers(),
+  },
+];
+if (process.argv.includes("--check")) {
+  let stale = false;
+  for (const { path, name, content } of outputs) {
+    let current = "";
+    try {
+      current = readFileSync(path, "utf8");
+    } catch {}
+    if (current !== content) {
+      stale = true;
+      console.error(
+        `${name} is out of date with packages/horizon-time.\n` +
+          "Run `pnpm fixtures` and commit the result — then make the Swift port\n" +
+          "(apps/ios/HorizonTimeKit) pass against it.",
+      );
+    }
+  }
+  if (stale) process.exit(1);
   console.log("Horizon Time fixtures are up to date.");
 } else {
-  writeFileSync(OUT, expected);
-  console.log(`Wrote ${OUT}`);
+  for (const { path, content } of outputs) {
+    writeFileSync(path, content);
+    console.log(`Wrote ${path}`);
+  }
 }
