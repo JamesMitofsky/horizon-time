@@ -11,7 +11,8 @@ hours give way to a line at each of those marks, each day at its own.
 In a week, the column reads today where today is shown, or else the week's
 first day. Behind the grid, each day is tinted by its light (day, golden
 hour, twilight, night) with its own sunrise and sunset ruled across it, and
-the moment under the pointer is read in a tag at the day's right edge.
+the moment under the pointer is read in a tag at the day's right edge,
+or just past it while an event is dragged, clear of the event's chip.
 Each event's times on its chip in the grid read in Horizon Time too, over
 Calendar's clock times. The toolbar button reads Horizon Time now, and
 opens its flipside and the clock.

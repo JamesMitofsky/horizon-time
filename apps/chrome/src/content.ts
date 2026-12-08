@@ -39,10 +39,10 @@ import {
 } from "./gutter.ts";
 import { snapToSun } from "@horizon-time/core/sun-tether";
 import type { EventView } from "./calendar.ts";
-import { noteClick, removeCard, syncCard } from "./card.ts";
+import { calendarDialog, noteClick, removeCard, syncCard } from "./card.ts";
 import { findClockText, resolveHours } from "./chip-times.ts";
 import { columnDay, readout, TINTS } from "./columns.ts";
-import { ask, openSheet } from "./sheet.ts";
+import { ask, closeSheet, openSheet } from "./sheet.ts";
 import { calendarOffsetMinutes, findNowLine, lineAgrees } from "./now-line.ts";
 import {
   DEFAULT_SETTINGS,
@@ -135,6 +135,41 @@ function hoursWidth(grid: Grid) {
     grid.columns[0].getBoundingClientRect().left -
     (scroller.left + grid.scroller.clientLeft)
   );
+}
+
+// MARK: Lifetime
+
+/** Whether this script's extension is still there. Chrome leaves a content
+    script running in an open tab when its extension is reloaded, updated
+    or turned off, but cuts it off from the extension: `chrome.runtime`
+    loses its id and then disappears, and every message or storage call
+    throws. */
+const extensionAlive = () => globalThis.chrome?.runtime?.id !== undefined;
+
+/** Ends every listener this script adds to Calendar's page. */
+const life = new AbortController();
+let ticking: ReturnType<typeof setInterval> | undefined;
+
+/** Once cut off, this script takes down all it drew and stops listening,
+    so Calendar is left as it was, not with a gutter that can no longer
+    save, until the tab is reloaded and the extension's script runs again. */
+function retire() {
+  if (life.signal.aborted) return;
+  life.abort();
+  mutations.disconnect();
+  resizes.disconnect();
+  clearInterval(ticking);
+  closeSheet();
+  removeCard();
+  draft?.el.remove();
+  draft = null;
+  pointerAt = null;
+  if (view)
+    for (const layer of [view.root, view.sky, view.chips, view.pointer])
+      layer.remove();
+  view = null;
+  grid = null;
+  givePaddingBack();
 }
 
 // MARK: Room
@@ -319,6 +354,23 @@ let dark = false;
 /** Calendar's view changes size without the window doing so when its side
     panel opens or closes. */
 const resizes = new ResizeObserver(() => queueSync());
+/** Calendar's page changing under the grid, watched from `start`. */
+const mutations = new MutationObserver((records) => {
+  // Its own drawing is no reason to look again.
+  if (
+    records.every(
+      (r) =>
+        view?.root.contains(r.target) ||
+        view?.sky.contains(r.target) ||
+        view?.chips.contains(r.target) ||
+        view?.pointer.contains(r.target) ||
+        (r.target instanceof Element &&
+          r.target.closest("#horizon-time-sheet, #horizon-time-card")),
+    )
+  )
+    return;
+  queueSync();
+});
 let watched: HTMLElement | null = null;
 
 const timeZone = () =>
@@ -359,6 +411,7 @@ function queueFrame() {
   frameQueued = true;
   requestAnimationFrame(() => {
     frameQueued = false;
+    if (!extensionAlive()) return retire();
     const synced = syncQueued;
     if (syncQueued) {
       syncQueued = false;
@@ -804,7 +857,12 @@ function readPosition(v: View): () => void {
     edge of the day column under it, so the gutter's own labels stay in view
     and the tag stays put as the pointer moves across the day: the moment
     it's on, read as the gutter reads. While a button is held, as an event
-    is dragged out or moved, it reads in Horizon Time alone. */
+    is dragged out or moved, it reads in Horizon Time alone, and sits just
+    outside the day, past its right edge or else its left: the chip being
+    dragged fills the day's width, so anywhere inside it would cover the
+    times Calendar writes on the chip. While one of Calendar's dialogs is
+    open, as its quick editor or an event's popover, there's no tag: the
+    dialog reads the event, and the tag would sit against its edge. */
 function showPointer(x: number, y: number, dragging: boolean) {
   const v = view;
   if (!v) return;
@@ -817,7 +875,14 @@ function showPointer(x: number, y: number, dragging: boolean) {
         })
       : undefined;
   const visible = v.root.getBoundingClientRect();
-  if (!hit || !grid || !place || y < visible.top || y > visible.bottom) {
+  if (
+    !hit ||
+    !grid ||
+    !place ||
+    y < visible.top ||
+    y > visible.bottom ||
+    calendarDialog()
+  ) {
     v.pointer.hidden = true;
     return;
   }
@@ -852,15 +917,25 @@ function showPointer(x: number, y: number, dragging: boolean) {
   Object.assign(v.pointer.style, { fontFamily, color, backgroundColor });
   v.pointer.hidden = false;
   const { width, height } = v.pointer.getBoundingClientRect();
-  // Against the column's right, but never past its left where the column
-  // is narrower than the tag.
-  const left = Math.max(day.right - POINTER_INSET - width, day.left);
+  const left = dragging
+    ? besideDay(day, width)
+    : // Against the column's right, but never past its left where the
+      // column is narrower than the tag.
+      Math.max(day.right - POINTER_INSET - width, day.left);
   const top = Math.min(
     Math.max(y - height / 2, EDGE_GAP),
     window.innerHeight - EDGE_GAP - height,
   );
   v.pointer.style.left = `${left}px`;
   v.pointer.style.top = `${top}px`;
+}
+
+/** Where a tag `width` wide sits clear of `day`: past its right edge where
+    the window has room, else past its left, and never off the window. */
+function besideDay(day: DOMRect, width: number): number {
+  const right = day.right + POINTER_INSET;
+  if (right + width <= window.innerWidth - EDGE_GAP) return right;
+  return Math.max(day.left - POINTER_INSET - width, EDGE_GAP);
 }
 
 /** The lines the pointer's tag last showed, so an unchanged reading isn't
@@ -878,8 +953,11 @@ function onScroll() {
 let api = { available: false, connected: false };
 
 async function refreshApi() {
-  const reply = await ask({ op: "status" });
-  if (reply.ok && "available" in reply) {
+  if (!extensionAlive()) return retire();
+  // Cut off while asking, the question rejects rather than answering.
+  const reply = await ask({ op: "status" }).catch(() => null);
+  if (!extensionAlive()) return retire();
+  if (reply?.ok && "available" in reply) {
     api = { available: reply.available, connected: reply.connected };
     removeCard();
     queueSync();
@@ -977,8 +1055,9 @@ function startDraft(event: PointerEvent) {
     draft = null;
     openSheet({ kind: "new", start, end }, sheetContext());
   };
-  window.addEventListener("pointermove", move, true);
-  window.addEventListener("pointerup", up, true);
+  const options = { capture: true, signal: life.signal };
+  window.addEventListener("pointermove", move, options);
+  window.addEventListener("pointerup", up, options);
 }
 
 // The click that ends a draft would otherwise reach Calendar, which opens its
@@ -991,7 +1070,7 @@ window.addEventListener(
       event.stopPropagation();
     }
   },
-  true,
+  { capture: true, signal: life.signal },
 );
 
 // MARK: Start
@@ -1004,22 +1083,7 @@ async function start() {
     queueSync();
   });
 
-  new MutationObserver((records) => {
-    // Its own drawing is no reason to look again.
-    if (
-      records.every(
-        (r) =>
-          view?.root.contains(r.target) ||
-          view?.sky.contains(r.target) ||
-          view?.chips.contains(r.target) ||
-          view?.pointer.contains(r.target) ||
-          (r.target instanceof Element &&
-            r.target.closest("#horizon-time-sheet, #horizon-time-card")),
-      )
-    )
-      return;
-    queueSync();
-  }).observe(document.body, {
+  mutations.observe(document.body, {
     childList: true,
     subtree: true,
     // A chip's times change in place as a draft is dragged out.
@@ -1030,25 +1094,37 @@ async function start() {
   document.addEventListener("scroll", onScroll, {
     capture: true,
     passive: true,
+    signal: life.signal,
   });
-  window.addEventListener("resize", queueSync, { passive: true });
+  window.addEventListener("resize", queueSync, {
+    passive: true,
+    signal: life.signal,
+  });
   // Pointer events still arrive while Calendar drags out a new event, so
   // the reading follows the drag.
   document.addEventListener("pointermove", queuePointer, {
     capture: true,
     passive: true,
+    signal: life.signal,
   });
   document.addEventListener(
     "click",
     (event) => noteClick(event.target, grid?.main ?? null),
-    { capture: true, passive: true },
+    { capture: true, passive: true, signal: life.signal },
   );
-  window.addEventListener("pointerdown", startDraft, { capture: true });
-  window.addEventListener("focus", () => void refreshApi());
+  window.addEventListener("pointerdown", startDraft, {
+    capture: true,
+    signal: life.signal,
+  });
+  window.addEventListener("focus", () => void refreshApi(), {
+    signal: life.signal,
+  });
   void refreshApi();
-  document.addEventListener("pointerleave", hidePointer);
+  document.addEventListener("pointerleave", hidePointer, {
+    signal: life.signal,
+  });
   // Once a minute, so the gutter moves on to the new today at midnight.
-  setInterval(queueSync, 60_000);
+  ticking = setInterval(queueSync, 60_000);
   queueSync();
 }
 

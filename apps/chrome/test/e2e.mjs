@@ -470,6 +470,21 @@ try {
       Math.abs(moved.right - shown.right) < 0.5,
       "same place in the day",
     );
+    // While a button is held, as Calendar drags out an event that fills the
+    // day's width, it sits outside the day, clear of the event's chip.
+    await page.mouse.down();
+    await page.mouse.move(x, y + HOUR_HEIGHT, { steps: 3 });
+    await settle();
+    const dragged = await page.$eval("#horizon-time-pointer", (el) => ({
+      box: el.getBoundingClientRect().toJSON(),
+      lines: el.children.length,
+    }));
+    await page.mouse.up();
+    assert.equal(dragged.lines, 2, "Horizon Time alone while dragging");
+    assert.ok(
+      dragged.box.left >= day.right || dragged.box.right <= day.left,
+      "outside the day while dragging",
+    );
     await page.mouse.move(5, 5);
     await settle();
     assert.equal(
@@ -983,6 +998,17 @@ try {
       await page.locator(`[data-eventid]`).click();
       const card = page.locator("#horizon-time-card .card");
       await card.waitFor();
+      // Over the grid, with the popover open, the pointer's tag stays away.
+      const chipBox = await page.locator(`[data-eventid]`).boundingBox();
+      await page.mouse.move(chipBox.x + 4, chipBox.y + chipBox.height + 20, {
+        steps: 3,
+      });
+      await settle();
+      assert.equal(
+        await page.$eval("#horizon-time-pointer", (el) => el.hidden),
+        true,
+        "no pointer's tag while Calendar's popover is open",
+      );
       const text = await card.textContent();
       assert.ok(
         text.includes(readingAt(start)),
@@ -1230,6 +1256,55 @@ try {
     assert.equal(restored?.periodInMinutes, 60, "no alarm after a restart");
     await options.close();
   });
+
+  // Last of all, since it cuts every page off from the extension.
+  await check(
+    "steps aside, without errors, once the extension is reloaded under it",
+    async () => {
+      html = mockCalendar({ dates: week });
+      await page.goto("https://calendar.google.com/calendar/u/0/r/week");
+      await page.waitForSelector("#horizon-time-gutter .htz-line");
+      assert.equal((await measure()).padded, true, "made room to begin with");
+      const errors = [];
+      const onError = (error) => errors.push(String(error));
+      const onConsole = (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      };
+      page.on("pageerror", onError);
+      page.on("console", onConsole);
+      try {
+        // As a rebuild loaded by hand does: Chrome doesn't run the new
+        // script in tabs already open, but leaves the old one cut off.
+        const options = await context.newPage();
+        await options.goto(`chrome-extension://${extensionId}/options.html`);
+        await options.evaluate(() => chrome.runtime.reload()).catch(() => {});
+        // What would have the old script ask the extension or draw again.
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await page.mouse.move(640, 400);
+        await page.evaluate(() =>
+          document.body.append(document.createElement("div")),
+        );
+        await page.waitForFunction(
+          () => !document.getElementById("horizon-time-gutter"),
+        );
+        await settle();
+        const left = await page.evaluate(() =>
+          [
+            "horizon-time-gutter",
+            "horizon-time-sky",
+            "horizon-time-chips",
+            "horizon-time-pointer",
+          ].filter((id) => document.getElementById(id)),
+        );
+        assert.deepEqual(left, [], "everything it drew is taken down");
+        assert.equal((await measure()).padded, false, "its room given back");
+        assert.deepEqual(errors, [], "no errors from the script cut off");
+      } finally {
+        page.off("pageerror", onError);
+        page.off("console", onConsole);
+      }
+    },
+  );
 } finally {
   await context.close();
   await api.close();

@@ -72,7 +72,10 @@ here means the same instant there, and each day's light
   layer behind the grid, blended so Calendar's own grid and events show
   through, and the pointer's reading in a tag at its height against the
   day's inner right edge, clear of the gutter's labels and never catching
-  the pointer. Each day's
+  the pointer; while a button is held it moves just outside the day, as the
+  chip Calendar drags out fills the day's width and the tag would cover its
+  times, and it's gone while one of Calendar's dialogs is open (its quick
+  editor, an event's popover), found as the card finds them. Each day's
   hours are the marks the gutter would label on it (`shownLines` over its
   `gutterDay`), so today's fall on the labels. They replace Calendar's
   clock-hour lines, which `content.css` hides while that layer shows and
@@ -80,7 +83,14 @@ here means the same instant there, and each day's light
   `aria-hidden` strip, the first child of the timed grid's `[role="row"]`,
   which is another assumption about its markup, matched by that structure
   in a stylesheet rule rather than by writing to Calendar's tree. If
-  Calendar's clock lines show through again, start there.
+  Calendar's clock lines show through again, start there. When the
+  extension is reloaded, updated or turned off, Chrome leaves the script
+  running in open tabs but cut off from it, where every message and
+  storage call throws; the script notices before its next frame or
+  question to the worker (`extensionAlive`), and `retire` takes down all
+  it drew, gives the padding back and ends its listeners, so Calendar is
+  left as it was until the tab is reloaded. Anything new it listens to
+  takes `life.signal`.
 - `src/chip-times.ts` — the times on each event chip, Calendar's own and
   a draft's as it's dragged out, covered by the same times in Horizon Time:
   labels in a fixed layer of their own outside Calendar's tree, on the

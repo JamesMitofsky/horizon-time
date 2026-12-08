@@ -55,9 +55,9 @@ export function noteClick(target: EventTarget | null, main: Element | null) {
     clicked = { raw: chip.getAttribute("data-eventid")!, at: Date.now() };
 }
 
-/** Calendar's popover, where one is open: the last dialog not the
-    extension's own. */
-const calendarDialog = () =>
+/** Calendar's popover or quick editor, where one is open: the last dialog
+    not the extension's own. */
+export const calendarDialog = () =>
   [...document.querySelectorAll('[role="dialog"]')]
     .filter((d) => !d.closest("#horizon-time-sheet, #" + HOST_ID))
     .filter((d) => (d as HTMLElement).getBoundingClientRect().height > 0)
