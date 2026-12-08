@@ -41,14 +41,19 @@ export const DOCUMENTS_TITLE = "Documents";
 export const DOCUMENTS_SEARCH_PLACEHOLDER = "Search documents";
 
 export const DOCUMENTS: FloatingDocument[] = [
+  /* The site's own unlisted pages are linked by path rather than by the
+     production address, so each preview deployment links its own copy, and
+     straight to where the page lives now rather than through its old
+     address's redirect. */
   {
-    id: "unlisted-pages",
-    title: "Unlisted pages",
+    id: "retreat",
+    title: "Retreat",
+    entries: [{ kind: "link", href: RETREAT_PATH, label: "Retreat weekend" }],
+  },
+  {
+    id: "home-base",
+    title: "Home base",
     entries: [
-      /* By path rather than by the production address, so each preview
-         deployment links its own copy, and straight to where the page lives
-         now rather than through its old address's redirect. */
-      { kind: "link", href: RETREAT_PATH, label: "Retreat weekend" },
       { kind: "link", href: HOME_BASE_PATH, label: "Home-base Horizon Time" },
     ],
   },
