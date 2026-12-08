@@ -371,14 +371,11 @@
     outline-offset: -1.5px;
   }
 
-  .notes li {
-    position: relative;
-    padding-left: 0.75rem;
+  .notes {
+    padding-left: 1rem;
+    list-style: disc;
   }
-  .notes li::before {
-    content: "–";
-    position: absolute;
-    left: 0;
+  .notes li::marker {
     color: var(--color-muted);
   }
 
