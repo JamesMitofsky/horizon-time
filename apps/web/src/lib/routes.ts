@@ -60,9 +60,9 @@ export const HOME_BASE_PATH = `${UNLISTED_PREFIX}/home-base`;
 /** The retreat weekend's schedule along the sky over the house. Static. */
 export const RETREAT_PATH = `${UNLISTED_PREFIX}/retreat`;
 
-/** A few documents, each a page of links and pictures, floating in the sky
-    over the reader. Static. */
-export const DOCUMENTS_PATH = `${UNLISTED_PREFIX}/documents`;
+/** Sky Search: a few documents, each a picture leading somewhere, floating
+    in the sky over the reader around a search. Static. */
+export const SKY_SEARCH_PATH = `${UNLISTED_PREFIX}/sky-search`;
 
 /** Where the unlisted pages were before they moved under `UNLISTED_PREFIX`,
     sent on for good (astro.config.mjs's `redirects`), since their addresses
@@ -88,5 +88,5 @@ export const UNLISTED_PATHS = [
   TERMS_OF_SERVICE_PATH,
   HOME_BASE_PATH,
   RETREAT_PATH,
-  DOCUMENTS_PATH,
+  SKY_SEARCH_PATH,
 ];

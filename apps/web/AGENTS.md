@@ -53,7 +53,7 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   at the edge for half an hour (`/api/retreat-forecast`), so the reader's
   browser asks only the site, and nothing about any reader goes to the
   service.
-- `/unlisted/documents` floats a few documents as sheets of paper in the sky
+- `/unlisted/sky-search` (Sky Search) floats a few documents as sheets of paper in the sky
   over the reader (`FloatingDocuments.svelte`, each sheet
   `DocumentSheet.svelte`), around a search that narrows them as the reader
   types (`src/lib/document-search.ts`: every word somewhere in a document's
@@ -69,9 +69,9 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   stand apart; where even the smallest sheets can't all stand apart, they
   stack in a grid under the search that scrolls. Which of the two is decided
   for every document, not for the matches, so typing never moves the search
-  between them. Its sky is `Sky.svelte`, now where the reader is, drawn by
-  the island rather than `PageSky.svelte`, which would start the music with
-  no switch here to stop it.
+  between them. Its sky is the site's own, drawn by `Base.astro` as on every page; the
+  page passes `bare`, which leaves out the nav, the footer and the music's
+  switch, and so the music too.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky

@@ -5,8 +5,6 @@
   import type { FloatingDocument } from "@/data/documents";
   import { searchDocuments } from "@/lib/document-search";
   import { layOut, type Field, type Place } from "@/lib/floating-layout";
-  import { ViewerLocation } from "@/lib/viewer-location.svelte";
-  import Sky from "@/components/islands/Sky.svelte";
   import DocumentSheet, {
     sheetAspect,
   } from "@/components/islands/DocumentSheet.svelte";
@@ -29,44 +27,13 @@
    * glide to their new places, growing into the room the others left, which
    * leave, and any that match again fly back in.
    *
-   * The sky is the site's (Sky.svelte), now where the reader is, found the way
-   * the site's own pages find it (PageSky.svelte) but without the music those
-   * pages play under it, since this page has no switch to turn it off.
+   * The sky behind them is the site's own, drawn by the page's layout as on
+   * every page (Base.astro), so this island has none of its own.
    */
   const {
     placeholder,
     documents,
   }: { placeholder: string; documents: FloatingDocument[] } = $props();
-
-  const MINUTE_MS = 60 * 1000;
-
-  /* ------------------------------------------------------------------- sky */
-
-  const here = new ViewerLocation({ withTimeZone: false });
-  let now = $state(new Date());
-
-  onMount(() => here.find());
-
-  /* On the wall-clock minute, so the sky keeps moving with the sun. Re-aimed
-     each time rather than run as an interval, which would drift. */
-  $effect(() => {
-    const next = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
-    const timer = setTimeout(
-      () => (now = new Date()),
-      Math.max(0, next - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  });
-
-  /* Background timers are throttled, so a tab coming back catches up at once. */
-  onMount(() => {
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") now = new Date();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () =>
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-  });
 
   /* ---------------------------------------------------------------- layout */
 
@@ -186,8 +153,6 @@
 
 <svelte:window onresize={schedule} onkeydown={onKeydown} />
 
-<Sky at={here.place ? now : null} place={here.place} standIn />
-
 <!-- One sheet, wherever the layout stands it. -->
 {#snippet sheet(doc: FloatingDocument)}
   <div
@@ -197,7 +162,7 @@
   </div>
 {/snippet}
 
-<main class="relative min-h-dvh font-mulish" class:pb-16={mode === "stack"}>
+<div class="relative min-h-dvh" class:pb-16={mode === "stack"}>
   <!-- The search, on the sky's glass. In the middle of the window when the
        sheets float around it, at the top of the page when they stack. Its
        width doesn't depend on which, since the layout is chosen by measuring
@@ -277,7 +242,7 @@
       {/each}
     </div>
   {/if}
-</main>
+</div>
 
 <style>
   /* A floating sheet's spot: its centre stands at its place, at its size.

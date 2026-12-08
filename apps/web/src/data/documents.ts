@@ -1,5 +1,5 @@
 /**
- * The documents floating on their page (pages/unlisted/documents.astro):
+ * The documents floating on their page (pages/unlisted/sky-search.astro):
  * each a picture with its title under it, the whole sheet one link. To add,
  * remove or reorder one, change the list here; the page arranges however
  * many there are (lib/floating-layout.ts), and the search finds them by
@@ -33,15 +33,15 @@ export interface FloatingDocument {
   /** Every document has one, and it is most of the sheet: what the eye
       finds a sheet by. Cropped to the room the sheet leaves it, from its
       top, so a screenshot of a page keeps the page's head. The page's build
-      fails on a document without one (pages/unlisted/documents.astro). */
+      fails on a document without one (pages/unlisted/sky-search.astro). */
   picture: { image: DocumentImage; alt: string };
 }
 
 /** The page's title, in its tab. */
-export const DOCUMENTS_TITLE = "Documents";
+export const SKY_SEARCH_TITLE = "Sky Search";
 
 /** What the search the documents float around asks for. */
-export const DOCUMENTS_SEARCH_PLACEHOLDER = "Search documents";
+export const SKY_SEARCH_PLACEHOLDER = "Sky Search";
 
 export const DOCUMENTS: FloatingDocument[] = [
   /* The site's own unlisted pages are linked by path rather than by the
@@ -59,7 +59,7 @@ export const DOCUMENTS: FloatingDocument[] = [
   },
   {
     id: "home-base",
-    title: "Home-base Horizon Time",
+    title: "Home-base",
     href: HOME_BASE_PATH,
     picture: {
       image: homeBaseImage,
