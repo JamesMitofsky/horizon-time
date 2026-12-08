@@ -151,6 +151,18 @@ try {
       async () => (await chrome.storage.local.get("settings")).settings,
     );
 
+  // The worker asks for the device's place as it's installed, and where
+  // Chromium can find one (GitHub's runners can) it would replace the place
+  // set here once it does. Asking again waits for that ask to end, since the
+  // worker shares one ask among its callers.
+  {
+    const options = await context.newPage();
+    await options.goto(`chrome-extension://${extensionId}/options.html`);
+    await options.evaluate(() =>
+      chrome.runtime.sendMessage({ type: "refresh-location" }),
+    );
+    await options.close();
+  }
   await setSettings({
     place: { ...LYON, at: Date.now() },
     timeZone: "",
