@@ -18,7 +18,9 @@
 /* Important, as the button's `all: unset` would otherwise show it. */
 #horizon-time-gutter[hidden],
 #horizon-time-gutter [hidden],
-#horizon-time-sky[hidden] {
+#horizon-time-sky[hidden],
+#horizon-time-chips[hidden],
+#horizon-time-pointer[hidden] {
   display: none !important;
 }
 
@@ -73,29 +75,69 @@
   text-underline-offset: 2px;
 }
 
-/* The reading where the pointer is, over the gutter's own labels on the
-   gutter's background, which it takes from the root. */
-#horizon-time-gutter .htz-pointer {
+/* Each event chip's times in Horizon Time, laid over the clock times
+   Calendar writes on it, in the chip's own type and colours (set by the
+   script), and never in the way of a click on the chip. High, to be over
+   wherever Calendar layers a chip, and under the extension's own card and
+   sheet; the script leaves out any label a dialog of Calendar's would be
+   under. */
+#horizon-time-chips {
+  all: initial;
+  position: fixed;
+  z-index: 2147481000;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#horizon-time-chips .htz-labels {
+  position: relative;
+  will-change: transform;
+}
+
+#horizon-time-chips .htz-chip-time {
   position: absolute;
-  right: 0;
-  left: 0;
-  padding: 2px 8px 2px 0;
-  transform: translateY(-50%);
-  text-align: right;
+  box-sizing: border-box;
+  overflow: hidden;
   white-space: nowrap;
-  background: inherit;
-  box-shadow: 0 0 0 1px currentColor;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
-#horizon-time-gutter .htz-pointer .htz-primary {
+/* The reading where the pointer is, in a tag beside the pointer that it
+   never catches, so the gutter's labels stay in view. Its font, colour and
+   background are the gutter's, set by the script. */
+#horizon-time-pointer {
+  all: initial;
+  position: fixed;
+  z-index: 2147481500;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+#horizon-time-pointer .htz-primary {
+  font-size: 11px;
+  line-height: 13px;
   font-weight: 600;
-  opacity: 1;
 }
 
-#horizon-time-gutter .htz-flipside {
+#horizon-time-pointer .htz-flipside {
   font-size: 10px;
   line-height: 12px;
   opacity: 0.7;
+}
+
+#horizon-time-pointer .htz-clock {
+  font-size: 9px;
+  line-height: 11px;
+  opacity: 0.55;
 }
 
 /* Each day's light over Calendar's columns, blended by the script so that
@@ -127,6 +169,36 @@
 #horizon-time-sky .htz-band {
   left: 0;
   right: 0;
+}
+
+/* The grid's hours in Horizon Time. Drawn over the day's tint inside the
+   sky, so blended onto the grid each is a step darker (or, over a dark
+   theme, lighter) than the light around it, as Calendar's own lines are
+   than its background. */
+#horizon-time-sky .htz-hour-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+#horizon-time-sky.htz-dark .htz-hour-rule {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Calendar's own hour lines, which fall on the clock's hours, hidden while
+   the sky rules Horizon Time's in their place, and back whenever the sky
+   is. Calendar draws them as the `::after` of each of 24 rows in an
+   `aria-hidden` strip, the first child of the timed grid's `[role="row"]`:
+   matched by that structure, since its class names are generated. A
+   stylesheet rule, so nothing is written into Calendar's tree. */
+body:has(> #horizon-time-sky:not([hidden]))
+  [role="main"]
+  [role="row"]:has(> [role="gridcell"][data-datekey])
+  > [aria-hidden="true"]:first-child:has(> :nth-child(24):last-child)
+  > *::after {
+  display: none;
 }
 
 #horizon-time-sky .htz-crossing-rule {

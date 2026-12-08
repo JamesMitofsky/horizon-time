@@ -33,12 +33,14 @@ import {
   ABBREVIATIONS,
   decodeDateKey,
   gutterDay,
+  MINIMUM_SPACING,
   shownLines,
   type GutterLine,
 } from "./gutter.ts";
 import { snapToSun } from "@horizon-time/core/sun-tether";
 import type { EventView } from "./calendar.ts";
 import { noteClick, removeCard, syncCard } from "./card.ts";
+import { findClockText, resolveHours } from "./chip-times.ts";
 import { columnDay, readout, TINTS } from "./columns.ts";
 import { ask, openSheet } from "./sheet.ts";
 import { calendarOffsetMinutes, findNowLine, lineAgrees } from "./now-line.ts";
@@ -62,15 +64,18 @@ import {
 
 /** The least width the column takes, for `10:00 PR` over `10:52 PM`. */
 const WIDTH = 64;
-/** Labels nearer than this to the one above give way (`shownLines`): a
-    label's two lines and a little more, so neighbours never touch. */
-const MINIMUM_SPACING = 28;
 /** Columns any shorter an hour can't be a day of Calendar's hours. */
 const LEAST_HOUR_HEIGHT = 12;
 /** How far apart two edges can be and still count as the same, in pixels. */
 const SLACK = 1;
 const ROOT_ID = "horizon-time-gutter";
 const SKY_ID = "horizon-time-sky";
+const POINTER_ID = "horizon-time-pointer";
+const CHIPS_ID = "horizon-time-chips";
+/** How far the pointer's reading sits inside its day column's right edge,
+    and from the edge of the window it's kept inside, in pixels. */
+const POINTER_INSET = 4;
+const EDGE_GAP = 8;
 /** How often Calendar's now line is read again, as it moves a minute at a
     time and reading it walks every element in the columns. */
 const CLOCK_CHECK_MS = 30_000;
@@ -225,11 +230,14 @@ interface View {
   setPlace: HTMLButtonElement;
   /** Shown where Calendar's clock disagrees with the zone assumed. */
   setZone: HTMLButtonElement;
-  /** The reading where the pointer is over the grid. */
+  /** The reading where the pointer is over the grid, beside the pointer. */
   pointer: HTMLElement;
   /** Each day's light and crossings, over the columns. */
   sky: HTMLElement;
   skyDays: HTMLElement;
+  /** Each event chip's times in Horizon Time, over Calendar's clock times. */
+  chips: HTMLElement;
+  chipLabels: HTMLElement;
 }
 
 let view: View | null = null;
@@ -245,9 +253,17 @@ function promptButton(className: string, text: string) {
 }
 
 function ensureView(): View {
-  if (view?.root.isConnected && view.sky.isConnected) return view;
+  if (
+    view?.root.isConnected &&
+    view.sky.isConnected &&
+    view.chips.isConnected &&
+    view.pointer.isConnected
+  )
+    return view;
   view?.root.remove();
   view?.sky.remove();
+  view?.chips.remove();
+  view?.pointer.remove();
   const root = document.createElement("div");
   root.id = ROOT_ID;
   const lines = document.createElement("div");
@@ -255,17 +271,33 @@ function ensureView(): View {
   const setPlace = promptButton("htz-set-place", "Set place");
   const setZone = promptButton("htz-set-zone", "Time zone");
   const pointer = document.createElement("div");
-  pointer.className = "htz-pointer";
+  pointer.id = POINTER_ID;
   pointer.hidden = true;
-  root.append(lines, setPlace, setZone, pointer);
+  root.append(lines, setPlace, setZone);
   const sky = document.createElement("div");
   sky.id = SKY_ID;
   const skyDays = document.createElement("div");
   skyDays.className = "htz-days";
   sky.append(skyDays);
-  // The sky first, so the gutter is drawn over it where they meet.
-  document.body.append(sky, root);
-  view = { root, lines, setPlace, setZone, pointer, sky, skyDays };
+  const chips = document.createElement("div");
+  chips.id = CHIPS_ID;
+  const chipLabels = document.createElement("div");
+  chipLabels.className = "htz-labels";
+  chips.append(chipLabels);
+  // The sky first, so the gutter is drawn over it where they meet, then the
+  // chips' times, and the pointer's reading over all of them.
+  document.body.append(sky, root, chips, pointer);
+  view = {
+    root,
+    lines,
+    setPlace,
+    setZone,
+    pointer,
+    sky,
+    skyDays,
+    chips,
+    chipLabels,
+  };
   drawnKey = "";
   return view;
 }
@@ -311,7 +343,12 @@ function sync() {
   if (!grid || !makeRoom(grid)) {
     grid = null;
     givePaddingBack();
-    if (view) view.root.hidden = view.sky.hidden = true;
+    if (view)
+      view.root.hidden =
+        view.sky.hidden =
+        view.chips.hidden =
+        view.pointer.hidden =
+          true;
     return;
   }
   const v = ensureView();
@@ -361,7 +398,10 @@ function sync() {
     );
     drawSky(v, shown ? place : null, grid.hourHeight, zone);
   }
-  v.sky.hidden = place === null || disagrees;
+  v.sky.hidden = v.chips.hidden = place === null || disagrees;
+  // Unkeyed, as Calendar adds, moves and retimes chips without the view
+  // changing, a draft's as it's dragged out among them.
+  drawChipTimes(v, place !== null && !disagrees ? place : null, zone);
   position(v);
 }
 
@@ -422,16 +462,28 @@ function drawSky(
   // events, lines and text, all further from the background than the tints,
   // show through unchanged.
   v.sky.style.mixBlendMode = dark ? "lighten" : "darken";
+  v.sky.classList.toggle("htz-dark", dark);
+  const y = (line: GutterLine) => line.hours * hourHeight;
   for (const { date } of dated) {
     const day = document.createElement("div");
     day.className = "htz-column";
-    const { bands, crossings } = columnDay(date, zone, place);
+    const { bands, crossings, lines } = columnDay(date, zone, place);
     for (const band of bands) {
       const el = document.createElement("div");
       el.className = `htz-band htz-${band.phase}`;
       el.style.top = `${band.from * hourHeight}px`;
       el.style.height = `${(band.to - band.from) * hourHeight}px`;
       el.style.backgroundColor = tints[band.phase];
+      day.append(el);
+    }
+    // The grid's hours, in place of Calendar's (which content.css hides while
+    // this is drawn): the marks the gutter would label on this day, so
+    // today's fall on its labels.
+    for (const line of shownLines(lines, y, MINIMUM_SPACING)) {
+      if (line.crossing) continue;
+      const el = document.createElement("div");
+      el.className = "htz-hour-rule";
+      el.style.top = `${y(line)}px`;
       day.append(el);
     }
     for (const crossing of crossings) {
@@ -484,6 +536,119 @@ function backgroundBehind(el: HTMLElement): string {
   return "white";
 }
 
+/** The clock times Calendar writes on a chip, the chip, and the day it's
+    in, for each chip over the timed grid: any text in the view that reads
+    as clock times, in the nearest absolutely placed element holding it,
+    over a day column. The whole view is searched, not only the columns, as
+    Calendar may draw a chip being dragged out in a layer of its own. */
+function chipTimes(g: Grid) {
+  const days = dated.map((d) => ({ ...d, box: d.el.getBoundingClientRect() }));
+  const found: {
+    text: Text;
+    chip: HTMLElement;
+    box: DOMRect;
+    date: CalendarDate;
+    at: NonNullable<ReturnType<typeof findClockText>>;
+  }[] = [];
+  const walker = document.createTreeWalker(g.main, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text;
+    const at = findClockText(text.data);
+    if (!at) continue;
+    let chip: HTMLElement | null = null;
+    for (
+      let el = text.parentElement;
+      el && el !== g.main;
+      el = el.parentElement
+    )
+      if (/^(absolute|fixed)$/.test(getComputedStyle(el).position)) {
+        chip = el;
+        break;
+      }
+    if (!chip) continue;
+    const box = chip.getBoundingClientRect();
+    const centre = box.left + box.width / 2;
+    const day = days.find(
+      (d) =>
+        centre >= d.box.left &&
+        centre < d.box.right &&
+        box.top >= d.box.top - SLACK &&
+        box.bottom <= d.box.bottom + SLACK,
+    );
+    if (day) found.push({ text, chip, box, date: day.date, at });
+  }
+  return found;
+}
+
+/**
+ * Covers the clock times on each event chip with the same times in Horizon
+ * Time, on the chip's own colours and in its own type, so the grid reads
+ * as the gutter does. The minutes are the chip's own, read from its text,
+ * not from where it's drawn (`chip-times.ts`). Calendar's text that isn't
+ * shown (screen readers' descriptions, text cut off by a short chip) is
+ * left alone, a chip whose times can't be read keeps Calendar's, and
+ * nothing is drawn over a dialog of Calendar's, such as an event's popover.
+ */
+function drawChipTimes(v: View, place: Settings["place"], zone: string) {
+  v.chipLabels.replaceChildren();
+  if (!grid || !place) return;
+  const g = grid;
+  const first = g.columns[0].getBoundingClientRect();
+  const dialogs = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')]
+    .map((d) => d.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0);
+  for (const { text, box, date, at } of chipTimes(g)) {
+    const range = document.createRange();
+    range.setStart(text, at.index);
+    range.setEnd(text, at.index + at.length);
+    const shown = range.getBoundingClientRect();
+    if (
+      shown.width < 2 ||
+      shown.height < 2 ||
+      shown.left >= box.right ||
+      shown.top + shown.height / 2 > box.bottom
+    )
+      continue;
+    const right = box.right;
+    if (
+      dialogs.some(
+        (d) =>
+          d.left < right &&
+          d.right > shown.left &&
+          d.top < shown.bottom &&
+          d.bottom > shown.top,
+      )
+    )
+      continue;
+    const top = (box.top - first.top) / g.hourHeight;
+    const near = [top, top + box.height / g.hourHeight];
+    const readings = at.times.map(
+      (time, i) =>
+        readout(instantAt(date, resolveHours(time, near[i]), zone), place, zone)
+          ?.reading,
+    );
+    if (readings.some((r) => !r)) continue;
+    const style = getComputedStyle(text.parentElement!);
+    const label = document.createElement("div");
+    label.className = "htz-chip-time";
+    label.textContent = readings.join(" – ");
+    const width = right - shown.left;
+    Object.assign(label.style, {
+      left: `${shown.left - first.left}px`,
+      top: `${shown.top - first.top}px`,
+      height: `${shown.height}px`,
+      lineHeight: `${shown.height}px`,
+      minWidth: `${Math.min(shown.width, width)}px`,
+      maxWidth: `${width}px`,
+      font: style.font,
+      letterSpacing: style.letterSpacing,
+      color: style.color,
+      backgroundColor: backgroundBehind(text.parentElement!),
+    });
+    v.chipLabels.append(label);
+  }
+}
+
 /** Lays the column over Calendar's hours in view and lines it up with the
     grid as it scrolls: reads layout, then writes it, so it costs one. */
 function position(v: View) {
@@ -515,6 +680,13 @@ function position(v: View) {
     height: `${Math.max(0, bottom - top)}px`,
   });
   v.skyDays.style.transform = `translateY(${day.top - top}px)`;
+  Object.assign(v.chips.style, {
+    left: v.sky.style.left,
+    top: v.sky.style.top,
+    width: v.sky.style.width,
+    height: v.sky.style.height,
+  });
+  v.chipLabels.style.transform = `translateY(${day.top - top}px)`;
   const days = v.skyDays.children;
   dated.forEach(({ el }, i) => {
     const box = el.getBoundingClientRect();
@@ -525,8 +697,10 @@ function position(v: View) {
   });
 }
 
-/** The reading where the pointer is, over the gutter at its height: the
-    moment it's on in the day column under it, read as the gutter reads. */
+/** The reading where the pointer is, at its height against the inner right
+    edge of the day column under it, so the gutter's own labels stay in view
+    and the tag stays put as the pointer moves across the day: the moment
+    it's on, read as the gutter reads. */
 function showPointer(x: number, y: number) {
   const v = view;
   if (!v) return;
@@ -543,7 +717,8 @@ function showPointer(x: number, y: number) {
     v.pointer.hidden = true;
     return;
   }
-  const hours = (y - hit.el.getBoundingClientRect().top) / grid.hourHeight;
+  const day = hit.el.getBoundingClientRect();
+  const hours = (y - day.top) / grid.hourHeight;
   const zone = timeZone();
   const read = readout(instantAt(hit.date, hours, zone), place, zone);
   if (!read) {
@@ -561,8 +736,19 @@ function showPointer(x: number, y: number) {
     return el;
   });
   v.pointer.replaceChildren(...lines);
-  v.pointer.style.top = `${y - visible.top}px`;
+  const { fontFamily, color, backgroundColor } = v.root.style;
+  Object.assign(v.pointer.style, { fontFamily, color, backgroundColor });
   v.pointer.hidden = false;
+  const { width, height } = v.pointer.getBoundingClientRect();
+  // Against the column's right, but never past its left where the column
+  // is narrower than the tag.
+  const left = Math.max(day.right - POINTER_INSET - width, day.left);
+  const top = Math.min(
+    Math.max(y - height / 2, EDGE_GAP),
+    window.innerHeight - EDGE_GAP - height,
+  );
+  v.pointer.style.left = `${left}px`;
+  v.pointer.style.top = `${top}px`;
 }
 
 function onScroll() {
@@ -707,6 +893,7 @@ async function start() {
         (r) =>
           view?.root.contains(r.target) ||
           view?.sky.contains(r.target) ||
+          view?.chips.contains(r.target) ||
           (r.target instanceof Element &&
             r.target.closest("#horizon-time-sheet, #horizon-time-card")),
       )
@@ -716,6 +903,8 @@ async function start() {
   }).observe(document.body, {
     childList: true,
     subtree: true,
+    // A chip's times change in place as a draft is dragged out.
+    characterData: true,
     attributes: true,
     attributeFilter: ["data-datekey", "role"],
   });

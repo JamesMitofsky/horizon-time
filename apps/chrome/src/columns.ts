@@ -1,8 +1,9 @@
 /**
  * What's drawn over each of Calendar's day columns, with no DOM: that day's
  * light, cut as the apps' timelines cut it (day, golden hour, twilight and
- * night, `daylightZones`), and its own sunrise and sunset. The gutter reads
- * one day, so in a week the other days' crossings sit minutes from its
+ * night, `daylightZones`), and its own sunrise, sunset and Horizon Time
+ * hours, which rule the grid in place of Calendar's clock hours. The gutter
+ * reads one day, so in a week the other days' lines sit minutes from its
  * marks, and across a daylight-saving change an hour from them; each column
  * carries its own.
  *
@@ -17,7 +18,7 @@ import {
   type DaylightPhase,
   type HorizonCoordinates,
 } from "@horizon-time/core";
-import { ABBREVIATIONS, gutterDay } from "./gutter.ts";
+import { ABBREVIATIONS, gutterDay, type GutterLine } from "./gutter.ts";
 import { addDays, clockTime, instantAt, sameDate, wallClock } from "./zoned.ts";
 
 export interface Band {
@@ -30,6 +31,9 @@ export interface Band {
 export interface ColumnDay {
   bands: Band[];
   crossings: { kind: "sunrise" | "sunset"; hours: number }[];
+  /** Every line the gutter could show for this day (`gutterDay`), for
+      ruling its hours as the gutter would label them. */
+  lines: GutterLine[];
 }
 
 /** The hours `instant` sits at on `date`'s grid: past its end, 24. */
@@ -59,11 +63,13 @@ export function columnDay(
     const to = Math.max(heightOn(date, zone.to.getTime(), timeZone), from);
     if (to > from) bands.push({ phase: zone.phase, from, to });
   }
+  const lines = gutterDay(date, timeZone, coordinates);
   return {
     bands,
-    crossings: gutterDay(date, timeZone, coordinates).flatMap((line) =>
+    crossings: lines.flatMap((line) =>
       line.crossing ? [{ kind: line.crossing, hours: line.hours }] : [],
     ),
+    lines,
   };
 }
 

@@ -139,6 +139,11 @@ export function gutterDay(
   return lines;
 }
 
+/** Labels nearer than this to the one above give way (`shownLines`), in
+    pixels: a label's two lines and a little more, so neighbours never
+    touch. */
+export const MINIMUM_SPACING = 28;
+
 /**
  * The lines with those too close to the one above left out: crossings always
  * stay, and a mark gives way to anything within `minimumSpacing` of it, above

@@ -5,14 +5,16 @@ Calendar's day and week views in place of Calendar's own hours, with the
 clock time in small type beneath each line, as the Horizon Time & Calendar
 apps' gutter reads. Each sunrise and sunset is named, and between them the
 whole hours since or until the nearer one (`3:00 PR` is three hours
-pastrise). Calendar's grid lines stay on the clock's hours, so the marks
-fall between them.
+pastrise). The grid is ruled the same way: Calendar's lines on the clock's
+hours give way to a line at each of those marks, each day at its own.
 
 In a week, the column reads today where today is shown, or else the week's
 first day. Behind the grid, each day is tinted by its light (day, golden
 hour, twilight, night) with its own sunrise and sunset ruled across it, and
-the moment under the pointer is read in the column. The toolbar button
-reads Horizon Time now, and opens its flipside and the clock.
+the moment under the pointer is read in a tag at the day's right edge.
+Each event's times on its chip in the grid read in Horizon Time too, over
+Calendar's clock times. The toolbar button reads Horizon Time now, and
+opens its flipside and the clock.
 
 Where Calendar draws its current-time line somewhere other than the zone
 the extension uses would put it, the column draws nothing and offers

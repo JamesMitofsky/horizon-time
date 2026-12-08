@@ -33,7 +33,7 @@ import { encodeEventId } from "../src/event-ids.ts";
 import { endAt } from "../src/sheet-model.ts";
 import { readRecord } from "../src/tethers.ts";
 import { columnDay, readout, TINTS } from "../src/columns.ts";
-import { gutterDay } from "../src/gutter.ts";
+import { gutterDay, MINIMUM_SPACING, shownLines } from "../src/gutter.ts";
 import { instantAt, offsetMinutes, wallClock } from "../src/zoned.ts";
 import { chromium } from "playwright";
 import { fakeCalendarApi, PRIMARY } from "./fake-calendar-api.mjs";
@@ -334,9 +334,28 @@ try {
             kind: r.classList.contains("htz-sunrise") ? "sunrise" : "sunset",
             top: r.getBoundingClientRect().top,
           })),
+          hours: [...day.querySelectorAll(".htz-hour-rule")].map(
+            (r) => r.getBoundingClientRect().top,
+          ),
         })),
       };
     });
+  /** How many of Calendar's own hour lines are drawn. */
+  const calendarLines = () =>
+    page.evaluate(
+      () =>
+        [
+          ...document.querySelectorAll('[role="row"] > .hour-lines > div'),
+        ].filter((row) => getComputedStyle(row, "::after").display !== "none")
+          .length,
+    );
+  /** A day's Horizon Time hours as the gutter would label them. */
+  const hourRules = (date) =>
+    shownLines(
+      columnDay(date, ZONE, LYON).lines,
+      (line) => line.hours * HOUR_HEIGHT,
+      MINIMUM_SPACING,
+    ).filter((line) => !line.crossing);
   const hex = (colour) =>
     "#" +
     colour
@@ -378,6 +397,26 @@ try {
         assert.ok(Math.abs(rule.top - y) < 1, `${rule.kind} on day ${i}`);
       });
     });
+    // Calendar's clock hours give way to each day's Horizon Time hours.
+    assert.equal(await calendarLines(), 0, "Calendar's hour lines are hidden");
+    sky.days.forEach((day, i) => {
+      const want = hourRules(week[i]);
+      assert.ok(want.length > 0, `day ${i} has hours`);
+      assert.equal(day.hours.length, want.length, `day ${i}'s hours`);
+      day.hours.forEach((top, j) => {
+        const y = m.days[i].top + want[j].hours * HOUR_HEIGHT;
+        assert.ok(Math.abs(top - y) < 1, `hour ${j} of day ${i}`);
+      });
+    });
+    // Today's fall on the gutter's labels, which are centred on theirs.
+    const labels = m.lines
+      .filter((l) => !/Sunrise|Sunset/.test(l.text))
+      .map((l) => l.top + l.height / 2);
+    const todays = sky.days[todayIndex].hours;
+    assert.equal(todays.length, labels.length);
+    todays.forEach((top, j) =>
+      assert.ok(Math.abs(top - labels[j]) < 1, `today's hour ${j}`),
+    );
     // A week's days don't share a sunrise: the rules aren't the gutter's.
     const sunrises = sky.days.map(
       (d, i) => d.rules.find((r) => r.kind === "sunrise").top - m.days[i].top,
@@ -393,14 +432,20 @@ try {
     await page.mouse.move(x, y);
     await settle();
     const shown = await page.evaluate(() => {
-      const el = document.querySelector("#horizon-time-gutter .htz-pointer");
+      const el = document.getElementById("horizon-time-pointer");
+      const box = el.getBoundingClientRect();
+      const gutter = document
+        .getElementById("horizon-time-gutter")
+        .getBoundingClientRect();
       return el.hidden
         ? null
         : {
             lines: [...el.children].map((c) => c.textContent),
-            centre:
-              el.getBoundingClientRect().top +
-              el.getBoundingClientRect().height / 2,
+            centre: box.top + box.height / 2,
+            left: box.left,
+            right: box.right,
+            overGutter: box.left < gutter.right,
+            caught: getComputedStyle(el).pointerEvents !== "none",
           };
     });
     assert.ok(shown, "a reading is shown");
@@ -411,12 +456,114 @@ try {
     );
     assert.deepEqual(shown.lines, [want.reading, want.flipside, want.clock]);
     assert.ok(Math.abs(shown.centre - y) < 1, "at the pointer's height");
+    const inset = day.right - shown.right;
+    assert.ok(inset > 0 && inset < 8, "against the day's inner right edge");
+    assert.equal(shown.overGutter, false, "clear of the gutter's labels");
+    assert.equal(shown.caught, false, "never in the way of the pointer");
+    // Anywhere across the day, it stays put.
+    await page.mouse.move(Math.round(day.left + 4), y);
+    await settle();
+    const moved = await page.$eval("#horizon-time-pointer", (el) =>
+      el.getBoundingClientRect().toJSON(),
+    );
+    assert.ok(
+      Math.abs(moved.right - shown.right) < 0.5,
+      "same place in the day",
+    );
     await page.mouse.move(5, 5);
     await settle();
     assert.equal(
-      await page.$eval("#horizon-time-gutter .htz-pointer", (el) => el.hidden),
+      await page.$eval("#horizon-time-pointer", (el) => el.hidden),
       true,
       "gone once the pointer leaves the grid",
+    );
+  });
+
+  await check("reads each event's times in Horizon Time", async () => {
+    const from = 13.25;
+    const to = 15.25;
+    await page.evaluate(
+      (weekHtml) => {
+        const doc = new DOMParser().parseFromString(weekHtml, "text/html");
+        document
+          .querySelector('[role="main"]')
+          .replaceWith(doc.querySelector('[role="main"]'));
+      },
+      mockCalendar({
+        dates: week,
+        chips: [
+          {
+            date: today,
+            from,
+            to,
+            eventId: encodeEventId({ eventId: "x", calendarId: PRIMARY }),
+            title: "(No title)",
+          },
+        ],
+      }),
+    );
+    await page.locator("[data-eventid]").scrollIntoViewIfNeeded();
+    await page.waitForSelector("#horizon-time-chips .htz-chip-time");
+    await settle();
+    const readingOf = (hours) =>
+      readout(instantAt(today, hours, ZONE), LYON, ZONE).reading;
+    const shown = () =>
+      page.evaluate(() => {
+        const time = document.querySelector("[data-eventid] .time");
+        const chip = time.closest("[data-eventid]");
+        const labels = [
+          ...document.querySelectorAll("#horizon-time-chips .htz-chip-time"),
+        ];
+        const label = labels[0]?.getBoundingClientRect();
+        // The text itself, as it's the text that's covered.
+        const text = document.createRange();
+        text.selectNodeContents(time);
+        const covered = text.getBoundingClientRect();
+        return {
+          count: labels.length,
+          text: labels[0]?.textContent,
+          overTime:
+            label &&
+            Math.abs(label.top - covered.top) < 1 &&
+            Math.abs(label.left - covered.left) < 1,
+          withinChip:
+            label && label.right <= chip.getBoundingClientRect().right + 0.5,
+          background: labels[0] && getComputedStyle(labels[0]).backgroundColor,
+          chipBackground: getComputedStyle(chip).backgroundColor,
+        };
+      });
+    const first = await shown();
+    assert.equal(first.count, 1, "the screen reader's text is left alone");
+    assert.equal(first.text, `${readingOf(from)} – ${readingOf(to)}`);
+    assert.ok(first.overTime, "over Calendar's clock times");
+    assert.ok(first.withinChip, "inside the chip");
+    assert.equal(
+      first.background,
+      first.chipBackground,
+      "on the chip's colour",
+    );
+    // As Calendar retimes a chip in place, a draft as it's dragged out.
+    await page.evaluate(() => {
+      document.querySelector("[data-eventid] .time").firstChild.data =
+        "1:30 – 3:15pm";
+    });
+    await page.waitForFunction(
+      (want) =>
+        document.querySelector("#horizon-time-chips .htz-chip-time")
+          ?.textContent === want,
+      `${readingOf(13.5)} – ${readingOf(to)}`,
+    );
+    await page.evaluate(
+      (weekHtml) => {
+        const doc = new DOMParser().parseFromString(weekHtml, "text/html");
+        document
+          .querySelector('[role="main"]')
+          .replaceWith(doc.querySelector('[role="main"]'));
+      },
+      mockCalendar({ dates: week }),
+    );
+    await page.waitForFunction(
+      () => !document.querySelector("#horizon-time-chips .htz-chip-time"),
     );
   });
 
@@ -433,6 +580,7 @@ try {
       const m = await measure();
       assert.equal(m.lines.length, 0, "no lines");
       assert.equal(await measureSky(), null, "no sky");
+      assert.equal(await calendarLines(), 24, "Calendar's hour lines are back");
       const clock = await worker.evaluate(
         async () =>
           (await chrome.storage.local.get("calendarClock")).calendarClock,
@@ -584,6 +732,7 @@ try {
     await page.waitForSelector("#horizon-time-gutter .htz-set-place");
     const m = await measure();
     assert.equal(m.lines.length, 0);
+    assert.equal(await calendarLines(), 24, "Calendar's hour lines are back");
     // Its button opens the options page, by way of the service worker. Chrome
     // focuses an options page that's open rather than opening another, and
     // installing with no place opened one, so any is closed first.

@@ -66,12 +66,32 @@ here means the same instant there, and each day's light
   room, so Calendar's rendering never removes it, and it is moved with the
   grid on every scroll. Keep both rules: verify any layout change made to
   Calendar's page, and read Calendar's DOM, never write into it beyond that
-  one padding. Calendar's grid lines stay on the clock's hours, so the
-  marks fall between them. In a week the gutter reads today, or the first
-  day, as the iOS week does. Each day's light and crossings
+  one padding. In a week the gutter reads today, or the first day, as the
+  iOS week does. Each day's light, crossings and Horizon Time hours
   (`src/columns.ts`, the iOS `DayTimeline`'s tints) are drawn in a second
   layer behind the grid, blended so Calendar's own grid and events show
-  through, and the pointer's reading in a tag at the gutter.
+  through, and the pointer's reading in a tag at its height against the
+  day's inner right edge, clear of the gutter's labels and never catching
+  the pointer. Each day's
+  hours are the marks the gutter would label on it (`shownLines` over its
+  `gutterDay`), so today's fall on the labels. They replace Calendar's
+  clock-hour lines, which `content.css` hides while that layer shows and
+  only then: Calendar draws them as the `::after` of each of 24 rows in an
+  `aria-hidden` strip, the first child of the timed grid's `[role="row"]`,
+  which is another assumption about its markup, matched by that structure
+  in a stylesheet rule rather than by writing to Calendar's tree. If
+  Calendar's clock lines show through again, start there.
+- `src/chip-times.ts` — the times on each event chip, Calendar's own and
+  a draft's as it's dragged out, covered by the same times in Horizon Time:
+  labels in a fixed layer of their own outside Calendar's tree, on the
+  chip's colours and in its type, never over a `[role="dialog"]`. A chip is
+  any text in `[role="main"]` reading as clock times (`1:15 – 3:15pm`,
+  `13:15 – 15:15`), in the nearest absolutely placed element holding it,
+  over a day column; text that isn't shown is skipped. The minutes come
+  from the text, the hour from whichever of its possible hours lies nearest
+  where the chip is drawn, so a pixel's error never moves a time. That
+  Calendar writes the times as text in the chip is an assumption about its
+  markup; a chip whose times can't be read keeps Calendar's.
 - `src/now-line.ts` — Calendar's red current-time rule, which is the one
   thing on the page that says what zone Calendar's clock is in: where it
   sits more than `AGREEMENT_MS` away from where the chosen zone would put

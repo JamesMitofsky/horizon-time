@@ -9,14 +9,19 @@
  *   script must not take for the timed grid.
  * - The timed grid: a column of Calendar's own hour labels, then a
  *   `[role="gridcell"][data-datekey]` for each day, a whole day of hours tall,
- *   inside an element that scrolls.
+ *   inside an element that scrolls. They sit in a `[role="row"]` whose first
+ *   child is Calendar's hour lines: an `aria-hidden` strip of 24 rows, each
+ *   ruling its hour across every column with an `::after`, as Calendar
+ *   draws them.
  *
  * - Calendar's now line: a red rule a couple of pixels tall across the
  *   column of today, at the time now, both in `nowZone`, Calendar's own
  *   zone. `nowZone: null` draws none, as a week without today has none.
  * - `theme: "dark"` draws it all on Calendar's dark background.
  * - `chips`: events in the grid, each a `[data-eventid]` holding what
- *   Calendar's does (`event-ids.ts`), at its clock time in `nowZone`.
+ *   Calendar's does (`event-ids.ts`), at its clock time in `nowZone`, with
+ *   its title and its times written as Calendar writes them (`1:15 –
+ *   3:15pm`), and a description for screen readers that isn't shown.
  *   Clicking one opens a `[role="dialog"]` popover, as Calendar's does, and
  *   clicking anywhere else closes it.
  *
@@ -33,6 +38,19 @@ export const GOOGLE_GUTTER = 56;
 
 const dateKey = ({ year, month, day }) =>
   String(((year - 1970) << 9) | (month << 5) | day);
+
+/** A range of clock times as Calendar writes it on a chip: `1:15 –
+    3:15pm`, the meridiem only where it changes or ends the range. */
+function clockRange(from, to) {
+  const part = (hours, meridiem) => {
+    const h = Math.floor(hours + 1e-9);
+    const m = Math.round((hours - h) * 60);
+    const half = h % 24 < 12 ? "am" : "pm";
+    return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${meridiem ? half : ""}`;
+  };
+  const sameHalf = from % 24 < 12 === to % 24 < 12;
+  return `${part(from, !sameHalf)} – ${part(to, true)}`;
+}
 
 const hourLabel = (hour) =>
   hour === 0 ? "" : `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
@@ -78,7 +96,7 @@ export function mockCalendar({
       )
       .map(
         (c) =>
-          `<div class="event" data-eventid="${c.eventId}" style="top:${c.from * HOUR_HEIGHT}px;height:${(c.to - c.from) * HOUR_HEIGHT}px">${c.title}</div>`,
+          `<div class="event" data-eventid="${c.eventId}" style="top:${c.from * HOUR_HEIGHT}px;height:${(c.to - c.from) * HOUR_HEIGHT}px"><div class="sr-only">${clockRange(c.from, c.to)}, ${c.title}</div><div>${c.title}</div><div class="time">${clockRange(c.from, c.to)}</div></div>`,
       )
       .join("");
   const now = nowZone && clockIn(nowZone);
@@ -120,6 +138,10 @@ export function mockCalendar({
     (_, hour) =>
       `<div class="hour" style="top:${hour * HOUR_HEIGHT}px">${hourLabel(hour)}</div>`,
   ).join("");
+  // Calendar's hour lines, as it draws them: a row per hour in a hidden
+  // strip ahead of the columns, each ruling its hour with an `::after` drawn
+  // across them all.
+  const hourLines = "<div></div>".repeat(24);
   const columns = dates
     .map(
       (date) =>
@@ -131,7 +153,8 @@ export function mockCalendar({
     <div class="row heads"><div class="spacer"></div>${heads}</div>
     <div class="row"><div class="spacer"></div>${allDay}</div>
     <div class="scroller" data-test="scroller">
-      <div class="row grid">
+      <div role="row" class="row grid">
+        <div aria-hidden="true" class="hour-lines">${hourLines}</div>
         <div class="gutter" data-test="google-gutter">${hours}</div>
         ${columns}
       </div>
@@ -169,19 +192,22 @@ const page = (main, gutter, theme = "light") => `<!doctype html>
   .hour { position: absolute; right: 8px; transform: translateY(-50%);
           font-size: 10px; color: #70757a; }
   .day { flex: 1; min-width: 0; height: ${24 * HOUR_HEIGHT}px; position: relative;
-         border-left: 1px solid #dadce0;
-         background: repeating-linear-gradient(to bottom, transparent 0,
-           transparent ${HOUR_HEIGHT - 1}px, #dadce0 ${HOUR_HEIGHT - 1}px,
-           #dadce0 ${HOUR_HEIGHT}px); }
+         border-left: 1px solid #dadce0; }
+  .grid { position: relative; }
+  .hour-lines { position: absolute; inset: 0; pointer-events: none; }
+  .hour-lines > div { height: ${HOUR_HEIGHT}px; }
+  .hour-lines > div::after { content: ""; position: absolute; left: 0; right: 0;
+         transform: translateY(${HOUR_HEIGHT - 1}px); border-bottom: 1px solid #dadce0; }
   .month { display: grid; grid-template-columns: repeat(7, 1fr); flex: 1; }
   .now { position: absolute; left: 0; right: 0; height: 2px; background: #ea4335; }
   .event { position: absolute; left: 2px; right: 8px; border-radius: 4px;
-           background: #039be5; color: #fff; font-size: 12px; padding: 2px 6px; }
+           background: #039be5; color: #fff; font-size: 12px; padding: 2px 6px;
+           box-sizing: border-box; overflow: hidden; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden;
+           clip: rect(0 0 0 0); white-space: nowrap; }
   body.dark { color: #e3e3e3; background: #1f1f1f; }
   body.dark .day, body.dark .head, body.dark .all-day { border-color: #444746; }
-  body.dark .day { background: repeating-linear-gradient(to bottom, transparent 0,
-           transparent ${HOUR_HEIGHT - 1}px, #444746 ${HOUR_HEIGHT - 1}px,
-           #444746 ${HOUR_HEIGHT}px); }
+  body.dark .hour-lines > div::after { border-color: #444746; }
   .month-cell { border: 1px solid #dadce0; padding: 4px; font-size: 12px; height: 120px; }
 </style></head>
 <body class="${theme}">
