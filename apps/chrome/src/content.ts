@@ -36,7 +36,11 @@ import {
   shownLines,
   type GutterLine,
 } from "./gutter.ts";
+import { snapToSun } from "@horizon-time/core/sun-tether";
+import type { EventView } from "./calendar.ts";
+import { noteClick, removeCard, syncCard } from "./card.ts";
 import { columnDay, readout, TINTS } from "./columns.ts";
+import { ask, openSheet } from "./sheet.ts";
 import { calendarOffsetMinutes, findNowLine, lineAgrees } from "./now-line.ts";
 import {
   DEFAULT_SETTINGS,
@@ -301,6 +305,8 @@ function queueSync() {
 }
 
 function sync() {
+  // The card beside Calendar's popover, in every view.
+  void syncCard(settings.place, api, openEdit, () => void refreshApi());
   grid = findGrid();
   if (!grid || !makeRoom(grid)) {
     grid = null;
@@ -563,6 +569,127 @@ function onScroll() {
   if (view && grid) position(view);
 }
 
+// MARK: Events
+
+/** What the service worker can do in Calendar: whether this build reaches
+    its API, and whether the person has let it. */
+let api = { available: false, connected: false };
+
+async function refreshApi() {
+  const reply = await ask({ op: "status" });
+  if (reply.ok && "available" in reply) {
+    api = { available: reply.available, connected: reply.connected };
+    removeCard();
+    queueSync();
+  }
+}
+
+const sheetContext = () => ({
+  place: settings.place!,
+  timeZone: timeZone(),
+  api: api.available,
+});
+
+function openEdit(event: EventView) {
+  if (settings.place) openSheet({ kind: "edit", event }, sheetContext());
+}
+
+/** The default length of a new event clicked rather than drawn out. */
+const NEW_EVENT_MS = 60 * 60_000;
+
+/** A new event being drawn out with Alt (Option) held, snapped to quarter
+    hours of Horizon Time (`SunSnap` in the iOS app), so sunrise, solar noon
+    and sunset can each be placed exactly. Calendar's own drag, without Alt,
+    is left alone. */
+let draft: {
+  date: CalendarDate;
+  column: HTMLElement;
+  from: number;
+  to: number;
+  el: HTMLElement;
+} | null = null;
+
+/** The instant at a height on a day column, on Calendar's clock. */
+function instantOn(column: { el: HTMLElement; date: CalendarDate }, y: number) {
+  const hours = (y - column.el.getBoundingClientRect().top) / grid!.hourHeight;
+  return instantAt(column.date, Math.min(Math.max(hours, 0), 24), timeZone());
+}
+
+function drawDraft() {
+  if (!draft || !grid || !view) return;
+  const zone = timeZone();
+  const index = dated.findIndex((d) => d.el === draft!.column);
+  const day = view.skyDays.children[index] as HTMLElement | undefined;
+  if (!day) return;
+  const [a, b] = [draft.from, draft.to].sort((x, y) => x - y);
+  const top = wallClock(a, zone).hours * grid.hourHeight;
+  const bottom = wallClock(b, zone).hours * grid.hourHeight;
+  if (!draft.el.isConnected) day.append(draft.el);
+  draft.el.style.top = `${top}px`;
+  draft.el.style.height = `${Math.max(bottom - top, 4)}px`;
+}
+
+function startDraft(event: PointerEvent) {
+  if (!event.altKey || event.button !== 0 || !grid || !settings.place) return;
+  if (clockAgrees === false) return;
+  const hit = dated.find(({ el }) => {
+    const r = el.getBoundingClientRect();
+    return (
+      event.clientX >= r.left &&
+      event.clientX < r.right &&
+      event.clientY >= r.top &&
+      event.clientY < r.bottom
+    );
+  });
+  if (!hit) return;
+  // Calendar's own drag would start too.
+  event.preventDefault();
+  event.stopPropagation();
+  const place = settings.place;
+  const from = snapToSun(instantOn(hit, event.clientY), place);
+  const el = document.createElement("div");
+  el.className = "htz-draft";
+  draft = { date: hit.date, column: hit.el, from, to: from, el };
+  drawDraft();
+
+  const move = (e: PointerEvent) => {
+    if (!draft) return;
+    e.preventDefault();
+    e.stopPropagation();
+    draft.to = snapToSun(instantOn(hit, e.clientY), place);
+    drawDraft();
+  };
+  const up = (e: PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.removeEventListener("pointermove", move, true);
+    window.removeEventListener("pointerup", up, true);
+    if (!draft) return;
+    const [start, end] =
+      draft.to === draft.from
+        ? [draft.from, draft.from + NEW_EVENT_MS]
+        : [Math.min(draft.from, draft.to), Math.max(draft.from, draft.to)];
+    draft.el.remove();
+    draft = null;
+    openSheet({ kind: "new", start, end }, sheetContext());
+  };
+  window.addEventListener("pointermove", move, true);
+  window.addEventListener("pointerup", up, true);
+}
+
+// The click that ends a draft would otherwise reach Calendar, which opens its
+// own quick editor on a click in the grid.
+window.addEventListener(
+  "click",
+  (event) => {
+    if (event.altKey && grid?.main.contains(event.target as Node)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  },
+  true,
+);
+
 // MARK: Start
 
 async function start() {
@@ -577,7 +704,11 @@ async function start() {
     // Its own drawing is no reason to look again.
     if (
       records.every(
-        (r) => view?.root.contains(r.target) || view?.sky.contains(r.target),
+        (r) =>
+          view?.root.contains(r.target) ||
+          view?.sky.contains(r.target) ||
+          (r.target instanceof Element &&
+            r.target.closest("#horizon-time-sheet, #horizon-time-card")),
       )
     )
       return;
@@ -600,6 +731,14 @@ async function start() {
     (event) => showPointer(event.clientX, event.clientY),
     { capture: true, passive: true },
   );
+  document.addEventListener(
+    "click",
+    (event) => noteClick(event.target, grid?.main ?? null),
+    { capture: true, passive: true },
+  );
+  window.addEventListener("pointerdown", startDraft, { capture: true });
+  window.addEventListener("focus", () => void refreshApi());
+  void refreshApi();
   document.addEventListener("pointerleave", () => {
     if (view) view.pointer.hidden = true;
   });

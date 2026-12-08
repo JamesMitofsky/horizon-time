@@ -14,19 +14,29 @@
  * the service worker's hourly refresh does too.
  *
  * It can't check Google's real markup, which needs a signed-in account;
- * the mock holds only what the script relies on.
+ * the mock holds only what the script relies on. Nor can it sign in to
+ * Google: the extension is built for it against a fake of Calendar's API
+ * (`fake-calendar-api.mjs`), with a fixed token standing in for Chrome's
+ * sign-in, so everything from the event sheet to the keeper runs as built
+ * but for where its requests go.
  */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { horizonFlipside, horizonTime, sunCycleOn } from "@horizon-time/core";
+import { snapToSun } from "@horizon-time/core/sun-tether";
 import { badgeFor } from "../src/badge.ts";
+import { encodeEventId } from "../src/event-ids.ts";
+import { endAt } from "../src/sheet-model.ts";
+import { readRecord } from "../src/tethers.ts";
 import { columnDay, readout, TINTS } from "../src/columns.ts";
 import { gutterDay } from "../src/gutter.ts";
 import { instantAt, offsetMinutes, wallClock } from "../src/zoned.ts";
 import { chromium } from "playwright";
+import { fakeCalendarApi, PRIMARY } from "./fake-calendar-api.mjs";
 import { GOOGLE_GUTTER, HOUR_HEIGHT, mockCalendar } from "./mock-calendar.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -124,6 +134,12 @@ async function check(name, run) {
     );
   }
 }
+
+const api = await fakeCalendarApi();
+execFileSync(process.execPath, [path.join(ROOT, "scripts/build.mjs")], {
+  env: { ...process.env, HORIZON_E2E_API: api.base },
+  stdio: "inherit",
+});
 
 const userDataDir = mkdtempSync(path.join(tmpdir(), "htz-e2e-"));
 const context = await chromium.launchPersistentContext(userDataDir, {
@@ -636,6 +652,317 @@ try {
     await options.close();
   });
 
+  // MARK: Events
+
+  /** What an instant reads, as the checks compare them. */
+  const readingAt = (ms) => {
+    const r = horizonTime(new Date(ms), LYON);
+    return `${r.display} ${r.label}`;
+  };
+  const sheet = () => page.locator("#horizon-time-sheet .sheet");
+  /** The sheet's start or end fields, as shown. */
+  const endFields = (index) =>
+    page.evaluate((i) => {
+      const row = document
+        .getElementById("horizon-time-sheet")
+        .shadowRoot.querySelectorAll(".end")[i];
+      const [hours, minutes] = row.querySelectorAll(".num");
+      return {
+        date: row.querySelector(".date").value,
+        hours: hours.value,
+        minutes: minutes.value,
+        label: row.querySelector(".label").value,
+        clock: row.querySelector(".clock").textContent,
+      };
+    }, index);
+  const sheetClosed = () =>
+    page.waitForFunction(() => !document.getElementById("horizon-time-sheet"));
+  const yAt = async (ms) => {
+    const m = await measure();
+    const { hours, date } = wallClock(ms, ZONE);
+    const i = week.findIndex(
+      (d) => d.day === date.day && d.month === date.month,
+    );
+    return {
+      x: m.days[i].left + m.days[i].width / 2,
+      y: m.days[i].top + hours * HOUR_HEIGHT,
+    };
+  };
+  const sunrise = sunCycleOn(today, LYON).sunrise.getTime();
+  const sunset = sunCycleOn(today, LYON).sunset.getTime();
+  let seriesId;
+
+  await check(
+    "draws a new event out with Alt, in quarter hours of Horizon Time, and saves it kept to the sun",
+    async () => {
+      html = mockCalendar({ dates: week });
+      await setSettings({ place: { ...LYON, at: Date.now() }, timeZone: "" });
+      await page.goto("https://calendar.google.com/calendar/u/0/r/week");
+      await page.waitForSelector("#horizon-time-gutter .htz-line");
+      await page.evaluate(
+        (top) => {
+          document.querySelector('[data-test="scroller"]').scrollTop = top;
+        },
+        (wallClock(sunrise, ZONE).hours - 1) * HOUR_HEIGHT,
+      );
+      await settle();
+      const from = await yAt(sunrise + 2 * 3_600_000 + 5 * 60_000);
+      const to = await yAt(sunrise + 3 * 3_600_000 + 10 * 60_000);
+      await page.keyboard.down("Alt");
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x, to.y, { steps: 6 });
+      await page.mouse.up();
+      await page.keyboard.up("Alt");
+      await sheet().waitFor();
+
+      // What the drag snapped to, from where the pointer was.
+      const m = await measure();
+      const day = m.days[todayIndex];
+      const instantAtY = (y) =>
+        instantAt(today, (y - day.top) / HOUR_HEIGHT, ZONE);
+      const start = snapToSun(instantAtY(from.y), LYON);
+      const end = snapToSun(instantAtY(to.y), LYON);
+      const want = endAt(start, LYON, ZONE);
+      const shown = await endFields(0);
+      assert.deepEqual(
+        { hours: shown.hours, minutes: shown.minutes, label: shown.label },
+        {
+          hours: String(want.hours),
+          minutes: String(want.minutes).padStart(2, "0"),
+          label: want.label,
+        },
+      );
+      assert.equal(
+        readingAt(start),
+        "2:00 pastrise",
+        "snapped to the quarter hour",
+      );
+      if (SCREENSHOTS)
+        await page.screenshot({ path: path.join(SCREENSHOTS, "sheet.png") });
+
+      await sheet().locator(".title").fill("Morning walk");
+      await sheet().locator(".repeat").selectOption("daily");
+      assert.equal(await sheet().locator(".tie").inputValue(), "reading");
+      await sheet().locator("button.primary").click();
+      await sheetClosed();
+
+      const [series] = api.all(PRIMARY);
+      seriesId = series.id;
+      assert.equal(series.summary, "Morning walk");
+      assert.deepEqual(series.recurrence, ["RRULE:FREQ=DAILY"]);
+      assert.equal(Date.parse(series.start.dateTime), start);
+      assert.equal(Date.parse(series.end.dateTime), end);
+      assert.equal(series.start.timeZone, ZONE);
+      const record = readRecord(series.extendedProperties.private);
+      assert.equal(record.anchor.tether, "reading");
+      // Every occurrence for the next three months reads as the first did,
+      // though sunrise, and so the clock time, moves.
+      const occurrences = api.occurrences(
+        PRIMARY,
+        series.id,
+        Date.now() + 90 * 864e5,
+      );
+      assert.ok(occurrences.length >= 89, `${occurrences.length} occurrences`);
+      const clockTimes = new Set();
+      for (const o of occurrences.slice(1, 85)) {
+        assert.equal(
+          readingAt(Date.parse(o.start.dateTime)),
+          "2:00 pastrise",
+          o.id,
+        );
+        clockTimes.add(
+          wallClock(Date.parse(o.start.dateTime), ZONE).hours.toFixed(3),
+        );
+      }
+      assert.ok(clockTimes.size > 10, "kept to the sun, not the clock");
+    },
+  );
+
+  let teaId;
+  await check(
+    "reads an event in Horizon Time beside Calendar's popover, and edits it there",
+    async () => {
+      const start = Math.floor((sunset - 3_600_000) / 1000) * 1000;
+      const tea = api.seed(PRIMARY, {
+        summary: "Tea",
+        start: { dateTime: new Date(start).toISOString(), timeZone: ZONE },
+        end: {
+          dateTime: new Date(start + 1_800_000).toISOString(),
+          timeZone: ZONE,
+        },
+      });
+      teaId = tea.id;
+      html = mockCalendar({
+        dates: week,
+        chips: [
+          {
+            date: today,
+            from: wallClock(start, ZONE).hours,
+            to: wallClock(start + 1_800_000, ZONE).hours,
+            eventId: encodeEventId({ eventId: tea.id, calendarId: PRIMARY }),
+            title: "Tea",
+          },
+        ],
+      });
+      await page.goto("https://calendar.google.com/calendar/u/0/r/week");
+      await page.waitForSelector("#horizon-time-gutter .htz-line");
+      await page.locator(`[data-eventid]`).scrollIntoViewIfNeeded();
+      await page.locator(`[data-eventid]`).click();
+      const card = page.locator("#horizon-time-card .card");
+      await card.waitFor();
+      const text = await card.textContent();
+      assert.ok(
+        text.includes(readingAt(start)),
+        `${text} has ${readingAt(start)}`,
+      );
+      const flipside = horizonFlipside(new Date(start), LYON);
+      assert.ok(
+        text.includes(`${flipside.display} ${flipside.label}`),
+        "and its flipside",
+      );
+      if (SCREENSHOTS)
+        await page.screenshot({ path: path.join(SCREENSHOTS, "card.png") });
+
+      await card.locator("button").click();
+      await sheet().waitFor();
+      assert.equal(await sheet().locator(".title").inputValue(), "Tea");
+      assert.equal(
+        await sheet().locator(".tie").inputValue(),
+        "clock",
+        "not tied until chosen",
+      );
+      const shown = await endFields(0);
+      assert.equal(
+        `${shown.hours}:${shown.minutes} ${shown.label}`,
+        readingAt(start),
+      );
+      // Two hours before sunset instead, kept to it.
+      await sheet().locator(".end").first().locator(".num").first().fill("2");
+      await sheet().locator(".tie").selectOption("reading");
+      const moved = await endFields(0);
+      assert.equal(
+        `${moved.hours}:${moved.minutes} ${moved.label}`,
+        "2:00 tilset",
+      );
+      await sheet().locator("button.primary").click();
+      await sheetClosed();
+
+      const saved = api.get(PRIMARY, tea.id);
+      const savedStart = Date.parse(saved.start.dateTime);
+      assert.equal(readingAt(savedStart), "2:00 tilset");
+      assert.equal(
+        Date.parse(saved.end.dateTime) - savedStart,
+        1_800_000,
+        "as long as it was",
+      );
+      assert.equal(
+        readRecord(saved.extendedProperties.private).anchor.tether,
+        "reading",
+      );
+    },
+  );
+
+  await check(
+    "the keeper keeps an event moved to another date to the sun",
+    async () => {
+      // Moved a week on, at the same clock time, as in Calendar's own UI.
+      const stored = api.get(PRIMARY, teaId);
+      const start = Date.parse(stored.start.dateTime) + 7 * 864e5;
+      stored.start = {
+        ...stored.start,
+        dateTime: new Date(start).toISOString(),
+      };
+      stored.end = {
+        ...stored.end,
+        dateTime: new Date(start + 1_800_000).toISOString(),
+      };
+      // Asked from a page, as a worker's own messages don't reach it.
+      const options = await context.newPage();
+      await options.goto(`chrome-extension://${extensionId}/options.html`);
+      const reply = await options.evaluate(() =>
+        chrome.runtime.sendMessage({ type: "calendar", op: "keep" }),
+      );
+      await options.close();
+      assert.deepEqual(reply, { ok: true });
+      const kept = Date.parse(api.get(PRIMARY, teaId).start.dateTime);
+      assert.equal(readingAt(kept), "2:00 tilset");
+      assert.notEqual(kept, start, "moved to where the sun is that day");
+      assert.equal(
+        wallClock(kept, ZONE).date.day,
+        wallClock(start, ZONE).date.day,
+      );
+    },
+  );
+
+  await check(
+    "changes one occurrence alone, which the keeper then leaves",
+    async () => {
+      // The next occurrence shown this week, or today's where today ends it.
+      const occurrences = api.occurrences(
+        PRIMARY,
+        seriesId,
+        Date.now() + 14 * 864e5,
+      );
+      const shownDays = week.map((d) => `${d.month}-${d.day}`);
+      const pick =
+        occurrences.find((o) => {
+          const { date } = wallClock(Date.parse(o.start.dateTime), ZONE);
+          return (
+            date.day !== today.day &&
+            shownDays.includes(`${date.month}-${date.day}`)
+          );
+        }) ?? occurrences[0];
+      const start = Date.parse(pick.start.dateTime);
+      const { date, hours } = wallClock(start, ZONE);
+      html = mockCalendar({
+        dates: week,
+        chips: [
+          {
+            date,
+            from: hours,
+            to: hours + 1,
+            eventId: encodeEventId({ eventId: pick.id, calendarId: PRIMARY }),
+            title: "Morning walk",
+          },
+        ],
+      });
+      await page.goto("https://calendar.google.com/calendar/u/0/r/week");
+      await page.waitForSelector("#horizon-time-gutter .htz-line");
+      await page.locator("[data-eventid]").scrollIntoViewIfNeeded();
+      await page.locator("[data-eventid]").click();
+      await page.locator("#horizon-time-card .card button").click();
+      await sheet().waitFor();
+      assert.equal(await sheet().locator(".repeat").inputValue(), "daily");
+      await sheet().locator(".end").first().locator(".num").nth(1).fill("30");
+      await sheet().locator("button.primary").click();
+      // A repeat asks which part the change is for.
+      await sheet().locator(".scope button", { hasText: "This event" }).click();
+      await sheetClosed();
+
+      const changed = api.get(PRIMARY, pick.id);
+      assert.equal(
+        readingAt(Date.parse(changed.start.dateTime)),
+        "2:30 pastrise",
+      );
+      assert.equal(
+        changed.extendedProperties.private.horizonTimePlaced,
+        "held",
+      );
+      const options = await context.newPage();
+      await options.goto(`chrome-extension://${extensionId}/options.html`);
+      await options.evaluate(() =>
+        chrome.runtime.sendMessage({ type: "calendar", op: "keep" }),
+      );
+      await options.close();
+      assert.equal(
+        api.get(PRIMARY, pick.id).start.dateTime,
+        changed.start.dateTime,
+        "left where the person put it",
+      );
+    },
+  );
+
   await check("the toolbar button reads Horizon Time", async () => {
     await setSettings({ place: { ...LYON, at: Date.now() }, timeZone: "" });
     // Read either side of a change, which can land between the two reads.
@@ -733,6 +1060,7 @@ try {
   });
 } finally {
   await context.close();
+  await api.close();
   rmSync(userDataDir, { recursive: true, force: true });
 }
 

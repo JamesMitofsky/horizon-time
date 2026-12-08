@@ -15,6 +15,10 @@
  *   column of today, at the time now, both in `nowZone`, Calendar's own
  *   zone. `nowZone: null` draws none, as a week without today has none.
  * - `theme: "dark"` draws it all on Calendar's dark background.
+ * - `chips`: events in the grid, each a `[data-eventid]` holding what
+ *   Calendar's does (`event-ids.ts`), at its clock time in `nowZone`.
+ *   Clicking one opens a `[role="dialog"]` popover, as Calendar's does, and
+ *   clicking anywhere else closes it.
  *
  * `layout` varies how the view is laid out, to check the script finds where
  * it can make room rather than assuming one element: `flow` puts the grid in
@@ -62,7 +66,21 @@ export function mockCalendar({
   gutter = GOOGLE_GUTTER,
   nowZone = "Europe/Paris",
   theme = "light",
+  chips = [],
 }) {
+  const chipsOn = (date) =>
+    chips
+      .filter(
+        (c) =>
+          c.date.year === date.year &&
+          c.date.month === date.month &&
+          c.date.day === date.day,
+      )
+      .map(
+        (c) =>
+          `<div class="event" data-eventid="${c.eventId}" style="top:${c.from * HOUR_HEIGHT}px;height:${(c.to - c.from) * HOUR_HEIGHT}px">${c.title}</div>`,
+      )
+      .join("");
   const now = nowZone && clockIn(nowZone);
   const nowLine = (date) =>
     now &&
@@ -105,7 +123,7 @@ export function mockCalendar({
   const columns = dates
     .map(
       (date) =>
-        `<div role="gridcell" data-datekey="${dateKey(date)}" class="day">${nowLine(date)}</div>`,
+        `<div role="gridcell" data-datekey="${dateKey(date)}" class="day">${nowLine(date)}${chipsOn(date)}</div>`,
     )
     .join("");
 
@@ -169,4 +187,20 @@ const page = (main, gutter, theme = "light") => `<!doctype html>
 <body class="${theme}">
   <header role="banner" class="bar">Calendar</header>
   <div class="body"><nav>My calendars</nav>${main}</div>
+  <script>
+    document.addEventListener("click", (event) => {
+      document.querySelector(".popover")?.remove();
+      const chip = event.target.closest("[data-eventid]");
+      if (!chip) return;
+      const box = chip.getBoundingClientRect();
+      const popover = document.createElement("div");
+      popover.setAttribute("role", "dialog");
+      popover.className = "popover";
+      popover.textContent = chip.textContent;
+      popover.style.cssText =
+        "position:fixed;width:320px;height:140px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.3);padding:16px;z-index:5;" +
+        "left:" + Math.max(8, box.left - 330) + "px;top:" + Math.max(8, box.top) + "px";
+      document.body.append(popover);
+    });
+  </script>
 </body></html>`;

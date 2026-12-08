@@ -136,3 +136,13 @@
   height: 0;
   border-top: 1px dashed #c47a1f;
 }
+
+/* A new event being drawn out with Alt held. */
+#horizon-time-sky .htz-draft {
+  position: absolute;
+  left: 2px;
+  right: 8px;
+  border-radius: 4px;
+  background: #6778aa;
+  opacity: 0.85;
+}

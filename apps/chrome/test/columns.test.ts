@@ -99,3 +99,22 @@ describe("badgeFor", async () => {
     assert.equal(badgeFor(null).text, "");
   });
 });
+
+describe("decodeEventId", async () => {
+  const { decodeEventId, encodeEventId } = await import("../src/event-ids.ts");
+  it("reads the event and its calendar from a chip", () => {
+    const ref = {
+      eventId: "abc123_20261208T090000Z",
+      calendarId: "someone@example.com",
+    };
+    assert.deepEqual(decodeEventId(encodeEventId(ref)), ref);
+    assert.deepEqual(decodeEventId(btoa("e1 team@g")), {
+      eventId: "e1",
+      calendarId: "team@group.calendar.google.com",
+    });
+    assert.deepEqual(decodeEventId("not base64!"), {
+      eventId: "not base64!",
+      calendarId: "primary",
+    });
+  });
+});

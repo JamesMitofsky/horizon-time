@@ -15,6 +15,7 @@
  */
 import { horizonTime } from "@horizon-time/core";
 import { badgeFor } from "./badge.ts";
+import { handle, keepAll, type CalendarRequest } from "./calendar.ts";
 import {
   coarsen,
   onSettingsChanged,
@@ -28,6 +29,11 @@ import {
 const OFFSCREEN_PATH = "offscreen.html";
 const REFRESH_ALARM = "refresh-location";
 const READING_ALARM = "reading";
+const KEEP_ALARM = "keep-tethers";
+/** How often the keeper looks over tethered events: often enough that a
+    repeat's next three months stay placed, and that an event the person
+    moved to another date in Calendar soon keeps to the sun there. */
+const KEEP_MINUTES = 6 * 60;
 
 /**
  * Puts the reading now on the toolbar button and sets an alarm for when it
@@ -106,13 +112,15 @@ async function askOffscreen(): Promise<LocationReply> {
   }
 }
 
-/** Creates the refresh alarm where it's missing. Creating one that exists
-    would restart its period, so it's left alone. */
+/** Creates the worker's repeating alarms where they're missing. Creating
+    one that exists would restart its period, so it's left alone. */
 async function ensureAlarm() {
   if (!(await chrome.alarms.get(REFRESH_ALARM)))
     await chrome.alarms.create(REFRESH_ALARM, {
       periodInMinutes: REFRESH_MINUTES,
     });
+  if (!(await chrome.alarms.get(KEEP_ALARM)))
+    await chrome.alarms.create(KEEP_ALARM, { periodInMinutes: KEEP_MINUTES });
 }
 
 void ensureAlarm();
@@ -126,22 +134,31 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === "install" && !hasPlace) await chrome.runtime.openOptionsPage();
 });
 
-chrome.runtime.onStartup.addListener(() => void refreshLocation());
+chrome.runtime.onStartup.addListener(() => {
+  void refreshLocation();
+  void keepAll();
+});
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === REFRESH_ALARM) void refreshLocation();
   if (alarm.name === READING_ALARM) void updateBadge();
+  if (alarm.name === KEEP_ALARM) void keepAll();
 });
 
-chrome.runtime.onMessage.addListener((message: Message, _sender, respond) => {
-  switch (message.type) {
-    case "open-options":
-      void chrome.runtime.openOptionsPage();
-      return false;
-    case "refresh-location":
-      // Answered asynchronously, which `return true` tells Chrome to wait for.
-      refreshLocation().then(respond);
-      return true;
-  }
-  return false;
-});
+chrome.runtime.onMessage.addListener(
+  (message: Message | CalendarRequest, _sender, respond) => {
+    switch (message.type) {
+      case "calendar":
+        handle(message).then(respond);
+        return true;
+      case "open-options":
+        void chrome.runtime.openOptionsPage();
+        return false;
+      case "refresh-location":
+        // Answered asynchronously, which `return true` tells Chrome to wait for.
+        refreshLocation().then(respond);
+        return true;
+    }
+    return false;
+  },
+);
