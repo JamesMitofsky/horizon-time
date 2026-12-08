@@ -21,7 +21,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sunCycleOn } from "@horizon-time/core";
+import { horizonFlipside, horizonTime, sunCycleOn } from "@horizon-time/core";
+import { badgeFor } from "../src/badge.ts";
 import { columnDay, readout, TINTS } from "../src/columns.ts";
 import { gutterDay } from "../src/gutter.ts";
 import { instantAt, offsetMinutes, wallClock } from "../src/zoned.ts";
@@ -633,6 +634,47 @@ try {
       { latitude: 45.76, longitude: 4.84 },
     );
     await options.close();
+  });
+
+  await check("the toolbar button reads Horizon Time", async () => {
+    await setSettings({ place: { ...LYON, at: Date.now() }, timeZone: "" });
+    // Read either side of a change, which can land between the two reads.
+    const possible = (at) => badgeFor(horizonTime(new Date(at), LYON)).text;
+    const before = possible(Date.now());
+    let text;
+    for (let tries = 0; tries < 50; tries++) {
+      text = await worker.evaluate(() => chrome.action.getBadgeText({}));
+      if (text) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(
+      [before, possible(Date.now())].includes(text),
+      `badge ${text}, expected ${before}`,
+    );
+    const alarm = await worker.evaluate(() => chrome.alarms.get("reading"));
+    const changesAt = horizonTime(new Date(), LYON).changesAt.getTime();
+    assert.ok(
+      alarm && Math.abs(alarm.scheduledTime - changesAt) < 61_000,
+      "an alarm for when it changes",
+    );
+
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await popup.waitForFunction(
+      () => document.getElementById("reading").textContent,
+    );
+    const shown = await popup.evaluate(() => ({
+      reading: document.getElementById("reading").textContent,
+      flipside: document.getElementById("flipside").textContent,
+    }));
+    const now = new Date();
+    const reading = horizonTime(now, LYON);
+    const flipside = horizonFlipside(now, LYON);
+    assert.equal(shown.reading, `${reading.display} ${reading.label}`);
+    assert.equal(shown.flipside, `${flipside.display} ${flipside.label}`);
+    if (SCREENSHOTS)
+      await popup.screenshot({ path: path.join(SCREENSHOTS, "popup.png") });
+    await popup.close();
   });
 
   // Last, since it stops the worker Playwright's `worker` handle points to.

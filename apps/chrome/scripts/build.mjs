@@ -41,8 +41,8 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(path.join(DIST, "icons"), { recursive: true });
 
 await build({
-  entryPoints: ["content", "background", "options", "offscreen"].map((name) =>
-    path.join(SRC, `${name}.ts`),
+  entryPoints: ["content", "background", "options", "offscreen", "popup"].map(
+    (name) => path.join(SRC, `${name}.ts`),
   ),
   outdir: DIST,
   bundle: true,
@@ -58,6 +58,8 @@ for (const file of [
   "options.html",
   "options.css",
   "offscreen.html",
+  "popup.html",
+  "popup.css",
 ])
   cpSync(path.join(SRC, file), path.join(DIST, file));
 

@@ -1,7 +1,7 @@
 /**
- * The service worker: keeps the device's place current, and opens the
- * options page for the action button and for the gutter's prompt to set a
- * place (content scripts can't open it themselves).
+ * The service worker: keeps the device's place current, keeps the reading
+ * on the toolbar button, and opens the options page for the gutter's
+ * prompts (content scripts can't open it themselves).
  *
  * A service worker has no `navigator.geolocation`, so it asks an offscreen
  * document, as Chrome's guide to geolocation in extensions lays out, and
@@ -13,8 +13,11 @@
  * Chrome may clear alarms when it restarts, so every start of the worker
  * makes sure the hourly one is there.
  */
+import { horizonTime } from "@horizon-time/core";
+import { badgeFor } from "./badge.ts";
 import {
   coarsen,
+  onSettingsChanged,
   REFRESH_MINUTES,
   readSettings,
   writeSettings,
@@ -24,6 +27,29 @@ import {
 
 const OFFSCREEN_PATH = "offscreen.html";
 const REFRESH_ALARM = "refresh-location";
+const READING_ALARM = "reading";
+
+/**
+ * Puts the reading now on the toolbar button and sets an alarm for when it
+ * next changes, which `changesAt` says: the reading's own minute, or the
+ * switch at a phase's midpoint. Chrome fires an alarm no sooner than 30
+ * seconds after it's set, and may fire it later, so an alarm is taken as a
+ * prompt to read again, not as the moment of the change; once a minute the
+ * badge can trail the reading by a few seconds.
+ */
+async function updateBadge() {
+  const { place } = await readSettings();
+  const reading = place ? horizonTime(new Date(), place) : null;
+  const { text, colour } = badgeFor(reading);
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setBadgeBackgroundColor({ color: colour });
+  await chrome.action.setBadgeTextColor?.({ color: "#ffffff" });
+  if (reading)
+    await chrome.alarms.create(READING_ALARM, {
+      when: reading.changesAt.getTime(),
+    });
+  else await chrome.alarms.clear(READING_ALARM);
+}
 
 let refreshing: Promise<boolean> | null = null;
 
@@ -90,6 +116,8 @@ async function ensureAlarm() {
 }
 
 void ensureAlarm();
+void updateBadge();
+onSettingsChanged(() => void updateBadge());
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await ensureAlarm();
@@ -102,11 +130,8 @@ chrome.runtime.onStartup.addListener(() => void refreshLocation());
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === REFRESH_ALARM) void refreshLocation();
+  if (alarm.name === READING_ALARM) void updateBadge();
 });
-
-chrome.action.onClicked.addListener(
-  () => void chrome.runtime.openOptionsPage(),
-);
 
 chrome.runtime.onMessage.addListener((message: Message, _sender, respond) => {
   switch (message.type) {

@@ -82,3 +82,20 @@ describe("the now line", () => {
     assert.equal(calendarOffsetMinutes(date, 12 + 7 / 60, now), 120);
   });
 });
+
+describe("badgeFor", async () => {
+  const { badgeFor, DAY_COLOUR, NIGHT_COLOUR } =
+    await import("../src/badge.ts");
+  const { horizonTime } = await import("@horizon-time/core");
+  it("fits the count in four characters, coloured by phase", () => {
+    const cycle = sunCycleOn({ year: 2026, month: 6, day: 21 }, LYON)!;
+    const morning = horizonTime(
+      new Date(cycle.sunrise.getTime() + 2.5 * 3_600_000),
+      LYON,
+    );
+    assert.deepEqual(badgeFor(morning), { text: "2:30", colour: DAY_COLOUR });
+    const night = horizonTime(new Date(cycle.sunset.getTime() + 60_000), LYON);
+    assert.deepEqual(badgeFor(night), { text: "0:01", colour: NIGHT_COLOUR });
+    assert.equal(badgeFor(null).text, "");
+  });
+});
