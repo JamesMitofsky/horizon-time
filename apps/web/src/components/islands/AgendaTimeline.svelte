@@ -1,6 +1,23 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Component } from "svelte";
+  import {
+    Cloud,
+    CloudFog,
+    CloudLightning,
+    CloudMoon,
+    CloudRain,
+    CloudSnow,
+    CloudSun,
+    Moon,
+    Sun,
+    Wind,
+  } from "@lucide/svelte";
   import { buildTimeline, clockTime, type Agenda } from "@/lib/agenda";
+  import {
+    forecastOver,
+    type Forecast,
+    type StretchForecast,
+  } from "@/lib/forecast";
   import { horizonPair } from "@/lib/horizon-pair";
 
   /**
@@ -9,13 +26,22 @@
    * crossings and the whole hours of Horizon Time in the margin, and each
    * thing on the agenda as a card beside the stretch of sky it fills.
    * Rendered on the server, since the agenda and its sky are fixed; once in
-   * the browser it adds where now is, on the ribbon and in the heading.
+   * the browser it adds where now is, on the ribbon and in the heading, and,
+   * given where to ask, the weather forecast over each card's stretch.
    */
   const {
     agenda,
     title,
     subtitle,
-  }: { agenda: Agenda; title: string; subtitle: string } = $props();
+    forecastPath,
+  }: {
+    agenda: Agenda;
+    title: string;
+    subtitle: string;
+    /** Where the forecast over the agenda's place is served
+        (lib/forecast.ts's `Forecast`); none is shown without it. */
+    forecastPath?: string;
+  } = $props();
 
   // svelte-ignore state_referenced_locally
   const timeline = buildTimeline(agenda);
@@ -56,18 +82,86 @@
     return () => clearTimeout(timer);
   });
 
+  /** The forecast, once it has come; it stays as it was if a later ask
+      fails, which a forecast an hour old is better than nothing. */
+  let forecast = $state<Forecast | null>(null);
+  let forecastAsked = 0;
+
+  /** How often the forecast is asked for again while the page is open: as
+      often as the site's edge keeps a new one. */
+  const FORECAST_EVERY_MS = 30 * MINUTE_MS;
+
+  async function askForecast() {
+    if (!forecastPath) return;
+    forecastAsked = Date.now();
+    try {
+      const response = await fetch(forecastPath);
+      if (response.ok) forecast = await response.json();
+    } catch {
+      // Offline, or the service is down: the cards go on without it.
+    }
+  }
+
   onMount(() => {
     now = new Date();
+    askForecast();
+    const forecastTimer = setInterval(askForecast, FORECAST_EVERY_MS);
     /* Background timers are throttled, so a tab coming back catches up. */
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") now = new Date();
+      if (document.visibilityState !== "visible") return;
+      now = new Date();
+      if (Date.now() - forecastAsked > FORECAST_EVERY_MS) askForecast();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
-    return () =>
+    return () => {
+      clearInterval(forecastTimer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   });
 
   const clock = (instant: Date) => clockTime(instant, agenda.timeZone);
+
+  /** The glyph for a stretch's sky, the sun or the moon by its time of day. */
+  function skyGlyph({ sky, daytime }: StretchForecast): Component {
+    switch (sky) {
+      case "clear":
+        return daytime ? Sun : Moon;
+      case "partly":
+        return daytime ? CloudSun : CloudMoon;
+      case "rain":
+        return CloudRain;
+      case "snow":
+        return CloudSnow;
+      case "storm":
+        return CloudLightning;
+      case "fog":
+        return CloudFog;
+      case "wind":
+        return Wind;
+      case "cloudy":
+        return Cloud;
+    }
+  }
+
+  /** `41–45°F · Mostly Cloudy · 20% rain`. */
+  function weatherText({
+    low,
+    high,
+    forecast,
+    precipitation,
+    sky,
+  }: StretchForecast) {
+    const temperature = low === high ? `${low}°F` : `${low}–${high}°F`;
+    return [
+      temperature,
+      forecast,
+      precipitation
+        ? `${precipitation}% chance of ${sky === "snow" ? "snow" : "rain"}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
 </script>
 
 <main class="mx-auto w-full max-w-3xl px-4 py-10 text-ink sm:px-8 sm:py-16">
@@ -92,6 +186,13 @@
         </span>
       {/if}
     </p>
+    {#if forecast}
+      <p class="text-xs text-muted">
+        Forecasts from the National Weather Service, updated {clock(
+          new Date(forecast.updated),
+        )}.
+      </p>
+    {/if}
   </header>
 
   <div class="timeline mt-10">
@@ -162,6 +263,22 @@
               >
                 {span.when}
               </p>
+              {#if forecast}
+                {@const weather = forecastOver(
+                  forecast,
+                  span.from.instant,
+                  span.end,
+                )}
+                {#if weather}
+                  {@const Glyph = skyGlyph(weather)}
+                  <p
+                    class="mt-0.5 flex items-start gap-1.5 text-xs leading-4 text-muted tabular-nums"
+                  >
+                    <Glyph class="size-3.5 shrink-0" strokeWidth={2} />
+                    <span>{weatherText(weather)}</span>
+                  </p>
+                {/if}
+              {/if}
               {#if span.parts.length}
                 <ol class="mt-1.5 flex flex-col text-xs leading-5">
                   {#each span.parts as part, j (j)}
