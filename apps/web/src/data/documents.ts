@@ -1,11 +1,16 @@
 /**
  * The documents floating on their page (pages/unlisted/documents.astro):
- * each a title, then its links and pictures in reading order. To add, remove
+ * each a title, its picture, then its links and any further pictures in
+ * reading order. To add, remove
  * or reorder one, change the list here; the page arranges however many there
  * are (lib/floating-layout.ts), and the search finds them by their words
  * (lib/document-search.ts).
  */
 import { HOME_BASE_PATH, RETREAT_PATH } from "@/lib/routes";
+import retreatImage from "@/assets/documents/retreat.webp";
+import homeBaseImage from "@/assets/documents/home-base.webp";
+import paragondayImage from "@/assets/documents/paragonday.webp";
+import airbnbImage from "@/assets/documents/airbnb.webp";
 
 /** A link: a full URL, or a path on this site. Every link opens in a new
     tab, so the sheets stay where the reader left them. */
@@ -15,12 +20,19 @@ export interface DocumentLink {
   label: string;
 }
 
-/** A picture: a WebP imported from `src/assets` (which gives its size), or
+/** An image: a WebP imported from `src/assets` (which gives its size), or
     a full URL with its size given, so the sheet holds its space while it
-    loads. None of the documents has one yet. */
+    loads. */
+export interface DocumentImage {
+  src: string;
+  width: number;
+  height: number;
+}
+
+/** A picture further down a sheet, among its links. */
 export interface DocumentPicture {
   kind: "picture";
-  image: { src: string; width: number; height: number };
+  image: DocumentImage;
   alt: string;
 }
 
@@ -31,6 +43,12 @@ export interface FloatingDocument {
       place rather than leaving and arriving, as a search narrows the rest. */
   id: string;
   title: string;
+  /** Every document has one, and it is most of the sheet: what the eye
+      finds a sheet by, with the title only a footnote under it. Cropped to
+      the room the sheet leaves it, from its top, so a screenshot of a page
+      keeps the page's head. The page's build fails on a document without
+      one (pages/unlisted/documents.astro). */
+  picture: { image: DocumentImage; alt: string };
   entries: DocumentEntry[];
 }
 
@@ -48,11 +66,19 @@ export const DOCUMENTS: FloatingDocument[] = [
   {
     id: "retreat",
     title: "Retreat",
+    picture: {
+      image: retreatImage,
+      alt: "The retreat weekend's agenda, Friday night into Saturday down a day's sky",
+    },
     entries: [{ kind: "link", href: RETREAT_PATH, label: "Retreat weekend" }],
   },
   {
     id: "home-base",
     title: "Home base",
+    picture: {
+      image: homeBaseImage,
+      alt: "Home base: everyone's Horizon Time, a card each",
+    },
     entries: [
       { kind: "link", href: HOME_BASE_PATH, label: "Home-base Horizon Time" },
     ],
@@ -60,6 +86,10 @@ export const DOCUMENTS: FloatingDocument[] = [
   {
     id: "paragonday",
     title: "Paragonday",
+    picture: {
+      image: paragondayImage,
+      alt: "The Paragonday Figma canvas: Horizon Time screens and Paragonday Systems wordmarks",
+    },
     entries: [
       {
         kind: "link",
@@ -71,6 +101,10 @@ export const DOCUMENTS: FloatingDocument[] = [
   {
     id: "airbnb",
     title: "Airbnb",
+    picture: {
+      image: airbnbImage,
+      alt: "The Airbnb's living room: a gray sectional on a blue hexagon rug",
+    },
     entries: [
       {
         kind: "link",

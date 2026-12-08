@@ -15,6 +15,21 @@ import {
   DOCUMENTS_SEARCH_PLACEHOLDER,
   DOCUMENTS_TITLE,
 } from "@/data/documents";
+
+/* Every document must have a picture (FloatingDocument's `picture`). The
+   type says so, but the build doesn't type-check, so this is what stops a
+   document without one from deploying: a sheet missing it would fail in the
+   reader's browser instead. */
+const unpictured = DOCUMENTS.filter(
+  (doc) => !doc.picture?.image?.src || !doc.picture.alt?.trim(),
+);
+if (unpictured.length > 0) {
+  throw new Error(
+    `Every floating document needs a picture with alt text (data/documents.ts). Missing: ${unpictured
+      .map((doc) => doc.id)
+      .join(", ")}`,
+  );
+}
 ---
 
 <!doctype html>

@@ -18,6 +18,7 @@ function fold(text: string): string {
 function searchable(doc: FloatingDocument): string[] {
   return [
     doc.title,
+    doc.picture.alt,
     ...doc.entries.flatMap((entry) =>
       entry.kind === "link" ? [entry.label, entry.href] : [entry.alt],
     ),
