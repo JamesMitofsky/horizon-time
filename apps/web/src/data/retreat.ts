@@ -29,7 +29,7 @@ export const RETREAT: Agenda = {
           to: "2:13 pastset",
           when: "after 0:45 tilset",
           notes: [
-            "Drop off gear, meet, and plan the migration to China Chilcano",
+            "Drop off gear, meet, and plan the walk over to dinner",
             "Order groceries, or walk to get them?",
             "Printed Primer passed out to everyone",
           ],
@@ -41,11 +41,14 @@ export const RETREAT: Agenda = {
         },
         {
           kind: "span",
-          title: "Dinner at China Chilcano",
+          title: "Arrival dinner at Aaron & Josh's",
           from: "2:13 pastset",
           to: "4:58 pastset",
           when: "2:13 – ~4:58 pastset",
-          notes: ["Everyone meets there; the reservation is for 2:13"],
+          notes: [
+            "At their home, 1909 13th St NW, in place of the China Chilcano reservation",
+            "Home-cooked: tell Aaron & Josh about any dietary restrictions",
+          ],
         },
         {
           kind: "span",
@@ -106,6 +109,7 @@ export const RETREAT: Agenda = {
           ],
           notes: [
             "These feed into the main sessions (Granola to Pari and back?)",
+            "A ~1 hr field trip may fit into the afternoon; the idea's coming Thursday",
           ],
         },
         {
@@ -117,11 +121,19 @@ export const RETREAT: Agenda = {
         },
         {
           kind: "span",
-          title: "Sunset at the Potomac?",
+          title: "Sunset at the Lincoln Memorial",
           from: "0:25 tilset",
+          to: "0:30 pastset",
+        },
+        {
+          kind: "span",
+          title: "Dinner at Busboys & Poets",
+          from: "0:30 pastset",
           to: "2:15 pastset",
-          tentative: true,
-          notes: ["Uber Eats in, or eat out after sunset? Not too heavy"],
+          notes: [
+            "2021 14th St NW, by the Green Line to U Street",
+            "Not too heavy, with the second session after",
+          ],
         },
         {
           kind: "span",
@@ -146,10 +158,14 @@ export const RETREAT: Agenda = {
       items: [
         {
           kind: "span",
-          title: "Sunrise expedition?",
+          title: "Sunrise at Cardozo High School?",
           from: "0:50 tilrise",
           to: "0:45 pastrise",
           tentative: true,
+          notes: [
+            "The vista over the city from 1248 Florida Ave NW, a short walk from the house",
+            "Or Saturday morning instead",
+          ],
         },
         {
           kind: "span",
