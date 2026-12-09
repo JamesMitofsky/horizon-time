@@ -41,13 +41,13 @@ export const RETREAT: Agenda = {
         },
         {
           kind: "span",
-          title: "Arrival dinner at James & Josh's",
+          title: "Arrival dinner at Aaron & Josh's",
           from: "2:13 pastset",
           to: "4:58 pastset",
           when: "2:13 – ~4:58 pastset",
           notes: [
             "At their home, 1909 13th St NW, in place of the China Chilcano reservation",
-            "Home-cooked: tell James & Josh about any dietary restrictions",
+            "Home-cooked: tell Aaron & Josh about any dietary restrictions",
           ],
         },
         {
