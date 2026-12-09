@@ -28,21 +28,15 @@
 
   const moment = $derived(new Date(now.getTime() + offset * MINUTE_MS));
 
-  /** How many cards go in each row when a row holds at most `columns`: as
-      few rows as that allows, as even as they can be, with the longer rows
-      in the middle and the shorter at the ends, so seven across three
-      columns go 2, 3, 2 rather than 3, 3, 1. A lone short row goes last. */
+  /** How many cards go in each row when a row holds at most `columns`: every
+      row full but the first, which takes what's left over, so seven across
+      three columns go 1, 3, 3 rather than 3, 3, 1. */
   function rowLengths(count: number, columns: number): number[] {
     const rows = Math.ceil(count / columns);
-    const short = Math.floor(count / rows);
-    const shortRows = rows - (count % rows);
-    return Array.from({ length: rows }, (_, row) => {
-      /* The short rows take the ends in turn, bottom first, top next. */
-      const fromEnd = Math.min(row, rows - 1 - row);
-      const atBottom = row >= rows - 1 - row;
-      const rank = 2 * fromEnd + (atBottom ? 0 : 1);
-      return rank < shortRows ? short : short + 1;
-    });
+    const first = count - (rows - 1) * columns;
+    return Array.from({ length: rows }, (_, row) =>
+      row === 0 ? first : columns,
+    );
   }
 
   /** The grid line each card starts at, in a grid of twice `columns` where

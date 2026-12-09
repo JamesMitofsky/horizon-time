@@ -32,10 +32,11 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   `SitePage`, with no nav, footer, page sky or words, only a card for each
   person by name (`HomeBaseCard.svelte`), with Horizon Time now where they
   are and a tiny glyph of where the sun is in their day, under the sky over
-  them now. The cards' rows are as even as the columns allow, the shorter
-  rows centered at the ends, so seven across three go 2, 3, 2. That sky is `src/lib/sky.ts`'s, painted into the card rather
-  than behind the page, so a change to how the sky is drawn there
-  (`Sky.svelte`) may want making here too. Under the cards, a scrubber
+  them now. Every row of cards is full but the first, which takes what's
+  left over, centered, so seven across three go 1, 3, 3. That sky is
+  `src/lib/sky.ts`'s, painted into the card rather than behind the page,
+  so a change to how the sky is drawn there (`Sky.svelte`) may want making
+  here too. Under the cards, a scrubber
   (`HomeBaseScrubber.svelte`) moves every card together up to twelve hours
   either side of now, as an offset that keeps running with the clock; its
   glyph, Escape or a double-click bring it back to now. The people and
