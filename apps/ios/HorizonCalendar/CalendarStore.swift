@@ -21,11 +21,17 @@ final class CalendarStore {
   /// Bumped whenever the event store changes, so a view showing events
   /// fetches them again.
   private(set) var revision = 0
+  /// Bumped when the device's time zone or locale changes, such as its
+  /// 12- or 24-hour clock, so whatever shows clock times reads them again.
+  private(set) var clockRevision = 0
   private(set) var hidden: HiddenCalendars
 
   @ObservationIgnored private let eventStore = EKEventStore()
   @ObservationIgnored private let defaults: UserDefaults
   @ObservationIgnored private let tethers: SunTetherKeeper
+  @ObservationIgnored private var pendingReload: Task<Void, Never>?
+  @ObservationIgnored private var pendingTetherSync: Task<Void, Never>?
+  @ObservationIgnored private var tetherSyncDeadline: ContinuousClock.Instant?
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
@@ -33,13 +39,22 @@ final class CalendarStore {
     access = Self.currentAccess()
     tethers = SunTetherKeeper(eventStore: eventStore)
     if access == .granted { reloadCalendars() }
-    syncTethers()
+    scheduleTetherSync()
 
-    // The store lives as long as the app, so the observer is never removed.
+    // The store lives as long as the app, so the observers are never removed.
     _ = NotificationCenter.default.addObserver(
       forName: .EKEventStoreChanged, object: eventStore, queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated { self?.storeChanged() }
+    }
+    let clockChanges = [
+      NSNotification.Name.NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification,
+    ]
+    for name in clockChanges {
+      _ = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+        [weak self] _ in
+        MainActor.assumeIsolated { self?.clockChanged() }
+      }
     }
   }
 
@@ -48,19 +63,45 @@ final class CalendarStore {
     refreshAccess()
   }
 
-  /// Moves tethered events that need it: after a change, and whenever the app
-  /// comes forward, as repeats are carried further ahead with time.
-  func syncTethers() {
+  /// Moves tethered events that need it, `delay` from now: after a change,
+  /// and whenever the app comes forward, as repeats are carried further
+  /// ahead with time. Calls closer together than `delay` make one sync: the
+  /// calendar says it changed several times over for one change, once more
+  /// for each of the sync's own moves, and again as a server echoes them.
+  /// A sync already waiting longer than `delay` keeps its wait, so a save's
+  /// own notification doesn't bring forward what it put off.
+  func scheduleTetherSync(after delay: Duration = .milliseconds(500)) {
+    let now = ContinuousClock.now
+    let deadline = max(tetherSyncDeadline ?? now, now + delay)
+    tetherSyncDeadline = deadline
+    pendingTetherSync?.cancel()
+    pendingTetherSync = Task { [weak self] in
+      try? await Task.sleep(until: deadline, clock: .continuous)
+      guard !Task.isCancelled else { return }
+      self?.syncTethers()
+    }
+  }
+
+  private func syncTethers() {
+    pendingTetherSync = nil
+    tetherSyncDeadline = nil
     guard access == .granted else { return }
     tethers.sync()
   }
+
+  /// Whether events can be kept to the sun: false only where the file
+  /// that keeps them can't be read or set aside.
+  var canTether: Bool { tethers.isAvailable }
 
   /// Picks up a permission changed in Settings while the app was away.
   func refreshAccess() {
     let current = Self.currentAccess()
     guard current != access else { return }
     access = current
-    if access == .granted { reloadCalendars() }
+    if access == .granted {
+      reloadCalendars()
+      scheduleTetherSync()
+    }
     revision += 1
   }
 
@@ -113,11 +154,19 @@ final class CalendarStore {
     if let rule { event.addRecurrenceRule(rule) }
     if let offset = new.alert.offset { event.addAlarm(EKAlarm(relativeOffset: offset)) }
     try eventStore.save(event, span: rule == nil ? .thisEvent : .futureEvents, commit: true)
-    if let tether = new.tether { tethers.tether(event, by: tether, at: coordinates) }
+    if let tether = new.tether {
+      tethers.tether(event, by: tether, at: coordinates)
+      scheduleTetherSync(after: Self.afterSheet)
+    }
     // Reloads the timelines now, without waiting for the store's notification.
     reloadCalendars()
     revision += 1
   }
+
+  /// How long a save waits to move what it tethered: until the sheet it
+  /// came from has gone, since a daily repeat's year of moves holds up the
+  /// main thread for a moment.
+  private static let afterSheet: Duration = .milliseconds(600)
 
   /// The series `event` is an occurrence of, as the event that holds its
   /// rule: `event` itself for an occurrence as the rule made it, and for one
@@ -132,9 +181,20 @@ final class CalendarStore {
       .first { $0.hasRecurrenceRules && $0.calendar == event.calendar }
   }
 
-  /// What `event` is tied to, nil where it's kept to the clock.
+  /// What `event` is tied to, nil where it's kept to the clock. An event
+  /// with attendees is never moved (`SunTetherKeeper.move`), so it reads as
+  /// on the clock, and saving it from the sheet ends any tether it had.
   func tether(of event: EKEvent) -> TetheredEvent? {
-    tethers.tethered(to: event)
+    event.hasAttendees ? nil : tethers.tethered(to: event)
+  }
+
+  /// A change that was saved, all but its repeat, which couldn't be
+  /// rewritten for the part of the series split off at the occurrence.
+  struct RepeatNotChanged: LocalizedError {
+    let underlying: Error
+    var errorDescription: String? {
+      "Your other changes were saved, but the repeat couldn’t be changed. \(underlying.localizedDescription)"
+    }
   }
 
   /// Saves the person's changes to `event`, from `original`, as the sheet
@@ -143,6 +203,10 @@ final class CalendarStore {
   /// `.thisEvent` for one occurrence of a repeat alone, which is then left
   /// where it's put; otherwise the event, or the series from this
   /// occurrence on, is kept to the sun as `edited` says.
+  ///
+  /// Throws `RepeatNotChanged` where everything was saved but the repeat of
+  /// a series split at the occurrence: the rest is in the calendar by then,
+  /// so it's kept to the sun and shown all the same.
   func update(
     _ event: EKEvent, from original: NewEvent, to edited: NewEvent, span: EKSpan,
     at coordinates: HorizonCoordinates
@@ -186,9 +250,15 @@ final class CalendarStore {
       event.reset()
       throw error
     }
+    var ruleFailure: Error?
     if rewritesRule, event.isDetached, let split = series(of: event) {
       replaceRule(of: split, with: newRule)
-      try eventStore.save(split, span: .futureEvents, commit: true)
+      do {
+        try eventStore.save(split, span: .futureEvents, commit: true)
+      } catch {
+        split.reset()
+        ruleFailure = error
+      }
     }
     if span == .futureEvents || !wasRepeating {
       let retimed =
@@ -196,9 +266,11 @@ final class CalendarStore {
       tethers.retether(
         event, before: before, by: edited.tether, at: coordinates, repeats: series(of: event) != nil,
         realign: wasRepeating && retimed)
+      scheduleTetherSync(after: Self.afterSheet)
     }
     reloadCalendars()
     revision += 1
+    if let ruleFailure { throw RepeatNotChanged(underlying: ruleFailure) }
   }
 
   private func replaceRule(of event: EKEvent, with rule: EKRecurrenceRule?) {
@@ -216,12 +288,6 @@ final class CalendarStore {
     revision += 1
   }
 
-  /// Ends the tether of an event deleted elsewhere, as the system's event
-  /// view does, once nothing of it is left.
-  func deleted(_ keys: Set<String>) {
-    tethers.forget(keys)
-  }
-
   /// Timed events from visible calendars that overlap `interval`. All-day
   /// events are left out here, so no view can show them: they fall on dates,
   /// which a day running sunrise to sunrise has no place for.
@@ -237,10 +303,25 @@ final class CalendarStore {
     return eventStore.events(matching: predicate).filter { !$0.isAllDay }
   }
 
+  /// One change in the calendar can be told several times over, so the
+  /// timelines read it again once it's quiet for a moment, and then the
+  /// tethers are kept. An event deleted in another app is let go there.
   private func storeChanged() {
-    reloadCalendars()
-    revision += 1
-    syncTethers()
+    pendingReload?.cancel()
+    pendingReload = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(150))
+      guard !Task.isCancelled, let self else { return }
+      pendingReload = nil
+      reloadCalendars()
+      revision += 1
+    }
+    scheduleTetherSync()
+  }
+
+  private func clockChanged() {
+    // `TimeZone.current` keeps the zone it first read until told.
+    NSTimeZone.resetSystemTimeZone()
+    clockRevision += 1
   }
 
   private func reloadCalendars() {
