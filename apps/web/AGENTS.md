@@ -140,7 +140,8 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   that read links, so neither gates a live page's first reading.
 - `/apps` is the apps' page, little more than where to get them: the
   calendar, for iPhone and Android, under Mobile, and the Apple Watch app
-  and the Garmin face under Watches, each as a badge (`BadgeRow.astro`,
+  and the Garmin face under Watches, and the Chrome extension under
+  Extensions, each as a badge (`BadgeRow.astro`,
   art in `src/assets/store-badges`), black for a light sky and white for a
   dark one, swapped by the `dark:` variant since the sky, not the system,
   sets the scheme. The Play badge downloads the Android app's release APK,
@@ -149,7 +150,11 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   is public, when it should link to the listing's address from the app's
   package instead; to ship a new build, copy its APK over that file; the
   Garmin badge links to the face's Connect IQ Store listing, and the Apple
-  Watch badge links nowhere until its store's address is known. Under
+  Watch badge links nowhere until its store's address is known. The
+  Chrome Web Store badge (`chrome-web-store.svg`) is Google's artwork, which
+  has no dark version, set on a white badge of the others' size and drawn
+  so under either sky; it links to the extension's Chrome Web Store
+  listing. Under
   them, once there are any, the Apple Watch faces: Apple's own, set up with
   the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the

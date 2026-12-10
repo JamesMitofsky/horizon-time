@@ -49,7 +49,10 @@ an event.
 
 ## Install it
 
-From the repository root:
+Add it to Chrome from its
+[Chrome Web Store listing](https://chromewebstore.google.com/detail/horizon-time-for-google-c/kmpiikonpkbddggldbkpogbibanmcbdk).
+
+To run a build of your own instead, from the repository root:
 
 ```bash
 pnpm install
