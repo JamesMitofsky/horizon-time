@@ -124,8 +124,8 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   Watch badge links nowhere until its store's address is known. The
   Chrome Web Store badge (`chrome-web-store.svg`) is Google's artwork, which
   has no dark version, set on a white badge of the others' size and drawn
-  so under either sky; it links nowhere until the extension's listing is
-  public. Under
+  so under either sky; it links to the extension's Chrome Web Store
+  listing. Under
   them, once there are any, the Apple Watch faces: Apple's own, set up with
   the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the

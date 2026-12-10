@@ -18,8 +18,7 @@
     Connect IQ Store listing. The Chrome Web Store's is Google's own artwork,
     which has no dark version and sits on no shape of its own, so it is set
     on a white badge of the others' size and drawn so under either sky; it
-    links nowhere until the extension's listing is public, when it should
-    link to that listing.
+    links to the extension's Chrome Web Store listing.
 
     Apple lets no one else draw a face, so the faces offered are Apple's own
     set up with the watch app's complications (lib/watch-faces); nothing
@@ -74,10 +73,10 @@ const WATCH_BADGES: Badge[] = [
   },
 ];
 
-/** Where to get the extension: no address until its Chrome Web Store
-    listing is public, so drawn as a picture rather than a link. */
+/** Where to get the extension. */
 const EXTENSION_BADGES: Badge[] = [
   {
+    href: "https://chromewebstore.google.com/detail/horizon-time-for-google-c/kmpiikonpkbddggldbkpogbibanmcbdk",
     label: "Available in the Chrome Web Store",
     light: chromeWebStore,
     dark: chromeWebStore,
