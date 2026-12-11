@@ -46,6 +46,10 @@
 
   // svelte-ignore state_referenced_locally
   const timeline = buildTimeline(agenda);
+
+  /** A map of an address, searched for as written. */
+  const mapLink = (address: string) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
   const rows = timeline.rows;
 
   const MINUTE_MS = 60 * 1000;
@@ -279,6 +283,9 @@
               class:rest={span.rest}
               style:--sky="linear-gradient(to bottom, {row.sky})"
             >
+              {#if span.lead}
+                <p class="lead">{span.lead}</p>
+              {/if}
               <h3 class="text-sm leading-5 font-bold text-balance">
                 {span.title}
               </h3>
@@ -328,6 +335,25 @@
                     <li>{note}</li>
                   {/each}
                 </ul>
+              {/if}
+              {#if span.place || span.link}
+                <p
+                  class="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xs leading-4"
+                >
+                  {#if span.place}
+                    <span class="address">{span.place.address}</span>
+                    <a
+                      href={mapLink(span.place.address)}
+                      target="_blank"
+                      rel="noopener">Map</a
+                    >
+                  {/if}
+                  {#if span.link}
+                    <a href={span.link.href} target="_blank" rel="noopener"
+                      >{span.link.label}</a
+                    >
+                  {/if}
+                </p>
               {/if}
             </article>
           {/if}
@@ -602,6 +628,27 @@
     text-wrap: pretty;
   }
 
+  .lead {
+    font-size: 0.625rem;
+    line-height: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .address {
+    padding: 0 0.3rem;
+    border-radius: 0.3rem;
+    background: rgb(0 0 0 / 0.05);
+    font-variant-numeric: tabular-nums;
+    user-select: all;
+  }
+  .card a {
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
   .notes {
     padding-left: 1rem;
     list-style: disc;
@@ -655,6 +702,9 @@
     }
     .card:is(.tentative, .rest) {
       background: rgb(255 255 255 / 0.03);
+    }
+    .address {
+      background: rgb(255 255 255 / 0.08);
     }
     .ribbon {
       box-shadow:
