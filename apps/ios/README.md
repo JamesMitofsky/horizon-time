@@ -16,10 +16,10 @@ date it stays, say, at solar noon, whatever the clock says then. Open the app
 now and then for an endless repeat, which it moves a year ahead at a time.
 
 Settings also makes a Lock Screen wallpaper that the clock disappears into:
-one flat colour at your screen's exact size, black or one of the sky's, which
-you match the clock to with the steps beside it. iOS has no setting that
-hides the clock, so this is the nearest thing. Saving it asks only to add to
-your photos, never to see them.
+one flat colour at your screen's exact size, black, one of the sky's or
+Paragonday's teal, which you match the clock to with the steps beside it.
+iOS has no setting that hides the clock, so this is the nearest thing.
+Saving it asks only to add to your photos, never to see them.
 
 Its widget shows Horizon Time now, with its flipside beneath in smaller type:
 the same moment counted the other way, `7:11 tilrise` under `5:18 pastset`.

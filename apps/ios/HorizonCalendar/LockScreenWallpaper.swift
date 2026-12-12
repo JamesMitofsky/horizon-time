@@ -16,8 +16,9 @@ import UniformTypeIdentifiers
 /// pill and stopping cleanly above the widget row).
 ///
 /// By default, the clock zone is pure black (`#000000`), which turns off
-/// those pixels on OLED iPhones, while the area below uses a contrasting sky
-/// colour so black-tinted Lock Screen widgets stay legible.
+/// those pixels on OLED iPhones, while the area below is Paragonday's teal
+/// (`#118080`), light enough against black that Lock Screen widgets stay
+/// legible.
 ///
 /// The image is the screen's own size in pixels, in sRGB, and saved as a
 /// PNG, so every pixel is the colour the page names, and the colour picker's
@@ -31,7 +32,8 @@ struct WallpaperColor: Identifiable, Hashable {
   /// Black first: it stays black however the Lock Screen dims it, as it
   /// does under notifications and with Always On, where a lighter colour
   /// could dim apart from the clock over it. Then the site's sky, from night
-  /// to day, each at a keyframe of its sky (apps/web/src/lib/sky.ts).
+  /// to day, each at a keyframe of its sky (apps/web/src/lib/sky.ts), and
+  /// last Paragonday's teal, the default below the clock.
   static let presets: [WallpaperColor] = [
     WallpaperColor(name: "Black", color: SkyColor(red: 0, green: 0, blue: 0)),
     WallpaperColor(name: "Night", color: Sky.color(atElevation: -18)),
@@ -40,7 +42,11 @@ struct WallpaperColor: Identifiable, Hashable {
     WallpaperColor(name: "Horizon", color: Sky.color(atElevation: -1)),
     WallpaperColor(name: "Golden Hour", color: Sky.color(atElevation: 4)),
     WallpaperColor(name: "Day", color: Sky.color(atElevation: 12)),
+    WallpaperColor(name: "Paragonday", color: paragonday),
   ]
+
+  /// `#118080`, the default below the clock.
+  static let paragonday = SkyColor(red: 0x11, green: 0x80, blue: 0x80)
 
   /// The preset's name for `color`, or nil for a colour of the person's own.
   static func name(of color: SkyColor) -> String? {
@@ -405,9 +411,9 @@ struct LockScreenWallpaperView: View {
 
   /// `0xrrggbb`. Black by default so OLED pixels in the clock zone turn off.
   @AppStorage("lockScreenWallpaperColor") private var storedClockColor = 0x000000
-  /// `0xrrggbb`. Day sky by default so black-tinted widgets below stay readable.
+  /// `0xrrggbb`. Paragonday's teal by default, so widgets below stay readable.
   @AppStorage("lockScreenWallpaperBodyColor") private var storedBodyColor =
-    Sky.color(atElevation: 12).rgb
+    WallpaperColor.paragonday.rgb
   @AppStorage("lockScreenWidgetPlacement") private var storedPlacement = WidgetPlacement.low.rawValue
 
   @State private var pixelSize: CGSize?
