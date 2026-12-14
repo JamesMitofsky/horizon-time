@@ -90,7 +90,12 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   into fields drawn as segments (`LocalTimeField.svelte`,
   `HorizonTimeField.svelte`, sharing `src/lib/time-segments.ts`), not
   native time inputs, into which Firefox draws a clock button no CSS
-  reaches. The converter owns the moment and which side set it last. The clock is the reader's own place
+  reaches. The converter owns the moment and which side set it last. Its
+  shape before it mounts is `HorizonTimeConverterPending.svelte`, the clock
+  drawn by `ZoneClock` itself with `pending`, its words that only the
+  browser knows as bars (`TextPending.svelte`); a change to the converter's
+  or the clock's layout wants making there too, or the page moves when the
+  converter mounts. The clock is the reader's own place
   until they choose a city to plan in instead, for that visit only; where
   its place came from (the device, the IP's guess, a shared moment) is said
   in the clock's heading, never as coordinates under it. Cities

@@ -268,17 +268,24 @@ test("a host and a guest in a call", async () => {
   await host.waitForTimeout(1500);
   assert.equal(await pip.count(), 1);
   assert.equal(await host.locator("[data-tile]").count(), 1);
-  // A bar along its bottom runs down the time it has left.
+  // A bar along its bottom runs down the time it has left, and the
+  // picture fades away with it.
   const left = () =>
     host
       .locator("[data-peek-left]")
       .evaluate((bar) => new DOMMatrix(getComputedStyle(bar).transform).a);
-  const first = await left();
+  const shown = () =>
+    host
+      .locator("[data-peek-left]")
+      .evaluate((bar) => Number(getComputedStyle(bar.parentElement).opacity));
+  const [first, firstShown] = [await left(), await shown()];
   await host.waitForTimeout(500);
-  const second = await left();
+  const [second, secondShown] = [await left(), await shown()];
   assert.ok(first < 1 && second < first, `bar at ${first}, then ${second}`);
-  // Past its fade, so the picture is seen whole.
-  if (shots) await host.waitForTimeout(500);
+  assert.ok(
+    firstShown < 1 && secondShown < firstShown,
+    `picture at ${firstShown}, then ${secondShown}`,
+  );
   await shot(host, "call-peek");
 
   // Camera off unpublishes through a negotiated close; on publishes anew.

@@ -11,9 +11,9 @@
     MessageSquare,
     Mic,
     MicOff,
+    MonitorUp,
+    MonitorX,
     PanelRightClose,
-    ScreenShare,
-    ScreenShareOff,
     Video as VideoOn,
     UserRound,
     VideoOff,
@@ -97,10 +97,12 @@
   $effect(() => () => clearTimeout(peekTimer));
 
   /* The time a peek has left, as a bar that holds full while the picture
-     fades in and runs out as it starts to fade away. Drawn with the Web
-     Animations API rather than a timer, so it stays smooth and in step
-     with the timeout without repainting from script; it re-runs, and so
-     starts over, with each peek. */
+     fades in and then runs out, shrinking into its right end. The picture
+     fades away with it from the start, gently at first and quicker toward
+     the end, so it's gone as the bar runs out. Both are drawn with the Web
+     Animations API rather than a timer, so they stay smooth and in step
+     with the timeout without repainting from script; they re-run, and so
+     start over, with each peek. */
   function countdown(bar: HTMLElement) {
     void peeks;
     const run = bar.animate(
@@ -109,12 +111,37 @@
     );
     return () => run.cancel();
   }
+  /** Where the picture's fade stood when a peek restarts it, so a peek
+      while it's fading brings it back up from there rather than from 0. */
+  let peekOpacity = 0;
+  function peekFade(pip: HTMLElement) {
+    void peeks;
+    const run = pip.animate(
+      [
+        { opacity: peekOpacity, easing: "ease-out" },
+        {
+          opacity: 1,
+          offset: FADE_MS / (FADE_MS + PEEK_MS),
+          easing: "cubic-bezier(0.4, 0, 0.9, 1)",
+        },
+        { opacity: 0 },
+      ],
+      { duration: FADE_MS + PEEK_MS, fill: "both" },
+    );
+    return () => {
+      peekOpacity = Number(getComputedStyle(pip).opacity);
+      run.cancel();
+    };
+  }
 
   function peekSelf() {
     // The camera's own size shapes the picture before the video reports
     // it, so it doesn't change shape as it fades in.
     const { width, height } = s.camera?.getSettings() ?? {};
-    if (!peeking && width && height) pipAspect = width / height;
+    if (!peeking) {
+      if (width && height) pipAspect = width / height;
+      peekOpacity = 0;
+    }
     peeking = true;
     peeks++;
     clearTimeout(peekTimer);
@@ -337,7 +364,7 @@
         <!-- Sized on its longer side, so a portrait camera is as small as a
            landscape one. Mirrored, as a mirror shows a face. -->
         <div
-          transition:fade={{ duration: FADE_MS }}
+          {@attach peekFade}
           class={[
             "absolute top-2 right-2 z-1 overflow-hidden rounded-2xl bg-gray-900 shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 ring-black/5 dark:ring-white/10",
             pipAspect >= 1 ? "w-36 sm:w-48 md:w-60" : "h-36 sm:h-48 md:h-60",
@@ -360,7 +387,7 @@
           <div
             {@attach countdown}
             data-peek-left
-            class="absolute inset-x-0 bottom-0 h-1 origin-left bg-white/80 shadow-[0_0_4px_rgb(0_0_0/0.35)]"
+            class="absolute inset-x-0 bottom-0 h-1 origin-right bg-white/80 shadow-[0_0_4px_rgb(0_0_0/0.35)]"
           ></div>
         </div>
       {/if}
@@ -516,7 +543,7 @@
             aria-label="Stop sharing"
             onclick={() => void controller.stopScreen()}
           >
-            <ScreenShareOff size={18} />
+            <MonitorX size={18} />
           </button>
         {:else}
           <button
@@ -526,7 +553,7 @@
             onclick={() =>
               void controller.shareScreen().catch(controller.showError)}
           >
-            <ScreenShare size={18} />
+            <MonitorUp size={18} />
           </button>
         {/if}
       {/if}
