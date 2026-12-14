@@ -13,13 +13,14 @@
 @source "../../../web/src/components/islands/PageSky.svelte";
 @source "../../../web/src/components/islands/Sky.svelte";
 @source "../../../web/src/components/islands/ShareButton.svelte";
+@source "../../../web/src/components/islands/SunCircuit.svelte";
 
-/* The service's buttons: glass over the sky, as the pre-join's rows are
-   (`device-row`) and the site's buttons now are. A thin white wash frosts
-   what's behind, rimmed in white and brightest along the top edge, with a
-   soft low shadow; the label the site's ink (`text-ink`), so it holds over
-   a day's sky and a night's alike. How each moves (colours easing, a little
-   give under a press, an icon growing in as it's swapped) is the site's
+/* The service's buttons: glass, as the pre-join's rows are (`device-row`)
+   and the site's buttons are. A thin white wash frosts what's behind,
+   rimmed in white and brightest along the top edge, with a soft low
+   shadow; the label the site's ink (`text-ink`), so it holds over a day's
+   sky and a night's alike. How each moves (colours easing, a little give
+   under a press, an icon growing in as it's swapped) is the site's
    `button-press`. Each weight below is this, at its size and in its
    colour; none composes another's colours, since utilities applied
    together take their order from Tailwind, not from the order they're
@@ -34,36 +35,28 @@
 }
 
 /* Beside the main one, a size down and thinner glass: Sign out, Home
-   beside Rejoin, a sign-in. */
+   beside Rejoin, a sign-in. `data-off` is an action refused, as on the
+   main one. */
 @utility button-secondary {
-  @apply inline-flex h-10 shrink-0 button-press items-center justify-center gap-2 rounded-xl border border-white/60 bg-white/25 px-4 text-sm font-semibold text-ink no-underline shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10;
+  @apply inline-flex h-10 shrink-0 button-press items-center justify-center gap-2 rounded-xl border border-white/60 bg-white/25 px-4 text-sm font-semibold text-ink no-underline shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 data-off:border-red-300/70 data-off:bg-red-500/15 data-off:text-red-700 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:data-off:text-red-300;
 }
 
 /* A control drawn as its icon alone, a square of the controls' height,
-   its name in `aria-label` and `title`. Pressed (a panel open, a hand
-   raised, a device on) lights the glass, as a granted device's segment is
-   lit on the pre-join (`device-icon`); `data-off`, a device the caller has
-   turned off, tints it red, so a muted mic is seen at a glance. */
+   its name in `aria-label` and `title`: the call's bar. Pressed
+   (`aria-pressed`: a hand raised, the chat open) lights the glass, as a
+   granted device's segment is lit on the pre-join (`device-icon`);
+   `data-off`, a device the caller has turned off, turns its icon red and
+   nothing else, as Leave's is, so a muted mic is seen at a glance without
+   the bar shouting all call long. */
 @utility button-icon {
-  @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-xl border border-white/60 bg-white/25 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-pressed:bg-white/80 aria-pressed:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] data-off:border-red-300/60 data-off:bg-red-500/15 data-off:text-red-700 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-pressed:bg-white/20 dark:data-off:text-red-300;
+  @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-xl border border-white/60 bg-white/25 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-pressed:bg-white/80 aria-pressed:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] data-off:text-red-600 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-pressed:bg-white/20 dark:data-off:text-red-400;
 }
 
-/* The same, labelled: the call's bar at its head (Share, the layout, the
-   people, the chat). */
-@utility button-control {
-  @apply inline-flex h-10 shrink-0 button-press items-center justify-center gap-2 rounded-xl border border-white/60 bg-white/25 px-4 text-sm font-semibold text-ink no-underline shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-pressed:bg-white/80 aria-pressed:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] data-off:border-red-300/60 data-off:bg-red-500/15 data-off:text-red-700 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-pressed:bg-white/20 dark:data-off:text-red-300;
-}
-
-/* What can't be taken back: leaving, ending the call for everyone. Glass
-   tinted red, its rim and label red too. */
-@utility button-danger {
-  @apply inline-flex h-10 shrink-0 button-press items-center justify-center gap-2 rounded-xl border border-red-300/70 bg-red-500/15 px-4 text-sm font-semibold text-red-700 no-underline shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_4px_14px_-8px_rgb(120_20_20/0.3)] backdrop-blur-xl hover:bg-red-500/25 dark:border-red-400/30 dark:text-red-300;
-}
-
-/* The same, as its icon alone: Leave and End for all on the call's bar,
-   beside its `button-icon` controls. */
-@utility button-danger-icon {
-  @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-xl border border-red-300/70 bg-red-500/15 text-red-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_4px_14px_-8px_rgb(120_20_20/0.3)] backdrop-blur-xl hover:bg-red-500/25 dark:border-red-400/30 dark:text-red-300;
+/* Leaving: a control's glass with its icon red, filling red only when
+   pointed at, so it's found at once without drawing the eye all call
+   long. */
+@utility button-leave {
+  @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-xl border border-white/60 bg-white/25 text-red-600 shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:border-red-600 hover:bg-red-600 hover:text-white dark:border-white/10 dark:bg-white/5 dark:text-red-400 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-red-600 dark:hover:text-white;
 }
 
 /* The site's `appear`, with a rise: the pre-join's rows lift into place

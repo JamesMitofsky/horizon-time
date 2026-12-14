@@ -36,3 +36,18 @@ export function approximateLocation(
   const city = cf?.city ? cf.city : null;
   return { latitude, longitude, city };
 }
+
+/** The header the Worker hands a room's WebSocket request on with, holding
+ * the caller's place as JSON. Set by the Worker alone: a copy the browser
+ * sent is replaced, so nobody can name someone else's sky for them. */
+export const PLACE_HEADER = "X-Call-Place";
+
+/** The request to forward to the room: the browser's, with its place, or
+ * none, in `PLACE_HEADER`. */
+export function withPlace(request: Request): Request {
+  const forwarded = new Request(request);
+  const place = approximateLocation(request);
+  if (place) forwarded.headers.set(PLACE_HEADER, JSON.stringify(place));
+  else forwarded.headers.delete(PLACE_HEADER);
+  return forwarded;
+}
