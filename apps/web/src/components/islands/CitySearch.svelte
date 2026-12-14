@@ -192,16 +192,14 @@
         aria-disabled={already || undefined}
         class="flex cursor-pointer items-baseline gap-2 rounded-md px-3 py-1.5 text-sm aria-disabled:cursor-default {i ===
         active
-          ? 'bg-gray-100 dark:bg-gray-800'
-          : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'}"
+          ? 'bg-white/55 dark:bg-white/10'
+          : 'hover:bg-white/35 dark:hover:bg-white/5'}"
         onpointerdown={(event) => event.preventDefault()}
         onclick={() => choose(city)}
         onpointermove={() => (active = i)}
       >
         <span class="min-w-0 flex-1">
-          <span class="font-semibold text-gray-900 dark:text-gray-100"
-            >{city.name}</span
-          >
+          <span class="font-semibold text-ink">{city.name}</span>
           <span class="text-muted">{whereabouts[i]}</span>
         </span>
         <span class="shrink-0 text-xs text-faint tabular-nums">
