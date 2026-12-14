@@ -1,5 +1,6 @@
 ---
 import HorizonTimeConverter from "@/components/islands/HorizonTimeConverter.svelte";
+import HorizonTimeConverterPending from "@/components/islands/HorizonTimeConverterPending.svelte";
 ---
 
 {
@@ -7,6 +8,11 @@ import HorizonTimeConverter from "@/components/islands/HorizonTimeConverter.svel
     viewer's own time zone, neither of which exists at build time. Rendered on
     the server, it would show the build's clock and then jump on hydration. A
     moment named in the page's address is read in the browser for the same
-    reason: its wall-clock time is still the viewer's. */
+    reason: its wall-clock time is still the viewer's. Its shape is rendered
+    here instead, as the fallback the island replaces once it mounts, so the
+    page is laid out from its first paint and nothing moves when the island
+    takes over (HorizonTimeConverterPending.svelte). */
 }
-<HorizonTimeConverter client:only="svelte" />
+<HorizonTimeConverter client:only="svelte">
+  <Fragment slot="fallback"><HorizonTimeConverterPending /></Fragment>
+</HorizonTimeConverter>

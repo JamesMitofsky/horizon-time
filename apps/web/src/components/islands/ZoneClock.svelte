@@ -54,6 +54,7 @@
   import { ChevronDown, LocateFixed, MapPin } from "@lucide/svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import LocalTimeField from "@/components/islands/LocalTimeField.svelte";
+  import TextPending from "@/components/islands/TextPending.svelte";
 
   /* The clock the planner's moment is read on: a city, with the moment's
      wall-clock time there and its Horizon reading under its sky, either of
@@ -69,6 +70,7 @@
     actions,
     calendar,
     citySearch,
+    pending = false,
   }: {
     view: ClockView;
     /** A wall-clock time typed in, as `HH:MM`. */
@@ -85,6 +87,11 @@
         heading while its name is pressed, and handed the means to close
         itself. */
     citySearch?: Snippet<[close: () => void]>;
+    /** Drawn as the clock's shape alone, before the planner knows anything
+        to put in it: its name, its place and its date are bars where they
+        will be (TextPending), for the page's shape on the server
+        (HorizonTimeConverterPending). */
+    pending?: boolean;
   } = $props();
 
   const id = $props.id();
@@ -162,7 +169,11 @@
             aria-controls="{id}-city"
             onclick={() => toggle("city")}
           >
-            <span class="truncate">{view.name}</span>
+            <span class="truncate"
+              >{#if pending}<TextPending
+                  width={6}
+                />{:else}{view.name}{/if}</span
+            >
             <ChevronDown
               size={16}
               class="shrink-0 text-muted transition-transform {open === 'city'
@@ -176,14 +187,19 @@
         {/if}
       </h2>
       <p class="text-xs text-faint">
+        {#if pending}<TextPending width={14} />{/if}
         <!-- An approximate place is only marked with a tilde before it, the
              way a rough figure is; the label stays for hovering, and for a
              place with no detail to mark. -->
         {#if view.located === "approximate" && view.detail}
           <span title={LOCATED.approximate}>~{view.detail}</span>
         {:else if view.located}
+          <!-- Set solid, so that lowered to sit with the text it still fits
+               in the line rather than deepening it: the line is as tall in
+               every state, and as the clock's shape on the server
+               (HorizonTimeConverterPending). -->
           <span
-            class="inline-flex items-center gap-1 align-[-0.125em] whitespace-nowrap"
+            class="inline-flex items-center gap-1 align-[-0.125em] leading-none whitespace-nowrap"
           >
             {#if view.located === "shared"}
               <MapPin size={11} aria-hidden="true" />
@@ -234,7 +250,7 @@
           aria-controls="{id}-calendar"
           onclick={() => toggle("calendar")}
         >
-          {view.date}
+          {#if pending}<TextPending width={6} />{:else}{view.date}{/if}
           <ChevronDown
             size={14}
             class="transition-transform {open === 'calendar'
