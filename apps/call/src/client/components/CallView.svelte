@@ -9,7 +9,6 @@
   import {
     ChevronUp,
     DoorClosedLocked,
-    Hand,
     MessageSquare,
     Mic,
     MicOff,
@@ -80,7 +79,8 @@
      box; until it plays, a landscape one's. */
   let pipAspect = $state(16 / 9);
   // A peek shows the picture for PEEK_MS once it has faded in; another
-  // peek while it shows starts the time over.
+  // peek while it shows starts the time over, and the bar along its
+  // bottom with it.
   const FADE_MS = 350;
   /** 0 where the reader asks for less motion, which makes every
       transition below instant. */
@@ -89,10 +89,26 @@
      or slides in and fades out. */
   const dropIn = $derived({ y: -8, duration: 250 * motion, easing: cubicOut });
   const fadeOut = $derived({ duration: 150 * motion });
-  const PEEK_MS = 9000;
+  const PEEK_MS = 7000;
   let peeking = $state(false);
+  /** Counts peeks, so a peek while the picture shows restarts its bar. */
+  let peeks = $state(0);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(peekTimer));
+
+  /* The time a peek has left, as a bar that holds full while the picture
+     fades in and runs out as it starts to fade away. Drawn with the Web
+     Animations API rather than a timer, so it stays smooth and in step
+     with the timeout without repainting from script; it re-runs, and so
+     starts over, with each peek. */
+  function countdown(bar: HTMLElement) {
+    void peeks;
+    const run = bar.animate(
+      [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+      { duration: PEEK_MS, delay: FADE_MS, easing: "linear", fill: "both" },
+    );
+    return () => run.cancel();
+  }
 
   function peekSelf() {
     // The camera's own size shapes the picture before the video reports
@@ -100,6 +116,7 @@
     const { width, height } = s.camera?.getSettings() ?? {};
     if (!peeking && width && height) pipAspect = width / height;
     peeking = true;
+    peeks++;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
   }
@@ -340,6 +357,11 @@
               Camera off
             </div>
           {/if}
+          <div
+            {@attach countdown}
+            data-peek-left
+            class="absolute inset-x-0 bottom-0 h-1 origin-left bg-white/80 shadow-[0_0_4px_rgb(0_0_0/0.35)]"
+          ></div>
         </div>
       {/if}
     </div>
@@ -487,15 +509,6 @@
           </button>
         {/if}
       {/if}
-      <button
-        class="button-icon"
-        aria-pressed={s.handRaised}
-        title={s.handRaised ? "Lower hand" : "Raise hand"}
-        aria-label={s.handRaised ? "Lower hand" : "Raise hand"}
-        onclick={() => controller.toggleHand()}
-      >
-        <Hand size={18} />
-      </button>
       <button
         class="button-icon"
         aria-pressed={chatOpen}

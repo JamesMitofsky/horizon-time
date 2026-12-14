@@ -6,7 +6,7 @@
   // whether they're on screen, which decides the layer they pull (C-5).
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController } from "../controller.ts";
-  import { Hand, MicOff } from "@lucide/svelte";
+  import { MicOff } from "@lucide/svelte";
   import SunCircuit from "@horizon-time/web/components/SunCircuit.svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import {
@@ -194,15 +194,10 @@
         </div>
       {/if}
 
-      {#if compact || p.handRaised || !p.micOn || p.reconnecting}
+      {#if compact || !p.micOn || p.reconnecting}
         <div
           class="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
         >
-          {#if p.handRaised}
-            <span title="Hand raised"
-              ><Hand size={12} aria-hidden="true" /></span
-            >
-          {/if}
           {#if !p.micOn}
             <span title="Muted"><MicOff size={12} aria-hidden="true" /></span>
           {/if}

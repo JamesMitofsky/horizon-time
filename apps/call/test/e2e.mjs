@@ -248,11 +248,9 @@ test("a host and a guest in a call", async () => {
     .getByText("Locked", { exact: true })
     .waitFor({ state: "detached" });
 
-  // Mute and a raised hand show up for everyone (F-1, F-6).
+  // Mute shows up for everyone (F-1).
   await guest.getByRole("button", { name: "Mute" }).click();
   await gusTile.locator('[title="Muted"]').waitFor();
-  await guest.getByRole("button", { name: "Raise hand" }).click();
-  await gusTile.locator('[title="Hand raised"]').waitFor();
 
   // Chat (F-5).
   await host.getByRole("button", { name: "Chat" }).click();
@@ -277,6 +275,15 @@ test("a host and a guest in a call", async () => {
   await host.waitForTimeout(1500);
   assert.equal(await pip.count(), 1);
   assert.equal(await host.locator("[data-tile]").count(), 1);
+  // A bar along its bottom runs down the time it has left.
+  const left = () =>
+    host
+      .locator("[data-peek-left]")
+      .evaluate((bar) => new DOMMatrix(getComputedStyle(bar).transform).a);
+  const first = await left();
+  await host.waitForTimeout(500);
+  const second = await left();
+  assert.ok(first < 1 && second < first, `bar at ${first}, then ${second}`);
   // Past its fade, so the picture is seen whole.
   if (shots) await host.waitForTimeout(500);
   await shot(host, "call-peek");

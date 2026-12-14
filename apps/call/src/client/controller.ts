@@ -49,7 +49,6 @@ export interface Snapshot {
   screen: MediaStreamTrack | null;
   micOn: boolean;
   cameraOn: boolean;
-  handRaised: boolean;
   /** The latest notice, until its toast is dismissed. */
   notice: Notice | null;
 }
@@ -112,7 +111,6 @@ export class CallController {
       screen: null,
       micOn: !!local.mic?.enabled,
       cameraOn: !!local.camera,
-      handRaised: false,
       notice: null,
     };
 
@@ -224,8 +222,8 @@ export class CallController {
   }
 
   #sendState(): void {
-    const { micOn, cameraOn, handRaised } = this.#snap;
-    this.signal.send({ type: "state", micOn, cameraOn, handRaised });
+    const { micOn, cameraOn } = this.#snap;
+    this.signal.send({ type: "state", micOn, cameraOn });
   }
 
   // ---- What to pull --------------------------------------------------------
@@ -456,11 +454,6 @@ export class CallController {
       this.#sendState();
       await this.transport.setLocal("camera", track);
     }
-  }
-
-  toggleHand(): void {
-    this.#set({ handRaised: !this.#snap.handRaised });
-    this.#sendState();
   }
 
   async shareScreen(): Promise<void> {

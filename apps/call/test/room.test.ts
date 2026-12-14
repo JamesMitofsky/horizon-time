@@ -30,7 +30,6 @@ const person = (id: string, extra: Partial<Participant> = {}): Participant => ({
   sessionId: `s-${id}`,
   micOn: true,
   cameraOn: true,
-  handRaised: false,
   quality: null,
   joinedAt: 0,
   disconnectedAt: null,

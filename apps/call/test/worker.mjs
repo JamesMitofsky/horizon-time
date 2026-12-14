@@ -637,16 +637,16 @@ test("a dropped connection resumes its seat with a fresh token", async () => {
   h.ws.close(1000, "leave");
 });
 
-test("chat, raised hands and bad messages", async () => {
+test("chat, state and bad messages", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
   const hw = await h.next("welcome");
   h.send({ type: "chat", text: "  hello  " });
   assert.equal((await h.next("chat")).message.text, "hello");
-  h.send({ type: "state", handRaised: true });
+  h.send({ type: "state", micOn: true });
   await h.next(
     "roster",
-    (m) => m.participants.find((p) => p.id === hw.self.id)?.handRaised,
+    (m) => m.participants.find((p) => p.id === hw.self.id)?.micOn,
   );
   h.send({ type: "request", id: 9, request: { op: "teleport" } });
   assert.equal((await h.next("error")).error, "bad message");

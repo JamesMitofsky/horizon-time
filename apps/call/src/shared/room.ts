@@ -51,7 +51,6 @@ export interface Participant {
   sessionId: string | null;
   micOn: boolean;
   cameraOn: boolean;
-  handRaised: boolean;
   quality: Quality | null;
   joinedAt: number;
   /** When its WebSocket closed, while it's inside the grace period. */
@@ -136,7 +135,6 @@ export function view(p: Participant): ParticipantView {
     place: p.place,
     micOn: p.micOn,
     cameraOn: p.cameraOn,
-    handRaised: p.handRaised,
     quality: p.quality,
     reconnecting: p.disconnectedAt !== null,
   };

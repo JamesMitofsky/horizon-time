@@ -45,7 +45,6 @@ export interface ParticipantView {
   place: Place | null;
   micOn: boolean;
   cameraOn: boolean;
-  handRaised: boolean;
   quality: Quality | null;
   /** Lost its WebSocket and is inside the reconnect grace period. */
   reconnecting: boolean;
@@ -139,7 +138,6 @@ export type ClientMessage =
       type: "state";
       micOn?: boolean;
       cameraOn?: boolean;
-      handRaised?: boolean;
     }
   | { type: "chat"; text: string }
   | { type: "stats"; samples: StatsSample[]; quality: Quality | null }
@@ -372,7 +370,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case "state": {
       const out: ClientMessage & { type: "state" } = { type: "state" };
-      for (const key of ["micOn", "cameraOn", "handRaised"] as const) {
+      for (const key of ["micOn", "cameraOn"] as const) {
         if (v[key] === undefined) continue;
         if (typeof v[key] !== "boolean") return null;
         out[key] = v[key];
