@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createSubscriber, MediaQuery } from "svelte/reactivity";
   import { onMount } from "svelte";
-  import { cubicOut } from "svelte/easing";
+  import { cubicIn, cubicOut } from "svelte/easing";
   import { prefersReducedMotion } from "svelte/motion";
   import { fade, fly } from "svelte/transition";
   import type { ParticipantView } from "../../shared/protocol.ts";
@@ -11,6 +11,7 @@
     MessageSquare,
     Mic,
     MicOff,
+    PanelRightClose,
     ScreenShare,
     ScreenShareOff,
     Video as VideoOn,
@@ -84,8 +85,8 @@
   /** 0 where the reader asks for less motion, which makes every
       transition below instant. */
   const motion = $derived(prefersReducedMotion.current ? 0 : 1);
-  /* What comes and goes over the call (a notice, the chat, a menu) drops
-     or slides in and fades out. */
+  /* What comes and goes over the call (a notice, a menu) drops in and
+     fades out; the chat slides in from the right and back out to it. */
   const dropIn = $derived({ y: -8, duration: 250 * motion, easing: cubicOut });
   const fadeOut = $derived({ duration: 150 * motion });
   const PEEK_MS = 7000;
@@ -369,9 +370,21 @@
       <aside
         class="flex w-72 flex-none flex-col gap-3 overflow-y-auto rounded-3xl paper p-4 text-ink max-sm:fixed max-sm:inset-x-2 max-sm:top-2 max-sm:bottom-20 max-sm:z-10 max-sm:w-auto"
         in:fly={{ x: 16, duration: 280 * motion, easing: cubicOut }}
-        out:fade={{ duration: 120 * motion }}
+        out:fly={{ x: 16, duration: 180 * motion, easing: cubicIn }}
       >
-        <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
+        <!-- Closed from its own corner as well as from the bar, sliding
+             back out to the right the way it came in. -->
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
+          <button
+            class="-mr-1 inline-flex size-8 button-press items-center justify-center rounded-lg text-muted hover:bg-white/40 hover:text-ink dark:hover:bg-white/10"
+            title="Close chat"
+            aria-label="Close chat"
+            onclick={() => (chatOpen = false)}
+          >
+            <PanelRightClose size={18} />
+          </button>
+        </div>
         <!-- Each message under its sender's name, the name a quieter
              caption on a line of its own, so the two don't read as one
              sentence. -->
@@ -399,11 +412,11 @@
   </div>
 
   <!-- The controls, as icons, each named by what a click does (its title,
-       which is also its label). -->
-  <!-- The controls, with the toasts stacked over their right end: just
-       above the controls at the window's right, whatever height the
+       which is also its label), centred; at the right, under where the
+       chat opens, the chat's own button. The toasts stack over the row's
+       right end: just above it at the window's right, whatever height the
        controls wrap to. -->
-  <div class="relative flex">
+  <div class="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2">
     <div
       class="pointer-events-none absolute right-0 bottom-full z-20 mb-2 flex flex-col items-end gap-2 md:mb-3"
     >
@@ -430,7 +443,7 @@
       {/if}
     </div>
     <footer
-      class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4"
+      class="col-start-2 flex max-w-full flex-wrap items-center justify-center gap-4"
     >
       <button
         class="button-icon"
@@ -517,15 +530,6 @@
           </button>
         {/if}
       {/if}
-      <button
-        class="button-icon"
-        aria-pressed={chatOpen}
-        title="Chat"
-        aria-label="Chat"
-        onclick={() => (chatOpen = !chatOpen)}
-      >
-        <MessageSquare size={18} />
-      </button>
       <span class="h-6 w-px bg-current opacity-15"></span>
       <!-- Leaving, quiet until pointed at. The host may also end the call for
          everyone, which can't be taken back, so they're asked which. -->
@@ -561,6 +565,21 @@
         {/if}
       </div>
     </footer>
+    <!-- Offered while the chat is closed; the open chat closes from its
+         own corner. -->
+    <div class="col-start-3 flex justify-end">
+      {#if !chatOpen}
+        <button
+          class="button-icon"
+          title="Open chat"
+          aria-label="Open chat"
+          onclick={() => (chatOpen = true)}
+          in:fade={{ duration: 200 * motion }}
+        >
+          <MessageSquare size={18} />
+        </button>
+      {/if}
+    </div>
   </div>
 
   {#each mics as r (r.mid)}

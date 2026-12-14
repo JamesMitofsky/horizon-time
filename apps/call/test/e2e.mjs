@@ -239,13 +239,20 @@ test("a host and a guest in a call", async () => {
   await gusTile.locator('[title="Muted"]').waitFor();
 
   // Chat (F-5).
-  await host.getByRole("button", { name: "Chat" }).click();
+  await host.getByRole("button", { name: "Open chat" }).click();
   await host.getByPlaceholder("Message everyone").fill("hello from the host");
   await host.getByPlaceholder("Message everyone").press("Enter");
-  await guest.getByRole("button", { name: "Chat" }).click();
+  await guest.getByRole("button", { name: "Open chat" }).click();
   await guest.getByText("hello from the host").waitFor();
   await shot(host, "call-host");
   await shot(guest, "call-guest");
+  // The open chat closes from its own corner, and its button comes back.
+  await guest.getByRole("button", { name: "Close chat" }).click();
+  await guest
+    .getByPlaceholder("Message everyone")
+    .waitFor({ state: "detached" });
+  await guest.getByRole("button", { name: "Open chat" }).waitFor();
+  await shot(guest, "call-chat-closed");
 
   // The caller's own picture shows only when they peek at it, and isn't a
   // tile: coming onto the camera doesn't show it.
