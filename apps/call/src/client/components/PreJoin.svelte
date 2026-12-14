@@ -294,17 +294,15 @@
 {#if refusal === "not-found"}
   <PageColumn heading={refusalText["not-found"] ?? "There's no call here."} />
 {:else}
-  <!-- One card of glass on the sky (`glass`), which rises in. Its rows
-       unfold one at a time, the camera's first, and the preview opens
-       beneath them, above Join. -->
+  <!-- No card: the rows stand on the sky by themselves, and rise in.
+       They unfold one at a time, the camera's first, and the preview
+       opens beneath them, above Join. -->
   <div class="flex flex-1 items-center justify-center px-5 py-10">
-    <section
-      class="flex w-full max-w-md rise flex-col rounded-3xl glass p-5 text-ink"
-    >
+    <section class="flex w-full max-w-md rise flex-col text-ink">
       {#if needsName}
         <!-- svelte-ignore a11y_autofocus -->
         <input
-          class="mb-3 h-12 w-full rounded-xl border border-white/70 bg-white/35 px-4 text-sm text-ink backdrop-blur-md placeholder:text-ink/50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:border-white/10 dark:bg-white/5"
+          class="mb-3 h-12 w-full rounded-xl border border-white/60 bg-white/25 px-4 text-sm text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] backdrop-blur-xl placeholder:text-ink/50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:border-white/10 dark:bg-white/5"
           placeholder="Name"
           bind:value={name}
           maxlength={40}
@@ -333,18 +331,21 @@
           disabled={pending}
           {onclick}
         >
-          <span class="flex size-10 shrink-0 items-center justify-center">
+          <span class="device-icon">
             {#if pending}
-              <LoaderCircle size={20} class="animate-spin" />
+              <LoaderCircle size={20} strokeWidth={1.75} class="animate-spin" />
             {:else}
-              <Icon size={20} />
+              <Icon size={20} strokeWidth={1.75} />
             {/if}
           </span>
-          <span class="flex min-w-0 flex-1 flex-col">
+          <span class="flex min-w-0 flex-1 flex-col justify-center py-2 pl-4">
             <span class="text-sm font-semibold">{label}</span>
             <span class="truncate text-xs opacity-70">{caption}</span>
           </span>
-          <ChevronRight size={16} class="shrink-0 opacity-60" />
+          <ChevronRight
+            size={16}
+            class="mr-4 shrink-0 self-center opacity-60"
+          />
         </button>
       {/snippet}
 
@@ -352,7 +353,7 @@
         {#if cameraKnown}
           <div class="device-row" in:fade={{ duration: 250 * motion }}>
             <button
-              class="button-icon"
+              class="device-icon"
               aria-label={cameraLabel}
               title={cameraLabel}
               aria-pressed={cameraOn && cameraAccess === "granted"}
@@ -362,16 +363,19 @@
               onclick={() => (cameraOn = !cameraOn)}
             >
               {#if cameraOn && cameraAccess === "pending"}
-                <LoaderCircle size={18} class="animate-spin" />
+                <LoaderCircle
+                  size={20}
+                  strokeWidth={1.75}
+                  class="animate-spin"
+                />
               {:else if cameraOn && cameraAccess === "granted"}
-                <Video size={18} />
+                <Video size={20} strokeWidth={1.75} />
               {:else}
-                <VideoOff size={18} />
+                <VideoOff size={20} strokeWidth={1.75} />
               {/if}
             </button>
             <DevicePicker
               label="Camera"
-              caption={cameraLabel}
               devices={devices.cameras}
               value={choice.camera}
               onChange={(camera) => pick({ camera })}
@@ -399,7 +403,7 @@
                 <!-- The mic's level fills its button from below while it's
                      on, so the caller sees it hears them. -->
                 <button
-                  class="relative button-icon overflow-hidden"
+                  class="device-icon"
                   aria-label={micLabel}
                   title={micLabel}
                   aria-pressed={micWanted && micAccess === "granted" && micOn}
@@ -411,21 +415,24 @@
                 >
                   {#if mic && micOn}
                     <span
-                      class="absolute inset-0 origin-bottom bg-emerald-500/40 transition-[scale] duration-[60ms] ease-linear"
+                      class="absolute inset-0 origin-bottom bg-emerald-400/35 transition-[scale] duration-[60ms] ease-linear"
                       style:scale="1 {level}"
                     ></span>
                   {/if}
                   {#if micWanted && micAccess === "pending"}
-                    <LoaderCircle size={18} class="relative animate-spin" />
+                    <LoaderCircle
+                      size={20}
+                      strokeWidth={1.75}
+                      class="relative animate-spin"
+                    />
                   {:else if micWanted && micAccess === "granted" && micOn}
-                    <Mic size={18} class="relative" />
+                    <Mic size={20} strokeWidth={1.75} class="relative" />
                   {:else}
-                    <MicOff size={18} class="relative" />
+                    <MicOff size={20} strokeWidth={1.75} class="relative" />
                   {/if}
                 </button>
                 <DevicePicker
                   label="Microphone"
-                  caption={micLabel}
                   devices={devices.mics}
                   value={choice.mic}
                   onChange={(mic) => pick({ mic })}
@@ -455,16 +462,15 @@
             {#if canPickSpeaker() && devices.speakers.length}
               <div class="device-row">
                 <button
-                  class="button-icon"
+                  class="device-icon"
                   aria-label="Test speaker"
                   title="Test speaker"
                   onclick={() => void playTestTone(choice.speaker)}
                 >
-                  <Volume2 size={18} />
+                  <Volume2 size={20} strokeWidth={1.75} />
                 </button>
                 <DevicePicker
                   label="Speaker"
-                  caption="Press to play a tone."
                   devices={devices.speakers}
                   value={choice.speaker}
                   onChange={(speaker) => pick({ speaker })}
@@ -512,23 +518,30 @@
         </div>
       {/if}
 
-      <!-- Says why the call can't be joined, or why joining failed, in
+      <!-- Join unfolds once the browser has answered for the camera and
+           the mic, the last of the steps, or from the start when the call
+           can't be joined, so nobody sets up for a call that's full. It
+           says why the call can't be joined, or why joining failed, in
            place of its label; a failure can be tried again. -->
-      <button
-        class="mt-5 button-main w-full"
-        data-off={refusal || error ? true : undefined}
-        disabled={joining ||
-          waitingFor !== null ||
-          (needsName && !name.trim()) ||
-          !!refusal}
-        onclick={() => void join()}
-      >
-        {refusal
-          ? refusalText[refusal]
-          : joining
-            ? "Joining…"
-            : (error ?? "Join")}
-      </button>
+      {#if step >= 2 || refusal}
+        <div class="pt-5" transition:slide={unfold}>
+          <button
+            class="button-main w-full"
+            data-off={refusal || error ? true : undefined}
+            disabled={joining ||
+              waitingFor !== null ||
+              (needsName && !name.trim()) ||
+              !!refusal}
+            onclick={() => void join()}
+          >
+            {refusal
+              ? refusalText[refusal]
+              : joining
+                ? "Joining…"
+                : (error ?? "Join")}
+          </button>
+        </div>
+      {/if}
     </section>
   </div>
 {/if}

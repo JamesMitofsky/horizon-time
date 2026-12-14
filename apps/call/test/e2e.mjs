@@ -296,8 +296,9 @@ test("Join waits for the microphone, not only the camera", async () => {
     .click();
   await devicesOn(host, { wait: false });
   await host.getByRole("button", { name: "Starting mic…" }).waitFor();
+  // Join isn't offered until the browser has answered for the mic.
   const join = host.getByRole("button", { name: "Join", exact: true });
-  assert.equal(await join.isEnabled(), false);
+  assert.equal(await join.count(), 0);
   await host.evaluate(() => window.__allowMic());
   await until(() => join.isEnabled(), "Join to enable");
   await host.context().close();

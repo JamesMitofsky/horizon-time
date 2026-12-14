@@ -66,16 +66,8 @@
   @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-red-500/70 bg-red-500/15 text-red-700 backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
 }
 
-/* The pre-join's card: glass rather than the site's paper (`paper`), thin
-   enough that the sky reads through it, not only its colour. White a
-   quarter strong, edged in white, frosted a little so the clouds behind
-   soften without vanishing. */
-@utility glass {
-  @apply border border-white/60 bg-white/20 shadow-[0_12px_40px_-12px_rgb(30_50_80/0.25)] backdrop-blur-md backdrop-saturate-150 dark:border-white/10 dark:bg-[#141821]/30 dark:shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)];
-}
-
-/* The site's `appear`, with a rise: the card lifts into place as it
-   fades in. */
+/* The site's `appear`, with a rise: the pre-join's rows lift into place
+   as they fade in. */
 @utility rise {
   transition:
     opacity 600ms ease-out,
@@ -118,11 +110,22 @@
 }
 
 /* A row of the pre-join's list: a device asked for, or a device's toggle
-   and picker once it's granted. Glass a shade firmer than its card, edged
-   in white, an icon's width at its left, its title over a quieter line.
-   `data-off` is a device the browser refused. */
+   and picker once it's granted, standing on the sky with no card behind
+   it. Glass: the sky behind it frosted under a thin white wash, a white
+   rim brightest along its top. Its icon (`device-icon`) is a segment at
+   its left edge; what follows, a title over a quieter line or the
+   device's picker, fills the rest. */
 @utility device-row {
-  @apply flex min-h-15 w-full items-center gap-3 rounded-xl border border-white/70 bg-white/35 py-2.5 pr-4 pl-2.5 text-left text-ink shadow-[0_1px_2px_rgb(30_50_80/0.06)] backdrop-blur-md transition-colors dark:border-white/10 dark:bg-white/5;
+  @apply flex min-h-14 w-full items-stretch overflow-hidden rounded-xl border border-white/60 bg-white/25 text-left text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_16px_-8px_rgb(30_50_80/0.2)] backdrop-blur-xl transition-colors dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.1)];
+}
+
+/* A row's icon, a segment at its left edge parted from the rest by a
+   hairline: the request's icon, or a granted device's toggle. Pressed (a
+   device on) lights the segment; a device off leaves it clear, its slashed
+   icon quieter; `data-off`, one the browser refused, tints it red. It
+   clips, so the mic's level can fill it from below. */
+@utility device-icon {
+  @apply relative flex w-14 shrink-0 items-center justify-center overflow-hidden border-r border-white/50 text-ink/65 transition-[background-color,color] duration-300 hover:bg-white/30 hover:text-ink focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none focus-visible:ring-inset disabled:cursor-progress aria-pressed:bg-white/70 aria-pressed:text-ink data-off:bg-red-500/15 data-off:text-red-700 dark:border-white/10 dark:hover:bg-white/10 dark:aria-pressed:bg-white/20 dark:data-off:text-red-300 [&_svg]:relative;
 }
 
 /* The same row as a button: it lightens under the pointer, and dims while

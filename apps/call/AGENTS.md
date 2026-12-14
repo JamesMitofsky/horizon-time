@@ -140,21 +140,24 @@ it.
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
   brings new participant objects. Pages are set in `PageColumn.svelte`,
-  after the site's `SitePage.astro`; the pre-join screen is one card of
-  glass on the sky (`glass`, thinner than the site's `paper`), a list of
-  rows (`device-row`) over Join. Devices are asked for one at a time: the
-  camera's row is a request first, the mic's appears once the browser has
-  answered for the camera either way, and the speaker's test once it has
-  answered for the mic. A granted device's row becomes its toggle
-  (`button-icon`) beside its picker, which names the device over how it
-  stands: a device on is pressed, one waiting on the browser spins, and one
-  the browser refused is red. The camera's preview unfolds beneath the
+  after the site's `SitePage.astro`; the pre-join screen has no card:
+  a list of glass rows (`device-row`), standing on the sky by
+  themselves. Devices are asked for one at a time: the camera's row is a
+  request first, the mic's appears once the browser has answered for the
+  camera either way, and the speaker's test and Join once it has answered
+  for the mic. Join shows from the start only when the call can't be
+  joined, saying why. Each row's icon is a segment at its left edge
+  (`device-icon`); a granted device's row shares itself between that
+  segment, now its toggle, and its picker, which names the device: a
+  device on is lit, one waiting on the browser spins, and one the browser
+  refused is red. The camera's preview unfolds beneath the
   rows as it's asked for and opens from its middle at the first frame
   (`iris`); the mic's level fills its toggle. Nothing asks for the camera
   or the mic until its row is pressed, so the page opens with no
-  permission prompt, and Join waits only for a device asked for and not
-  yet answered, joining without any refused or left off, which is how
-  C-1's "join without devices" is met. The call's link is shared with
+  permission prompt. Join waits for a device asked for and not yet
+  answered, and joins without any refused or turned off since, which is
+  how C-1's "join without devices" is met: both must be answered, but
+  either answer will do. The call's link is shared with
   the site's `ShareButton`.
 - `src/client/styles.css` — the Tailwind entry: it imports the site's
   (`styles/global.css`), names the site's components drawn here as
