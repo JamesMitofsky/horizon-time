@@ -34,7 +34,9 @@
     saveChoice,
     type Devices,
   } from "../media.ts";
+  import { Mic, MicOff, Video, VideoOff, Volume2 } from "@lucide/svelte";
   import DevicePicker from "./DevicePicker.svelte";
+  import PageColumn from "./PageColumn.svelte";
 
   type Access = "pending" | "granted" | "denied";
 
@@ -211,94 +213,147 @@
 </script>
 
 {#if refusal === "not-found"}
-  <main class="page narrow">
-    <h1>{refusalText["not-found"]}</h1>
-  </main>
+  <PageColumn heading={refusalText["not-found"] ?? "There's no call here."} />
 {:else}
-  <main class="page prejoin">
-    <section class="preview">
-      <video bind:this={video} autoplay playsinline muted class="mirror"
-      ></video>
-      {#if !camera}
-        <div class="placeholder">
-          {cameraAccess === "denied"
-            ? "Camera blocked"
-            : cameraOn
-              ? "Starting camera…"
-              : "Camera off"}
-        </div>
-      {/if}
-      <div class="meter">
-        <div style:width="{Math.round(level * 100)}%"></div>
-      </div>
-    </section>
-    <section class="setup">
-      <h1>Ready to join?</h1>
-      {#if refusal}<p class="error">{refusalText[refusal]}</p>{/if}
-      {#if needsName}
-        <label>
-          Your name
-          <!-- svelte-ignore a11y_autofocus -->
-          <input bind:value={name} maxlength={40} autofocus />
-        </label>
-      {/if}
-      <div class="row">
-        <button onclick={() => (micOn = !micOn)} disabled={!mic}>
-          {micOn ? "Mic on" : "Mic off"}
-        </button>
-        <button onclick={() => (cameraOn = !cameraOn)}>
-          {cameraOn ? "Camera on" : "Camera off"}
-        </button>
-        <button onclick={() => void playTestTone(choice.speaker)}>
-          Test speaker
-        </button>
-      </div>
-      <DevicePicker
-        label="Camera"
-        devices={devices.cameras}
-        value={choice.camera}
-        onChange={(camera) => pick({ camera })}
-      />
-      <DevicePicker
-        label="Microphone"
-        devices={devices.mics}
-        value={choice.mic}
-        onChange={(mic) => pick({ mic })}
-      />
-      {#if canPickSpeaker()}
-        <DevicePicker
-          label="Speaker"
-          devices={devices.speakers}
-          value={choice.speaker}
-          onChange={(speaker) => pick({ speaker })}
-        />
-      {/if}
-      {#if blocked}
-        <p class="muted">
-          {blocked} blocked. Allow access in the browser's site settings, or join
-          without them.
-        </p>
-      {/if}
-      {#if !granted}
-        <label class="check">
-          <input type="checkbox" bind:checked={withoutDevices} />
-          Join without camera or microphone
-        </label>
-      {/if}
-      <button
-        class="primary"
-        disabled={joining ||
-          (!withoutDevices && (!granted || waitingFor !== null)) ||
-          (needsName && !name.trim()) ||
-          !!refusal}
-        onclick={() => void join()}
+  <PageColumn heading="Ready to join?" wide>
+    <div
+      class="grid items-start gap-6 md:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)] md:gap-8"
+    >
+      <!-- The camera's preview, raised off the sky as the site raises a
+           card over it (apps/web's HomeBaseCard.svelte). -->
+      <section
+        class="relative aspect-video overflow-hidden rounded-2xl bg-gray-900 shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-1 ring-black/5"
       >
-        {joining ? "Joining…" : "Join"}
-      </button>
-      {#if granted && waitingFor}
-        <p class="muted">Waiting for the {waitingFor}…</p>
-      {/if}
-      {#if error}<p class="error">{error}</p>{/if}
-    </section>
-  </main>
+        <video
+          bind:this={video}
+          autoplay
+          playsinline
+          muted
+          class="size-full -scale-x-100 object-cover"
+        ></video>
+        {#if !camera}
+          <div
+            class="absolute inset-0 grid place-items-center text-sm text-white/70"
+          >
+            {cameraAccess === "denied"
+              ? "Camera blocked"
+              : cameraOn
+                ? "Starting camera…"
+                : "Camera off"}
+          </div>
+        {/if}
+        <div
+          class="absolute inset-x-4 bottom-4 h-1.5 overflow-hidden rounded-full bg-black/40"
+        >
+          <div
+            class="h-full rounded-full bg-emerald-400 transition-[width] duration-[60ms] ease-linear"
+            style:width="{Math.round(level * 100)}%"
+          ></div>
+        </div>
+      </section>
+
+      <!-- The setup, on the card the site sets its planner's clock on
+           (apps/web's ZoneClock.svelte). -->
+      <section
+        class="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white px-4 py-4 text-gray-900 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100"
+      >
+        {#if refusal}
+          <p class="text-sm text-red-700 dark:text-red-400" role="status">
+            {refusalText[refusal]}
+          </p>
+        {/if}
+        {#if needsName}
+          <label class="flex flex-col gap-1.5">
+            <span
+              class="text-xs font-semibold text-gray-500 dark:text-gray-400"
+            >
+              Your name
+            </span>
+            <!-- svelte-ignore a11y_autofocus -->
+            <input class="field" bind:value={name} maxlength={40} autofocus />
+          </label>
+        {/if}
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            class="button-secondary"
+            onclick={() => (micOn = !micOn)}
+            disabled={!mic}
+          >
+            {#if micOn}<Mic size={16} />{:else}<MicOff size={16} />{/if}
+            {micOn ? "Mic on" : "Mic off"}
+          </button>
+          <button
+            class="button-secondary"
+            onclick={() => (cameraOn = !cameraOn)}
+          >
+            {#if cameraOn}<Video size={16} />{:else}<VideoOff size={16} />{/if}
+            {cameraOn ? "Camera on" : "Camera off"}
+          </button>
+          <button
+            class="button-secondary"
+            onclick={() => void playTestTone(choice.speaker)}
+          >
+            <Volume2 size={16} />
+            Test speaker
+          </button>
+        </div>
+        <DevicePicker
+          label="Camera"
+          devices={devices.cameras}
+          value={choice.camera}
+          onChange={(camera) => pick({ camera })}
+        />
+        <DevicePicker
+          label="Microphone"
+          devices={devices.mics}
+          value={choice.mic}
+          onChange={(mic) => pick({ mic })}
+        />
+        {#if canPickSpeaker()}
+          <DevicePicker
+            label="Speaker"
+            devices={devices.speakers}
+            value={choice.speaker}
+            onChange={(speaker) => pick({ speaker })}
+          />
+        {/if}
+        {#if blocked}
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            {blocked} blocked. Allow access in the browser's site settings, or join
+            without them.
+          </p>
+        {/if}
+        {#if !granted}
+          <label class="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              class="accent-gray-900 dark:accent-gray-100"
+              bind:checked={withoutDevices}
+            />
+            Join without camera or microphone
+          </label>
+        {/if}
+        <button
+          class="button-primary w-full"
+          disabled={joining ||
+            (!withoutDevices && (!granted || waitingFor !== null)) ||
+            (needsName && !name.trim()) ||
+            !!refusal}
+          onclick={() => void join()}
+        >
+          {joining ? "Joining…" : "Join"}
+        </button>
+        {#if granted && waitingFor}
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            Waiting for the {waitingFor}…
+          </p>
+        {/if}
+        {#if error}
+          <p class="text-sm text-red-700 dark:text-red-400" role="status">
+            {error}
+          </p>
+        {/if}
+      </section>
+    </div>
+  </PageColumn>
 {/if}

@@ -16,6 +16,7 @@ import {
   startSignIn,
 } from "./auth.ts";
 import { ledger, type Env } from "./env.ts";
+import { approximateLocation } from "./location.ts";
 import type { JoinClaims } from "./room.ts";
 import { iceServers } from "./sfu.ts";
 import { sign } from "./tokens.ts";
@@ -82,6 +83,18 @@ async function handle(request: Request, env: Env): Promise<Response> {
       providers: configuredProviders(env),
       devLogin: env.DEV_LOGIN === "1" && isLocalhost(request),
     });
+  }
+
+  // Where the reader roughly is, for the sky every page is drawn under. It
+  // differs per visitor, so nothing may keep it (`json` says no-store).
+  if (path === "/api/approximate-location" && method === "GET") {
+    const place = approximateLocation(request);
+    return place
+      ? json(place)
+      : new Response(null, {
+          status: 204,
+          headers: { "Cache-Control": "no-store" },
+        });
   }
 
   const auth = path.match(/^\/api\/auth\/([a-z]+)\/(start|callback)$/);

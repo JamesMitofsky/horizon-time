@@ -16,11 +16,10 @@ import { root, startStack } from "./harness.mjs";
 let stack, browser, host, guest, roomUrl;
 
 before(async () => {
-  execFileSync(
-    join(root, "node_modules/.bin/astro"),
-    ["build", "--silent"],
-    { cwd: root, stdio: "inherit" },
-  );
+  execFileSync(join(root, "node_modules/.bin/astro"), ["build", "--silent"], {
+    cwd: root,
+    stdio: "inherit",
+  });
   stack = await startStack({ live: true });
   browser = await chromium.launch({
     args: [
@@ -166,7 +165,7 @@ test("a third person joining gets everyone, and everyone gets them", async () =>
     flowing(guest, 2, "guest"),
   ]);
   await third.getByRole("button", { name: "Leave" }).click();
-  await host.locator(".tile", { hasText: "Tess" }).waitFor({
+  await host.locator("[data-tile]", { hasText: "Tess" }).waitFor({
     state: "detached",
   });
   await third.context().close();
@@ -175,7 +174,7 @@ test("a third person joining gets everyone, and everyone gets them", async () =>
 
 test("a camera turned off and on again comes back", async () => {
   await guest.getByRole("button", { name: "Stop camera" }).click();
-  const tile = host.locator(".tile", { hasText: "Gus" });
+  const tile = host.locator("[data-tile]", { hasText: "Gus" });
   await tile.locator("video").waitFor({ state: "detached" });
   await guest.getByRole("button", { name: "Start camera" }).click();
   await tile.locator("video").waitFor();
@@ -206,7 +205,7 @@ test("a lost media connection is replaced and media resumes", async () => {
 });
 
 test("someone the host removes stops receiving", async () => {
-  const tile = host.locator(".tile", { hasText: "Gus" });
+  const tile = host.locator("[data-tile]", { hasText: "Gus" });
   await tile.hover();
   await tile.getByRole("button", { name: "Remove" }).click();
   await guest.getByText("The host removed you from this call.").waitFor();

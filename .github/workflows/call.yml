@@ -4,12 +4,22 @@ on:
   pull_request:
     paths:
       - "apps/call/**"
+      # The pages are drawn in the site's document and sky, in its design,
+      # built from its source (@horizon-time/web), so a change to the site
+      # can break them.
+      - "apps/web/**"
+      - "packages/horizon-time/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/call.yml"
   push:
     branches: [main]
     paths:
       - "apps/call/**"
+      # The pages are drawn in the site's document and sky, in its design,
+      # built from its source (@horizon-time/web), so a change to the site
+      # can break them.
+      - "apps/web/**"
+      - "packages/horizon-time/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/call.yml"
 

@@ -10,13 +10,13 @@
  * clock beside a reading is the one on the wall where the sky is — not
  * wherever the reader's device happens to be set to.
  */
-import { formatCoordinates, roundForSharing } from "@/lib/coordinates";
+import { formatCoordinates, roundForSharing } from "./coordinates";
 import {
   forgetPlace,
   rememberPlace,
   rememberedDevicePlace,
-} from "@/lib/remembered-place";
-import { APPROXIMATE_LOCATION_PATH } from "@/lib/routes";
+} from "./remembered-place";
+import { APPROXIMATE_LOCATION_PATH } from "./routes";
 
 export type LocationSource = "unknown" | "approximate" | "device" | "shared";
 
@@ -34,8 +34,8 @@ const BROWSER_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
    look for the place is under way, so it comes down alongside the lookup of
    the place rather than ahead of the page's first reading. Started once and
    kept, as a module is. */
-let zones: Promise<typeof import("@/lib/time-zone-at")> | null = null;
-const timeZones = () => (zones ??= import("@/lib/time-zone-at"));
+let zones: Promise<typeof import("./time-zone-at")> | null = null;
+const timeZones = () => (zones ??= import("./time-zone-at"));
 
 interface Options {
   /** The place a shared moment was read at, and the zone it was sent in, to

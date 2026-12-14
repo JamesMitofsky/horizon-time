@@ -173,6 +173,20 @@ test("only signed-in hosts create rooms, and only from our own pages", async () 
   assert.equal((await b.request(`/api/rooms/${"x".repeat(22)}`)).status, 404);
 });
 
+test("the reader's rough place, for the sky, kept by no one", async () => {
+  // wrangler dev places a request where it guesses the developer is, or
+  // nowhere offline, so either answer is right; what's checked is its shape.
+  const res = await fetch(`${base}/api/approximate-location`);
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  if (res.status === 204) return;
+  assert.equal(res.status, 200);
+  const place = await res.json();
+  assert.equal(typeof place.latitude, "number");
+  assert.equal(typeof place.longitude, "number");
+  assert.ok(Math.abs(place.latitude) <= 90 && Math.abs(place.longitude) <= 180);
+  assert.ok(place.city === null || typeof place.city === "string");
+});
+
 test("guests need a name; tokens carry TURN servers", async () => {
   const { slug } = await hostRoom();
   const guest = new Browser();

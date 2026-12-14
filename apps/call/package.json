@@ -16,15 +16,19 @@
   },
   "dependencies": {
     "@astrojs/svelte": "^9.0.1",
+    "@horizon-time/web": "workspace:*",
+    "@lucide/svelte": "^1.25.0",
     "astro": "^7.3.5",
     "svelte": "^5.56.7"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@cloudflare/workers-types": "^5.20261210.1",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.2",
     "playwright": "1.63.0",
     "svelte-check": "^4.8.0",
+    "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
     "wrangler": "^4.173.1"
   }
