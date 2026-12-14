@@ -119,7 +119,7 @@
   );
 
   const arrow =
-    "button-base size-8 justify-center rounded-full border-gray-200 bg-white text-gray-500 shadow-sm hover:bg-gray-50 hover:text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100";
+    "button-base size-8 justify-center rounded-full border-white/60 bg-white/30 text-muted shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_2px_8px_-4px_rgb(30_50_80/0.25)] backdrop-blur-md hover:bg-white/55 hover:text-ink dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10";
 
   async function onkeydown(e: KeyboardEvent, day: Date) {
     let target: Date;
@@ -227,15 +227,12 @@
                     onpick?.(dayValue);
                   }}
                   onkeydown={(e) => onkeydown(e, day)}
-                  class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-gray-500 dark:focus-visible:ring-offset-gray-900 {isSelected
+                  class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500 {isSelected
                     ? 'bg-gray-900 font-semibold text-white dark:bg-gray-100 dark:text-gray-900'
-                    : `hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                    : `hover:bg-white/45 dark:hover:bg-white/10 ${
                         isWeekend ? 'bg-foreground/5' : ''
-                      } ${
-                        muted
-                          ? 'text-gray-400 dark:text-gray-600'
-                          : 'text-gray-900 dark:text-gray-100'
-                      }`} {dayValue === today && !isSelected
+                      } ${muted ? 'text-faint' : 'text-ink'}`} {dayValue ===
+                    today && !isSelected
                     ? 'font-semibold underline decoration-2 underline-offset-4'
                     : ''}"
                 >

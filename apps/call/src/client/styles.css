@@ -52,6 +52,18 @@
   @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-xl border border-white/60 bg-white/25 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-pressed:bg-white/80 aria-pressed:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] data-off:text-red-600 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-pressed:bg-white/20 dark:data-off:text-red-400;
 }
 
+/* A `button-icon` with a menu's caret joined to its left (`button-caret`),
+   the two drawn as one: the icon's left corners square, the caret's right
+   edge left to the icon's. Both are `button-icon`'s glass, the caret lit
+   while its menu is open as a pressed icon is. */
+@utility button-icon-joined {
+  @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-l-none rounded-r-xl border border-white/60 bg-white/25 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-pressed:bg-white/80 aria-pressed:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] data-off:text-red-600 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-pressed:bg-white/20 dark:data-off:text-red-400;
+}
+
+@utility button-caret {
+  @apply inline-flex h-10 w-6 shrink-0 button-press items-center justify-center rounded-l-xl border border-r-0 border-white/60 bg-white/25 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-expanded:bg-white/80 aria-expanded:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-expanded:bg-white/20;
+}
+
 /* Leaving: a control's glass with its icon red, filling red only when
    pointed at, so it's found at once without drawing the eye all call
    long. */

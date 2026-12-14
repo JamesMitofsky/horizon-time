@@ -15,7 +15,9 @@
   // camera preview, a mic level, with no words beyond the buttons, which
   // say themselves what's wrong: a device blocked, a call full. Nothing asks
   // the browser for a device until its button is pressed, so the page opens
-  // with no permission prompt. The mic is offered first; once the browser
+  // with no permission prompt; but a device the browser already lets this
+  // site use opens by itself, since opening it prompts no one. The mic is
+  // offered first; once the browser
   // has answered for it, the camera; once it has answered for that, the
   // speaker's test. Join joins with whatever has been turned on (the spec's
   // "join without devices" is joining before that), and waits only for a
@@ -109,6 +111,33 @@
         current &&
         (status = e instanceof ApiError && e.status === 404 ? "missing" : null),
     );
+    return () => (current = false);
+  });
+
+  // A device the browser has already granted this site opens at once, as if
+  // its request had been pressed and answered, so the caller isn't asked to
+  // press for what needs no asking. Only "granted" counts: "prompt" would
+  // put a prompt on the page as it opens. A browser that can't say (one
+  // without the camera and microphone names throws) leaves the requests as
+  // they are.
+  $effect(() => {
+    let current = true;
+    const granted = (name: "camera" | "microphone") =>
+      navigator.permissions
+        ?.query({ name: name as PermissionName })
+        .then((p) => current && p.state === "granted")
+        .catch(() => false) ?? Promise.resolve(false);
+    void granted("microphone").then((yes) => {
+      if (!yes || micWanted) return;
+      micKnown = true;
+      micWanted = true;
+      micOn = true;
+    });
+    void granted("camera").then((yes) => {
+      if (!yes || cameraOn) return;
+      cameraKnown = true;
+      cameraOn = true;
+    });
     return () => (current = false);
   });
 
@@ -553,12 +582,6 @@
                 ? "Joining…"
                 : (error ?? "Join")}
           </button>
-          <!-- What the others will see of where the reader is (the place
-               in the roster, protocol.ts). -->
-          <p class="mt-3 text-center text-xs text-ink/50">
-            Everyone in the call sees your rough location, from your internet
-            connection, as the sky around your picture.
-          </p>
         </div>
       {/if}
     </section>

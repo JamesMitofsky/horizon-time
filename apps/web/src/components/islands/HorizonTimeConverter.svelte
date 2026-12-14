@@ -591,7 +591,7 @@
           <!-- Drawn as one of the matches, ahead of any. -->
           <button
             type="button"
-            class="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm transition-colors hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-gray-800/60 dark:focus-visible:ring-gray-500"
+            class="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm transition-colors hover:bg-white/35 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-white/5 dark:focus-visible:ring-gray-500"
             disabled={atDevice || here.locating}
             onclick={() => useOwnLocation(close)}
           >
@@ -600,8 +600,7 @@
               class="shrink-0 text-muted"
               aria-hidden="true"
             />
-            <span
-              class="min-w-0 flex-1 font-semibold text-gray-900 dark:text-gray-100"
+            <span class="min-w-0 flex-1 font-semibold text-ink"
               >Use Precise Location</span
             >
             <span class="shrink-0 text-xs text-faint">

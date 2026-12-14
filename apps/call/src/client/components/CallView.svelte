@@ -7,8 +7,8 @@
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
+    ChevronUp,
     DoorClosedLocked,
-    Eye,
     Hand,
     MessageSquare,
     Mic,
@@ -16,12 +16,12 @@
     ScreenShare,
     ScreenShareOff,
     Video as VideoOn,
+    UserRound,
     VideoOff,
   } from "@lucide/svelte";
   import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { canShareScreen } from "../media.ts";
-  import { plainGround } from "../page-sky.svelte.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
   import SharedScreen from "./SharedScreen.svelte";
@@ -29,7 +29,7 @@
   import Toast from "./Toast.svelte";
   import Video from "./Video.svelte";
 
-  type Menu = "leave" | null;
+  type Menu = "camera" | "leave" | null;
 
   let { controller, slug }: { controller: CallController; slug: string } =
     $props();
@@ -43,10 +43,6 @@
     subscribe();
     return controller.getSnapshot();
   });
-
-  /* Each tile is framed in its person's sky, so the page behind them is
-     the plain ground rather than the reader's own sky. */
-  plainGround();
 
   let chatOpen = $state(false);
   let menu = $state<Menu>(null);
@@ -98,13 +94,29 @@
   const PEEK_MS = 9000;
   let peeking = $state(false);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => clearTimeout(peekTimer));
+  // A pulse is a short peek, shown as a mouse or a pen comes onto the
+  // camera, so the picture is found before Peek self is.
+  const PULSE_MS = 300;
+  let pulsing = $state(false);
+  let pulseTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => {
+    clearTimeout(peekTimer);
+    clearTimeout(pulseTimer);
+  });
+
+  function pulseSelf(e: PointerEvent) {
+    if (e.pointerType === "touch" || peeking || pulsing || !self) return;
+    const { width, height } = s.camera?.getSettings() ?? {};
+    if (width && height) pipAspect = width / height;
+    pulsing = true;
+    pulseTimer = setTimeout(() => (pulsing = false), FADE_MS + PULSE_MS);
+  }
 
   function peekSelf() {
     // The camera's own size shapes the picture before the video reports
     // it, so it doesn't change shape as it fades in.
     const { width, height } = s.camera?.getSettings() ?? {};
-    if (!peeking && width && height) pipAspect = width / height;
+    if (!peeking && !pulsing && width && height) pipAspect = width / height;
     peeking = true;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
@@ -201,7 +213,7 @@
      amber. */
   const pill =
     "paper rounded-full px-3 py-1 text-xs font-semibold text-muted pointer-events-auto";
-  /** How long an error's toast shows, unless held under the pointer. */
+  /** How long a notice's toast shows, unless held under the pointer. */
   const ERROR_MS = 8000;
   const INFO_MS = 5000;
   const warnPill =
@@ -236,7 +248,7 @@
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles on the plain ground, its controls
+<!-- The call fills the window, its tiles over the reader's sky, its controls
      on the site's paper (`paper`) as the site's nav and music switch are. -->
 <div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
   <!-- What the call needs to say, floating over its top, only while it
@@ -334,7 +346,7 @@
           </div>
         </div>
       {/if}
-      {#if peeking && self}
+      {#if (peeking || pulsing) && self}
         <!-- Sized on its longer side, so a portrait camera is as small as a
            landscape one. Mirrored, as a mirror shows a face. -->
         <div
@@ -429,25 +441,64 @@
       >
         {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
       </button>
-      <button
-        class="button-icon"
-        data-off={!s.cameraOn || undefined}
-        title={s.cameraOn ? "Stop camera" : "Start camera"}
-        aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
-        onclick={() =>
-          void controller.toggleCamera().catch(controller.showError)}
+      <!-- The camera, its menu's caret joined to its left. The menu rises
+         over the pair, flush with its left edge, opened by the caret or
+         shown while the pointer is over the pair; its padding, rather than
+         the other menus' margin, bridges the gap, so the pointer keeps it
+         open on the way up. Hover only shows it where there's a pointer
+         that hovers (Tailwind's `hover` needs `(hover: hover)`), so a tap
+         on a phone's camera doesn't open it. -->
+      <div
+        role="group"
+        class="group/camera relative flex"
+        data-menu
+        onpointerenter={pulseSelf}
       >
-        {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff size={18} />{/if}
-      </button>
-      <button
-        class="button-icon"
-        aria-pressed={peeking}
-        title="Peek self"
-        aria-label="Peek self"
-        onclick={peekSelf}
-      >
-        <Eye size={18} />
-      </button>
+        <div
+          class={[
+            "absolute bottom-full left-0 pb-3 transition-[opacity,visibility] duration-150",
+            menu === "camera"
+              ? "visible opacity-100"
+              : "invisible opacity-0 group-hover/camera:visible group-hover/camera:opacity-100",
+          ]}
+        >
+          <div class="flex rounded-2xl paper p-1.5">
+            <button
+              class="button-icon"
+              aria-pressed={peeking}
+              title="Peek self"
+              aria-label="Peek self"
+              onclick={() => {
+                menu = null;
+                peekSelf();
+              }}
+            >
+              <UserRound size={18} />
+            </button>
+          </div>
+        </div>
+        <button
+          class="button-caret"
+          title="Camera options"
+          aria-label="Camera options"
+          aria-expanded={menu === "camera"}
+          onclick={() => (menu = menu === "camera" ? null : "camera")}
+        >
+          <ChevronUp size={14} />
+        </button>
+        <button
+          class="button-icon-joined"
+          data-off={!s.cameraOn || undefined}
+          title={s.cameraOn ? "Stop camera" : "Start camera"}
+          aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
+          onclick={() =>
+            void controller.toggleCamera().catch(controller.showError)}
+        >
+          {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff
+              size={18}
+            />{/if}
+        </button>
+      </div>
       {#if canShareScreen()}
         {#if s.screen}
           <button

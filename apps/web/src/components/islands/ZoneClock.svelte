@@ -144,19 +144,19 @@
 </script>
 
 <section
-  class="flex flex-col gap-4 rounded-lg border border-gray-200 bg-white px-4 py-4 dark:border-gray-800 dark:bg-gray-900"
+  class="flex flex-col gap-4 rounded-2xl glass-card px-4 py-4"
   aria-labelledby="{id}-name"
 >
   <div class="flex items-start gap-3">
     <div class="flex min-w-0 flex-1 flex-col">
-      <h2 id="{id}-name" class="text-lg text-gray-900 dark:text-gray-100">
+      <h2 id="{id}-name" class="text-lg text-ink">
         <!-- Truncated inside rather than on the heading, whose overflow
              would clip the button's focus ring. -->
         {#if citySearch}
           <button
             bind:this={triggers.city}
             type="button"
-            class="{trigger} hover:text-gray-600 dark:hover:text-gray-300"
+            class="{trigger} hover:text-muted"
             aria-expanded={open === "city"}
             aria-controls="{id}-city"
             onclick={() => toggle("city")}
@@ -219,7 +219,7 @@
         <button
           bind:this={triggers.calendar}
           type="button"
-          class="{trigger} self-start text-sm text-muted hover:text-gray-900 dark:hover:text-gray-100"
+          class="{trigger} self-start text-sm text-muted hover:text-ink"
           aria-expanded={open === "calendar"}
           aria-controls="{id}-calendar"
           onclick={() => toggle("calendar")}

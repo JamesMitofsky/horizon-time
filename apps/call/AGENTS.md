@@ -179,21 +179,24 @@ it.
   the site's sun-circuit glyph (`SunCircuit.svelte`). A tile's picture
   takes its camera's shape, never cropped (the frame and band are its
   padding, so `aspect-ratio` is the picture's), as large as its cell
-  allows with the plain ground beside it; thumbnails under a
+  allows with the page's sky beside it; thumbnails under a
   shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
   thin frame and the words on the picture. One clock
-  in `CallView` repaints them as the readings change. While a call is on
-  screen the page's own sky gives way to the plain ground
-  (`page-sky.svelte.ts`, through `CallSky.svelte` in `Page.astro`), so
-  the only skies are the others'; every other screen keeps it. Tiles
+  in `CallView` repaints them as the readings change. The page's own
+  sky, the reader's now, stays behind the call as behind every other
+  screen (`Page.astro`). Tiles
   report their size and visibility, which drive the
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
   brings new participant objects. The caller's own camera is no tile but
   a bare picture over the stage's top right, unframed since it isn't
   someone else's sky, shaped to the camera and mirrored, which stays
-  hidden until "Peek self" fades it in for 9 s, alone or not. Host
-  controls sit at a tile's top left, out from under it.
+  hidden until "Peek self" fades it in for 9 s, alone or not. Peek self
+  is in the camera's menu, which rises over the camera from the caret
+  joined to its left, or while the pointer is over it; a mouse or a pen
+  coming onto the camera also shows the picture for a moment, so it's
+  found before Peek self is. Host controls sit at a tile's top left, out
+  from under it.
   Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen has no card:
   a list of glass rows (`device-row`), standing on the sky by
