@@ -2,6 +2,22 @@
   import { createSubscriber } from "svelte/reactivity";
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
+  import {
+    Clapperboard,
+    Hand,
+    LayoutGrid,
+    MessageSquare,
+    Mic,
+    MicOff,
+    PhoneOff,
+    ScreenShare,
+    ScreenShareOff,
+    SquareUser,
+    Users,
+    Video as VideoOn,
+    VideoOff,
+  } from "@lucide/svelte";
+  import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
   import Tile from "./Tile.svelte";
@@ -27,7 +43,6 @@
   let panel = $state<Panel>(null);
   let audioBlocked = $state(false);
   let draft = $state("");
-  let copied = $state(false);
 
   const self = $derived(s.self);
   const isHost = $derived(self?.role === "host");
@@ -73,10 +88,17 @@
     return controller.choice.speaker;
   });
 
-  function copyLink() {
-    void navigator.clipboard.writeText(`${location.origin}/r/${slug}`);
-    copied = true;
-  }
+  /* A call's state, said in a chip: the nav's pill (apps/web's
+     SiteNav.astro), the ink thinned by alpha so it holds on the paper in
+     either scheme. A warning's is amber. */
+  const pill =
+    "rounded-full bg-ink/[0.08] px-2.5 py-1 text-xs font-semibold text-muted dark:bg-ink/[0.14]";
+  const warnPill =
+    "rounded-full bg-amber-400/30 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200";
+  /* The people and the chat, on paper beside the tiles; over them, and
+     nearly the window's height, on a phone. */
+  const panelClass =
+    "paper flex w-72 flex-none flex-col gap-3 overflow-y-auto rounded-3xl p-4 text-ink max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:bottom-20 max-sm:z-10 max-sm:w-auto";
 
   function enableAudio() {
     for (const el of document.querySelectorAll("audio")) void el.play();
@@ -102,54 +124,98 @@
   />
 {/snippet}
 
-<div class="call">
-  <header>
-    <button onclick={copyLink}>{copied ? "Link copied" : "Copy link"}</button>
-    {#if s.locked}<span class="pill">Locked</span>{/if}
+<!-- The call fills the window, its tiles over the sky, its controls on the
+     site's paper (`paper`) as the site's nav and music switch are. -->
+<div class="flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
+  <header
+    class="flex flex-wrap items-center gap-2 rounded-3xl paper px-2 py-1.5"
+  >
+    <!-- The site's own share button: the system's share sheet where there
+         is one, the clipboard elsewhere. -->
+    <ShareButton
+      url={`${location.origin}/r/${slug}`}
+      title="Join the call"
+      name="Share the call's link"
+    />
+    {#if s.locked}
+      <span class={pill}>Locked</span>
+    {/if}
     {#if s.profile !== "standard"}
-      <span class="pill">
+      <span class={pill}>
         {s.profile === "economy" ? "Economy video" : "Audio-first"}
       </span>
     {/if}
     {#if s.degraded}
-      <span class="pill warn">Weak connection: showing the speaker only</span>
+      <span class={warnPill}>Weak connection: showing the speaker only</span>
     {/if}
     {#if isHost && s.budgetWarning}
-      <span class="pill warn">Over 80% of this month's video allowance</span>
+      <span class={warnPill}>Over 80% of this month's video allowance</span>
     {/if}
-    <span class="spacer"></span>
-    <button onclick={() => (layout = layout === "grid" ? "speaker" : "grid")}>
+    <span class="flex-1"></span>
+    <button
+      class="button-control"
+      onclick={() => (layout = layout === "grid" ? "speaker" : "grid")}
+    >
+      {#if layout === "grid"}<SquareUser size={16} />{:else}<LayoutGrid
+          size={16}
+        />{/if}
       {layout === "grid" ? "Speaker view" : "Grid view"}
     </button>
-    <button onclick={() => (panel = panel === "people" ? null : "people")}>
+    <button
+      class="button-control"
+      aria-pressed={panel === "people"}
+      onclick={() => (panel = panel === "people" ? null : "people")}
+    >
+      <Users size={16} />
       People ({s.participants.length})
     </button>
-    <button onclick={() => (panel = panel === "chat" ? null : "chat")}>
+    <button
+      class="button-control"
+      aria-pressed={panel === "chat"}
+      onclick={() => (panel = panel === "chat" ? null : "chat")}
+    >
+      <MessageSquare size={16} />
       Chat
     </button>
   </header>
 
-  {#if reconnecting}<div class="banner">Reconnecting…</div>{/if}
+  {#if reconnecting}
+    <div class="mx-auto rounded-full paper px-4 py-1.5 text-sm text-ink">
+      Reconnecting…
+    </div>
+  {/if}
   {#if audioBlocked}
-    <button class="banner action" onclick={enableAudio}>
+    <button class="mx-auto button-primary" onclick={enableAudio}>
       Click to enable audio
     </button>
   {/if}
-  {#if s.error}<div class="banner warn">{s.error}</div>{/if}
+  {#if s.error}
+    <!-- `data-banner` is what the browser tests find it by. -->
+    <div
+      data-banner="error"
+      class="mx-auto rounded-full bg-red-600 px-4 py-1.5 text-sm text-white"
+    >
+      {s.error}
+    </div>
+  {/if}
 
-  <div class="body">
+  <div class="flex min-h-0 flex-1 gap-2 md:gap-3">
     {#if screenTrack || featured}
-      <div class="stage">
-        <div class="main">
+      <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
+        <div class="flex min-h-0 flex-1 *:flex-1">
           {#if screenTrack}
-            <div class="tile featured">
+            <div
+              class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
+            >
               <Video track={screenTrack} contain />
             </div>
           {:else if featured}
             {#key featured.id}{@render tile(featured)}{/key}
           {/if}
         </div>
-        <div class="strip">
+        <div
+          class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
+        >
           {#each screenTrack ? everyone : strip as p (p.id)}
             {@render tile(p)}
           {/each}
@@ -157,7 +223,7 @@
       </div>
     {:else}
       <div
-        class="grid"
+        class="grid flex-1 auto-rows-[minmax(0,1fr)] grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-2 md:gap-3 max-sm:portrait:auto-rows-[minmax(9rem,1fr)] max-sm:portrait:grid-cols-[repeat(min(var(--cols),2),minmax(0,1fr))] max-sm:portrait:overflow-y-auto"
         style:--cols={Math.ceil(Math.sqrt(everyone.length || 1))}
       >
         {#each everyone as p (p.id)}
@@ -167,12 +233,13 @@
     {/if}
 
     {#if panel === "people"}
-      <aside>
-        <h2>People</h2>
+      <aside class={panelClass}>
+        <h2 class="font-bitter text-lg font-semibold tracking-tight">People</h2>
         {#if isHost}
-          <label class="check">
+          <label class="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
+              class="accent-gray-900 dark:accent-gray-100"
               checked={s.locked}
               onchange={(e) =>
                 controller.host({
@@ -183,29 +250,33 @@
             Lock the call
           </label>
         {/if}
-        <ul class="people">
+        <ul class="flex flex-col gap-2 text-sm">
           {#each s.participants as p (p.id)}
-            <li>
-              {p.handRaised ? "✋ " : ""}{p.name}{#if p.role === "host"}<span
-                  class="muted"
-                >
-                  host</span
-                >{/if}{!p.micOn ? " 🔇" : ""}
+            <li class="flex items-center gap-1.5">
+              {#if p.handRaised}<Hand size={14} aria-label="Hand raised" />{/if}
+              <span class="truncate">{p.name}</span>
+              {#if p.role === "host"}
+                <span class="text-xs text-muted">host</span>
+              {/if}
+              {#if !p.micOn}
+                <MicOff size={14} class="text-muted" aria-label="Muted" />
+              {/if}
             </li>
           {/each}
         </ul>
       </aside>
     {/if}
     {#if panel === "chat"}
-      <aside class="chat">
-        <h2>Chat</h2>
-        <ol>
+      <aside class={panelClass}>
+        <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
+        <ol class="flex flex-1 flex-col gap-2 overflow-y-auto text-sm">
           {#each s.chat as m (`${m.from}-${m.at}`)}
-            <li><b>{m.name}</b> {m.text}</li>
+            <li><span class="font-semibold">{m.name}</span> {m.text}</li>
           {/each}
         </ol>
         <form onsubmit={send}>
           <input
+            class="field"
             bind:value={draft}
             maxlength={2000}
             placeholder="Message everyone"
@@ -215,54 +286,75 @@
     {/if}
   </div>
 
-  <footer>
+  <footer
+    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-3xl paper p-1.5"
+  >
     <button
-      class={{ off: !s.micOn }}
+      class="button-control"
+      data-off={!s.micOn || undefined}
       onclick={() => void controller.toggleMic().catch(controller.showError)}
     >
+      {#if s.micOn}<Mic size={16} />{:else}<MicOff size={16} />{/if}
       {s.micOn ? "Mute" : "Unmute"}
     </button>
     <button
-      class={{ off: !s.cameraOn }}
+      class="button-control"
+      data-off={!s.cameraOn || undefined}
       onclick={() => void controller.toggleCamera().catch(controller.showError)}
     >
+      {#if s.cameraOn}<VideoOn size={16} />{:else}<VideoOff size={16} />{/if}
       {s.cameraOn ? "Stop camera" : "Start camera"}
     </button>
     {#if canShareScreen()}
       {#if s.screen}
-        <button onclick={() => void controller.stopScreen()}>
+        <button
+          class="button-control"
+          onclick={() => void controller.stopScreen()}
+        >
+          <ScreenShareOff size={16} />
           Stop sharing
         </button>
       {:else}
         <button
+          class="button-control"
           disabled={!!sharer}
           onclick={() =>
             void controller.shareScreen(false).catch(controller.showError)}
         >
+          <ScreenShare size={16} />
           Share screen
         </button>
         <button
+          class="button-control"
           disabled={!!sharer}
           onclick={() =>
             void controller.shareScreen(true).catch(controller.showError)}
         >
+          <Clapperboard size={16} />
           Share video
         </button>
       {/if}
     {/if}
     <button
-      class={{ on: s.handRaised }}
+      class="button-control"
+      aria-pressed={s.handRaised}
       onclick={() => controller.toggleHand()}
     >
+      <Hand size={16} />
       {s.handRaised ? "Lower hand" : "Raise hand"}
     </button>
-    <span class="spacer"></span>
     {#if isHost}
-      <button class="danger" onclick={() => controller.host({ action: "end" })}>
+      <button
+        class="button-danger"
+        onclick={() => controller.host({ action: "end" })}
+      >
         End for all
       </button>
     {/if}
-    <button class="danger" onclick={() => controller.leave()}>Leave</button>
+    <button class="button-danger" onclick={() => controller.leave()}>
+      <PhoneOff size={16} />
+      Leave
+    </button>
   </footer>
 
   {#each mics as r (r.mid)}

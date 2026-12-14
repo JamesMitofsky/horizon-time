@@ -16,5 +16,14 @@
   });
 </script>
 
-<video bind:this={video} autoplay playsinline muted class={{ mirror, contain }}
+<video
+  bind:this={video}
+  autoplay
+  playsinline
+  muted
+  class={[
+    "block size-full",
+    contain ? "bg-black object-contain" : "object-cover",
+    mirror && "-scale-x-100",
+  ]}
 ></video>

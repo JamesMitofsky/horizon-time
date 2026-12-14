@@ -124,7 +124,7 @@ test("a host and a guest in a call", async () => {
   await until(() => join.isEnabled(), "Join to enable");
   await shot(host, "prejoin");
   await join.click();
-  await host.getByRole("button", { name: "Copy link" }).waitFor();
+  await host.getByRole("button", { name: "Share" }).waitFor();
 
   // The camera goes up as three simulcast layers, mic and camera together
   // or one after the other.
@@ -181,10 +181,10 @@ test("a host and a guest in a call", async () => {
     "guest Join",
   );
   await guest.getByRole("button", { name: "Join", exact: true }).click();
-  await guest.getByRole("button", { name: "Copy link" }).waitFor();
-  const gusTile = host.locator(".tile", { hasText: "Gus" });
+  await guest.getByRole("button", { name: "Share" }).waitFor();
+  const gusTile = host.locator("[data-tile]", { hasText: "Gus" });
   await gusTile.waitFor();
-  await guest.locator(".tile", { hasText: "Hana Host" }).waitFor();
+  await guest.locator("[data-tile]", { hasText: "Hana Host" }).waitFor();
 
   // Mute and a raised hand show up for everyone (F-1, F-6).
   await guest.getByRole("button", { name: "Mute" }).click();
@@ -213,7 +213,7 @@ test("a host and a guest in a call", async () => {
   );
   await host.getByRole("button", { name: "Start camera" }).click();
   await until(() => publishes().length > before, "camera republished");
-  const banners = await host.locator(".banner.warn").allTextContents();
+  const banners = await host.locator("[data-banner]").allTextContents();
   assert.deepEqual(banners, [], "no error banner");
 
   // The host removes the guest (H-3).
@@ -289,7 +289,7 @@ test("a refused publish turns the control off, and it can be tried again", async
   };
   await host.getByRole("button", { name: "Start camera" }).click();
   await until(() => refusals === 1, "the refusal");
-  await host.locator(".banner.warn").waitFor();
+  await host.locator("[data-banner]").waitFor();
   const before = published("camera");
   await host.getByRole("button", { name: "Start camera" }).click();
   await until(() => published("camera") > before, "camera published again");

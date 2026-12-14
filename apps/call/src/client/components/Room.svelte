@@ -6,6 +6,7 @@
   import { CallController } from "../controller.ts";
   import { supported } from "../media.ts";
   import CallView from "./CallView.svelte";
+  import PageColumn from "./PageColumn.svelte";
   import PreJoin, { type Joined } from "./PreJoin.svelte";
   import Unsupported from "./Unsupported.svelte";
 
@@ -63,23 +64,23 @@
 {#if !supported()}
   <Unsupported />
 {:else if !slug}
-  <main class="page narrow">
-    <h1>{refusalText["not-found"]}</h1>
-  </main>
+  <PageColumn heading={refusalText["not-found"] ?? "There's no call here."} />
 {:else if phase.kind === "prejoin"}
   <PreJoin {slug} onJoin={join} />
 {:else if phase.kind === "call"}
   <CallView controller={phase.controller} {slug} />
 {:else}
-  <main class="page narrow">
-    <h1>{OVER_TEXT[phase.reason] ?? "The call ended."}</h1>
-    <div class="row">
+  <PageColumn heading={OVER_TEXT[phase.reason] ?? "The call ended."}>
+    <div class="flex flex-wrap items-center gap-2">
       {#if !FINAL.includes(phase.reason)}
-        <button class="primary" onclick={() => (phase = { kind: "prejoin" })}>
+        <button
+          class="button-primary"
+          onclick={() => (phase = { kind: "prejoin" })}
+        >
           Rejoin
         </button>
       {/if}
-      <a class="button" href="/">Home</a>
+      <a class="button-secondary" href="/">Home</a>
     </div>
-  </main>
+  </PageColumn>
 {/if}
