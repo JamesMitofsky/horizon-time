@@ -32,6 +32,10 @@
       from the sky behind them, as the home-base card reads its own. */
   const BAND_FOCUS = { x: 0.3, y: 0.95 };
 
+  /** The frame's width round the picture, and the band's height under it. */
+  const FRAME = "7px";
+  const BAND = "2.25rem";
+
   /** The sun's disc and halo, as the home-base card draws it. */
   const SUN =
     "background: radial-gradient(circle closest-side, #fffdf6 0 42%, rgb(255 244 214 / 0.55) 55%, rgb(255 236 196 / 0) 100%); box-shadow: 0 0 4rem 1.5rem rgb(255 238 200 / 0.35)";
@@ -58,6 +62,18 @@
   } = $props();
 
   let tile = $state<HTMLDivElement>();
+
+  /* The picture takes its camera's shape, so it's neither cropped to the
+     space the tile is given nor padded out to it: where the shapes differ,
+     the plain ground shows beside the tile. Until the first frame, the
+     shape the camera says it sends, where it says; else a landscape
+     camera's. A camera turned off keeps the last shape seen. */
+  let measured = $state(0);
+  const aspect = $derived.by(() => {
+    if (measured) return measured;
+    const { width, height } = track?.getSettings() ?? {};
+    return width && height ? width / height : 16 / 9;
+  });
   // Every snapshot brings a new participant object; the observers only
   // start over when the participant itself changes.
   const id = $derived(p.id);
@@ -110,137 +126,167 @@
   );
 </script>
 
-<!-- `data-tile` is what the browser tests find it by. -->
-<div
-  bind:this={tile}
-  data-tile
-  class={[
-    "group relative isolate flex min-h-0 flex-col overflow-hidden shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 transition-shadow",
-    compact ? "rounded-2xl p-[5px]" : "rounded-[1.4rem] px-[7px] pt-[7px]",
-    speaking ? "ring-emerald-400" : "ring-black/5 dark:ring-white/10",
-    !sky && "paper",
-  ]}
->
-  {#if sky}
-    <!-- The sky: its ground and glow, and the sun where the glow is
-         centred, which only shows past the picture's edge. -->
-    <div
-      class="absolute inset-0 -z-10 [background-repeat:repeat,no-repeat] transition-[background-color] duration-700 ease-out"
-      style={ground}
-    >
-      <div
-        class="absolute size-[2.6rem] -translate-1/2 rounded-full transition-[left,top] duration-700 ease-out"
-        style:left="{sky.glowCentre.x * 100}%"
-        style:top="{sky.glowCentre.y * 100}%"
-        style={SUN}
-      ></div>
-    </div>
-  {/if}
+{#if compact}
+  {@render card()}
+{:else}
+  <!-- A size container filling the space given, so the tile can be sized
+       against its width and its height (`cqw`, `cqh`): as wide as the
+       space, unless that would make it taller, then as tall. -->
+  <div class="[container-type:size] grid min-h-0 min-w-0 place-items-center">
+    {@render card()}
+  </div>
+{/if}
 
+<!-- The frame is the tile's padding and the picture its content box
+     (`box-content`), so the camera's shape (`aspect-ratio`) is the
+     picture's, whatever the frame and the band add round it. In the strip
+     under a shared screen the tile takes the row's height and its camera's
+     width for it. `data-tile` is what the browser tests find it by. -->
+{#snippet card()}
   <div
+    bind:this={tile}
+    data-tile
+    style:aspect-ratio={aspect}
+    style:width={compact
+      ? undefined
+      : `min(100cqw - 2 * ${FRAME}, ${aspect} * (100cqh - ${FRAME} - ${BAND}))`}
+    style:--frame={FRAME}
+    style:--band={BAND}
     class={[
-      "relative min-h-0 flex-1 overflow-hidden bg-gray-900",
-      compact ? "rounded-[0.7rem]" : "rounded-[0.95rem]",
+      "group relative isolate box-content flex-none overflow-hidden shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 transition-shadow",
+      compact
+        ? "h-[calc(100%-10px)] rounded-2xl p-[5px]"
+        : "rounded-[1.4rem] px-(--frame) pt-(--frame) pb-(--band)",
+      speaking ? "ring-emerald-400" : "ring-black/5 dark:ring-white/10",
+      !sky && "paper",
     ]}
   >
-    {#if track && p.cameraOn}
-      <Video {track} />
-    {:else}
-      <div class="absolute inset-0 grid place-items-center">
-        <span
-          class="grid size-16 place-items-center rounded-full bg-white/10 font-bitter text-3xl font-semibold text-white/80"
-        >
-          {p.name.slice(0, 1).toUpperCase()}
-        </span>
-      </div>
-    {/if}
-
-    {#if compact || p.handRaised || !p.micOn || p.reconnecting}
+    {#if sky}
+      <!-- The sky: its ground and glow, and the sun where the glow is
+         centred, which only shows past the picture's edge. -->
       <div
-        class="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
+        class="absolute inset-0 -z-10 [background-repeat:repeat,no-repeat] transition-[background-color] duration-700 ease-out"
+        style={ground}
       >
-        {#if p.handRaised}
-          <span title="Hand raised"><Hand size={12} aria-hidden="true" /></span>
-        {/if}
-        {#if !p.micOn}
-          <span title="Muted"><MicOff size={12} aria-hidden="true" /></span>
-        {/if}
-        {#if compact}
-          <span class="truncate">{p.name}</span>
-          {#if pair}
-            <span class="shrink-0 text-white/65 tabular-nums">
-              {pair.reading.display}
-              {pair.reading.label}
-            </span>
-          {/if}
-        {/if}
-        {#if p.reconnecting}<span class="text-white/60">reconnecting…</span
-          >{/if}
+        <div
+          class="absolute size-[2.6rem] -translate-1/2 rounded-full transition-[left,top] duration-700 ease-out"
+          style:left="{sky.glowCentre.x * 100}%"
+          style:top="{sky.glowCentre.y * 100}%"
+          style={SUN}
+        ></div>
       </div>
     {/if}
 
-    <!-- Top left, since the caller's own picture, when they peek at it,
+    <div
+      class={[
+        "relative size-full overflow-hidden bg-gray-900",
+        compact ? "rounded-[0.7rem]" : "rounded-[0.95rem]",
+      ]}
+    >
+      {#if track && p.cameraOn}
+        <Video {track} onaspect={(a) => (measured = a)} />
+      {:else}
+        <div class="absolute inset-0 grid place-items-center">
+          <span
+            class="grid size-16 place-items-center rounded-full bg-white/10 font-bitter text-3xl font-semibold text-white/80"
+          >
+            {p.name.slice(0, 1).toUpperCase()}
+          </span>
+        </div>
+      {/if}
+
+      {#if compact || p.handRaised || !p.micOn || p.reconnecting}
+        <div
+          class="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
+        >
+          {#if p.handRaised}
+            <span title="Hand raised"
+              ><Hand size={12} aria-hidden="true" /></span
+            >
+          {/if}
+          {#if !p.micOn}
+            <span title="Muted"><MicOff size={12} aria-hidden="true" /></span>
+          {/if}
+          {#if compact}
+            <span class="truncate">{p.name}</span>
+            {#if pair}
+              <span class="shrink-0 text-white/65 tabular-nums">
+                {pair.reading.display}
+                {pair.reading.label}
+              </span>
+            {/if}
+          {/if}
+          {#if p.reconnecting}<span class="text-white/60">reconnecting…</span
+            >{/if}
+        </div>
+      {/if}
+
+      <!-- Top left, since the caller's own picture, when they peek at it,
          covers the stage's top right, and with it the top right tile's
          corner. -->
-    {#if isHost}
-      <div class="absolute top-2 left-2 hidden gap-1 group-hover:flex">
-        {#if p.micOn}
+      {#if isHost}
+        <div class="absolute top-2 left-2 hidden gap-1 group-hover:flex">
+          {#if p.micOn}
+            <button
+              class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
+              onclick={() =>
+                controller.host({ action: "mute", participantId: p.id })}
+            >
+              Mute
+            </button>
+          {/if}
           <button
             class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
             onclick={() =>
-              controller.host({ action: "mute", participantId: p.id })}
+              controller.host({ action: "remove", participantId: p.id })}
           >
-            Mute
+            Remove
           </button>
+        </div>
+      {/if}
+    </div>
+
+    {#if !compact}
+      <!-- The band: where the sun is in their day, who they are, where, and
+         Horizon Time there now, on their sky. -->
+      <div
+        class="absolute inset-x-0 bottom-0 flex h-(--band) items-center gap-2 px-[calc(var(--frame)+0.5rem)]"
+        style={scheme}
+      >
+        {#if pair && sky}
+          <SunCircuit
+            {pair}
+            {now}
+            ground={sky.color}
+            class="size-[1.15rem] shrink-0 text-ink"
+          />
         {/if}
-        <button
-          class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
-          onclick={() =>
-            controller.host({ action: "remove", participantId: p.id })}
+        <span
+          class="truncate font-mulish text-[0.8rem] font-bold tracking-wide text-ink"
         >
-          Remove
-        </button>
+          {p.name}
+        </span>
+        {#if p.place?.city}
+          <span class="truncate text-[0.72rem] font-semibold text-muted">
+            {p.place.city}
+          </span>
+        {/if}
+        {#if p.quality}
+          <span
+            class={["size-2 shrink-0 rounded-full", QUALITY_COLOUR[p.quality]]}
+            title={QUALITY_LABEL[p.quality]}
+          ></span>
+        {/if}
+        <span class="flex-1"></span>
+        {#if pair}
+          <span
+            class="shrink-0 font-bitter text-[0.95rem] font-semibold tracking-tight text-ink tabular-nums"
+          >
+            {pair.reading.display}
+            <span class="text-muted">{pair.reading.label}</span>
+          </span>
+        {/if}
       </div>
     {/if}
   </div>
-
-  {#if !compact}
-    <!-- The band: where the sun is in their day, who they are, where, and
-         Horizon Time there now, on their sky. -->
-    <div class="flex items-center gap-2 px-2 py-[0.45rem]" style={scheme}>
-      {#if pair && sky}
-        <SunCircuit
-          {pair}
-          {now}
-          ground={sky.color}
-          class="size-[1.15rem] shrink-0 text-ink"
-        />
-      {/if}
-      <span
-        class="truncate font-mulish text-[0.8rem] font-bold tracking-wide text-ink"
-      >
-        {p.name}
-      </span>
-      {#if p.place?.city}
-        <span class="truncate text-[0.72rem] font-semibold text-muted">
-          {p.place.city}
-        </span>
-      {/if}
-      {#if p.quality}
-        <span
-          class={["size-2 shrink-0 rounded-full", QUALITY_COLOUR[p.quality]]}
-          title={QUALITY_LABEL[p.quality]}
-        ></span>
-      {/if}
-      <span class="flex-1"></span>
-      {#if pair}
-        <span
-          class="shrink-0 font-bitter text-[0.95rem] font-semibold tracking-tight text-ink tabular-nums"
-        >
-          {pair.reading.display}
-          <span class="text-muted">{pair.reading.label}</span>
-        </span>
-      {/if}
-    </div>
-  {/if}
-</div>
+{/snippet}

@@ -181,6 +181,20 @@
   const motion = $derived(prefersReducedMotion.current ? 0 : 1);
   const unfold = $derived({ duration: 450 * motion, easing: cubicOut });
 
+  // The preview takes the camera's shape, so a phone's portrait camera isn't
+  // cropped to a landscape box: the shape the camera says it sends, then
+  // the picture's own once it plays.
+  let measured = $state(0);
+  const previewAspect = $derived.by(() => {
+    if (measured) return measured;
+    const { width, height } = camera?.getSettings() ?? {};
+    return width && height ? width / height : 16 / 9;
+  });
+  function measure() {
+    if (video?.videoWidth && video.videoHeight)
+      measured = video.videoWidth / video.videoHeight;
+  }
+
   $effect(() => {
     if (!mic) return;
     const meter = levelMeter(mic);
@@ -494,9 +508,19 @@
            lit while it waits; at the first frame the picture opens from its
            middle (`iris`), and it closes the same way. -->
       {#if stageOpen}
-        <div class="pt-4" transition:slide={unfold}>
+        <!-- An inline-size container, so a portrait preview can be sized
+             against the column: a landscape one is as wide as it, a
+             portrait one as tall as it is wide. -->
+        <div
+          class="[container-type:inline-size] pt-4"
+          transition:slide={unfold}
+        >
           <div
-            class="relative aspect-video overflow-hidden rounded-2xl bg-ink/5 ring-1 ring-white/50 dark:ring-white/10"
+            class="relative mx-auto overflow-hidden rounded-2xl bg-ink/5 ring-1 ring-white/50 dark:ring-white/10"
+            style:aspect-ratio={previewAspect}
+            style:width={previewAspect >= 1
+              ? "100%"
+              : `${previewAspect * 100}cqw`}
           >
             {#if !live}
               <div
@@ -511,6 +535,8 @@
                 playsinline
                 muted
                 onloadeddata={() => (live = true)}
+                onloadedmetadata={measure}
+                onresize={measure}
                 class="size-full -scale-x-100 object-cover"
               ></video>
             </div>

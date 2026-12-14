@@ -266,9 +266,7 @@
             {#key screenTrack}<SharedScreen track={screenTrack} />{/key}
           </div>
           {#if others.length}
-            <div
-              class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
-            >
+            <div class="flex h-34 flex-none gap-2 overflow-x-auto md:gap-3">
               {#each others as p (p.id)}
                 {@render tile(p, true)}
               {/each}

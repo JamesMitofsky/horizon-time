@@ -157,7 +157,10 @@ it.
   their place in the roster (apps/web's `lib/sky.ts`: its ground, glow
   and sun, not its stars and clouds, which barely show in a frame), with
   a band at the foot giving their name, city and Horizon Time there, and
-  the site's sun-circuit glyph (`SunCircuit.svelte`); thumbnails under a
+  the site's sun-circuit glyph (`SunCircuit.svelte`). A tile's picture
+  takes its camera's shape, never cropped (the frame and band are its
+  padding, so `aspect-ratio` is the picture's), as large as its cell
+  allows with the plain ground beside it; thumbnails under a
   shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
   thin frame and the words on the picture. One clock
   in `CallView` repaints them as the readings change. While a call is on
