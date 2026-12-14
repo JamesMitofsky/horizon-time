@@ -239,8 +239,9 @@
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles over the reader's sky, its controls
-     on the site's paper (`paper`) as the site's nav and music switch are. -->
+<!-- The call fills the window, its tiles over the reader's sky, and its
+     controls too: glass buttons standing on the sky with no bar behind
+     them, as the pre-join's rows do. -->
 <div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
   <!-- What the call needs to say, floating over its top, only while it
        applies. -->
@@ -406,7 +407,7 @@
   <!-- The controls, as icons, each named by what a click does (its title,
        which is also its label). -->
   <footer
-    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4 rounded-3xl paper px-2.5 py-1.5"
+    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4"
   >
     <button
       class="button-icon"
