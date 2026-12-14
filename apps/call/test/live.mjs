@@ -119,12 +119,16 @@ async function flowing(page, count, what, ms = 20_000) {
   }
 }
 
-/** Turns on the camera and the mic, which the pre-join screen starts off
- * and asks the browser for only when pressed, then joins. */
+/** Asks for the camera and then the mic, which the pre-join screen asks
+ * the browser for only when pressed, and one after the other, then joins. */
 async function clickJoin(page) {
-  await page.getByRole("button", { name: "Camera off", exact: true }).click();
-  await page.getByRole("button", { name: "Mic off", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Request camera", exact: true })
+    .click();
   await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Request microphone", exact: true })
+    .click();
   await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
   await page.getByRole("button", { name: "Join", exact: true }).click();
 }
