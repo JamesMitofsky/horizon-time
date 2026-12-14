@@ -296,7 +296,6 @@ export class Room extends DurableObject<Env> {
       sessionId: null,
       micOn: false,
       cameraOn: false,
-      handRaised: false,
       quality: null,
       joinedAt: now,
       disconnectedAt: null,
@@ -424,7 +423,6 @@ export class Room extends DurableObject<Env> {
       case "state": {
         if (msg.micOn !== undefined) me.micOn = msg.micOn;
         if (msg.cameraOn !== undefined) me.cameraOn = msg.cameraOn;
-        if (msg.handRaised !== undefined) me.handRaised = msg.handRaised;
         await this.#save();
         this.#broadcastRoster();
         return;
