@@ -98,11 +98,11 @@ On mesh limits, Tsahi Levent-Levi notes that many laptops can run only about 3 t
 
 These are planning assumptions, to be replaced with measured numbers from the load test (see Testing). Assumed layer bitrates: 720p 1.7 Mbps, 360p 450 kbps, 180p 150 kbps, audio 32 kbps.
 
-| View                | Upload                              | Download             | Notes                                                         |
-| ------------------- | ----------------------------------- | -------------------- | ------------------------------------------------------------- |
-| Grid, 12 tiles      | about 0.65 Mbps                     | about 3.7 Mbps       | 11 tiles at mid or low layer; dynacast pauses 720p            |
-| Speaker view        | about 2.3 Mbps                      | about 3.6 Mbps       | 1 large tile at 720p, 10 thumbnails at 180p                   |
-| Screen share active | plus 1.5 to 2.5 Mbps for the sharer | plus 1.5 to 2.5 Mbps | Share sent at native resolution, low frame rate (5 to 15 fps) |
+| View                | Upload                              | Download             | Notes                                                   |
+| ------------------- | ----------------------------------- | -------------------- | ------------------------------------------------------- |
+| Grid, 12 tiles      | about 0.65 Mbps                     | about 3.7 Mbps       | 11 tiles at mid or low layer; dynacast pauses 720p      |
+| Speaker view        | about 2.3 Mbps                      | about 3.6 Mbps       | 1 large tile at 720p, 10 thumbnails at 180p             |
+| Screen share active | plus 1.5 to 2.5 Mbps for the sharer | plus 1.5 to 2.5 Mbps | Share sent at native resolution, low frame rate (5 fps) |
 
 The minimum supported connection is therefore 5 Mbps down and 1.5 Mbps up, matching the beta goal. Below that, the client drops to audio plus low-layer video for the active speaker only.
 
@@ -198,7 +198,7 @@ The client is a static Astro site in TypeScript with Svelte for the UI, calling 
 - Camera captured at 720p, 30 fps, published as three simulcast encodings (`f`, `h`, `q`); encodings nobody pulls are paused.
 - Video codec VP8 by default for the widest simulcast support; confirm it against Realtime's supported-codec list. Evaluate H.264 for battery life on iOS during the beta.
 - Opus audio with echo cancellation, noise suppression and auto gain on; DTX on.
-- Screen share captured at native resolution, 5 fps for documents and up to 15 fps when the sharer picks a "motion" option.
+- Screen share captured at native resolution and 5 fps, hinted as detail so congestion drops frames rather than resolution.
 - Quality profile (Standard, Economy, Audio-first; see Deployment and cost) set by the room and applied to every tile request.
 
 ### Behavior requirements

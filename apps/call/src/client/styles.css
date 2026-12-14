@@ -58,3 +58,9 @@
 @utility button-danger {
   @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-red-500/70 bg-red-500/15 px-4 text-sm font-bold text-red-700 no-underline backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
 }
+
+/* The same, as its icon alone: Leave and End for all on the call's bar,
+   beside its `button-icon` controls. */
+@utility button-danger-icon {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-red-500/70 bg-red-500/15 text-red-700 backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
+}
