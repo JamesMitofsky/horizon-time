@@ -35,6 +35,10 @@ export function answerFor(offer) {
 
 export async function startFakeSfu({ subscriptions = true } = {}) {
   const calls = [];
+  // Set by a test: called with each request before it's answered. It may
+  // return a promise to hold the answer back, and may resolve to
+  // `{ status, body }` to answer in the fake's place.
+  const hooks = { intercept: null };
   const sessions = new Map(); // id -> { mids: number, tracks: Map<trackName, mid> }
   let nextSession = 1;
 
@@ -43,16 +47,20 @@ export async function startFakeSfu({ subscriptions = true } = {}) {
     for await (const chunk of req) body += chunk;
     const json = body ? JSON.parse(body) : null;
     const url = new URL(req.url, "http://x");
-    calls.push({
+    const call = {
       method: req.method,
       path: url.pathname,
       body: json,
       auth: req.headers.authorization,
-    });
+    };
+    calls.push(call);
     const send = (status, payload) => {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(payload));
     };
+
+    const instead = await hooks.intercept?.(call);
+    if (instead) return send(instead.status, instead.body);
 
     if (url.pathname.startsWith("/v1/turn/keys/")) {
       return send(201, {
@@ -162,5 +170,10 @@ export async function startFakeSfu({ subscriptions = true } = {}) {
     }
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { port: server.address().port, calls, close: () => server.close() };
+  return {
+    port: server.address().port,
+    calls,
+    hooks,
+    close: () => server.close(),
+  };
 }

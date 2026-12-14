@@ -27,6 +27,14 @@ const FINAL: Record<number, string> = {
   [CLOSE.closed]: "closed",
 };
 
+/** The socket dropped with a request unanswered: the room may or may not
+ * have carried it out. */
+export class ConnectionLost extends Error {
+  constructor() {
+    super("connection lost");
+  }
+}
+
 const PING_MS = 20_000;
 /** Give up after this long without a connection: past the room's 30 s
  * grace period the seat is gone anyway, but a new seat may be free. */
@@ -104,8 +112,7 @@ export class Signal {
   #closed(ws: WebSocket, code: number, reason: string): void {
     if (ws !== this.#ws) return;
     this.#ws = null;
-    for (const p of this.#pending.values())
-      p.reject(new Error("connection lost"));
+    for (const p of this.#pending.values()) p.reject(new ConnectionLost());
     this.#pending.clear();
     this.#open = new Promise((r) => (this.#markOpen = r));
     const final = FINAL[code];
@@ -169,17 +176,18 @@ export class Signal {
   async request<R extends SfuResult["op"]>(
     request: SfuRequest & { op: R },
   ): Promise<Extract<SfuResult, { op: R }>> {
-    await this.#open;
+    // It can drop again between opening and this running.
+    do await this.#open;
+    while (!this.#ws);
     const id = this.#nextId++;
     return new Promise((resolve, reject) => {
       this.#pending.set(id, {
         resolve: resolve as (r: SfuResult) => void,
         reject,
       });
-      if (!this.#send({ type: "request", id, request })) {
-        this.#pending.delete(id);
-        reject(new Error("connection lost"));
-      }
+      // Not sent if the socket is already closing; its close, still to
+      // come, rejects everything pending.
+      this.#send({ type: "request", id, request });
     });
   }
 

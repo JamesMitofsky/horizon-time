@@ -1,8 +1,10 @@
 // One Durable Object per room. It owns who is in the call, what each of
 // them publishes and pulls, the host's controls, and every SFU call made
 // for a participant, and it runs all signaling over WebSockets with the
-// hibernation API. A Durable Object handles one event at a time, so the
-// 12-person cap can't be raced past by two people joining at once.
+// hibernation API. Nothing else runs between two awaits, so the 12-person
+// cap, checked and taken in one step, can't be raced past by two people
+// joining at once. Waiting on the SFU or the Ledger does let other events
+// in, so whatever was checked before such a wait is checked again after it.
 //
 // State lives in storage (`record` and `call`), not in fields, because a
 // hibernated object is rebuilt from scratch on its next event; the fields
@@ -16,6 +18,7 @@ import {
   TRACK_KINDS,
   cleanName,
   parseClientMessage,
+  rejectedRequestId,
   type ClientMessage,
   type HostAction,
   type Role,
@@ -50,7 +53,7 @@ import {
 } from "../shared/room.ts";
 import { ledger, type Env } from "./env.ts";
 import type { TelemetryRow } from "./ledger.ts";
-import { CloudflareSfu, SfuError, type MediaTransport } from "./sfu.ts";
+import { CloudflareSfu, type MediaTransport } from "./sfu.ts";
 import { verify } from "./tokens.ts";
 
 export interface JoinClaims {
@@ -80,6 +83,8 @@ interface Attachment {
  * minute of a full room's 30 s batches. */
 const OUTBOX_ROWS = 24;
 const OUTBOX_MAX_AGE_MS = 5 * 60_000;
+/** The most rows kept for a retry while the Ledger can't be reached. */
+const OUTBOX_MAX_ROWS = 240;
 /** The most one 30 s sample can add to the egress counter: 50 MB, about
  * 13 Mbps, well above the 3.7 Mbps a full grid pulls. Clients report their
  * own egress, so this bounds how far one can inflate the month's counter. */
@@ -258,9 +263,14 @@ export class Room extends DurableObject<Env> {
       // A new call: refused once the month's budget is spent, and started
       // on Economy past the warning line. Calls in progress carry on.
       const budget = await ledger(this.env).budget();
-      if (budget.state === "blocked") return "budget";
-      call = newCall(now, profileForNewCall(budget.state));
-      this.#call = call;
+      // Someone else may have started the call while this one was asking.
+      call = this.#call ?? null;
+      if (call?.usedTokens.includes(claims.pid)) return "token";
+      if (!call) {
+        if (budget.state === "blocked") return "budget";
+        call = newCall(now, profileForNewCall(budget.state));
+        this.#call = call;
+      }
     }
     const refusal = admission(call, claims.idn, claims.role);
     if (refusal) {
@@ -303,6 +313,16 @@ export class Room extends DurableObject<Env> {
     const msg = parseClientMessage(raw);
     if (!msg) {
       this.#send(ws, { type: "error", error: "bad message" });
+      // The browser is waiting on a request, and runs nothing else on its
+      // connection until it hears back.
+      const id = rejectedRequestId(raw);
+      if (id !== null)
+        this.#send(ws, {
+          type: "response",
+          id,
+          ok: false,
+          error: "bad message",
+        });
       return;
     }
     await this.#handle(ws, call, me, msg);
@@ -435,6 +455,23 @@ export class Room extends DurableObject<Env> {
     return me.sessionId;
   }
 
+  /** Whether a participant is still in this call: they can leave, be
+   * removed, or have the call end while the SFU is answering for them. */
+  #seated(call: Call, me: Participant): boolean {
+    return this.#call === call && call.participants[me.id] === me;
+  }
+
+  /** Stop media at the SFU without the browser. The session may already be
+   * gone, or the SFU unreachable; it reclaims a dead session either way. */
+  async #forceClose(sessionId: string, mids: string[]): Promise<void> {
+    if (!mids.length) return;
+    try {
+      await this.#sfu.close(sessionId, mids, null);
+    } catch (err) {
+      console.warn("force close", err);
+    }
+  }
+
   async #sfuRequest(
     call: Call,
     me: Participant,
@@ -462,8 +499,27 @@ export class Room extends DurableObject<Env> {
           req.offer,
           tracks.map((t) => ({ mid: t.mid, trackName: t.sfuTrackName })),
         );
+        if (!this.#seated(call, me)) {
+          await this.#forceClose(
+            sessionId,
+            tracks.map((t) => t.mid),
+          );
+          throw new Error("no longer in the call");
+        }
         const failed = [];
+        const refused: string[] = [];
         for (const t of tracks) {
+          const other = t.trackName === "screen" ? screenSharer(call) : null;
+          if (other && other !== me.id) {
+            // Someone else's share got there first. The SFU has answered
+            // this offer, so the browser still needs the answer.
+            refused.push(t.mid);
+            failed.push({
+              mid: t.mid,
+              error: "someone else is sharing their screen",
+            });
+            continue;
+          }
           const r = res.tracks.find((x) => x.trackName === t.sfuTrackName);
           if (!r || r.error) {
             failed.push({ mid: t.mid, error: r?.error ?? "no result" });
@@ -484,6 +540,7 @@ export class Room extends DurableObject<Env> {
           type: "publications",
           publications: publicationViews(call),
         });
+        await this.#forceClose(sessionId, refused);
         return { op: "publish", answer: res.answer, failed };
       }
 
@@ -535,6 +592,13 @@ export class Room extends DurableObject<Env> {
               ...(pub.simulcast ? { preferredRid: t.rid ?? "h" } : {}),
             })),
           );
+          if (!this.#seated(call, me)) {
+            await this.#forceClose(
+              sessionId,
+              res.tracks.flatMap((t) => (t.mid ? [t.mid] : [])),
+            );
+            throw new Error("no longer in the call");
+          }
           offer = res.offer;
           const subs = (call.subscriptions[me.id] ??= []);
           const publishers = new Set<string>();
@@ -697,18 +761,15 @@ export class Room extends DurableObject<Env> {
     const subMids = (call.subscriptions[pid] ?? []).map((s) => s.mid);
     const held = call.subscriptions[pid] ?? [];
     const gone = leave(call, pid, Date.now());
-    const mids = [...gone.map((g) => g.mid), ...subMids];
-    if (sessionId && mids.length) {
-      try {
-        await this.#sfu.close(sessionId, mids, null);
-      } catch (err) {
-        // The session may already be gone; the SFU reclaims it either way.
-        if (!(err instanceof SfuError)) throw err;
-      }
-    }
+    if (sessionId)
+      await this.#forceClose(sessionId, [
+        ...gone.map((g) => g.mid),
+        ...subMids,
+      ]);
     for (const publisher of new Set(held.map((s) => s.participantId)))
       this.#sendEncodings(call, publisher, "camera");
-    if (gone.length)
+    // Not from a call that has ended: a new one may have started since.
+    if (gone.length && this.#call === call)
       this.#broadcast({
         type: "publications",
         publications: publicationViews(call),
@@ -718,11 +779,13 @@ export class Room extends DurableObject<Env> {
   async #closeCall(now: number): Promise<void> {
     const call = this.#call;
     if (!call) return;
+    // Ended before the waits below, so that someone arriving during them
+    // starts a new call instead of taking a seat in this one.
+    this.#call = null;
+    if (this.#record) this.#record.idleSince = now;
     for (const pid of Object.keys(call.participants))
       await this.#remove(call, pid);
     await this.#flushTelemetry(true);
-    this.#call = null;
-    if (this.#record) this.#record.idleSince = now;
   }
 
   // ---- Telemetry -----------------------------------------------------
@@ -761,8 +824,22 @@ export class Room extends DurableObject<Env> {
       Date.now() - oldest < OUTBOX_MAX_AGE_MS
     )
       return;
-    await ledger(this.env).record(outbox, egress);
+    // Taken out before sending: samples that arrive while the Ledger is
+    // answering start a new batch, rather than being deleted with this one
+    // or sent twice.
     await this.ctx.storage.delete(["outbox", "egress"]);
+    try {
+      await ledger(this.env).record(outbox, egress);
+    } catch (err) {
+      console.warn("telemetry", err);
+      const since =
+        (await this.ctx.storage.get<TelemetryRow[]>("outbox")) ?? [];
+      const more = (await this.ctx.storage.get<number>("egress")) ?? 0;
+      await this.ctx.storage.put({
+        outbox: [...outbox, ...since].slice(-OUTBOX_MAX_ROWS),
+        egress: egress + more,
+      });
+    }
   }
 
   // ---- Sending ---------------------------------------------------------

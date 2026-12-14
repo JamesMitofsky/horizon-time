@@ -39,10 +39,12 @@ export function CallView({
   const screenTrack =
     sharer === self?.id ? s.screen : sharer ? remote(sharer, "screen") : null;
   // Speaker view features the active speaker, else whoever joined first.
-  const featuredId =
+  // The roster drops someone who leaves a moment before the speaker does.
+  const featured =
     !sharer && layout === "speaker"
-      ? (s.speaker ?? others[0]?.id ?? null)
+      ? (others.find((p) => p.id === s.speaker) ?? others[0] ?? null)
       : null;
+  const featuredId = featured?.id ?? null;
   const reconnecting =
     s.signal.kind === "reconnecting" ||
     s.connection === "disconnected" ||
@@ -121,7 +123,7 @@ export function CallView({
       {s.error && <div className="banner warn">{s.error}</div>}
 
       <div className="body">
-        {screenTrack || featuredId ? (
+        {screenTrack || featured ? (
           <div className="stage">
             <div className="main">
               {screenTrack ? (
@@ -129,7 +131,7 @@ export function CallView({
                   <Video track={screenTrack} contain />
                 </div>
               ) : (
-                tile(everyone.find((p) => p.id === featuredId)!)
+                featured && tile(featured)
               )}
             </div>
             <div className="strip">

@@ -16,7 +16,7 @@ import type {
   Rid,
   TrackName,
 } from "../shared/protocol.ts";
-import type { Signal } from "./signal.ts";
+import { ConnectionLost, type Signal } from "./signal.ts";
 
 export interface Remote {
   mid: string;
@@ -48,6 +48,9 @@ const SCREEN_ENCODING: RTCRtpEncodingParameters = { maxBitrate: 2_500_000 };
  * it's replaced. ICE consent checks fail after about this long anyway. */
 const DISCONNECTED_GRACE_MS = 5000;
 const GATHER_TIMEOUT_MS = 2500;
+/** Waits between attempts at subscriptions that failed. */
+const RETRY_MIN_MS = 500;
+const RETRY_MAX_MS = 8000;
 
 const key = (participantId: string, trackName: TrackName) =>
   `${participantId}/${trackName}`;
@@ -77,6 +80,12 @@ function gathered(pc: RTCPeerConnection): Promise<void> {
   });
 }
 
+interface Local {
+  track: MediaStreamTrack;
+  /** Its sender on the current connection, once it has been offered. */
+  transceiver: RTCRtpTransceiver | null;
+}
+
 export class CallTransport {
   readonly #signal: Signal;
   #iceServers: IceServer[];
@@ -85,10 +94,12 @@ export class CallTransport {
   #queue: Promise<void> = Promise.resolve();
   #reconcileQueued = false;
   #disconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  #local = new Map<
-    TrackName,
-    { track: MediaStreamTrack; transceiver: RTCRtpTransceiver | null }
-  >();
+  #retryTimer: ReturnType<typeof setTimeout> | null = null;
+  #retries = 0;
+  /** What this participant wants to publish. Changed as soon as it's asked
+   * for, ahead of the negotiation, so a replacement connection publishes
+   * it even if that negotiation never ran. */
+  #local = new Map<TrackName, Local>();
   #encodings = new Map<TrackName, Rid[]>();
   #remote = new Map<string, Remote>();
   #wanted = new Map<string, Wanted>();
@@ -98,6 +109,8 @@ export class CallTransport {
 
   onRemotes: (remotes: Remote[]) => void = () => {};
   onConnection: (state: RTCPeerConnectionState) => void = () => {};
+  /** A track couldn't be published and has been given up on. */
+  onUnpublished: (trackName: TrackName) => void = () => {};
   onError: (err: Error) => void = (err) => console.error(err);
 
   constructor(signal: Signal, iceServers: IceServer[]) {
@@ -147,49 +160,70 @@ export class CallTransport {
   }
 
   /** Run a negotiation after every earlier one. An operation queued before
-   * the connection was replaced is dropped: its SDP belongs to a dead
-   * connection. */
+   * the connection was replaced is dropped, and one it interrupted doesn't
+   * count as failed: its SDP belongs to a dead connection, and the new one
+   * starts from what's wanted now. The promise never rejects: failures go
+   * to `onError`. */
   #enqueue(op: () => Promise<void>): Promise<void> {
     const epoch = this.#epoch;
+    const stale = () => epoch !== this.#epoch || this.#closed;
     const run = this.#queue.then(async () => {
-      if (epoch !== this.#epoch || this.#closed) return;
-      await op();
+      if (stale()) return;
+      try {
+        await op();
+      } catch (err) {
+        if (stale()) return;
+        // Whether the room carried the request out is unknown, so the two
+        // sides may disagree about the session. Start it over.
+        if (err instanceof ConnectionLost) return this.restart();
+        throw err;
+      }
     });
-    this.#queue = run.catch((err: unknown) => {
-      if (epoch === this.#epoch && !this.#closed)
-        this.onError(err instanceof Error ? err : new Error(String(err)));
-    });
-    return run;
+    this.#queue = run.catch((err: unknown) => this.#report(err));
+    return this.#queue;
+  }
+
+  #report(err: unknown): void {
+    this.onError(err instanceof Error ? err : new Error(String(err)));
   }
 
   // ---- Publishing ------------------------------------------------------
 
   /** Publish, swap or stop a local track. Swapping a device (F-7) needs no
-   * negotiation: `replaceTrack` keeps the same sender. */
+   * negotiation: `replaceTrack` keeps the same sender. A track that can't
+   * be published goes to `onUnpublished`. */
   setLocal(
     trackName: TrackName,
     track: MediaStreamTrack | null,
   ): Promise<void> {
+    const current = this.#local.get(trackName);
+    if (track && current) {
+      current.track = track;
+      return this.#enqueue(async () => {
+        await current.transceiver?.sender.replaceTrack(current.track);
+      });
+    }
+    if (track) {
+      this.#local.set(trackName, { track, transceiver: null });
+      return this.#enqueue(() => this.#publish([trackName]));
+    }
+    this.#local.delete(trackName);
     return this.#enqueue(async () => {
-      const current = this.#local.get(trackName);
-      if (track && current?.transceiver) {
-        await current.transceiver.sender.replaceTrack(track);
-        current.track = track;
-      } else if (track) {
-        this.#local.set(trackName, { track, transceiver: null });
-        await this.#publish([trackName]);
-      } else if (current) {
-        this.#local.delete(trackName);
-        if (current.transceiver) await this.#unpublish(current.transceiver);
-      }
+      if (current?.transceiver) await this.#unpublish(current.transceiver);
     });
   }
 
   async #publish(names: TrackName[]): Promise<void> {
     const pc = this.#pc;
-    const added: { name: TrackName; transceiver: RTCRtpTransceiver }[] = [];
+    const added: {
+      name: TrackName;
+      local: Local;
+      transceiver: RTCRtpTransceiver;
+    }[] = [];
     for (const name of names) {
-      const local = this.#local.get(name)!;
+      const local = this.#local.get(name);
+      // Turned off again, or already published, since this was queued.
+      if (!local || local.transceiver) continue;
       const transceiver = pc.addTransceiver(local.track, {
         direction: "sendonly",
         ...(name === "camera"
@@ -199,27 +233,57 @@ export class CallTransport {
             : {}),
       });
       local.transceiver = transceiver;
-      added.push({ name, transceiver });
+      added.push({ name, local, transceiver });
     }
-    await pc.setLocalDescription(await pc.createOffer());
-    await gathered(pc);
-    const { answer, failed } = await this.#signal.request({
-      op: "publish",
-      offer: pc.localDescription!.sdp,
-      tracks: added.map(({ name, transceiver }) => ({
-        mid: transceiver.mid!,
-        trackName: name,
-        simulcast: name === "camera",
-      })),
-    });
-    await pc.setRemoteDescription({ type: "answer", sdp: withOpusDtx(answer) });
+    if (!added.length) return;
+    const giveUp = (tracks: typeof added) => {
+      for (const { name, local, transceiver } of tracks) {
+        transceiver.stop();
+        local.transceiver = null;
+        if (this.#local.get(name) !== local) continue;
+        this.#local.delete(name);
+        this.onUnpublished(name);
+      }
+    };
+    let failed;
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc);
+      const res = await this.#signal.request({
+        op: "publish",
+        offer: pc.localDescription!.sdp,
+        tracks: added.map(({ name, transceiver }) => ({
+          mid: transceiver.mid!,
+          trackName: name,
+          simulcast: name === "camera",
+        })),
+      });
+      if (pc !== this.#pc) return;
+      failed = res.failed;
+      await pc.setRemoteDescription({
+        type: "answer",
+        sdp: withOpusDtx(res.answer),
+      });
+    } catch (err) {
+      if (pc !== this.#pc || err instanceof ConnectionLost) throw err;
+      // Refused, with no answer to this connection's offer. Rolling it back
+      // isn't enough: Chromium then leaves the next sender without a mid.
+      // Cloudflare's recovery is a new session, here without these tracks.
+      this.#report(err);
+      giveUp(added);
+      this.restart();
+      return;
+    }
+    giveUp(
+      added.filter((a) => failed.some((f) => f.mid === a.transceiver.mid)),
+    );
     for (const { name } of added) {
       const active = this.#encodings.get(name);
       if (active) await this.#applyEncodings(name, active);
     }
     if (failed.length)
-      throw new Error(
-        `publish failed: ${failed.map((f) => f.error).join(", ")}`,
+      this.#report(
+        new Error(`publish failed: ${failed.map((f) => f.error).join(", ")}`),
       );
   }
 
@@ -228,14 +292,24 @@ export class CallTransport {
     const mid = transceiver.mid;
     transceiver.stop();
     if (!mid) return;
-    await pc.setLocalDescription(await pc.createOffer());
-    await gathered(pc);
-    const { answer } = await this.#signal.request({
-      op: "unpublish",
-      offer: pc.localDescription!.sdp,
-      mids: [mid],
-    });
-    if (answer) await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc);
+      const { answer } = await this.#signal.request({
+        op: "unpublish",
+        offer: pc.localDescription!.sdp,
+        mids: [mid],
+      });
+      if (pc !== this.#pc) return;
+      if (answer)
+        await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    } catch (err) {
+      if (pc !== this.#pc || err instanceof ConnectionLost) throw err;
+      // A close that failed may still have closed the track. Left alone, the
+      // room would go on listing it, and refuse it when it's turned back on.
+      this.#report(err);
+      this.restart();
+    }
   }
 
   /** Pause the camera encodings nobody pulls (the room says which). */
@@ -323,19 +397,58 @@ export class CallTransport {
     const add = desired
       .filter(([k]) => !held.has(k))
       .map(([k, w]) => ({ w, pub: current.get(k)! }));
-    if (add.length) await this.#subscribe(add);
+    if (!add.length) {
+      this.#retries = 0;
+      return;
+    }
+    const missing = await this.#subscribe(add);
+    if (missing) this.#retryLater();
+    else this.#retries = 0;
   }
 
-  async #subscribe(add: { w: Wanted; pub: PublicationView }[]): Promise<void> {
+  /** Try failed subscriptions again. A publication is announced as soon as
+   * the SFU accepts it, which is before its publisher's media arrives, and
+   * the SFU refuses a pull until then: its error reference says to retry
+   * `not_found_track_error` and `empty_track_error`. */
+  #retryLater(): void {
+    if (this.#retryTimer || this.#closed) return;
+    const delay = Math.min(RETRY_MIN_MS * 2 ** this.#retries++, RETRY_MAX_MS);
+    this.#retryTimer = setTimeout(() => {
+      this.#retryTimer = null;
+      this.#scheduleReconcile();
+    }, delay);
+  }
+
+  #cancelRetry(): void {
+    if (this.#retryTimer) clearTimeout(this.#retryTimer);
+    this.#retryTimer = null;
+    this.#retries = 0;
+  }
+
+  /** Returns whether any of them failed and should be tried again. */
+  async #subscribe(
+    add: { w: Wanted; pub: PublicationView }[],
+  ): Promise<boolean> {
     const pc = this.#pc;
-    const { offer, tracks } = await this.#signal.request({
-      op: "subscribe",
-      tracks: add.map(({ w }) => ({
-        participantId: w.participantId,
-        trackName: w.trackName,
-        ...(w.rid ? { rid: w.rid } : {}),
-      })),
-    });
+    let result;
+    try {
+      result = await this.#signal.request({
+        op: "subscribe",
+        tracks: add.map(({ w }) => ({
+          participantId: w.participantId,
+          trackName: w.trackName,
+          ...(w.rid ? { rid: w.rid } : {}),
+        })),
+      });
+    } catch (err) {
+      if (pc !== this.#pc || err instanceof ConnectionLost) throw err;
+      this.#report(err);
+      return true;
+    }
+    // These belong to the session of a connection since replaced.
+    if (pc !== this.#pc) return false;
+    const { offer, tracks } = result;
+    let held = 0;
     for (const t of tracks) {
       if (!t.mid) continue;
       const pub = add.find(
@@ -343,6 +456,7 @@ export class CallTransport {
           w.participantId === t.participantId && w.trackName === t.trackName,
       )?.pub;
       if (!pub) continue;
+      held++;
       this.#remote.set(t.mid, {
         mid: t.mid,
         participantId: t.participantId,
@@ -362,6 +476,7 @@ export class CallTransport {
       });
     }
     this.#emit();
+    return held < add.length;
   }
 
   async #unsubscribe(stale: Remote[]): Promise<void> {
@@ -397,6 +512,7 @@ export class CallTransport {
     this.#epoch++;
     this.#queue = Promise.resolve();
     this.#reconcileQueued = false;
+    this.#cancelRetry();
     this.#pc.close();
     this.#remote.clear();
     this.#emit();
@@ -404,14 +520,18 @@ export class CallTransport {
     this.#open();
     void this.#enqueue(async () => {
       await this.#signal.request({ op: "reset" });
-      const names = [...this.#local.keys()];
-      if (names.length) await this.#publish(names);
-      await this.#reconcile();
     });
+    // One at a time, so that one the room refuses (a screen, when someone
+    // else has started sharing) doesn't take the others with it.
+    for (const name of this.#local.keys())
+      void this.#enqueue(() => this.#publish([name]));
+    this.#scheduleReconcile();
   }
 
   close(): void {
     this.#closed = true;
+    this.#cancelRetry();
+    if (this.#disconnectTimer) clearTimeout(this.#disconnectTimer);
     this.#pc.close();
     for (const { track } of this.#local.values()) track.stop();
   }
