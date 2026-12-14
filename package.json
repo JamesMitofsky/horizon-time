@@ -27,6 +27,7 @@
     "playstore:dry-run": "apps/android/scripts/upload-play.sh --dry-run",
     "playstore:upload": "apps/android/scripts/upload-play.sh",
     "watch": "apps/watch/scripts/run-simulator.sh",
+    "watch-upload": "UPLOAD=1 apps/watch/scripts/build-ipa.sh",
     "garmin": "apps/garmin/scripts/run-simulator.sh",
     "garmin-watch": "node apps/garmin/scripts/watch.mjs",
     "garmin-test": "apps/garmin/scripts/test-simulator.sh",

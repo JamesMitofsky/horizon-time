@@ -5,28 +5,31 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "vite build && wrangler deploy --dry-run --env='' --outdir dist/worker",
-    "deploy": "vite build && wrangler deploy --env=''",
-    "deploy:staging": "vite build && wrangler deploy --env staging",
+    "build": "astro build && wrangler deploy --dry-run --env='' --outdir dist/worker",
+    "deploy": "astro build && wrangler deploy --env=''",
+    "deploy:staging": "astro build && wrangler deploy --env staging",
     "test": "node --test test/*.test.ts",
     "test:worker": "node test/worker.mjs",
     "test:e2e": "node test/e2e.mjs",
     "test:live": "node test/live.mjs",
-    "typecheck": "tsc -p tsconfig.worker.json && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json"
+    "typecheck": "tsc -p tsconfig.worker.json && astro check && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "react": "~19.2.8",
-    "react-dom": "~19.2.8"
+    "@astrojs/svelte": "^9.0.1",
+    "@horizon-time/web": "workspace:*",
+    "@lucide/svelte": "^1.25.0",
+    "astro": "^7.3.5",
+    "svelte": "^5.56.7"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.10",
     "@cloudflare/workers-types": "^5.20261210.1",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.2",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
     "playwright": "1.63.0",
+    "svelte-check": "^4.8.0",
+    "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
-    "vite": "~8.1.5",
     "wrangler": "^4.173.1"
   }
 }

@@ -1,6 +1,6 @@
-// One call, outside React: the signaling connection, the media transport,
-// stats, the active speaker, and local devices, with a snapshot the pages
-// read through `useSyncExternalStore`. Pages report what they render (tile
+// One call, outside Svelte: the signaling connection, the media transport,
+// stats, the active speaker, and local devices, with a snapshot the call
+// view reads by subscribing. Pages report what they render (tile
 // sizes and visibility); the controller decides what to pull.
 
 import { videoPlan, type Tile } from "../shared/layers.ts";

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { GLOW_STOPS, type GlowCentre } from "@/lib/sky";
+  import { GLOW_STOPS, type GlowCentre } from "../../lib/sky";
 
   /* The glow's colours, and where it sits — its centre and reach, as
      percentages of the screen — as custom properties the gradient reads.
@@ -47,12 +47,12 @@
     skyAt,
     starCount,
     type CloudImage,
-  } from "@/lib/sky";
-  import { GUESS_PROPERTIES } from "@/lib/sky-guess";
-  import { STAND_IN_SKY } from "@/lib/page-sky.svelte";
-  import cloud1 from "@/assets/sky/cloud-1.webp";
-  import cloud3 from "@/assets/sky/cloud-3.webp";
-  import paperNoise from "@/assets/sky/paper-noise.webp";
+  } from "../../lib/sky";
+  import { GUESS_PROPERTIES } from "../../lib/sky-guess";
+  import { STAND_IN_SKY } from "../../lib/page-sky.svelte";
+  import cloud1 from "../../assets/sky/cloud-1.webp";
+  import cloud3 from "../../assets/sky/cloud-3.webp";
+  import paperNoise from "../../assets/sky/paper-noise.webp";
 
   /**
    * The page's backdrop: the sky over `place` at `at`, pinned behind

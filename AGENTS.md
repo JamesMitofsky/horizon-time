@@ -37,9 +37,11 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 - `apps/call/` — a browser video call for up to 12 people, separate from
   Horizon Time: a Cloudflare Worker with Durable Objects for sign-in,
   rooms and signaling, Cloudflare Realtime's SFU for media, and a static
-  Astro site with Svelte the Worker serves. Its specification is in
-  `apps/call/docs/`. The site skips deploying for commits that only touch
-  it.
+  Astro site with Svelte the Worker serves. Its pages are drawn in the
+  site's document, under its sky and in its design, imported from the
+  site's source (`@horizon-time/web`), so its CI runs on the site's changes
+  too. Its specification is in `apps/call/docs/`. The site skips deploying
+  for commits that only touch it.
 - `apps/app-store/` — the App Store artwork for both listings: screenshots
   for iPhone, iPad and Apple Watch, the App Preview film, and the store
   copy (`metadata.md`). HTML drawn from the spec and the site's sky, rendered

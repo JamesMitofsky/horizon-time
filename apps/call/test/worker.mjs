@@ -154,9 +154,21 @@ async function hostRoom() {
   return { host, slug: created.body.slug };
 }
 
-test("only signed-in hosts create rooms, and only from our own pages", async () => {
+test("rooms are created only from our own pages, signed in or not", async () => {
+  // Signed out: the guest cookie it's given makes it the host, in this
+  // browser only.
   const b = new Browser();
-  assert.equal((await b.request("/api/rooms", { method: "POST" })).status, 401);
+  const made = await b.request("/api/rooms", { method: "POST" });
+  assert.equal(made.status, 201);
+  assert.ok(b.cookies.has("guest"), "guest identity cookie");
+  const own = made.body.slug;
+  assert.equal((await b.request(`/api/rooms/${own}`)).body.isHost, true);
+  assert.equal((await b.join(own, "Gus")).role, "host");
+  const other = new Browser();
+  assert.equal((await other.request(`/api/rooms/${own}`)).body.isHost, false);
+  assert.ok(!other.cookies.has("guest"), "looking at a room sets no cookie");
+  assert.equal((await other.join(own, "Olga")).role, "guest");
+
   const res = await fetch(`${base}/api/rooms`, {
     method: "POST",
     headers: { Origin: "https://evil.example" },
@@ -171,6 +183,20 @@ test("only signed-in hosts create rooms, and only from our own pages", async () 
     isHost: true,
   });
   assert.equal((await b.request(`/api/rooms/${"x".repeat(22)}`)).status, 404);
+});
+
+test("the reader's rough place, for the sky, kept by no one", async () => {
+  // wrangler dev places a request where it guesses the developer is, or
+  // nowhere offline, so either answer is right; what's checked is its shape.
+  const res = await fetch(`${base}/api/approximate-location`);
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  if (res.status === 204) return;
+  assert.equal(res.status, 200);
+  const place = await res.json();
+  assert.equal(typeof place.latitude, "number");
+  assert.equal(typeof place.longitude, "number");
+  assert.ok(Math.abs(place.latitude) <= 90 && Math.abs(place.longitude) <= 180);
+  assert.ok(place.city === null || typeof place.city === "string");
 });
 
 test("guests need a name; tokens carry TURN servers", async () => {

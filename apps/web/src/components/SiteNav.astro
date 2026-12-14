@@ -107,12 +107,11 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     }
   }
 
-  /* The capsule: paper over the sky, thin enough to let it through, frosted
-     so text scrolled under it stays out of the way. Not there at the top of
-     the page, where the bar sits on the sky itself. Its edge is a hairline
-     of light, as paper catches it, and its shadow is soft and low. */
+  /* The capsule: paper over the sky (the `paper` utility), frosted so text
+     scrolled under it stays out of the way. Not there at the top of the
+     page, where the bar sits on the sky itself. */
   .site-nav-surface {
-    @apply absolute inset-y-0 left-0 w-full rounded-full border border-white/70 bg-[#fbf6ee]/80 opacity-0 shadow-[0_8px_30px_-6px_rgb(60_40_20/0.18),0_1px_2px_rgb(60_40_20/0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#141821]/70 dark:shadow-[0_8px_30px_-6px_rgb(0_0_0/0.5)];
+    @apply absolute inset-y-0 left-0 w-full rounded-full paper opacity-0;
     transition: opacity var(--nav-duration) var(--nav-ease);
 
     [data-compact] > & {

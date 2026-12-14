@@ -104,6 +104,15 @@
   padding-inline: --spacing(5);
 }
 
+/* Paper over the sky: thin enough to let it through, frosted so what passes
+   under it stays out of the way, edged with a hairline of light as paper
+   catches it, and shadowed soft and low. The nav's capsule (SiteNav.astro),
+   the music's switch (Base.astro), and the call service's controls
+   (apps/call) are all drawn on it. Its shape is the call site's. */
+@utility paper {
+  @apply border border-white/70 bg-[#fbf6ee]/80 shadow-[0_8px_30px_-6px_rgb(60_40_20/0.18),0_1px_2px_rgb(60_40_20/0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#141821]/70 dark:shadow-[0_8px_30px_-6px_rgb(0_0_0/0.5)];
+}
+
 /* What every button shares, whatever its weight — layout, focus ring and
    disabled state — whether it is a <button> or an <a>. Utilities rather than
    components, because their call sites are split between Astro and Svelte.

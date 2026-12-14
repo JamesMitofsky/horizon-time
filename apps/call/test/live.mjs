@@ -16,11 +16,10 @@ import { root, startStack } from "./harness.mjs";
 let stack, browser, host, guest, roomUrl;
 
 before(async () => {
-  execFileSync(
-    join(root, "node_modules/.bin/vite"),
-    ["build", "--logLevel", "warn"],
-    { cwd: root, stdio: "inherit" },
-  );
+  execFileSync(join(root, "node_modules/.bin/astro"), ["build", "--silent"], {
+    cwd: root,
+    stdio: "inherit",
+  });
   stack = await startStack({ live: true });
   browser = await chromium.launch({
     args: [
@@ -120,13 +119,20 @@ async function flowing(page, count, what, ms = 20_000) {
   }
 }
 
-const clickJoin = (page) =>
-  page.getByRole("button", { name: "Join", exact: true }).click();
+/** Turns on the camera and the mic, which the pre-join screen starts off
+ * and asks the browser for only when pressed, then joins. */
+async function clickJoin(page) {
+  await page.getByRole("button", { name: "Camera off", exact: true }).click();
+  await page.getByRole("button", { name: "Mic off", exact: true }).click();
+  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Join", exact: true }).click();
+}
 
 async function joinAs(name) {
   const page = await newPage(name);
   await page.goto(roomUrl);
-  await page.getByLabel("Your name").fill(name);
+  await page.getByPlaceholder("Name", { exact: true }).fill(name);
   await clickJoin(page);
   return page;
 }
@@ -139,7 +145,11 @@ test("two people see and hear each other", async () => {
   await host.getByRole("button", { name: "Continue" }).click();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  await host.getByRole("button", { name: "New call" }).click();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
+  await host.getByText(/^Signed in as /).waitFor();
+  await host
+    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
+    .click();
   await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
   roomUrl = host.url();
   await clickJoin(host);
@@ -166,7 +176,7 @@ test("a third person joining gets everyone, and everyone gets them", async () =>
     flowing(guest, 2, "guest"),
   ]);
   await third.getByRole("button", { name: "Leave" }).click();
-  await host.locator(".tile", { hasText: "Tess" }).waitFor({
+  await host.locator("[data-tile]", { hasText: "Tess" }).waitFor({
     state: "detached",
   });
   await third.context().close();
@@ -175,7 +185,7 @@ test("a third person joining gets everyone, and everyone gets them", async () =>
 
 test("a camera turned off and on again comes back", async () => {
   await guest.getByRole("button", { name: "Stop camera" }).click();
-  const tile = host.locator(".tile", { hasText: "Gus" });
+  const tile = host.locator("[data-tile]", { hasText: "Gus" });
   await tile.locator("video").waitFor({ state: "detached" });
   await guest.getByRole("button", { name: "Start camera" }).click();
   await tile.locator("video").waitFor();
@@ -206,7 +216,7 @@ test("a lost media connection is replaced and media resumes", async () => {
 });
 
 test("someone the host removes stops receiving", async () => {
-  const tile = host.locator(".tile", { hasText: "Gus" });
+  const tile = host.locator("[data-tile]", { hasText: "Gus" });
   await tile.hover();
   await tile.getByRole("button", { name: "Remove" }).click();
   await guest.getByText("The host removed you from this call.").waitFor();

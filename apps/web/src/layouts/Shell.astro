@@ -1,0 +1,146 @@
+---
+/**
+ * The document every page is drawn in, under the site's sky: the head that
+ * guesses the reader's sky before the first paint, the site's faces and what
+ * the first paint needs fetched early, and a body that holds the sky, the
+ * page's content, and whatever the page puts around it. Base.astro renders
+ * the site through it; the call service renders its pages through it too
+ * (apps/call), so its imports are relative rather than `@/`, the alias being
+ * this site's tsconfig, which doesn't reach a file built there.
+ *
+ * It imports no stylesheet: the page's own does, with `@import` of
+ * styles/global.css, since one Tailwind entry per page is what keeps its
+ * utilities from being generated twice.
+ *
+ * Slots:
+ * - `head`: the page's own head — its title, its meta, anything else.
+ * - `sky`: the sky island, kept across navigations as `transition:persist`
+ *   says. The site's (SitePageSky.svelte) carries its music; the call
+ *   service's (PageSky.svelte) doesn't, which is why the island is the
+ *   page's to give rather than drawn here.
+ * - `top`: what sits above the content, as the site's nav does.
+ * - default: the content, in <main>.
+ * - `end`: what follows the content, as the site's foot does.
+ */
+import fontFaces from "../styles/fonts.css?inline";
+import { isFoundInBrowser, STAND_IN_SKY } from "../lib/page-sky.svelte";
+import type { PageSkySource } from "../lib/page-sky.svelte";
+import skyGuess from "../lib/sky-guess-inline?inline-script";
+import { APPROXIMATE_LOCATION_PATH } from "../lib/routes";
+import { skyAt, type SkyScheme } from "../lib/sky";
+import paperNoise from "../assets/sky/paper-noise.webp";
+import bitterLatin from "@fontsource-variable/bitter/files/bitter-latin-wght-normal.woff2?url";
+import mulishLatin from "@fontsource-variable/mulish/files/mulish-latin-wght-normal.woff2?url";
+
+interface Props {
+  /** What the page's sky is drawn for (lib/page-sky). */
+  sky: PageSkySource;
+  /** The scheme of the sky the page is drawn under, where that is known on
+      the server, so the page is in it before any script runs. A page whose
+      sky is found in the browser opens in the stand-in sky's (lib/page-sky). */
+  scheme?: SkyScheme;
+}
+
+const { sky } = Astro.props;
+
+/* A page whose sky is found in the browser is drawn under the stand-in sky
+   until it knows its own (PageSky.svelte), so it opens in that sky's scheme —
+   what the page is in where the guess below never runs, and what the guess
+   then overrides. */
+const scheme =
+  Astro.props.scheme ??
+  (isFoundInBrowser(sky)
+    ? skyAt(STAND_IN_SKY.at, STAND_IN_SKY.place).scheme
+    : undefined);
+
+/* The page's fonts, which the stylesheet names but the browser only asks for
+   once it has laid out text that needs them: asked for here, so they come down
+   with the page rather than after it. The Latin cuts, which every page uses;
+   the other scripts' are fetched as the stylesheet calls for them. The same
+   files the stylesheet names, since both resolve to the one built asset. */
+const fonts = [mulishLatin, bitterLatin];
+---
+
+<!doctype html>
+<html lang="en" data-scheme={scheme}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {
+      /* The first paint of a page whose sky is found in the browser is a
+         guess at the reader's sky from their clock and zone (lib/sky-guess),
+         made here, before the body and the
+         stand-in sky in it are parsed; the sky found for real then eases in
+         over it. Inline and blocking by design: a script fetched or deferred
+         would run after the paint it is meant to shape. Bundled with the sky
+         it draws, so the guess is the same sky as the page's, not a second
+         reading of it. */
+      isFoundInBrowser(sky) && <script is:inline set:html={skyGuess} />
+    }
+    {
+      /* The site's faces, in a <style> of their own that is the same text on
+         every page, so the router keeps it across navigations rather than
+         declaring every face again, unloaded (styles/fonts.css). */
+    }
+    <style is:inline set:html={fontFaces}></style>
+    <slot name="head" />
+    {
+      fonts.map((href) => (
+        <link
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href={href}
+          crossorigin="anonymous"
+        />
+      ))
+    }
+    {
+      /* The paper's grain over the sky (Sky.svelte), named in a style
+         attribute, which the browser's preload scanner doesn't read: without
+         this it is fetched only once the sky is laid out, and the sky paints
+         plain for a moment before the grain lands on it. */
+      sky !== "none" && <link rel="preload" as="image" href={paperNoise.src} />
+    }
+    {
+      /* A page whose sky is found in the browser looks the reader's rough
+         place up by their IP — its island, before it can show a reading, or
+         else the sky itself (lib/viewer-location). Started here, the
+         lookup is out before the script that asks for it has even been fetched, and
+         is waiting for it by the time it asks. One request, not two: the
+         browser hands a preloaded response to the first fetch that matches
+         it, which this does, `crossorigin` and all — `fetch()` sends a
+         same-origin request as CORS, and a preload without `crossorigin`
+         would not be one. A reader whose device the site may already locate
+         doesn't use it, which costs one small request. */
+      isFoundInBrowser(sky) && (
+        <link
+          rel="preload"
+          as="fetch"
+          href={APPROXIMATE_LOCATION_PATH}
+          crossorigin="anonymous"
+        />
+      )
+    }
+  </head>
+  <body class="flex min-h-dvh flex-col font-mulish antialiased">
+    {
+      /* The sky, a child of the body itself, which is what lets the router
+        keep it where it is from page to page. Fixed behind everything
+        (Sky.svelte), so it takes no part in the body's column. */
+    }
+    <slot name="sky" />
+    {
+      /* The body is at least the height of the viewport as it stands, and
+        the page's content takes whatever is left of it, so the foot of a
+        short page sits at the bottom of what is visible. `dvh` rather than
+        `vh`, which mobile browsers measure with their toolbars hidden,
+        putting the foot of the page behind them. */
+    }
+    <slot name="top" />
+    <main class="flex w-full flex-1 flex-col">
+      <slot />
+    </main>
+    <slot name="end" />
+  </body>
+</html>

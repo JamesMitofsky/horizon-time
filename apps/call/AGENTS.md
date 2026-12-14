@@ -9,12 +9,17 @@ the source of the requirement IDs (F-, H-, C-, N-) used in comments and
 tests.
 
 It has nothing to do with Horizon Time's spec or fixtures, and the site
-skips deploying for commits that only touch it.
+skips deploying for commits that only touch it. It does wear the site's
+look: every page is drawn in the site's document and under its sky, in
+its design system, all imported from the site's source
+(`@horizon-time/web`, apps/web/AGENTS.md says which files). The site's
+nav, footer, music, pages and copy stay the site's.
 
 ## Two planes
 
-Signaling is ours: one Worker for sign-in, room creation and join tokens,
-and one Durable Object per room for everything after the WebSocket opens.
+Signaling is ours: one Worker for optional sign-in, room creation and join
+tokens, and one Durable Object per room for everything after the WebSocket
+opens.
 Media never passes through our code. Each browser holds one
 `RTCPeerConnection` to the SFU, and the room makes every SFU API call on
 its behalf, so the SFU's app secret and the TURN key never reach a
@@ -49,6 +54,11 @@ it.
   after its token expired asks with `resuming: true`, which skips them,
   since its seat is still held. Rate limits (20 rooms per host per hour,
   30 tokens per IP per minute) live in the Ledger.
+- `src/worker/location.ts` — `GET /api/approximate-location`, the reader's
+  rough place from `request.cf`, which the site's sky asks for
+  (apps/web's `lib/viewer-location`), in the shape the site's own route
+  answers it from Vercel's headers. Without it the sky would stay on its
+  first-paint guess.
 - `src/worker/room.ts` — the `Room` Durable Object. State lives in
   storage, not fields, because hibernation rebuilds the object on its next
   event. A refusal is sent as a close code on an accepted socket, since a
@@ -73,10 +83,13 @@ it.
   SFU are unique per publication (`camera-<random>`), because a closed
   track can linger in a session's records under its name. The self-hosted
   fallback would be a second implementation of this interface.
-- `src/worker/auth.ts` — GitHub and Google sign-in, both with PKCE, a
-  signed session cookie, and a signed guest cookie that gives a signed-out
-  participant an identity for the host's "remove". Clearing cookies gets a
-  removed guest a new identity; the host's lock is the backstop.
+- `src/worker/auth.ts` — optional GitHub and Google sign-in, both with
+  PKCE, a signed session cookie, and a signed guest cookie that gives a
+  signed-out browser an identity: a guest's for the host's "remove", and a
+  signed-out host's for the rooms it creates. Clearing cookies gets a
+  removed guest a new identity, the host's lock being the backstop, and
+  costs a signed-out host its host role. `readGuestIdentity` reads the
+  cookie without minting one, for routes that only look.
 - `src/worker/tokens.ts` — HS256 tokens with WebCrypto. One secret signs
   every kind, so each carries a `use` claim that `verify` checks.
 - `src/client/transport.ts` — the browser's connection to the SFU. Every
@@ -99,18 +112,53 @@ it.
   pull from the tiles the page reports, polls the active speaker, sends
   stats every 30 s, follows the system default mic when devices change.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
-- `src/client/gate.ts`, `Gate.tsx` — the beta's password gate in front of
-  the home page, so making a call needs it; a call's link opens without
-  it, so guests don't. It's client-side only: the bundle carries the
-  password's SHA-256, and a right answer is remembered in `localStorage`.
-  It keeps a casual visitor from starting calls and nothing more, since
-  the Worker's routes (room creation included) don't check it, so it's no
-  substitute for the sign-in below it. Change the password by replacing
-  the hash.
-- `src/client/` Astro pages and Svelte components, `styles.css` — the
-  pages: home, pre-join (C-1), the call. Tiles report their size and
-  visibility, which drive the layer each pulls; hidden tiles pull no
-  video.
+- `src/client/gate.ts`, `components/Gate.svelte` — the beta's password
+  gate in front of the home page, so making a call needs it; a call's
+  link opens without it, so guests don't. It's client-side only: the
+  bundle carries the password's SHA-256, and a right answer is remembered
+  in `localStorage`. It keeps a casual visitor from starting calls and
+  nothing more, since the Worker's routes (room creation included) don't
+  check it. With sign-in optional, it's the only thing in front of making
+  a call. Change the password by replacing the hash.
+- `src/client/pages/`, `layouts/Page.astro` — the static Astro site the
+  Worker serves, every page drawn in the site's `Shell.astro` under its
+  `PageSky` (the sky for now where the reader is), with no router, since a
+  call must end with its page: home (`index.astro`, behind the gate), the room
+  (`room.astro`) and a 404.
+  Rooms have random slugs, so there's one room page, which
+  `public/_redirects` serves at every `/r/<slug>` with the address kept
+  (a 200 rewrite at Cloudflare's asset layer, which doesn't run the
+  Worker) and the page reads the slug from it. Astro's dev server doesn't
+  read `_redirects`, so `astro.config.mjs` repeats the rule for it. Every
+  page is a Svelte island rendered only in the browser (`client:only`),
+  since it all needs the camera, `localStorage` or the API.
+- `src/client/components/` — the Svelte components. `Room.svelte` runs a
+  room from pre-join (`PreJoin.svelte`, C-1) to the call
+  (`CallView.svelte`) to how it ended. `CallView` follows the
+  controller's snapshot through `createSubscriber`. Tiles
+  (`Tile.svelte`) report their size and visibility, which drive the
+  layer each pulls; hidden tiles pull no video. A tile's observers key
+  on the participant's id, not the participant, since every snapshot
+  brings new participant objects. Pages are set in `PageColumn.svelte`,
+  after the site's `SitePage.astro`; the pre-join screen is one card on
+  the sky with no words but Join's, which says when the call can't be
+  joined or the join failed. The camera, mic and speaker test are icon
+  buttons (`button-icon`), each beside its picker, named in their
+  tooltips: a device on is pressed, one waiting on the browser spins, and
+  one the browser refused is red. Nothing asks for the camera or the mic
+  until its button is pressed, so the page opens with no permission
+  prompt, and Join waits only for a device asked for and not yet
+  answered, joining without any refused or left off, which is how C-1's
+  "join without devices" is met. The call's link is shared with
+  the site's `ShareButton`.
+- `src/client/styles.css` — the Tailwind entry: it imports the site's
+  (`styles/global.css`), names the site's components drawn here as
+  `@source`, and adds the call's buttons, glass rounded rectangles over
+  the sky (`button-main`, `button-secondary`, `button-control`,
+  `button-danger`). Components are written in utilities, as the site's
+  are; Prettier sorts their classes against this file. The browser tests
+  find tiles and the error banner by `data-tile` and `data-banner`, not
+  by class.
 
 ## Where this departs from the spec
 
@@ -123,6 +171,12 @@ it.
 - **Join tokens are single-use**, with a resume secret for reconnects. The
   spec's 10-minute token alone would let a copied token seat a second
   person.
+- **Hosts needn't sign in.** The spec has the host sign in before New
+  call. Here sign-in is optional and the password gate is what stands in
+  front of making a call, so the service runs with no OAuth provider
+  configured. A signed-out host's rooms belong to its guest cookie, so it's
+  host only in that browser, and the 20-rooms-an-hour limit counts per
+  cookie, which clearing cookies resets.
 
 ## Not built yet
 
@@ -153,9 +207,12 @@ The 900 GB guard only refuses new calls, on a count clients report.
 ## Testing
 
 - `test/*.test.ts` (`test`) — the shared rules under Node.
+- `typecheck` runs `astro check` for the `.astro` files and
+  `svelte-check` for the `.svelte` ones: `astro check` passes a `.svelte`
+  file with a type error in it.
 - `test/worker.mjs` (`test:worker`) — the Worker and both Durable Objects
   under `wrangler dev` (workerd), driven over HTTP and WebSockets, against
-  `test/fake-sfu.mjs`. It covers sign-in, the cap with two people racing
+  `test/fake-sfu.mjs`. It covers sign-in, the location route, the cap with two people racing
   for the last seat, lock, mute, remove (with the forced SFU closes), end,
   resume, single-use tokens, chat, the token rate limit, and what happens
   when someone is removed, or two people share a screen, while the SFU is
