@@ -10,6 +10,7 @@ crosses the horizon where you are.
 | [`apps/watch`](apps/watch)                       | Horizon Time for Apple Watch: the reading over the sky, and complications for any face.    |
 | [`apps/android`](apps/android)                   | Horizon Time & Calendar for Android: the iOS app's calendar and widgets, in Kotlin.        |
 | [`apps/chrome`](apps/chrome)                     | Horizon Time for Google Calendar: a Chrome extension reading Calendar's hours in it.       |
+| [`apps/call`](apps/call)                         | Browser video calls for up to 12 people, on Cloudflare's free tiers.                       |
 | [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.           |
 
 ## Development
@@ -26,7 +27,8 @@ pnpm fixtures # regenerate fixtures/horizon-time.json after changing the spec
 The iOS app builds with Xcode; see [`apps/ios`](apps/ios). The Android app
 builds with Gradle or Android Studio; see [`apps/android`](apps/android). The
 Chrome extension builds with `pnpm --filter @horizon-time/chrome build`; see
-[`apps/chrome`](apps/chrome).
+[`apps/chrome`](apps/chrome). The call service runs locally with
+`pnpm --filter @horizon-time/call dev`; see [`apps/call`](apps/call).
 
 # License
 

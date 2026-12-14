@@ -1,0 +1,192 @@
+// The browser's end of the signaling WebSocket: requests with responses,
+// messages pushed by the room, and reconnecting. A dropped socket is
+// reopened with backoff and the participant's resume secret, so it keeps
+// its seat (F-9); a fresh join token is fetched for every attempt, as the
+// first one is spent.
+
+import {
+  CLOSE,
+  type ClientMessage,
+  type ServerMessage,
+  type SfuRequest,
+  type SfuResult,
+} from "../shared/protocol.ts";
+import { fetchToken, type JoinGrant } from "./api.ts";
+
+export type SignalState =
+  | { kind: "connecting" }
+  | { kind: "open" }
+  | { kind: "reconnecting"; attempt: number }
+  /** Final: removed, ended, refused, closed, or left. */
+  | { kind: "ended"; reason: string };
+
+const FINAL: Record<number, string> = {
+  [CLOSE.removed]: "removed",
+  [CLOSE.ended]: "ended",
+  [CLOSE.refused]: "refused",
+  [CLOSE.closed]: "closed",
+};
+
+const PING_MS = 20_000;
+/** Give up after this long without a connection: past the room's 30 s
+ * grace period the seat is gone anyway, but a new seat may be free. */
+const GIVE_UP_MS = 120_000;
+
+export class Signal {
+  readonly slug: string;
+  #name: string | null;
+  #ws: WebSocket | null = null;
+  #resume: string | null = null;
+  #nextId = 1;
+  #pending = new Map<
+    number,
+    { resolve: (r: SfuResult) => void; reject: (e: Error) => void }
+  >();
+  #open: Promise<void>;
+  #markOpen!: () => void;
+  #ping: ReturnType<typeof setInterval> | null = null;
+  #lostAt: number | null = null;
+  #attempt = 0;
+  #stopped = false;
+
+  state: SignalState = { kind: "connecting" };
+  grant: JoinGrant | null = null;
+  onMessage: (msg: ServerMessage) => void = () => {};
+  onState: (state: SignalState) => void = () => {};
+
+  constructor(slug: string, name: string | null) {
+    this.slug = slug;
+    this.#name = name;
+    this.#open = new Promise((r) => (this.#markOpen = r));
+  }
+
+  /** Connect with a grant from the pre-join screen. */
+  connect(grant: JoinGrant): void {
+    this.grant = grant;
+    this.#dial(grant.token);
+  }
+
+  #setState(state: SignalState): void {
+    this.state = state;
+    this.onState(state);
+  }
+
+  #dial(token: string): void {
+    const q = new URLSearchParams({ token });
+    if (this.#resume) q.set("resume", this.#resume);
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const ws = new WebSocket(
+      `${proto}//${location.host}/api/rooms/${this.slug}/ws?${q}`,
+    );
+    this.#ws = ws;
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data as string) as ServerMessage;
+      if (msg.type === "welcome") {
+        this.#resume = msg.resume;
+        this.#attempt = 0;
+        this.#lostAt = null;
+        this.#setState({ kind: "open" });
+        this.#markOpen();
+      }
+      if (msg.type === "response") {
+        const p = this.#pending.get(msg.id);
+        this.#pending.delete(msg.id);
+        if (msg.ok) p?.resolve(msg.result);
+        else p?.reject(new Error(msg.error));
+        return;
+      }
+      this.onMessage(msg);
+    };
+    ws.onclose = (e) => this.#closed(ws, e.code, e.reason);
+    this.#ping ??= setInterval(() => this.#send({ type: "ping" }), PING_MS);
+  }
+
+  #closed(ws: WebSocket, code: number, reason: string): void {
+    if (ws !== this.#ws) return;
+    this.#ws = null;
+    for (const p of this.#pending.values())
+      p.reject(new Error("connection lost"));
+    this.#pending.clear();
+    this.#open = new Promise((r) => (this.#markOpen = r));
+    const final = FINAL[code];
+    if (this.#stopped || final) {
+      this.#stop(final ? `${final}${reason ? `:${reason}` : ""}` : "left");
+      return;
+    }
+    // Unauthorized (an expired or spent token, or a lost seat) and
+    // replaced are worth one more try with a fresh token, like a drop.
+    this.#retry();
+  }
+
+  #retry(): void {
+    this.#lostAt ??= Date.now();
+    if (Date.now() - this.#lostAt > GIVE_UP_MS) {
+      this.#stop("lost");
+      return;
+    }
+    this.#attempt++;
+    this.#setState({ kind: "reconnecting", attempt: this.#attempt });
+    const delay =
+      Math.min(500 * 2 ** (this.#attempt - 1), 8000) *
+      (0.5 + Math.random() / 2);
+    setTimeout(() => void this.#redial(), delay);
+  }
+
+  async #redial(): Promise<void> {
+    if (this.#stopped) return;
+    try {
+      const grant = await fetchToken(this.slug, this.#name, true);
+      this.grant = { ...grant };
+      this.#dial(grant.token);
+    } catch (err) {
+      // A refusal from the token route (the room ended, or is gone) is
+      // final; a network error is one more failed attempt.
+      if (err instanceof Error && /not-found|budget/.test(err.message))
+        this.#stop(err.message);
+      else this.#retry();
+    }
+  }
+
+  #stop(reason: string): void {
+    this.#stopped = true;
+    if (this.#ping) clearInterval(this.#ping);
+    this.#setState({ kind: "ended", reason });
+  }
+
+  #send(msg: ClientMessage): boolean {
+    if (this.#ws?.readyState !== WebSocket.OPEN) return false;
+    this.#ws.send(JSON.stringify(msg));
+    return true;
+  }
+
+  /** Send a fire-and-forget message; dropped while disconnected, since
+   * everything sent this way is restated after a reconnect. */
+  send(msg: Exclude<ClientMessage, { type: "request" }>): void {
+    this.#send(msg);
+  }
+
+  /** An SFU call through the room, once connected. */
+  async request<R extends SfuResult["op"]>(
+    request: SfuRequest & { op: R },
+  ): Promise<Extract<SfuResult, { op: R }>> {
+    await this.#open;
+    const id = this.#nextId++;
+    return new Promise((resolve, reject) => {
+      this.#pending.set(id, {
+        resolve: resolve as (r: SfuResult) => void,
+        reject,
+      });
+      if (!this.#send({ type: "request", id, request })) {
+        this.#pending.delete(id);
+        reject(new Error("connection lost"));
+      }
+    });
+  }
+
+  /** Leave for good. */
+  leave(): void {
+    this.#stopped = true;
+    this.#ws?.close(1000, "leave");
+    this.#stop("left");
+  }
+}

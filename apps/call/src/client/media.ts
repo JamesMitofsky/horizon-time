@@ -1,0 +1,145 @@
+// Capturing camera, mic and screen, with the settings the spec fixes
+// (Client requirements: Media settings), and what this browser can do.
+
+export const isMobile = (): boolean =>
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  // iPadOS reports itself as a Mac.
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/** What the call needs from the browser; anything less gets the
+ * unsupported-browser page rather than a broken call. */
+export function supported(): boolean {
+  return (
+    typeof RTCPeerConnection === "function" &&
+    typeof RTCRtpSender !== "undefined" &&
+    typeof RTCRtpSender.prototype.setParameters === "function" &&
+    typeof RTCRtpReceiver.prototype.getSynchronizationSources === "function" &&
+    !!navigator.mediaDevices?.getUserMedia
+  );
+}
+
+export const canShareScreen = (): boolean =>
+  !!navigator.mediaDevices?.getDisplayMedia && !isMobile();
+
+export const canPickSpeaker = (): boolean =>
+  "setSinkId" in HTMLMediaElement.prototype;
+
+const exact = (deviceId: string | undefined) =>
+  deviceId ? { deviceId: { exact: deviceId } } : {};
+
+export async function getCamera(deviceId?: string): Promise<MediaStreamTrack> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: {
+      ...exact(deviceId),
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 30 },
+    },
+  });
+  return stream.getVideoTracks()[0]!;
+}
+
+export async function getMic(deviceId?: string): Promise<MediaStreamTrack> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      ...exact(deviceId),
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+  });
+  return stream.getAudioTracks()[0]!;
+}
+
+/** A screen at its native resolution: 5 fps for documents, 15 for motion. */
+export async function getScreen(motion: boolean): Promise<MediaStreamTrack> {
+  const stream = await navigator.mediaDevices.getDisplayMedia({
+    video: { frameRate: { ideal: motion ? 15 : 5, max: motion ? 15 : 5 } },
+    audio: false,
+  });
+  const track = stream.getVideoTracks()[0]!;
+  track.contentHint = motion ? "motion" : "detail";
+  return track;
+}
+
+export interface Devices {
+  cameras: MediaDeviceInfo[];
+  mics: MediaDeviceInfo[];
+  speakers: MediaDeviceInfo[];
+}
+
+/** Labels are empty until the page has been granted a device. */
+export async function listDevices(): Promise<Devices> {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  return {
+    cameras: all.filter((d) => d.kind === "videoinput" && d.deviceId),
+    mics: all.filter((d) => d.kind === "audioinput" && d.deviceId),
+    speakers: all.filter((d) => d.kind === "audiooutput" && d.deviceId),
+  };
+}
+
+/** The devices picked on the pre-join screen. Empty means the system's
+ * default, which the call follows when it changes (C-3). */
+export interface DeviceChoice {
+  camera: string;
+  mic: string;
+  speaker: string;
+}
+
+const STORAGE_KEY = "call.devices";
+
+export function loadChoice(): DeviceChoice {
+  try {
+    return {
+      camera: "",
+      mic: "",
+      speaker: "",
+      ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}"),
+    };
+  } catch {
+    return { camera: "", mic: "", speaker: "" };
+  }
+}
+
+export const saveChoice = (c: DeviceChoice): void =>
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(c));
+
+/** A level meter for a mic track, 0 to 1, read on demand. */
+export function levelMeter(track: MediaStreamTrack): {
+  level: () => number;
+  close: () => void;
+} {
+  const ctx = new AudioContext();
+  const source = ctx.createMediaStreamSource(new MediaStream([track]));
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  source.connect(analyser);
+  const data = new Float32Array(analyser.fftSize);
+  return {
+    level() {
+      analyser.getFloatTimeDomainData(data);
+      let sum = 0;
+      for (const v of data) sum += v * v;
+      return Math.min(1, Math.sqrt(sum / data.length) * 4);
+    },
+    close: () => void ctx.close(),
+  };
+}
+
+/** A short tone, to check the speaker. */
+export async function playTestTone(sinkId: string): Promise<void> {
+  const ctx = new AudioContext();
+  if (sinkId && "setSinkId" in ctx)
+    await (
+      ctx as AudioContext & { setSinkId(id: string): Promise<void> }
+    ).setSinkId(sinkId);
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.frequency.value = 440;
+  gain.gain.setValueAtTime(0.2, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.6);
+  osc.onended = () => void ctx.close();
+}
