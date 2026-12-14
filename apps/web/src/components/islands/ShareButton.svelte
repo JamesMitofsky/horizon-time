@@ -1,3 +1,9 @@
+<script module lang="ts">
+  /** A bare glyph in a round hit area, darkening on hover. */
+  const ICON_CLASS =
+    "grid size-8 place-items-center rounded-full text-muted transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:cursor-default disabled:opacity-40 disabled:hover:text-muted dark:focus-visible:ring-gray-500";
+</script>
+
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { Check, Share, X } from "@lucide/svelte";
@@ -6,7 +12,8 @@
     url,
     title,
     name = "Share",
-    class: buttonClass = "button-primary",
+    iconOnly = false,
+    class: buttonClass = iconOnly ? ICON_CLASS : "button-primary",
   }: {
     /** The absolute link to share, or null while there is nothing whole to
         share — the button is disabled until there is. */
@@ -16,8 +23,13 @@
     /** What the button says on hover, where "Share" alone wouldn't say
         what is shared. */
     name?: string;
-    /** The button's look: the site's main button, unless the page drawing
-        it has its own (the call service's, apps/call). */
+    /** Only the glyph, with no label or button behind it, for a corner of a
+        card rather than a place of its own. The label is still its name on
+        hover. */
+    iconOnly?: boolean;
+    /** The button's look: the site's main button (or, icon only, a bare
+        glyph), unless the page drawing it has its own (the call service's,
+        apps/call). */
     class?: string;
   } = $props();
 
@@ -81,7 +93,7 @@
 </script>
 
 <!-- Every face is drawn, stacked in one cell, so the button is always as
-     wide as its longest label and the heading beside it never shifts; only
+     wide as its widest face and the heading beside it never shifts; only
      the one up shows. The one leaving rises out as the next rises in from
      below, and the rest wait below, out of sight. -->
 <button
@@ -100,8 +112,8 @@
         class:check={face.Icon === Check}
         aria-hidden="true"
       >
-        <face.Icon size={16} />
-        {face.label}
+        <face.Icon size={iconOnly ? 18 : 16} />
+        {#if !iconOnly}{face.label}{/if}
       </span>
     {/each}
   </span>

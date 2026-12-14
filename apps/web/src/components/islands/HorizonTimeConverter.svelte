@@ -575,6 +575,7 @@
         url={shareUrl}
         title="A moment in Horizon Time"
         name="Share for {view.name}"
+        iconOnly
       />
     {/snippet}
     {#snippet citySearch(close: () => void)}
