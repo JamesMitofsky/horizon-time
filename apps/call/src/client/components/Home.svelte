@@ -53,25 +53,28 @@
         <button onclick={() => void signOut().then(load)}>Sign out</button>
       </div>
     {:else}
-      <p>
-        Sign in to start a call. Anyone with the link can join it, no account
-        needed.
-      </p>
+      <p>Anyone with a call's link can join it, no account needed.</p>
       <div class="row">
-        {#each me.providers as p (p)}
-          <a class="button primary" href={`/api/auth/${p}/start?next=/`}>
-            Sign in with {PROVIDER_NAMES[p]}
-          </a>
-        {/each}
+        <button class="primary" onclick={newCall}>New call</button>
       </div>
-      {#if me.devLogin}
-        <form class="row" onsubmit={signInLocally}>
-          <input placeholder="Local sign-in name" bind:value={devName} />
-          <button type="submit">Sign in locally</button>
-        </form>
-      {/if}
-      {#if !me.providers.length && !me.devLogin}
-        <p class="muted">No sign-in provider is configured.</p>
+      {#if me.providers.length || me.devLogin}
+        <p class="muted">
+          Signing in is optional. Without it, you're the host only in this
+          browser.
+        </p>
+        <div class="row">
+          {#each me.providers as p (p)}
+            <a class="button" href={`/api/auth/${p}/start?next=/`}>
+              Sign in with {PROVIDER_NAMES[p]}
+            </a>
+          {/each}
+        </div>
+        {#if me.devLogin}
+          <form class="row" onsubmit={signInLocally}>
+            <input placeholder="Local sign-in name" bind:value={devName} />
+            <button type="submit">Sign in locally</button>
+          </form>
+        {/if}
       {/if}
     {/if}
     {#if error}<p class="error">{error}</p>{/if}

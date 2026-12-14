@@ -16,11 +16,10 @@ import { root, startStack } from "./harness.mjs";
 let stack, browser, host, guest, roomUrl;
 
 before(async () => {
-  execFileSync(
-    join(root, "node_modules/.bin/astro"),
-    ["build", "--silent"],
-    { cwd: root, stdio: "inherit" },
-  );
+  execFileSync(join(root, "node_modules/.bin/astro"), ["build", "--silent"], {
+    cwd: root,
+    stdio: "inherit",
+  });
   stack = await startStack({ live: true });
   browser = await chromium.launch({
     args: [
@@ -139,6 +138,8 @@ test("two people see and hear each other", async () => {
   await host.getByRole("button", { name: "Continue" }).click();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
+  // "New call" is offered signed out too, so wait for the sign-in to land.
+  await host.getByText(/^Signed in as /).waitFor();
   await host.getByRole("button", { name: "New call" }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
   roomUrl = host.url();
