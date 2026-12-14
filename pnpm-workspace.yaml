@@ -1,9 +1,11 @@
 packages:
   - "apps/web"
   - "apps/chrome"
+  - "apps/call"
   - "apps/app-store"
   - "packages/*"
 allowBuilds:
   sharp: true
   esbuild: true
   unrs-resolver: true
+  workerd: true

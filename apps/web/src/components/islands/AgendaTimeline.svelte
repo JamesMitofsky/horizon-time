@@ -352,7 +352,7 @@
 
 <style>
   .timeline {
-    /* The page's ground (pages/retreat.astro), which a cut is drawn in. */
+    /* The page's ground (pages/unlisted/retreat.astro), which a cut is drawn in. */
     --paper: #f3efe8;
     --margin: 5.25rem;
     --ribbon: 1.1rem;
