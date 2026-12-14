@@ -20,8 +20,8 @@
   import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
+  import SharedScreen from "./SharedScreen.svelte";
   import Tile from "./Tile.svelte";
-  import Video from "./Video.svelte";
 
   type Layout = "grid" | "speaker";
   type Panel = "people" | "chat" | null;
@@ -205,11 +205,7 @@
       <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
         <div class="flex min-h-0 flex-1 *:flex-1">
           {#if screenTrack}
-            <div
-              class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
-            >
-              <Video track={screenTrack} contain />
-            </div>
+            {#key screenTrack}<SharedScreen track={screenTrack} />{/key}
           {:else if featured}
             {#key featured.id}{@render tile(featured)}{/key}
           {/if}
