@@ -1,0 +1,10 @@
+---
+// Served at every `/r/<slug>` (public/_redirects); the island reads the
+// room from the address.
+import Room from "../components/Room.svelte";
+import Page from "../layouts/Page.astro";
+---
+
+<Page>
+  <Room client:only="svelte" />
+</Page>

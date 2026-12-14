@@ -2,8 +2,9 @@
 /** Horizon Time's apps, on one page, as little more than where to get
     them: Horizon Time & Calendar, for iPhone and Android, under Mobile, and the
     watch face for Garmin under Watches, with the Apple Watch faces to add
-    from here once there are any. Horizon Time for Apple Watch isn't offered
-    here.
+    from here once there are any, and Horizon Time for Google Calendar, the
+    Chrome extension, under Extensions. Horizon Time for Apple Watch isn't
+    offered here.
 
     Each is offered by a badge (BadgeRow), in src/assets/store-badges. The
     App Store's and Google Play's are cut from a vector set of store buttons;
@@ -14,7 +15,10 @@
     (marketing/play-store), when it should link to the listing, at the
     address that follows from the app's package
     (apps/android/app/build.gradle.kts). Garmin's links to the face's
-    Connect IQ Store listing.
+    Connect IQ Store listing. The Chrome Web Store's is Google's own artwork,
+    which has no dark version and sits on no shape of its own, so it is set
+    on a white badge of the others' size and drawn so under either sky; it
+    links to the extension's Chrome Web Store listing.
 
     Apple lets no one else draw a face, so the faces offered are Apple's own
     set up with the watch app's complications (lib/watch-faces); nothing
@@ -31,6 +35,7 @@ import SitePage from "@/components/SitePage.astro";
 import { watchFaceOffer } from "@/lib/watch-faces";
 import appStoreDark from "@/assets/store-badges/app-store-dark.svg";
 import appStoreLight from "@/assets/store-badges/app-store-light.svg";
+import chromeWebStore from "@/assets/store-badges/chrome-web-store.svg";
 import garminDark from "@/assets/store-badges/garmin-dark.svg";
 import garminLight from "@/assets/store-badges/garmin-light.svg";
 import googlePlayDark from "@/assets/store-badges/google-play-dark.svg";
@@ -68,6 +73,16 @@ const WATCH_BADGES: Badge[] = [
   },
 ];
 
+/** Where to get the extension. */
+const EXTENSION_BADGES: Badge[] = [
+  {
+    href: "https://chromewebstore.google.com/detail/horizon-time-for-google-c/kmpiikonpkbddggldbkpogbibanmcbdk",
+    label: "Available in the Chrome Web Store",
+    light: chromeWebStore,
+    dark: chromeWebStore,
+  },
+];
+
 // Held here, where TypeScript keeps it narrowed inside the list's callback,
 // as it doesn't an import.
 const offer = watchFaceOffer;
@@ -75,9 +90,9 @@ const offer = watchFaceOffer;
 
 <SitePage
   title="Apps"
-  heading="Mobile & Watch Apps"
+  heading="Mobile, Watch & Browser Apps"
   hideHeading
-  description="Horizon Time & Calendar for iPhone and Android, and the Horizon Time watch face for Garmin."
+  description="Horizon Time & Calendar for iPhone and Android, the Horizon Time watch face for Garmin, and Horizon Time for Google Calendar in Chrome."
 >
   <section aria-labelledby="mobile" class="flex flex-col gap-4 text-pretty">
     <h2 id="mobile">Mobile</h2>
@@ -129,5 +144,10 @@ const offer = watchFaceOffer;
         </section>
       )
     }
+  </section>
+
+  <section aria-labelledby="extensions" class="mt-16 flex flex-col gap-4">
+    <h2 id="extensions">Extensions</h2>
+    <BadgeRow badges={EXTENSION_BADGES} />
   </section>
 </SitePage>

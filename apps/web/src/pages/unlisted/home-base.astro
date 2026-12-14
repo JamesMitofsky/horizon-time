@@ -1,0 +1,59 @@
+---
+/**
+ * Horizon Time now at a few people's home bases. A page of its own rather
+ * than one of the site's: no nav, no footer, no page sky (each person's card
+ * has its own), no words but the names, so it is its own document here
+ * rather than a SitePage. Unlisted
+ * (routes.ts's `UNLISTED_PATHS`), and noindex.
+ */
+import "@/styles/global.css";
+import fontFaces from "@/styles/fonts.css?inline";
+import HomeBase from "@/components/islands/HomeBase.svelte";
+import type { HomeBasePerson } from "@/components/islands/HomeBase.svelte";
+import paperNoise from "@/assets/sky/paper-noise.webp";
+
+/* Where a home base was given as a city or a zone, the city's centre
+   stands for it: San Francisco for SF time and for the Bay Area. */
+const ATLANTA = { latitude: 33.749, longitude: -84.388 };
+const MIAMI = { latitude: 25.7617, longitude: -80.1918 };
+const NEW_YORK = { latitude: 40.7128, longitude: -74.006 };
+const SAN_FRANCISCO = { latitude: 37.7749, longitude: -122.4194 };
+
+const people: HomeBasePerson[] = [
+  {
+    name: "AZL",
+    place: { latitude: 38.916078285708856, longitude: -77.02932988923367 },
+  },
+  { name: "slow chaz", place: ATLANTA },
+  { name: "Norm", place: MIAMI },
+  { name: "Yatú", place: NEW_YORK },
+  { name: "Melissa", place: SAN_FRANCISCO },
+  { name: "Diane", place: SAN_FRANCISCO },
+  {
+    name: "James",
+    place: { latitude: 38.906557050591275, longitude: -77.0076427555227 },
+  },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Home-base Horizon Time</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style is:inline set:html={fontFaces}></style>
+  </head>
+  <body
+    class="flex min-h-dvh items-center bg-[#f3efe8] p-4 font-mulish antialiased sm:p-8 dark:bg-[#0c0e14]"
+    style={`background-image: url(${paperNoise.src})`}
+  >
+    {
+      /* Client-only: the readings are now's, which a page built ahead of time
+        can't know. */
+    }
+    <HomeBase client:only="svelte" {people} />
+  </body>
+</html>

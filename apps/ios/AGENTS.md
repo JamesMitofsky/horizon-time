@@ -90,8 +90,9 @@ relative to `apps/ios/`.
   creating events), `LocationModel` (CoreLocation, reduced accuracy), and the
   views. Pressing and holding on a day or week timeline places a 1-hour
   draft block on a quarter hour of Horizon Time (`SunSnap`,
-  `EventCreation.swift`), which can be dragged into position before releasing
-  to open `NewEventSheet`.
+  `EventCreation.swift`) that the finger holds by its middle, so the time
+  pill above the block stays clear of it, and that can be dragged
+  into position before releasing to open `NewEventSheet`.
 - `NewEventSheet.swift` is the app's own, not `EKEventEditViewController`,
   which only reads the clock. Each end is a date and a Horizon Time reading
   on that date's page (`HorizonMoment` in the kit), with the clock beneath;
@@ -125,7 +126,12 @@ relative to `apps/ios/`.
   match, detached ones included (`realign`), as Calendar's own "future
   events" overrides single moves. Deleting ends a tether once nothing of
   the event is left. The arithmetic is the kit's
-  (`SunTether.swift`, `TetheredEvent.swift`). Known limits: nothing moves
+  (`SunTether.swift`, `TetheredEvent.swift`), and `SunTether.swift` ports
+  `packages/horizon-time/src/sun-tether.ts`, which is its specification:
+  change the TypeScript first, run `pnpm fixtures`, and make the Swift pass
+  against `fixtures/sun-tether.json` (`SunTetherFixtureTests`). An anchor's
+  JSON is the same on both sides, so the Chrome extension's tethers, which
+  it keeps on the events themselves, read as the app's would. Known limits: nothing moves
   while the app is closed; changing "this and future events" of a series in
   another app can start a new series the app doesn't know; and the tethers
   stay on the one device.

@@ -49,6 +49,10 @@ struct DayTimeline: View {
 
   /// Default duration of a newly placed event block.
   static let creationDuration: TimeInterval = 60 * 60
+  /// How far down a new block the finger holding it sits: its middle, so
+  /// the time pill above the block stays clear of the finger and the hand
+  /// below it.
+  static let creationGrip: Double = 0.5
   /// An hour's height before the person has pinched to change it.
   static let defaultHourHeight: CGFloat = 60
   /// The room a gutter label keeps either side: from the screen's edge, and

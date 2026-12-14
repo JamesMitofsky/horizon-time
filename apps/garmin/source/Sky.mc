@@ -10,8 +10,8 @@ import Toybox.Math;
 // The colour follows the sun's elevation rather than the clock: blue by
 // day, warm either side of a crossing, rose and then lavender through
 // twilight, deep at night. It's painted as a glow round the sun's place on
-// the screen, the sky's dome squashed to fit: east on the right, west on the
-// left, the zenith at the top and the horizon along the bottom.
+// the screen, the sky's dome squashed to fit: east on the left, west on the
+// right, the zenith at the top and the horizon along the bottom.
 //
 // This file is also run under Node against fixtures/sky.json by
 // scripts/check-port.mjs, so it keeps to the same subset of Monkey C as
@@ -106,9 +106,9 @@ module Sky {
         var altitude = sun[0];
         var azimuth = sun[1];
 
-        // The sun's place on the screen, its easting flattened by its
-        // height.
-        var x = (1.0d + Math.sin(azimuth * SunCalc.RAD) * Math.cos(altitude * SunCalc.RAD)) / 2.0d;
+        // The sun's place on the screen, east on the left, its easting
+        // flattened by its height.
+        var x = (1.0d - Math.sin(azimuth * SunCalc.RAD) * Math.cos(altitude * SunCalc.RAD)) / 2.0d;
         var y = 1.0d - altitude / 90.0d;
         var reach = hypot(larger(x, 1.0d - x), larger(y, 1.0d - y));
 

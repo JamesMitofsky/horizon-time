@@ -1,0 +1,75 @@
+:root {
+  color-scheme: light dark;
+  --text: #1f2328;
+  --accent: #6778aa;
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e6e8eb;
+    --accent: #8497ca;
+  }
+}
+
+body {
+  margin: 0;
+  min-width: 13rem;
+}
+
+main {
+  padding: 1rem 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+p:empty {
+  display: none;
+}
+
+.reading {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.flipside {
+  font-size: 1rem;
+  opacity: 0.75;
+}
+
+.clock {
+  font-size: 0.8125rem;
+  opacity: 0.55;
+}
+
+button {
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  margin-top: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+button.quiet {
+  background: transparent;
+  color: var(--accent);
+}
+
+button[hidden] {
+  display: none;
+}

@@ -21,6 +21,61 @@ describes the standard as `@horizon-time/core` implements it, so a change to
 the spec's labels is a change there too. It closes on Paragonday Systems' credit
 (`ParagondayCredit.svelte`), the one page that carries it.
 
+- The unlisted pages live under `/unlisted/` (`UNLISTED_PREFIX` in
+  `src/lib/routes.ts`): noindex, out of the sitemap, linked from nowhere,
+  and each its own document rather than a `SitePage`, under
+  `src/pages/unlisted/`. A new one goes there too, with its path in
+  `UNLISTED_PATHS`. `/home-base` and `/retreat` were at the root before, and
+  redirect there for good (`UNLISTED_PAGE_REDIRECTS`), since their
+  addresses were already handed out.
+- `/unlisted/home-base` stands apart from the rest: its own document rather than a
+  `SitePage`, with no nav, footer, page sky or words, only a card for each
+  person by name (`HomeBaseCard.svelte`), with Horizon Time now where they
+  are and a tiny glyph of where the sun is in their day, under the sky over
+  them now. Every row of cards is full but the first, which takes what's
+  left over, centered, so seven across three go 1, 3, 3. That sky is
+  `src/lib/sky.ts`'s, painted into the card rather than behind the page,
+  so a change to how the sky is drawn there (`Sky.svelte`) may want making
+  here too. Under the cards, a scrubber
+  (`HomeBaseScrubber.svelte`) moves every card together up to twelve hours
+  either side of now, as an offset that keeps running with the clock; its
+  glyph, Escape or a double-click bring it back to now. The people and
+  their places are listed in the page itself.
+- `/unlisted/retreat` stands apart the same way: one
+  weekend's tentative schedule, written in Horizon Time in
+  `src/data/retreat.ts`, laid out down the page along the sky over the house
+  (`AgendaTimeline.svelte`, from `src/lib/agenda.ts`). A reading there
+  counts from or to that day's own crossing, so `0:50 tilrise` on Sunday is
+  before Sunday's sunrise; one that overruns its phase, or two stretches
+  that overlap, fail the build. The sky down its ribbon is `src/lib/sky.ts`'s
+  colour at each moment. Each card
+  carries the weather forecast over its stretch, once the page is in the
+  browser, from the National Weather Service's hourly forecast for the
+  house (`src/lib/forecast.ts`). The site asks for it, on demand and cached
+  at the edge for half an hour (`/api/retreat-forecast`), so the reader's
+  browser asks only the site, and nothing about any reader goes to the
+  service.
+- `/unlisted/documents` floats a few documents as sheets of paper in the sky
+  over the reader (`FloatingDocuments.svelte`, each sheet
+  `DocumentSheet.svelte`), around a search that narrows them as the reader
+  types (`src/lib/document-search.ts`: every word somewhere in a document's
+  title, address or picture's description). The documents are listed in
+  `src/data/documents.ts`, each a title, a link and a picture (WebP, in
+  `src/assets/documents`); the page's build fails on a document missing its
+  link or picture. A sheet is its picture, shown whole and shaped to it,
+  with the title set small under it as a footnote; the sheets share one
+  area, not one width. The sheets never open: each is one link, and opens
+  in a new tab. They are scattered around the
+  search, none covering another (`src/lib/floating-layout.ts`, dealt afresh
+  on each search, but seeded by the documents' ids rather than at random, so
+  the same documents land in the same places on every visit to a window the
+  same size until one is added, removed or renamed), as large as the window lets every match
+  stand apart; where even the smallest sheets can't all stand apart, they
+  stack in a grid under the search that scrolls. Which of the two is decided
+  for every document, not for the matches, so typing never moves the search
+  between them. Its sky is the site's own, drawn by `Base.astro` as on every page; the
+  page passes `bare`, which leaves out the nav, the footer and the music's
+  switch, and so the music too.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky
@@ -85,7 +140,8 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   that read links, so neither gates a live page's first reading.
 - `/apps` is the apps' page, little more than where to get them: the
   calendar, for iPhone and Android, under Mobile, and the Apple Watch app
-  and the Garmin face under Watches, each as a badge (`BadgeRow.astro`,
+  and the Garmin face under Watches, and the Chrome extension under
+  Extensions, each as a badge (`BadgeRow.astro`,
   art in `src/assets/store-badges`), black for a light sky and white for a
   dark one, swapped by the `dark:` variant since the sky, not the system,
   sets the scheme. The Play badge downloads the Android app's release APK,
@@ -94,7 +150,11 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   is public, when it should link to the listing's address from the app's
   package instead; to ship a new build, copy its APK over that file; the
   Garmin badge links to the face's Connect IQ Store listing, and the Apple
-  Watch badge links nowhere until its store's address is known. Under
+  Watch badge links nowhere until its store's address is known. The
+  Chrome Web Store badge (`chrome-web-store.svg`) is Google's artwork, which
+  has no dark version, set on a white badge of the others' size and drawn
+  so under either sky; it links to the extension's Chrome Web Store
+  listing. Under
   them, once there are any, the Apple Watch faces: Apple's own, set up with
   the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the

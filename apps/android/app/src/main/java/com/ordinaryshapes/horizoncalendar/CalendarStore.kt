@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.database.ContentObserver
+import android.database.Cursor
 import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
@@ -151,6 +152,7 @@ class CalendarStore(private val context: Context) {
         " OR ${CalendarContract.Instances.STATUS} != ${CalendarContract.Instances.STATUS_CANCELED})"
     val events = ArrayList<CalendarEvent>()
     try {
+      val keyedColors = eventColors()
       context.contentResolver
         .query(
           uri,
@@ -168,7 +170,7 @@ class CalendarStore(private val context: Context) {
                 title = cursor.getString(2).orEmpty(),
                 start = Instant.ofEpochMilli(cursor.getLong(3)),
                 end = Instant.ofEpochMilli(cursor.getLong(4)),
-                color = cursor.getInt(5),
+                color = eventColor(cursor, keyedColors),
                 location = cursor.getString(6).orEmpty(),
                 calendarTitle = cursor.getString(7).orEmpty(),
               )
@@ -182,6 +184,52 @@ class CalendarStore(private val context: Context) {
     }
     return events
   }
+
+  /**
+   * An occurrence's colour: the one its colour key names, where it has one,
+   * else `DISPLAY_COLOR`, the event's own colour or its calendar's.
+   *
+   * `DISPLAY_COLOR` alone loses colours given to events after they were made.
+   * The contract says the provider fills in `EVENT_COLOR` whenever a valid
+   * key is written, but AOSP's provider only does so when it inserts an
+   * event: an update that recolours one, or a recoloured occurrence of a
+   * repeating event, gets the new key and keeps the old colour, often none,
+   * so it shows its calendar's. A key is reserved for naming a colour of the
+   * `Colors` table, so where one resolves it's the colour the event was given.
+   */
+  private fun eventColor(cursor: Cursor, keyedColors: Map<ColorKey, Int>): Int {
+    val key = cursor.getString(8)
+    if (!key.isNullOrEmpty()) {
+      keyedColors[ColorKey(cursor.getString(9).orEmpty(), cursor.getString(10).orEmpty(), key)]?.let {
+        return it
+      }
+    }
+    return cursor.getInt(5)
+  }
+
+  /** Every account's event colours from the `Colors` table, by the key events name them with. */
+  private fun eventColors(): Map<ColorKey, Int> {
+    val colors = HashMap<ColorKey, Int>()
+    context.contentResolver
+      .query(
+        CalendarContract.Colors.CONTENT_URI,
+        COLOR_COLUMNS,
+        "${CalendarContract.Colors.COLOR_TYPE} = ${CalendarContract.Colors.TYPE_EVENT}",
+        null,
+        null,
+      )
+      ?.use { cursor ->
+        while (cursor.moveToNext()) {
+          val key = cursor.getString(2)
+          if (key.isNullOrEmpty() || cursor.isNull(3)) continue
+          colors[ColorKey(cursor.getString(0).orEmpty(), cursor.getString(1).orEmpty(), key)] = cursor.getInt(3)
+        }
+      }
+    return colors
+  }
+
+  /** A colour key is unique within an account, so it's looked up with the account's name and type. */
+  private data class ColorKey(val accountName: String, val accountType: String, val key: String)
 
   private fun start() {
     reloadCalendars()
@@ -279,6 +327,18 @@ class CalendarStore(private val context: Context) {
         CalendarContract.Instances.DISPLAY_COLOR,
         CalendarContract.Instances.EVENT_LOCATION,
         CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
+        CalendarContract.Instances.EVENT_COLOR_KEY,
+        // Instances has no constants of its own for these, but its rows carry them.
+        CalendarContract.Events.ACCOUNT_NAME,
+        CalendarContract.Events.ACCOUNT_TYPE,
+      )
+
+    val COLOR_COLUMNS =
+      arrayOf(
+        CalendarContract.Colors.ACCOUNT_NAME,
+        CalendarContract.Colors.ACCOUNT_TYPE,
+        CalendarContract.Colors.COLOR_KEY,
+        CalendarContract.Colors.COLOR,
       )
   }
 }

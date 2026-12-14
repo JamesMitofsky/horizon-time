@@ -48,6 +48,35 @@ export const TERMS_OF_SERVICE_PATH = "/terms-of-service";
 /** What Horizon Time is and how to read it, and where it can be had. Static. */
 export const INFO_PATH = "/info";
 
+/** Where the pages reached only by their address live: noindex, linked from
+    nowhere, and out of the sitemap (`UNLISTED_PATHS`). Each is its own
+    document rather than one of the site's, with no nav or footer. Kept under
+    one prefix so that what is unlisted can be read off the address. */
+export const UNLISTED_PREFIX = "/unlisted";
+
+/** Horizon Time now at a few people's home bases, listed by name. Static. */
+export const HOME_BASE_PATH = `${UNLISTED_PREFIX}/home-base`;
+
+/** The retreat weekend's schedule along the sky over the house. Static. */
+export const RETREAT_PATH = `${UNLISTED_PREFIX}/retreat`;
+
+/** A few documents, each a picture leading somewhere, floating in the sky
+    over the reader around a search. Static. */
+export const DOCUMENTS_PATH = `${UNLISTED_PREFIX}/documents`;
+
+/** Where the unlisted pages were before they moved under `UNLISTED_PREFIX`,
+    sent on for good (astro.config.mjs's `redirects`), since their addresses
+    were already handed out. */
+export const UNLISTED_PAGE_REDIRECTS = {
+  "/home-base": HOME_BASE_PATH,
+  "/retreat": RETREAT_PATH,
+};
+
+/** The hourly forecast over that page's house, from the National Weather
+    Service by way of the site, so a reader's browser asks only the site.
+    On demand, and cached at the edge for half an hour. */
+export const RETREAT_FORECAST_PATH = "/api/retreat-forecast";
+
 /** Pages marked noindex, which the sitemap leaves out too (astro.config.mjs):
     a sitemap that listed them would ask a search engine to crawl what each
     one asks it not to index. A shared moment's page only means something with
@@ -57,4 +86,7 @@ export const UNLISTED_PATHS = [
   SHARED_PATH,
   PRIVACY_POLICY_PATH,
   TERMS_OF_SERVICE_PATH,
+  HOME_BASE_PATH,
+  RETREAT_PATH,
+  DOCUMENTS_PATH,
 ];

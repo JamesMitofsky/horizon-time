@@ -1,0 +1,45 @@
+name: Call
+
+on:
+  pull_request:
+    paths:
+      - "apps/call/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/call.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/call/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/call.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  # The shared rules under Node, the type checks, the build, the Worker and
+  # its Durable Objects under wrangler dev against a fake SFU, and the built
+  # client in Chromium with fake devices. Real media needs Cloudflare's SFU
+  # and an account, so it's checked by hand (apps/call/AGENTS.md).
+  call:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # pnpm at the version package.json's packageManager names.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Test the shared rules
+        run: pnpm --filter @horizon-time/call test
+      - name: Type-check
+        run: pnpm --filter @horizon-time/call typecheck
+      - name: Build
+        run: pnpm --filter @horizon-time/call build
+      - name: Test the Worker
+        run: pnpm --filter @horizon-time/call test:worker
+      - name: Install Chromium
+        run: pnpm --filter @horizon-time/call exec playwright install --with-deps chromium
+      - name: Test the client in Chromium
+        run: pnpm --filter @horizon-time/call test:e2e
