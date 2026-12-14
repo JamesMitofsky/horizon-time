@@ -174,6 +174,9 @@ export type ServerMessage =
    * the rest with `RTCRtpSender.setParameters()`. */
   | { type: "encodings"; trackName: TrackName; active: Rid[] }
   | { type: "muted-by-host" }
+  /** Someone else started sharing their screen, which ends yours: the room
+   * has already closed it at the SFU. `by` is the new sharer. */
+  | { type: "screen-taken"; by: string }
   | { type: "profile"; profile: Profile }
   | {
       type: "response";
@@ -181,7 +184,15 @@ export type ServerMessage =
       ok: true;
       result: SfuResult;
     }
-  | { type: "response"; id: number; ok: false; error: string }
+  | {
+      type: "response";
+      id: number;
+      ok: false;
+      error: string;
+      /** The SFU's own answer, when it was the SFU that refused, so the
+       * browser can tell a session that isn't ready from a real failure. */
+      sfu?: { status: number; code: string | null };
+    }
   | { type: "error"; error: string }
   | { type: "end"; reason: EndReason }
   | { type: "pong" };
