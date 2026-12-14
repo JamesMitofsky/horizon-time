@@ -13,6 +13,7 @@
 @source "../../../web/src/components/islands/PageSky.svelte";
 @source "../../../web/src/components/islands/Sky.svelte";
 @source "../../../web/src/components/islands/ShareButton.svelte";
+@source "../../../web/src/components/islands/SunCircuit.svelte";
 
 /* The service's buttons: a card of glass over the sky. A rounded
    rectangle rather than the site's pill, edged with a firm line of the ink,
@@ -39,31 +40,20 @@
 }
 
 /* A control drawn as its icon alone, a square of the controls' height,
-   its name in `aria-label` and `title`. Pressed is a device on; `data-off`
-   is one the browser refused, the only state drawn red, since a slashed
-   icon already says off. */
+   its name in `aria-label` and `title`: the call's bar. Pressed
+   (`aria-pressed`: a hand raised, the chat open) firms the edge and tints
+   the glass with the ink; `data-off`, a device the caller has turned off,
+   turns its icon red and nothing else, as Leave's is, so a muted mic is
+   seen at a glance without the bar shouting all call long. */
 @utility button-icon {
-  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink/25 bg-white/40 text-ink backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-300;
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink/25 bg-white/40 text-ink backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:text-red-600 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-400;
 }
 
-/* A call's controls, on its paper (`paper`). Pressed (`aria-pressed`: a
-   panel open, a hand raised) firms the edge and tints the glass with the
-   ink; `data-off`, a device the caller has turned off, turns both red, so a
-   muted mic is seen at a glance. */
-@utility button-control {
-  @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink/25 bg-white/40 px-4 text-sm font-bold text-ink no-underline backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-300;
-}
-
-/* What can't be taken back: leaving, ending the call for everyone. A
-   control's glass, edged and tinted red. */
-@utility button-danger {
-  @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-red-500/70 bg-red-500/15 px-4 text-sm font-bold text-red-700 no-underline backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
-}
-
-/* The same, as its icon alone: Leave and End for all on the call's bar,
-   beside its `button-icon` controls. */
-@utility button-danger-icon {
-  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-red-500/70 bg-red-500/15 text-red-700 backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
+/* Leaving: a control's glass with its icon red, filling red only when
+   pointed at, so it's found at once without drawing the eye all call
+   long. */
+@utility button-leave {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink/25 bg-white/40 text-red-600 backdrop-blur-md transition-colors hover:border-red-600 hover:bg-red-600 hover:text-white focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:bg-white/10 dark:text-red-400 dark:hover:bg-red-600 dark:hover:text-white dark:focus-visible:ring-gray-500;
 }
 
 /* The site's `appear`, with a rise: the pre-join's rows lift into place

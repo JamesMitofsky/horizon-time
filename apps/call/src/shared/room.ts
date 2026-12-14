@@ -7,6 +7,7 @@ import {
   RIDS,
   type ChatMessage,
   type ParticipantView,
+  type Place,
   type Profile,
   type PublicationView,
   type Quality,
@@ -42,6 +43,9 @@ export interface Participant {
   identity: string;
   name: string;
   role: Role;
+  /** Where its connection comes from, as the Worker found it on the
+   * WebSocket's request: taken again on every reconnect. */
+  place: Place | null;
   resume: string;
   /** This participant's SFU session, once it has negotiated one. */
   sessionId: string | null;
@@ -129,6 +133,7 @@ export function view(p: Participant): ParticipantView {
     id: p.id,
     name: p.name,
     role: p.role,
+    place: p.place,
     micOn: p.micOn,
     cameraOn: p.cameraOn,
     handRaised: p.handRaised,

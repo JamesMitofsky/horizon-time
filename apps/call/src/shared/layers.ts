@@ -6,6 +6,10 @@ import type { Profile, Rid } from "./protocol.ts";
 
 /** Tiles narrower than this get the 180p layer. */
 export const SMALL_TILE_WIDTH = 400;
+/** A tile at least this wide gets the 720p layer, when it's the only one
+ * on screen: a call of two, on a screen with room for it. One large tile at
+ * most, as speaker view had in the spec's budget. */
+export const LARGE_TILE_WIDTH = 960;
 /** In Audio-first, how many recent speakers besides the current one keep
  * a thumbnail. */
 export const AUDIO_FIRST_THUMBNAILS = 3;
@@ -16,13 +20,12 @@ export interface Tile {
   width: number;
   /** On screen and not hidden. Off-screen tiles pull no video (C-5). */
   visible: boolean;
-  /** The large tile: speaker view's speaker. */
-  featured: boolean;
 }
 
-export function ridForTile(tile: Tile, profile: Profile): Rid {
+/** `alone`: the tile is the only one on screen. */
+export function ridForTile(tile: Tile, profile: Profile, alone: boolean): Rid {
   if (profile === "economy") return "q";
-  if (tile.featured) return "f";
+  if (alone && tile.width >= LARGE_TILE_WIDTH) return "f";
   return tile.width < SMALL_TILE_WIDTH ? "q" : "h";
 }
 
@@ -40,6 +43,7 @@ export function videoPlan(
   degraded = false,
 ): Map<string, Rid | null> {
   const plan = new Map<string, Rid | null>();
+  const alone = tiles.filter((t) => t.visible).length === 1;
   for (const tile of tiles) {
     if (!tile.visible) {
       plan.set(tile.participantId, null);
@@ -64,7 +68,7 @@ export function videoPlan(
       );
       continue;
     }
-    plan.set(tile.participantId, ridForTile(tile, profile));
+    plan.set(tile.participantId, ridForTile(tile, profile, alone));
   }
   return plan;
 }
