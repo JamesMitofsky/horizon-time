@@ -19,7 +19,6 @@
     UserRound,
     VideoOff,
   } from "@lucide/svelte";
-  import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
@@ -30,8 +29,7 @@
 
   type Menu = "camera" | "leave" | null;
 
-  let { controller, slug }: { controller: CallController; slug: string } =
-    $props();
+  let { controller }: { controller: CallController } = $props();
 
   // The controller's snapshot, read again each time the controller says it
   // changed, for as long as anything on the page reads it.
@@ -330,25 +328,12 @@
           {/each}
         </div>
       {:else}
-        <!-- Alone: nobody's tile to show yet, and the one time the link is
-           worth handing out from inside the call. -->
+        <!-- Alone: nobody's tile to show yet, so a word in the middle of
+           the window, standing on the sky by itself. -->
         <div class="grid flex-1 place-items-center">
-          <div
-            class="flex max-w-sm flex-col items-center gap-3 rounded-3xl paper p-6 text-center text-ink"
-          >
-            <p class="font-bitter text-xl font-semibold tracking-tight">
-              Waiting for others
-            </p>
-            <p class="text-sm text-muted">
-              Send them the link to this call to bring them in.
-            </p>
-            <ShareButton
-              url={`${location.origin}/r/${slug}`}
-              title="Join the call"
-              name="Share the call's link"
-              class="button-main"
-            />
-          </div>
+          <p class="font-bitter text-xl font-semibold tracking-tight text-ink">
+            Waiting for others…
+          </p>
         </div>
       {/if}
       {#if (peeking || pulsing) && self}

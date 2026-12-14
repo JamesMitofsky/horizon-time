@@ -168,9 +168,12 @@ test("a host and a guest in a call", async () => {
   await until(() => join.isEnabled(), "Join to enable");
   await shot(host, "prejoin");
   await join.click();
-  // Alone, the call waits with the link to hand out.
-  await host.getByText("Waiting for others").waitFor();
-  await host.getByRole("button", { name: "Share", exact: true }).waitFor();
+  // Alone, the call says it's waiting, and nothing more.
+  await host.getByText("Waiting for others…").waitFor();
+  assert.equal(
+    await host.getByRole("button", { name: "Share", exact: true }).count(),
+    0,
+  );
 
   // The camera goes up as three simulcast layers, mic and camera together
   // or one after the other.
@@ -235,7 +238,7 @@ test("a host and a guest in a call", async () => {
   // Each sees only the other: no tile of their own.
   assert.equal(await host.locator("[data-tile]").count(), 1);
   assert.equal(await guest.locator("[data-tile]").count(), 1);
-  await host.getByText("Waiting for others").waitFor({ state: "detached" });
+  await host.getByText("Waiting for others…").waitFor({ state: "detached" });
 
   // The host locks the call from the bar, and everyone is told (H-1).
   await host.getByRole("button", { name: "Lock the call" }).click();

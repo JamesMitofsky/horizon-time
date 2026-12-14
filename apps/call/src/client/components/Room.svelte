@@ -68,7 +68,7 @@
 {:else if phase.kind === "prejoin"}
   <PreJoin {slug} onJoin={join} />
 {:else if phase.kind === "call"}
-  <CallView controller={phase.controller} {slug} />
+  <CallView controller={phase.controller} />
 {:else}
   <PageColumn heading={OVER_TEXT[phase.reason] ?? "The call ended."}>
     <div class="flex flex-wrap items-center gap-2">
