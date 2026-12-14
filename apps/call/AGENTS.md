@@ -208,8 +208,9 @@ it.
 
 - **No speaker view, and no tile of your own.** F-2's grid stays; the
   speaker view and the button that switched to it are gone, as is the
-  People panel (the host's lock is in the bar; mute and remove are on each
-  tile). A shared screen still gets the large view with everyone in a
+  People panel (the host's lock is in the bar; mute is on each tile). H-3's
+  remove has no button for now, though the room and the controller still
+  carry it. A shared screen still gets the large view with everyone in a
   strip under it. The `f` layer the featured tile pulled now goes to a
   lone tile wide enough for it, so the budget's one large tile still
   holds. You see yourself before joining, and in the call only when you

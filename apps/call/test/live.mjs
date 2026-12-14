@@ -6,7 +6,6 @@
 //
 //   pnpm --filter @horizon-time/call test:live
 
-import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -231,15 +230,7 @@ test("a lost media connection is replaced and media resumes", async () => {
   ]);
 });
 
-test("someone the host removes stops receiving", async () => {
-  const tile = host.locator("[data-tile]", { hasText: "Gus" });
-  await tile.hover();
-  await tile.getByRole("button", { name: "Remove" }).click();
-  await guest.getByText("The host removed you from this call.").waitFor();
-  assert.equal(
-    await guest.evaluate(() => window.__pcs.at(-1).signalingState),
-    "closed",
-  );
+test("the host can leave without ending the call", async () => {
   // The host is asked whether to leave or end the call for everyone.
   await host.getByRole("button", { name: "Leave", exact: true }).click();
   await host.getByRole("button", { name: "Leave the call" }).click();

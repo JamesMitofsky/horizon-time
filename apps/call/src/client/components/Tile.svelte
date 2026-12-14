@@ -235,13 +235,6 @@
               Mute
             </button>
           {/if}
-          <button
-            class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
-            onclick={() =>
-              controller.host({ action: "remove", participantId: p.id })}
-          >
-            Remove
-          </button>
         </div>
       {/if}
     </div>
