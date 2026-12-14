@@ -18,14 +18,13 @@ const tile = (
   participantId,
   width,
   visible: true,
-  featured: false,
   ...extra,
 });
 
-test("standard: featured gets f, wide tiles h, small tiles q, hidden none", () => {
+test("standard: wide tiles h, small tiles q, hidden none", () => {
   const plan = videoPlan(
     [
-      tile("a", 900, { featured: true }),
+      tile("a", 1200),
       tile("b", 480),
       tile("c", 399),
       tile("d", 480, { visible: false }),
@@ -36,7 +35,7 @@ test("standard: featured gets f, wide tiles h, small tiles q, hidden none", () =
   assert.deepEqual(
     [...plan],
     [
-      ["a", "f"],
+      ["a", "h"],
       ["b", "h"],
       ["c", "q"],
       ["d", null],
@@ -44,13 +43,23 @@ test("standard: featured gets f, wide tiles h, small tiles q, hidden none", () =
   );
 });
 
-test("economy pulls q everywhere", () => {
-  const plan = videoPlan(
-    [tile("a", 900, { featured: true }), tile("b", 480)],
-    "economy",
-    [],
+test("a lone large tile gets f; a lone small one, or one of two, doesn't", () => {
+  const plan = (tiles: Tile[]) => [
+    ...videoPlan(tiles, "standard", []).values(),
+  ];
+  assert.deepEqual(plan([tile("a", 960)]), ["f"]);
+  assert.deepEqual(plan([tile("a", 959)]), ["h"]);
+  assert.deepEqual(plan([tile("a", 1200), tile("b", 1200)]), ["h", "h"]);
+  // One on screen and one scrolled away: the one on screen is alone.
+  assert.deepEqual(
+    plan([tile("a", 1200), tile("b", 1200, { visible: false })]),
+    ["f", null],
   );
-  assert.deepEqual([...plan.values()], ["q", "q"]);
+});
+
+test("economy pulls q everywhere", () => {
+  const plan = videoPlan([tile("a", 1200)], "economy", []);
+  assert.deepEqual([...plan.values()], ["q"]);
 });
 
 test("audio-first: the speaker at h, three recent speakers at q, nobody else", () => {
@@ -72,7 +81,7 @@ test("audio-first: the speaker at h, three recent speakers at q, nobody else", (
 
 test("degraded: only the active speaker, at q", () => {
   const plan = videoPlan(
-    [tile("a", 900, { featured: true }), tile("b", 480)],
+    [tile("a", 1200), tile("b", 480)],
     "standard",
     ["b", "a"],
     true,

@@ -17,7 +17,7 @@ import {
   startSignIn,
 } from "./auth.ts";
 import { ledger, type Env } from "./env.ts";
-import { approximateLocation } from "./location.ts";
+import { approximateLocation, withPlace } from "./location.ts";
 import type { JoinClaims } from "./room.ts";
 import { iceServers } from "./sfu.ts";
 import { sign } from "./tokens.ts";
@@ -156,7 +156,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!isSlug(slug)) return error("not-found", 404);
     const stub = roomStub(env, slug);
 
-    if (sub === "/ws" && method === "GET") return stub.fetch(request);
+    // The caller's place goes with it, for the sky their tile is framed
+    // in: the room never sees the request's `cf` itself.
+    if (sub === "/ws" && method === "GET")
+      return stub.fetch(withPlace(request));
 
     if (!sub && method === "GET") {
       const info = await stub.info();

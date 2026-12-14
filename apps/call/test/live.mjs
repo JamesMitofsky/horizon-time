@@ -164,12 +164,24 @@ test("two people see and hear each other", async () => {
   ]);
 });
 
-test("speaker view pulls the sharpest layer, grid view a smaller one", async () => {
-  const width = async () => (await receiving(host)).video[0]?.width ?? 0;
-  await host.getByRole("button", { name: "Speaker view" }).click();
-  await until(async () => (await width()) >= 1280, "720p", 30_000);
-  await host.getByRole("button", { name: "Grid view" }).click();
-  await until(async () => (await width()) < 1280, "a smaller layer", 30_000);
+test("a lone large tile pulls the sharpest layer, two tiles a smaller one", async () => {
+  const widths = async () => (await receiving(host)).video.map((v) => v.width);
+  // The guest is the host's only tile, nearly the window's width.
+  await until(async () => (await widths())[0] >= 1280, "720p", 30_000);
+  const third = await joinAs("Tara");
+  await until(
+    async () => {
+      const w = await widths();
+      return w.length === 2 && w.every((x) => x > 0 && x < 1280);
+    },
+    "smaller layers beside each other",
+    30_000,
+  );
+  await third.getByRole("button", { name: "Leave", exact: true }).click();
+  await host.locator("[data-tile]", { hasText: "Tara" }).waitFor({
+    state: "detached",
+  });
+  await until(async () => (await widths())[0] >= 1280, "720p again", 30_000);
 });
 
 test("a third person joining gets everyone, and everyone gets them", async () => {
@@ -179,7 +191,7 @@ test("a third person joining gets everyone, and everyone gets them", async () =>
     flowing(host, 2, "host"),
     flowing(guest, 2, "guest"),
   ]);
-  await third.getByRole("button", { name: "Leave" }).click();
+  await third.getByRole("button", { name: "Leave", exact: true }).click();
   await host.locator("[data-tile]", { hasText: "Tess" }).waitFor({
     state: "detached",
   });
@@ -228,6 +240,8 @@ test("someone the host removes stops receiving", async () => {
     await guest.evaluate(() => window.__pcs.at(-1).signalingState),
     "closed",
   );
-  await host.getByRole("button", { name: "Leave" }).click();
+  // The host is asked whether to leave or end the call for everyone.
+  await host.getByRole("button", { name: "Leave", exact: true }).click();
+  await host.getByRole("button", { name: "Leave the call" }).click();
   await host.getByText("You left the call.").waitFor();
 });

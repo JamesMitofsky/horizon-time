@@ -7,7 +7,11 @@
     "./layouts/Shell.astro": "./src/layouts/Shell.astro",
     "./components/PageSky.svelte": "./src/components/islands/PageSky.svelte",
     "./components/ShareButton.svelte": "./src/components/islands/ShareButton.svelte",
+    "./components/SunCircuit.svelte": "./src/components/islands/SunCircuit.svelte",
     "./styles/global.css": "./src/styles/global.css",
+    "./lib/sky.ts": "./src/lib/sky.ts",
+    "./lib/horizon-pair.ts": "./src/lib/horizon-pair.ts",
+    "./assets/sky/paper-noise.webp": "./src/assets/sky/paper-noise.webp",
     "./favicon.svg": "./public/favicon.svg",
     "./integrations/browsers.mjs": "./src/integrations/browsers.mjs",
     "./integrations/inline-script.mjs": "./src/integrations/inline-script.mjs"
