@@ -240,14 +240,6 @@ test("a host and a guest in a call", async () => {
   assert.equal(await guest.locator("[data-tile]").count(), 1);
   await host.getByText("Waiting for others…").waitFor({ state: "detached" });
 
-  // The host locks the call from the bar, and everyone is told (H-1).
-  await host.getByRole("button", { name: "Lock the call" }).click();
-  await guest.getByText("Locked", { exact: true }).waitFor();
-  await host.getByRole("button", { name: "Unlock the call" }).click();
-  await guest
-    .getByText("Locked", { exact: true })
-    .waitFor({ state: "detached" });
-
   // Mute shows up for everyone (F-1).
   await guest.getByRole("button", { name: "Mute" }).click();
   await gusTile.locator('[title="Muted"]').waitFor();

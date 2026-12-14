@@ -8,7 +8,6 @@
   import type { CallController, Snapshot } from "../controller.ts";
   import {
     ChevronUp,
-    DoorClosedLocked,
     MessageSquare,
     Mic,
     MicOff,
@@ -493,17 +492,6 @@
     >
       <MessageSquare size={18} />
     </button>
-    {#if isHost}
-      <button
-        class="button-icon"
-        aria-pressed={s.locked}
-        title={s.locked ? "Unlock the call" : "Lock the call"}
-        aria-label={s.locked ? "Unlock the call" : "Lock the call"}
-        onclick={() => controller.host({ action: "lock", locked: !s.locked })}
-      >
-        <DoorClosedLocked size={18} />
-      </button>
-    {/if}
     <span class="h-6 w-px bg-current opacity-15"></span>
     <!-- Leaving, quiet until pointed at. The host may also end the call for
          everyone, which can't be taken back, so they're asked which. -->
