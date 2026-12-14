@@ -39,6 +39,12 @@ offers a local sign-in without OAuth. A TURN key is optional locally.
 
 ## Deploying
 
+Cloudflare deploys production itself: a push to `main` that changes
+anything under `apps/call/` starts a build (Workers Builds, set on the
+`call` Worker under **Settings** > **Builds**). It runs the tests and type
+checks first, and deploys only if they pass. Other branches aren't built.
+Staging is deployed by hand, as is a new environment's first version.
+
 Each environment (production, staging) needs its own Realtime SFU app and
 its own secrets. In the Cloudflare dashboard:
 
