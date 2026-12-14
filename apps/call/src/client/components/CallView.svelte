@@ -3,8 +3,8 @@
   import { onMount } from "svelte";
   import { cubicIn, cubicOut } from "svelte/easing";
   import { prefersReducedMotion } from "svelte/motion";
-  import { fade, fly } from "svelte/transition";
-  import type { ParticipantView } from "../../shared/protocol.ts";
+  import { fade, fly, scale } from "svelte/transition";
+  import type { ChatMessage, ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
     ChevronUp,
@@ -49,6 +49,23 @@
   const MINUTE_MS = 60 * 1000;
   const self = $derived(s.self);
   const isHost = $derived(self?.role === "host");
+
+  /* Unread: the chat closed, and its newest message someone else's and
+     newer than the newest the chat showed while it was open. Kept by the
+     message rather than a count, so a reconnect, which sends the room's
+     history again, doesn't mark old messages new. */
+  const messageKey = (m: ChatMessage) => `${m.from}-${m.at}`;
+  const newest = $derived(s.chat.at(-1));
+  let seen = $state<string | null>(null);
+  $effect(() => {
+    if (chatOpen && newest) seen = messageKey(newest);
+  });
+  const unread = $derived(
+    !chatOpen &&
+      !!newest &&
+      newest.from !== self?.id &&
+      messageKey(newest) !== seen,
+  );
   /* Only the others: the reader saw their own picture before joining
      (PreJoin.svelte), and their own sky would be the one on screen that
      isn't someone else's. */
@@ -597,13 +614,22 @@
     <div class="col-start-3 flex justify-end">
       {#if !chatOpen}
         <button
-          class="button-icon"
-          title="Open chat"
+          class="relative button-icon"
+          title={unread ? "Open chat (unread messages)" : "Open chat"}
           aria-label="Open chat"
+          data-unread={unread || undefined}
           onclick={() => (chatOpen = true)}
           in:fade={{ duration: 200 * motion }}
         >
           <MessageSquare size={18} />
+          {#if unread}
+            <!-- The unread dot, ringed in white so it holds over the
+                 button's glass on any sky. -->
+            <span
+              class="absolute -top-1 -right-1 size-3 rounded-full bg-red-500 ring-2 ring-white dark:ring-gray-900"
+              transition:scale={{ duration: 200 * motion }}
+            ></span>
+          {/if}
         </button>
       {/if}
     </div>

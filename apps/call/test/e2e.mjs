@@ -239,10 +239,16 @@ test("a host and a guest in a call", async () => {
   await gusTile.locator('[title="Muted"]').waitFor();
 
   // Chat (F-5).
+  // A message marks the chat's button on the closed side only, and opening
+  // the chat clears the mark.
   await host.getByRole("button", { name: "Open chat" }).click();
   await host.getByPlaceholder("Message everyone").fill("hello from the host");
   await host.getByPlaceholder("Message everyone").press("Enter");
-  await guest.getByRole("button", { name: "Open chat" }).click();
+  const guestChat = guest.getByRole("button", { name: "Open chat" });
+  await guest.locator("[data-unread]").waitFor();
+  if (shots) await guest.waitForTimeout(400);
+  await shot(guest, "call-unread");
+  await guestChat.click();
   await guest.getByText("hello from the host").waitFor();
   await shot(host, "call-host");
   await shot(guest, "call-guest");
@@ -251,7 +257,8 @@ test("a host and a guest in a call", async () => {
   await guest
     .getByPlaceholder("Message everyone")
     .waitFor({ state: "detached" });
-  await guest.getByRole("button", { name: "Open chat" }).waitFor();
+  await guestChat.waitFor();
+  assert.equal(await guest.locator("[data-unread]").count(), 0);
   await shot(guest, "call-chat-closed");
 
   // The caller's own picture shows only when they peek at it, and isn't a
