@@ -566,6 +566,12 @@
                 ? "Joining…"
                 : (error ?? "Join")}
           </button>
+          <!-- What the others will see of where the reader is (the place
+               in the roster, protocol.ts). -->
+          <p class="mt-3 text-center text-xs text-ink/50">
+            Everyone in the call sees your rough location, from your internet
+            connection, as the sky around your picture.
+          </p>
         </div>
       {/if}
     </section>
