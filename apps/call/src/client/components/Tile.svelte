@@ -17,16 +17,15 @@
   import paperNoise from "@horizon-time/web/assets/sky/paper-noise.webp";
   import Video from "./Video.svelte";
 
-  const QUALITY_LABEL = {
-    good: "Good connection",
-    fair: "Fair connection",
-    poor: "Poor connection",
+  // A struggling connection shows as reception bars, of three: two for
+  // fair, one for poor. A good one shows nothing, since a mark on every
+  // tile reads as decoration and the one that matters goes unnoticed.
+  const QUALITY = {
+    fair: { label: "Fair connection", bars: 2, colour: "fill-amber-400" },
+    poor: { label: "Poor connection", bars: 1, colour: "fill-red-500" },
   } as const;
-  const QUALITY_COLOUR = {
-    good: "bg-emerald-400",
-    fair: "bg-amber-400",
-    poor: "bg-red-500",
-  } as const;
+  // Each bar's height, in a 12 × 12 box, shortest first.
+  const BAR_HEIGHTS = [4, 8, 12];
 
   /** Where the band's words sit on the frame's sky, so its scheme is read
       from the sky behind them, as the home-base card reads its own. */
@@ -271,11 +270,24 @@
             {p.place.city}
           </span>
         {/if}
-        {#if p.quality}
-          <span
-            class={["size-2 shrink-0 rounded-full", QUALITY_COLOUR[p.quality]]}
-            title={QUALITY_LABEL[p.quality]}
-          ></span>
+        {#if p.quality && p.quality !== "good"}
+          {@const q = QUALITY[p.quality]}
+          <!-- The unlit bars in the band's own ink, so they show on a light
+             sky and a dark one alike. -->
+          <span class="shrink-0" title={q.label} data-quality={p.quality}>
+            <svg viewBox="0 0 12 12" class="size-3" aria-hidden="true">
+              {#each BAR_HEIGHTS as h, i (i)}
+                <rect
+                  x={i * 4.5}
+                  y={12 - h}
+                  width="3"
+                  height={h}
+                  rx="0.75"
+                  class={i < q.bars ? q.colour : "fill-ink/25"}
+                />
+              {/each}
+            </svg>
+          </span>
         {/if}
         <span class="flex-1"></span>
         {#if pair}
