@@ -25,6 +25,7 @@
     featured,
     speaking,
     isHost,
+    onaspect,
   }: {
     controller: CallController;
     participant: ParticipantView;
@@ -33,6 +34,8 @@
     featured: boolean;
     speaking: boolean;
     isHost: boolean;
+    /** Told the camera's width over its height whenever it changes. */
+    onaspect?: (ratio: number) => void;
   } = $props();
 
   let tile = $state<HTMLDivElement>();
@@ -85,7 +88,7 @@
   ]}
 >
   {#if track && p.cameraOn}
-    <Video {track} mirror={self} />
+    <Video {track} mirror={self} {onaspect} />
   {:else}
     <div class="absolute inset-0 grid place-items-center">
       <span
@@ -113,8 +116,10 @@
     {/if}
     {#if p.reconnecting}<span class="text-white/60">reconnecting…</span>{/if}
   </div>
+  <!-- Top left, since the caller's own picture covers the stage's top
+       right, and with it the top right tile's corner. -->
   {#if isHost && !self}
-    <div class="absolute top-2 right-2 hidden gap-1 group-hover:flex">
+    <div class="absolute top-2 left-2 hidden gap-1 group-hover:flex">
       {#if p.micOn}
         <button
           class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
