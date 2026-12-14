@@ -11,8 +11,8 @@
     MessageSquare,
     Mic,
     MicOff,
-    ScreenShare,
-    ScreenShareOff,
+    MonitorUp,
+    MonitorX,
     Video as VideoOn,
     UserRound,
     VideoOff,
@@ -521,7 +521,7 @@
             aria-label="Stop sharing"
             onclick={() => void controller.stopScreen()}
           >
-            <ScreenShareOff size={18} />
+            <MonitorX size={18} />
           </button>
         {:else}
           <button
@@ -531,7 +531,7 @@
             onclick={() =>
               void controller.shareScreen().catch(controller.showError)}
           >
-            <ScreenShare size={18} />
+            <MonitorUp size={18} />
           </button>
         {/if}
       {/if}
