@@ -113,6 +113,8 @@ test("a host and a guest in a call", async () => {
   await host.reload();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
+  // "New call" is offered signed out too, so wait for the sign-in to land.
+  await host.getByText(/^Signed in as /).waitFor();
   await host.getByRole("button", { name: "New call" }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
   const roomUrl = host.url();
@@ -231,6 +233,8 @@ async function hostInCall(name) {
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill(name);
   await host.getByRole("button", { name: "Sign in locally" }).click();
+  // "New call" is offered signed out too, so wait for the sign-in to land.
+  await host.getByText(/^Signed in as /).waitFor();
   await host.getByRole("button", { name: "New call" }).click();
   await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
   stack.sfu.calls.length = 0;
@@ -261,6 +265,8 @@ test("Join waits for the microphone, not only the camera", async () => {
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill("Slow Mic");
   await host.getByRole("button", { name: "Sign in locally" }).click();
+  // "New call" is offered signed out too, so wait for the sign-in to land.
+  await host.getByText(/^Signed in as /).waitFor();
   await host.getByRole("button", { name: "New call" }).click();
   await host.getByText("Waiting for the microphone").waitFor();
   const join = host.getByRole("button", { name: "Join", exact: true });

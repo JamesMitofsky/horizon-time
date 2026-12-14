@@ -57,32 +57,39 @@
       </button>
     </div>
   {:else}
-    <p>
-      Sign in to start a call. Anyone with the link can join it, no account
-      needed.
-    </p>
+    <p>Anyone with a call's link can join it, no account needed.</p>
     <div class="mt-6 flex flex-wrap items-center gap-2">
-      {#each me.providers as p (p)}
-        <a class="button-primary" href={`/api/auth/${p}/start?next=/`}>
-          Sign in with {PROVIDER_NAMES[p]}
-        </a>
-      {/each}
+      <button class="button-primary" onclick={newCall}>New call</button>
     </div>
-    {#if me.devLogin}
-      <form
-        class="mt-4 flex flex-wrap items-center gap-2"
-        onsubmit={signInLocally}
-      >
-        <input
-          class="field max-w-xs"
-          placeholder="Local sign-in name"
-          bind:value={devName}
-        />
-        <button type="submit" class="button-secondary">Sign in locally</button>
-      </form>
-    {/if}
-    {#if !me.providers.length && !me.devLogin}
-      <p class="mt-4 text-sm text-muted">No sign-in provider is configured.</p>
+    {#if me.providers.length || me.devLogin}
+      <p class="mt-10 text-sm text-muted">
+        Signing in is optional. Without it, you're the host only in this
+        browser.
+      </p>
+      {#if me.providers.length}
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          {#each me.providers as p (p)}
+            <a class="button-secondary" href={`/api/auth/${p}/start?next=/`}>
+              Sign in with {PROVIDER_NAMES[p]}
+            </a>
+          {/each}
+        </div>
+      {/if}
+      {#if me.devLogin}
+        <form
+          class="mt-3 flex flex-wrap items-center gap-2"
+          onsubmit={signInLocally}
+        >
+          <input
+            class="field max-w-xs"
+            placeholder="Local sign-in name"
+            bind:value={devName}
+          />
+          <button type="submit" class="button-secondary">
+            Sign in locally
+          </button>
+        </form>
+      {/if}
     {/if}
   {/if}
   {#if me && error}

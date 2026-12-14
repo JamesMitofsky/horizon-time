@@ -1,6 +1,7 @@
-// Host sign-in with GitHub or Google (OAuth 2.0 authorization code flow
+// Optional sign-in with GitHub or Google (OAuth 2.0 authorization code flow
 // with PKCE), the session cookie it leaves, and the guest cookie that gives
-// a signed-out participant a stable identity for the host's "remove". No
+// a signed-out browser a stable identity: a guest's for the host's
+// "remove", and a signed-out host's for owning the rooms it creates. No
 // passwords and no email, so nothing here needs an email service.
 
 import { base64url, randomId } from "../shared/ids.ts";
@@ -141,18 +142,28 @@ export async function sessionCookie(
   return cookie(request, "session", token, SESSION_TTL_S);
 }
 
-/** A signed-out participant's identity, from their guest cookie, or a new
- * one with the cookie that keeps it. */
-export async function guestIdentity(
+/** A signed-out browser's identity from its guest cookie, or null if it has
+ * none. Reads only: it never hands out a cookie. */
+export async function readGuestIdentity(
   request: Request,
   env: Env,
-): Promise<{ identity: string; setCookie: string | null }> {
+): Promise<string | null> {
   const claims = await verify<{ sub: string }>(
     env.AUTH_SECRET,
     "guest",
     readCookie(request, "guest"),
   );
-  if (claims) return { identity: claims.sub, setCookie: null };
+  return claims?.sub ?? null;
+}
+
+/** A signed-out browser's identity, from its guest cookie, or a new one with
+ * the cookie that keeps it. */
+export async function guestIdentity(
+  request: Request,
+  env: Env,
+): Promise<{ identity: string; setCookie: string | null }> {
+  const existing = await readGuestIdentity(request, env);
+  if (existing) return { identity: existing, setCookie: null };
   const identity = `guest:${randomId(12)}`;
   const token = await sign(
     env.AUTH_SECRET,

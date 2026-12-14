@@ -13,8 +13,9 @@ skips deploying for commits that only touch it.
 
 ## Two planes
 
-Signaling is ours: one Worker for sign-in, room creation and join tokens,
-and one Durable Object per room for everything after the WebSocket opens.
+Signaling is ours: one Worker for optional sign-in, room creation and join
+tokens, and one Durable Object per room for everything after the WebSocket
+opens.
 Media never passes through our code. Each browser holds one
 `RTCPeerConnection` to the SFU, and the room makes every SFU API call on
 its behalf, so the SFU's app secret and the TURN key never reach a
@@ -73,10 +74,13 @@ it.
   SFU are unique per publication (`camera-<random>`), because a closed
   track can linger in a session's records under its name. The self-hosted
   fallback would be a second implementation of this interface.
-- `src/worker/auth.ts` — GitHub and Google sign-in, both with PKCE, a
-  signed session cookie, and a signed guest cookie that gives a signed-out
-  participant an identity for the host's "remove". Clearing cookies gets a
-  removed guest a new identity; the host's lock is the backstop.
+- `src/worker/auth.ts` — optional GitHub and Google sign-in, both with
+  PKCE, a signed session cookie, and a signed guest cookie that gives a
+  signed-out browser an identity: a guest's for the host's "remove", and a
+  signed-out host's for the rooms it creates. Clearing cookies gets a
+  removed guest a new identity, the host's lock being the backstop, and
+  costs a signed-out host its host role. `readGuestIdentity` reads the
+  cookie without minting one, for routes that only look.
 - `src/worker/tokens.ts` — HS256 tokens with WebCrypto. One secret signs
   every kind, so each carries a `use` claim that `verify` checks.
 - `src/client/transport.ts` — the browser's connection to the SFU. Every
@@ -105,8 +109,8 @@ it.
   bundle carries the password's SHA-256, and a right answer is remembered
   in `localStorage`. It keeps a casual visitor from starting calls and
   nothing more, since the Worker's routes (room creation included) don't
-  check it, so it's no substitute for the sign-in below it. Change the
-  password by replacing the hash.
+  check it. With sign-in optional, it's the only thing in front of making
+  a call. Change the password by replacing the hash.
 - `src/client/pages/`, `layouts/Page.astro` — the static Astro site the
   Worker serves: home (`index.astro`, behind the gate), the room
   (`room.astro`) and a 404.
@@ -138,6 +142,12 @@ it.
 - **Join tokens are single-use**, with a resume secret for reconnects. The
   spec's 10-minute token alone would let a copied token seat a second
   person.
+- **Hosts needn't sign in.** The spec has the host sign in before New
+  call. Here sign-in is optional and the password gate is what stands in
+  front of making a call, so the service runs with no OAuth provider
+  configured. A signed-out host's rooms belong to its guest cookie, so it's
+  host only in that browser, and the 20-rooms-an-hour limit counts per
+  cookie, which clearing cookies resets.
 
 ## Not built yet
 

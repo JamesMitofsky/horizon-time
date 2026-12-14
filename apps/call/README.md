@@ -1,7 +1,7 @@
 # Call
 
-Browser video calls for up to 12 people: a link opens the call, guests need
-no account, and the host signs in with GitHub or Google. Media goes through
+Browser video calls for up to 12 people: a link opens the call, nobody needs
+an account, and a host can sign in with GitHub or Google. Media goes through
 Cloudflare Realtime's SFU; signaling runs on Workers and Durable Objects,
 all on free tiers. The specification is in
 [`docs/beta-spec.md`](docs/beta-spec.md), and how it's built is in
@@ -9,7 +9,8 @@ all on free tiers. The specification is in
 
 During the beta, starting a call needs a password checked in the browser
 (`src/client/gate.ts`); joining by a call's link doesn't. It keeps the app
-out of casual view and doesn't protect the API.
+out of casual view and doesn't protect the API. Signing in isn't needed to
+start a call, so no OAuth provider has to be configured.
 
 ## Local development
 
@@ -37,6 +38,12 @@ offers a local sign-in without OAuth. A TURN key is optional locally.
 | `pnpm deploy:staging` | Build and deploy staging (`call-staging`)                  |
 
 ## Deploying
+
+Cloudflare deploys production itself: a push to `main` that changes
+anything under `apps/call/` starts a build (Workers Builds, set on the
+`call` Worker under **Settings** > **Builds**). It runs the tests and type
+checks first, and deploys only if they pass. Other branches aren't built.
+Staging is deployed by hand, as is a new environment's first version.
 
 Each environment (production, staging) needs its own Realtime SFU app and
 its own secrets. In the Cloudflare dashboard:

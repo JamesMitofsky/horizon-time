@@ -1,7 +1,7 @@
-// The Worker: sign-in, room creation, join tokens with TURN credentials,
-// and the route to each room's Durable Object. Static assets are served
-// before the Worker runs (wrangler.jsonc's `run_worker_first` sends only
-// `/api/*` here), so page loads cost no Worker requests.
+// The Worker: optional sign-in, room creation, join tokens with TURN
+// credentials, and the route to each room's Durable Object. Static assets
+// are served before the Worker runs (wrangler.jsonc's `run_worker_first`
+// sends only `/api/*` here), so page loads cost no Worker requests.
 
 import { isSlug, newParticipantId, newSlug } from "../shared/ids.ts";
 import { cleanName, type IceServer, type Role } from "../shared/protocol.ts";
@@ -12,6 +12,7 @@ import {
   finishSignIn,
   guestIdentity,
   isProvider,
+  readGuestIdentity,
   sessionCookie,
   startSignIn,
 } from "./auth.ts";
@@ -124,10 +125,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
 
   if (path === "/api/rooms" && method === "POST") {
+    // Sign-in is optional: the beta's password gate, in the browser, is the
+    // only gate on making a call. A signed-out host owns its rooms through
+    // its guest cookie, so it's host only in the browser that made them.
     const user = await currentUser(request, env);
-    if (!user) return error("sign-in", 401);
+    const guest = user ? null : await guestIdentity(request, env);
+    const identity = user?.identity ?? guest!.identity;
+    const setCookie = guest?.setCookie
+      ? { "Set-Cookie": guest.setCookie }
+      : undefined;
     const allowed = await ledger(env).take(
-      `create:${user.identity}`,
+      `create:${identity}`,
       ROOMS_PER_HOST_PER_HOUR,
       60 * 60_000,
     );
@@ -136,8 +144,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     // existing room rather than handing it to a second host, so check.
     for (let attempt = 0; attempt < 3; attempt++) {
       const slug = newSlug();
-      if (await roomStub(env, slug).create(slug, user.identity))
-        return json({ slug }, 201);
+      if (await roomStub(env, slug).create(slug, identity))
+        return json({ slug }, 201, setCookie);
     }
     return error("slug", 500);
   }
@@ -153,12 +161,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!sub && method === "GET") {
       const info = await stub.info();
       if (!info.exists) return error("not-found", 404);
-      const user = await currentUser(request, env);
+      const identity =
+        (await currentUser(request, env))?.identity ??
+        (await readGuestIdentity(request, env));
       return json({
         locked: info.locked,
         full: info.full,
         active: info.active,
-        isHost: user?.identity === info.hostIdentity,
+        isHost: identity !== null && identity === info.hostIdentity,
       });
     }
 
@@ -183,8 +193,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const user = await currentUser(request, env);
       const guest = user ? null : await guestIdentity(request, env);
       const identity = user?.identity ?? guest!.identity;
-      const role: Role =
-        user && user.identity === info.hostIdentity ? "host" : "guest";
+      const role: Role = identity === info.hostIdentity ? "host" : "guest";
       const name = user?.name ?? cleanName(input.name);
       if (!name) return error("name", 400);
 
