@@ -147,15 +147,20 @@ it.
   Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen has no card:
   a list of glass rows (`device-row`), standing on the sky by
-  themselves. Devices are asked for one at a time: the camera's row is a
-  request first, the mic's appears once the browser has answered for the
-  camera either way, and the speaker's test and Join once it has answered
-  for the mic. Join shows from the start only when the call can't be
+  themselves. Devices are asked for one at a time: the mic's row is a
+  request first, the camera's appears once the browser has answered for
+  the mic either way, and the speaker's test and Join once it has answered
+  for the camera. A request row says only what it asks, with no line
+  beneath. Join shows from the start only when the call can't be
   joined, saying why. Each row's icon is a segment at its left edge
   (`device-icon`); a granted device's row shares itself between that
-  segment, now its toggle, and its picker, which names the device: a
-  device on is lit, one waiting on the browser spins, and one the browser
-  refused is red. The camera's preview unfolds beneath the
+  segment, now its toggle, and its picker (`DevicePicker.svelte`), which
+  names the device: a device on is lit, one waiting on the browser spins,
+  and one the browser refused is red. The picker is no native select but
+  a button opening a glass menu, a popover in the top layer, since the
+  row clips its contents and its backdrop blur would contain anything
+  fixed inside it; while open, the menu follows the row every frame,
+  because the column re-centres as rows unfold. The camera's preview unfolds beneath the
   rows as it's asked for and opens from its middle at the first frame
   (`iris`); the mic's level fills its toggle. Nothing asks for the camera
   or the mic until its row is pressed, so the page opens with no
