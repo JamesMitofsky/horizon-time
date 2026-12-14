@@ -142,10 +142,12 @@ it.
   brings new participant objects. The caller's own camera is no tile
   among the others but a picture-in-picture over the stage's top right,
   shaped to the camera, which stays hidden until "Peek self" fades it in
-  for 9 s; alone, it's the call's only tile and there's nothing to peek
-  past. Host controls sit at a tile's top left, out from under it.
-  Pages are set in `PageColumn.svelte`,
-  after the site's `SitePage.astro`; the pre-join screen has no card:
+  for 9 s. Peek self is in the camera's menu, which rises over the camera
+  from the caret joined to its left, or while the pointer is over it.
+  Alone, it's the call's only tile and there's nothing to peek past.
+  Host controls sit at a tile's top left, out from under it. Pages are
+  set in `PageColumn.svelte`, after the site's `SitePage.astro`; the
+  pre-join screen has no card:
   a list of glass rows (`device-row`), standing on the sky by
   themselves. Devices are asked for one at a time: the camera's row is a
   request first, the mic's appears once the browser has answered for the

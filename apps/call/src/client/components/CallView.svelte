@@ -4,6 +4,7 @@
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
+    ChevronUp,
     Eye,
     Hand,
     LayoutGrid,
@@ -101,6 +102,26 @@
   let peeking = $state(false);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(peekTimer));
+
+  // The camera's menu, opened by its caret or shown while the pointer is
+  // over the camera; a click outside it or Escape closes it.
+  let cameraMenu = $state(false);
+  let cameraGroup = $state<HTMLDivElement>();
+  $effect(() => {
+    if (!cameraMenu) return;
+    const outside = (e: PointerEvent) => {
+      if (!cameraGroup?.contains(e.target as Node)) cameraMenu = false;
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cameraMenu = false;
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  });
 
   function peekSelf() {
     // The camera's own size shapes the picture before the video reports
@@ -366,25 +387,58 @@
     >
       {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
     </button>
-    <button
-      class="button-icon"
-      aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
-      title={s.cameraOn ? "Stop camera" : "Start camera"}
-      data-off={!s.cameraOn || undefined}
-      onclick={() => void controller.toggleCamera().catch(controller.showError)}
-    >
-      {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff size={18} />{/if}
-    </button>
-    <button
-      class="button-icon"
-      aria-label="Peek self"
-      title="Peek self"
-      aria-pressed={peeking && !!pip}
-      disabled={!pip}
-      onclick={peekSelf}
-    >
-      <Eye size={18} />
-    </button>
+    <!-- The camera, its menu's caret joined to its left. The menu rises
+         over the camera; its padding bridges the gap, so the pointer
+         keeps it open on the way up. Hover only shows it where there's a
+         pointer that hovers (Tailwind's `hover` needs `(hover: hover)`), so
+         a tap on a phone's camera doesn't open it. -->
+    <div bind:this={cameraGroup} class="group/camera relative flex">
+      <div
+        class={[
+          "absolute right-5 bottom-full translate-x-1/2 pb-2 transition-[opacity,visibility] duration-150",
+          cameraMenu
+            ? "visible opacity-100"
+            : "invisible opacity-0 group-hover/camera:visible group-hover/camera:opacity-100",
+        ]}
+      >
+        <!-- Paper, not glass: the bar's own blur stops a blur inside it
+             from reaching the call behind. -->
+        <div class="flex rounded-2xl paper p-1.5">
+          <button
+            class="button-icon"
+            aria-label="Peek self"
+            title="Peek self"
+            aria-pressed={peeking && !!pip}
+            disabled={!pip}
+            onclick={() => {
+              cameraMenu = false;
+              peekSelf();
+            }}
+          >
+            <Eye size={18} />
+          </button>
+        </div>
+      </div>
+      <button
+        class="button-caret"
+        aria-label="Camera options"
+        title="Camera options"
+        aria-expanded={cameraMenu}
+        onclick={() => (cameraMenu = !cameraMenu)}
+      >
+        <ChevronUp size={14} />
+      </button>
+      <button
+        class="button-icon-joined"
+        aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
+        title={s.cameraOn ? "Stop camera" : "Start camera"}
+        data-off={!s.cameraOn || undefined}
+        onclick={() =>
+          void controller.toggleCamera().catch(controller.showError)}
+      >
+        {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff size={18} />{/if}
+      </button>
+    </div>
     {#if canShareScreen()}
       {#if s.screen}
         <button

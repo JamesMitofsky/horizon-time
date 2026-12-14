@@ -46,6 +46,17 @@
   @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink/25 bg-white/40 text-ink backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-300;
 }
 
+/* A `button-icon` with a menu's caret joined to its left (`button-caret`),
+   the two drawn as one: the icon's left corners square, the caret's right
+   edge left to the icon's. The caret is pressed while its menu is open. */
+@utility button-icon-joined {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-l-none rounded-r-xl border-2 border-ink/25 bg-white/40 text-ink backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-300;
+}
+
+@utility button-caret {
+  @apply inline-flex h-10 w-6 shrink-0 items-center justify-center rounded-l-xl border-2 border-r-0 border-ink/25 bg-white/40 text-ink backdrop-blur-md transition-colors hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none aria-expanded:bg-ink/10 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-expanded:bg-ink/15;
+}
+
 /* A call's controls, on its paper (`paper`). Pressed (`aria-pressed`: a
    panel open, a hand raised) firms the edge and tints the glass with the
    ink; `data-off`, a device the caller has turned off, turns both red, so a
