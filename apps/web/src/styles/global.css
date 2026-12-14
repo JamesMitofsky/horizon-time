@@ -178,13 +178,24 @@
   }
 }
 
+/* A card of glass over the sky, as the buttons are: the planner's clock
+   (ZoneClock.svelte). A thin white wash frosts the sky behind it, rimmed in
+   white and brightest along the top edge, with a soft low shadow; over a
+   night's sky the wash and rim thin out, so the card stays dark. Its text
+   is the site's ink, which holds over either. */
+@utility glass-card {
+  @apply border border-white/60 bg-white/25 shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_8px_30px_-12px_rgb(30_50_80/0.3)] backdrop-blur-xl dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_8px_30px_-12px_rgb(0_0_0/0.5)];
+}
+
 /* The box a form field is drawn in — border, fill, type and focus ring —
-   shared by native inputs and the composite fields drawn to match them. The
+   shared by native inputs and the composite fields drawn to match them:
+   glass a shade brighter than the card it sits on, brighter still while it
+   holds focus. The
    ring is on `focus-within`, so a composite rings while any of its parts holds
    focus, and a native input rings exactly as `focus` would. Disabled is read
    from the element itself or, for a composite, from `aria-disabled`. */
 @utility field {
-  @apply h-10 w-full rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-900 tabular-nums focus-within:ring-2 focus-within:ring-gray-400 focus-within:outline-none disabled:opacity-50 aria-disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus-within:ring-gray-500;
+  @apply h-10 w-full rounded-lg border border-white/60 bg-white/40 px-3 text-sm text-ink tabular-nums shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] backdrop-blur-md transition-colors placeholder:text-faint focus-within:bg-white/60 focus-within:ring-2 focus-within:ring-gray-400 focus-within:outline-none disabled:opacity-50 aria-disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:focus-within:bg-white/10 dark:focus-within:ring-gray-500;
 }
 
 @layer base {
