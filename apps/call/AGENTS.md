@@ -89,13 +89,14 @@ it.
 - `src/client/signal.ts` — the WebSocket: requests and responses,
   reconnecting with backoff and the resume secret, a fresh token per
   attempt.
-- `src/client/controller.ts` — one call outside React: decides what to
+- `src/client/controller.ts` — one call outside Svelte: decides what to
   pull from the tiles the page reports, polls the active speaker, sends
   stats every 30 s, follows the system default mic when devices change.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
-- `src/client/*.tsx`, `styles.css` — the pages: home, pre-join (C-1),
-  the call. Tiles report their size and visibility, which drive the layer
-  each pulls; hidden tiles pull no video.
+- `src/client/` Astro pages and Svelte components, `styles.css` — the
+  pages: home, pre-join (C-1), the call. Tiles report their size and
+  visibility, which drive the layer each pulls; hidden tiles pull no
+  video.
 
 ## Where this departs from the spec
 
