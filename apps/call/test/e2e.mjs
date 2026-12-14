@@ -124,7 +124,9 @@ test("a host and a guest in a call", async () => {
   await until(() => join.isEnabled(), "Join to enable");
   await shot(host, "prejoin");
   await join.click();
-  await host.getByRole("button", { name: "Share" }).waitFor();
+  // Alone, the call waits with the link to hand out, on the plain ground.
+  await host.getByText("Waiting for others").waitFor();
+  await host.getByRole("button", { name: "Share", exact: true }).waitFor();
 
   // The camera goes up as three simulcast layers, mic and camera together
   // or one after the other.
@@ -181,10 +183,22 @@ test("a host and a guest in a call", async () => {
     "guest Join",
   );
   await guest.getByRole("button", { name: "Join", exact: true }).click();
-  await guest.getByRole("button", { name: "Share" }).waitFor();
+  await guest.getByRole("button", { name: "Leave", exact: true }).waitFor();
   const gusTile = host.locator("[data-tile]", { hasText: "Gus" });
   await gusTile.waitFor();
   await guest.locator("[data-tile]", { hasText: "Hana Host" }).waitFor();
+  // Each sees only the other: no tile of their own.
+  assert.equal(await host.locator("[data-tile]").count(), 1);
+  assert.equal(await guest.locator("[data-tile]").count(), 1);
+  await host.getByText("Waiting for others").waitFor({ state: "detached" });
+
+  // The host locks the call from the bar, and everyone is told (H-1).
+  await host.getByRole("button", { name: "Lock the call" }).click();
+  await guest.getByText("Locked", { exact: true }).waitFor();
+  await host.getByRole("button", { name: "Unlock the call" }).click();
+  await guest
+    .getByText("Locked", { exact: true })
+    .waitFor({ state: "detached" });
 
   // Mute and a raised hand show up for everyone (F-1, F-6).
   await guest.getByRole("button", { name: "Mute" }).click();
@@ -222,7 +236,12 @@ test("a host and a guest in a call", async () => {
   await guest.getByText("The host removed you from this call.").waitFor();
   await gusTile.waitFor({ state: "detached" });
 
-  await host.getByRole("button", { name: "Leave" }).click();
+  // The host is asked whether to leave or end the call for everyone.
+  await host.getByRole("button", { name: "Leave", exact: true }).click();
+  await host
+    .getByRole("button", { name: "End the call for everyone" })
+    .waitFor();
+  await host.getByRole("button", { name: "Leave the call" }).click();
   await host.getByText("You left the call.").waitFor();
 });
 

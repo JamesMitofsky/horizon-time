@@ -343,6 +343,12 @@
         >
           {joining ? "Joining…" : "Join"}
         </button>
+        <!-- What the others will see of where the reader is (the place in
+             the roster, protocol.ts). -->
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          Everyone in the call sees your rough location, from your internet
+          connection, as the sky around your picture.
+        </p>
         {#if granted && waitingFor}
           <p class="text-sm text-gray-500 dark:text-gray-400">
             Waiting for the {waitingFor}…

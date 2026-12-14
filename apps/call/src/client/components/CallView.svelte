@@ -1,30 +1,30 @@
 <script lang="ts">
-  import { createSubscriber } from "svelte/reactivity";
+  import { createSubscriber, MediaQuery } from "svelte/reactivity";
+  import { onMount } from "svelte";
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
     Clapperboard,
+    DoorClosedLocked,
     Hand,
-    LayoutGrid,
     MessageSquare,
     Mic,
     MicOff,
-    PhoneOff,
     ScreenShare,
     ScreenShareOff,
-    SquareUser,
-    Users,
     Video as VideoOn,
     VideoOff,
   } from "@lucide/svelte";
   import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
+  import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { canShareScreen } from "../media.ts";
+  import { plainGround } from "../page-sky.svelte.ts";
   import AudioSink from "./AudioSink.svelte";
+  import DoorExit from "./DoorExit.svelte";
   import Tile from "./Tile.svelte";
   import Video from "./Video.svelte";
 
-  type Layout = "grid" | "speaker";
-  type Panel = "people" | "chat" | null;
+  type Menu = "share" | "leave" | null;
 
   let { controller, slug }: { controller: CallController; slug: string } =
     $props();
@@ -39,13 +39,21 @@
     return controller.getSnapshot();
   });
 
-  let layout = $state<Layout>("grid");
-  let panel = $state<Panel>(null);
+  /* Each tile is framed in its person's sky, so the page behind them is
+     the plain ground rather than the reader's own sky. */
+  plainGround();
+
+  let chatOpen = $state(false);
+  let menu = $state<Menu>(null);
   let audioBlocked = $state(false);
   let draft = $state("");
 
+  const MINUTE_MS = 60 * 1000;
   const self = $derived(s.self);
   const isHost = $derived(self?.role === "host");
+  /* Only the others: the reader saw their own picture before joining
+     (PreJoin.svelte), and their own sky would be the one on screen that
+     isn't someone else's. */
   const others = $derived(s.participants.filter((p) => p.id !== self?.id));
   const remote = (pid: string, trackName: "camera" | "screen" | "mic") =>
     s.remotes.find((r) => r.participantId === pid && r.trackName === trackName)
@@ -57,25 +65,11 @@
   const screenTrack = $derived(
     sharer === self?.id ? s.screen : sharer ? remote(sharer, "screen") : null,
   );
-  // Speaker view features the active speaker, else whoever joined first.
-  // The roster drops someone who leaves a moment before the speaker does.
-  const featured = $derived(
-    !sharer && layout === "speaker"
-      ? (others.find((p) => p.id === s.speaker) ?? others[0] ?? null)
-      : null,
-  );
-  const featuredId = $derived(featured?.id ?? null);
   const reconnecting = $derived(
     s.signal.kind === "reconnecting" ||
       s.connection === "disconnected" ||
       s.connection === "failed",
   );
-  const everyone = $derived(
-    self
-      ? [...others, s.participants.find((p) => p.id === self.id) ?? self]
-      : others,
-  );
-  const strip = $derived(everyone.filter((p) => p.id !== featuredId));
   const mics = $derived(
     s.remotes.flatMap((r) =>
       r.trackName === "mic" && r.track ? [{ mid: r.mid, track: r.track }] : [],
@@ -88,17 +82,92 @@
     return controller.choice.speaker;
   });
 
-  /* A call's state, said in a chip: the nav's pill (apps/web's
-     SiteNav.astro), the ink thinned by alpha so it holds on the paper in
-     either scheme. A warning's is amber. */
+  /* The call's clock, shared by every tile. Repaints when the first of the
+     readings on screen next changes, as the home-base page does (apps/web's
+     HomeBase.svelte): each ticks on the minute from or to its own crossing,
+     so no one clock would do. A minute at most, so the skies keep moving
+     with the sun. Re-aimed each time rather than run as an interval, which
+     would drift. */
+  let now = $state(new Date());
+  $effect(() => {
+    const next = Math.min(
+      ...others.flatMap(({ place }) => {
+        const pair = place && horizonPair(now, place);
+        return pair
+          ? [
+              pair.reading.changesAt.getTime(),
+              pair.flipside.changesAt.getTime(),
+            ]
+          : [];
+      }),
+      now.getTime() + MINUTE_MS,
+    );
+    const timer = setTimeout(
+      () => (now = new Date()),
+      Math.max(0, next - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  });
+
+  onMount(() => {
+    /* Background timers are throttled, so a tab coming back catches up at
+       once. */
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") now = new Date();
+    };
+    /* A menu closes on a click anywhere else, or Escape. */
+    const onPointerDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest("[data-menu]")) menu = null;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") menu = null;
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  });
+
+  /* The grid: as near square as the count allows, two across at most on a
+     phone held upright, where it scrolls instead. Every row full but the
+     first, which takes what's left over, centred, as the home-base page
+     lays out its cards: a grid of twice the columns where each tile spans
+     two, so a short row can sit offset by half a tile for each it lacks. */
+  const portraitPhone = new MediaQuery(
+    "(max-width: 639px) and (orientation: portrait)",
+  );
+  const columns = $derived(
+    Math.min(
+      Math.ceil(Math.sqrt(others.length || 1)),
+      portraitPhone.current ? 2 : Infinity,
+    ),
+  );
+  const rows = $derived(Math.ceil(others.length / columns));
+  const columnStarts = $derived.by(() => {
+    const first = others.length - (rows - 1) * columns;
+    return Array.from({ length: rows }, (_, row) =>
+      row === 0 ? first : columns,
+    ).flatMap((length) =>
+      Array.from({ length }, (_, place) => columns - length + 2 * place + 1),
+    );
+  });
+
+  /* A call's state, said in a chip floating over the top of the call: the
+     nav's pill (apps/web's SiteNav.astro), on the paper. A warning's is
+     amber. */
   const pill =
-    "rounded-full bg-ink/[0.08] px-2.5 py-1 text-xs font-semibold text-muted dark:bg-ink/[0.14]";
+    "paper rounded-full px-3 py-1 text-xs font-semibold text-muted pointer-events-auto";
   const warnPill =
-    "rounded-full bg-amber-400/30 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200";
-  /* The people and the chat, on paper beside the tiles; over them, and
-     nearly the window's height, on a phone. */
-  const panelClass =
-    "paper flex w-72 flex-none flex-col gap-3 overflow-y-auto rounded-3xl p-4 text-ink max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:bottom-20 max-sm:z-10 max-sm:w-auto";
+    "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 shadow-sm pointer-events-auto dark:bg-amber-950 dark:text-amber-200";
+  /* The bottom bar's menus, on paper above the button that opens them. */
+  const menuClass =
+    "paper absolute bottom-full mb-3 flex w-max flex-col gap-0.5 rounded-2xl p-1.5 text-sm text-ink";
+  const menuItem =
+    "flex items-center gap-2 rounded-xl px-3 py-2 text-left font-semibold hover:bg-ink/[0.08]";
 
   function enableAudio() {
     for (const el of document.querySelectorAll("audio")) void el.play();
@@ -110,36 +179,35 @@
     if (draft.trim()) controller.sendChat(draft);
     draft = "";
   }
+
+  function share(motion: boolean) {
+    menu = null;
+    void controller.shareScreen(motion).catch(controller.showError);
+  }
 </script>
 
-{#snippet tile(p: ParticipantView)}
+{#snippet tile(p: ParticipantView, compact = false)}
   <Tile
     {controller}
     participant={p}
-    track={p.id === self?.id ? s.camera : remote(p.id, "camera")}
-    self={p.id === self?.id}
-    featured={p.id === featuredId}
+    track={remote(p.id, "camera")}
+    {now}
+    {compact}
     speaking={p.id === s.speaker}
     {isHost}
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles over the sky, its controls on the
-     site's paper (`paper`) as the site's nav and music switch are. -->
-<div class="flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
-  <header
-    class="flex flex-wrap items-center gap-2 rounded-3xl paper px-2 py-1.5"
+<!-- The call fills the window, its tiles on the plain ground, its controls
+     on the site's paper (`paper`) as the site's nav and music switch are. -->
+<div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
+  <!-- What the call needs to say, floating over its top, only while it
+       applies. -->
+  <div
+    class="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-wrap justify-center gap-2 px-3 md:top-4"
   >
-    <!-- The site's own share button: the system's share sheet where there
-         is one, the clipboard elsewhere. -->
-    <ShareButton
-      url={`${location.origin}/r/${slug}`}
-      title="Join the call"
-      name="Share the call's link"
-    />
-    {#if s.locked}
-      <span class={pill}>Locked</span>
-    {/if}
+    {#if reconnecting}<span class={pill}>Reconnecting…</span>{/if}
+    {#if s.locked}<span class={pill}>Locked</span>{/if}
     {#if s.profile !== "standard"}
       <span class={pill}>
         {s.profile === "economy" ? "Economy video" : "Audio-first"}
@@ -151,123 +219,88 @@
     {#if isHost && s.budgetWarning}
       <span class={warnPill}>Over 80% of this month's video allowance</span>
     {/if}
-    <span class="flex-1"></span>
-    <button
-      class="button-control"
-      onclick={() => (layout = layout === "grid" ? "speaker" : "grid")}
-    >
-      {#if layout === "grid"}<SquareUser size={16} />{:else}<LayoutGrid
-          size={16}
-        />{/if}
-      {layout === "grid" ? "Speaker view" : "Grid view"}
-    </button>
-    <button
-      class="button-control"
-      aria-pressed={panel === "people"}
-      onclick={() => (panel = panel === "people" ? null : "people")}
-    >
-      <Users size={16} />
-      People ({s.participants.length})
-    </button>
-    <button
-      class="button-control"
-      aria-pressed={panel === "chat"}
-      onclick={() => (panel = panel === "chat" ? null : "chat")}
-    >
-      <MessageSquare size={16} />
-      Chat
-    </button>
-  </header>
-
-  {#if reconnecting}
-    <div class="mx-auto rounded-full paper px-4 py-1.5 text-sm text-ink">
-      Reconnecting…
-    </div>
-  {/if}
-  {#if audioBlocked}
-    <button class="mx-auto button-primary" onclick={enableAudio}>
-      Click to enable audio
-    </button>
-  {/if}
-  {#if s.error}
-    <!-- `data-banner` is what the browser tests find it by. -->
-    <div
-      data-banner="error"
-      class="mx-auto rounded-full bg-red-600 px-4 py-1.5 text-sm text-white"
-    >
-      {s.error}
-    </div>
-  {/if}
+    {#if audioBlocked}
+      <button class="pointer-events-auto button-primary" onclick={enableAudio}>
+        Click to enable audio
+      </button>
+    {/if}
+    {#if s.error}
+      <!-- `data-banner` is what the browser tests find it by. -->
+      <div
+        data-banner="error"
+        class="pointer-events-auto rounded-full bg-red-600 px-4 py-1.5 text-sm text-white"
+      >
+        {s.error}
+      </div>
+    {/if}
+  </div>
 
   <div class="flex min-h-0 flex-1 gap-2 md:gap-3">
-    {#if screenTrack || featured}
+    {#if screenTrack}
       <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
         <div class="flex min-h-0 flex-1 *:flex-1">
-          {#if screenTrack}
-            <div
-              class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
-            >
-              <Video track={screenTrack} contain />
-            </div>
-          {:else if featured}
-            {#key featured.id}{@render tile(featured)}{/key}
-          {/if}
+          <div
+            class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
+          >
+            <Video track={screenTrack} contain />
+          </div>
         </div>
-        <div
-          class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
-        >
-          {#each screenTrack ? everyone : strip as p (p.id)}
+        {#if others.length}
+          <div
+            class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
+          >
+            {#each others as p (p.id)}
+              {@render tile(p, true)}
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {:else if others.length}
+      <div
+        class={[
+          "grid flex-1 gap-2 md:gap-3",
+          portraitPhone.current
+            ? "auto-rows-[minmax(9rem,1fr)] overflow-y-auto"
+            : "grid-rows-[repeat(var(--rows),minmax(0,1fr))]",
+        ]}
+        style:grid-template-columns="repeat({columns * 2}, minmax(0, 1fr))"
+        style:--rows={rows}
+      >
+        {#each others as p, i (p.id)}
+          <div
+            class="col-span-2 flex min-h-0 *:flex-1"
+            style:grid-column-start={columnStarts[i]}
+          >
             {@render tile(p)}
-          {/each}
-        </div>
+          </div>
+        {/each}
       </div>
     {:else}
-      <div
-        class="grid flex-1 auto-rows-[minmax(0,1fr)] grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-2 md:gap-3 max-sm:portrait:auto-rows-[minmax(9rem,1fr)] max-sm:portrait:grid-cols-[repeat(min(var(--cols),2),minmax(0,1fr))] max-sm:portrait:overflow-y-auto"
-        style:--cols={Math.ceil(Math.sqrt(everyone.length || 1))}
-      >
-        {#each everyone as p (p.id)}
-          {@render tile(p)}
-        {/each}
+      <!-- Alone: nobody's tile to show yet, and the one time the link is
+           worth handing out from inside the call. -->
+      <div class="grid flex-1 place-items-center">
+        <div
+          class="flex max-w-sm flex-col items-center gap-3 rounded-3xl paper p-6 text-center text-ink"
+        >
+          <p class="font-bitter text-xl font-semibold tracking-tight">
+            Waiting for others
+          </p>
+          <p class="text-sm text-muted">
+            Send them the link to this call to bring them in.
+          </p>
+          <ShareButton
+            url={`${location.origin}/r/${slug}`}
+            title="Join the call"
+            name="Share the call's link"
+          />
+        </div>
       </div>
     {/if}
 
-    {#if panel === "people"}
-      <aside class={panelClass}>
-        <h2 class="font-bitter text-lg font-semibold tracking-tight">People</h2>
-        {#if isHost}
-          <label class="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              class="accent-gray-900 dark:accent-gray-100"
-              checked={s.locked}
-              onchange={(e) =>
-                controller.host({
-                  action: "lock",
-                  locked: e.currentTarget.checked,
-                })}
-            />
-            Lock the call
-          </label>
-        {/if}
-        <ul class="flex flex-col gap-2 text-sm">
-          {#each s.participants as p (p.id)}
-            <li class="flex items-center gap-1.5">
-              {#if p.handRaised}<Hand size={14} aria-label="Hand raised" />{/if}
-              <span class="truncate">{p.name}</span>
-              {#if p.role === "host"}
-                <span class="text-xs text-muted">host</span>
-              {/if}
-              {#if !p.micOn}
-                <MicOff size={14} class="text-muted" aria-label="Muted" />
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      </aside>
-    {/if}
-    {#if panel === "chat"}
-      <aside class={panelClass}>
+    {#if chatOpen}
+      <aside
+        class="flex w-72 flex-none flex-col gap-3 overflow-y-auto rounded-3xl paper p-4 text-ink max-sm:fixed max-sm:inset-x-2 max-sm:top-2 max-sm:bottom-20 max-sm:z-10 max-sm:w-auto"
+      >
         <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
         <ol class="flex flex-1 flex-col gap-2 overflow-y-auto text-sm">
           {#each s.chat as m (`${m.from}-${m.at}`)}
@@ -286,75 +319,126 @@
     {/if}
   </div>
 
+  <!-- The controls, as icons, each named by what a click does (its title,
+       which is also its label). -->
   <footer
-    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-3xl paper p-1.5"
+    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4 rounded-3xl paper px-2.5 py-1.5"
   >
     <button
       class="button-control"
       data-off={!s.micOn || undefined}
+      title={s.micOn ? "Mute" : "Unmute"}
+      aria-label={s.micOn ? "Mute" : "Unmute"}
       onclick={() => void controller.toggleMic().catch(controller.showError)}
     >
-      {#if s.micOn}<Mic size={16} />{:else}<MicOff size={16} />{/if}
-      {s.micOn ? "Mute" : "Unmute"}
+      {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
     </button>
     <button
       class="button-control"
       data-off={!s.cameraOn || undefined}
+      title={s.cameraOn ? "Stop camera" : "Start camera"}
+      aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
       onclick={() => void controller.toggleCamera().catch(controller.showError)}
     >
-      {#if s.cameraOn}<VideoOn size={16} />{:else}<VideoOff size={16} />{/if}
-      {s.cameraOn ? "Stop camera" : "Start camera"}
+      {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff size={18} />{/if}
     </button>
     {#if canShareScreen()}
       {#if s.screen}
         <button
           class="button-control"
+          aria-pressed="true"
+          title="Stop sharing"
+          aria-label="Stop sharing"
           onclick={() => void controller.stopScreen()}
         >
-          <ScreenShareOff size={16} />
-          Stop sharing
+          <ScreenShareOff size={18} />
         </button>
       {:else}
-        <button
-          class="button-control"
-          disabled={!!sharer}
-          onclick={() =>
-            void controller.shareScreen(false).catch(controller.showError)}
-        >
-          <ScreenShare size={16} />
-          Share screen
-        </button>
-        <button
-          class="button-control"
-          disabled={!!sharer}
-          onclick={() =>
-            void controller.shareScreen(true).catch(controller.showError)}
-        >
-          <Clapperboard size={16} />
-          Share video
-        </button>
+        <!-- One button for both kinds of share: the screen, or a tab with
+             its sound (a video), which differ in how they're encoded. -->
+        <div class="relative" data-menu>
+          <button
+            class="button-control"
+            disabled={!!sharer}
+            title={sharer ? "Someone else is sharing" : "Share your screen"}
+            aria-label="Share your screen"
+            aria-expanded={menu === "share"}
+            onclick={() => (menu = menu === "share" ? null : "share")}
+          >
+            <ScreenShare size={18} />
+          </button>
+          {#if menu === "share"}
+            <div class={[menuClass, "left-1/2 -translate-x-1/2"]}>
+              <button class={menuItem} onclick={() => share(false)}>
+                <ScreenShare size={16} /> Share screen
+              </button>
+              <button class={menuItem} onclick={() => share(true)}>
+                <Clapperboard size={16} /> Share a video with sound
+              </button>
+            </div>
+          {/if}
+        </div>
       {/if}
     {/if}
     <button
       class="button-control"
       aria-pressed={s.handRaised}
+      title={s.handRaised ? "Lower hand" : "Raise hand"}
+      aria-label={s.handRaised ? "Lower hand" : "Raise hand"}
       onclick={() => controller.toggleHand()}
     >
-      <Hand size={16} />
-      {s.handRaised ? "Lower hand" : "Raise hand"}
+      <Hand size={18} />
+    </button>
+    <button
+      class="button-control"
+      aria-pressed={chatOpen}
+      title="Chat"
+      aria-label="Chat"
+      onclick={() => (chatOpen = !chatOpen)}
+    >
+      <MessageSquare size={18} />
     </button>
     {#if isHost}
       <button
-        class="button-danger"
-        onclick={() => controller.host({ action: "end" })}
+        class="button-control"
+        aria-pressed={s.locked}
+        title={s.locked ? "Unlock the call" : "Lock the call"}
+        aria-label={s.locked ? "Unlock the call" : "Lock the call"}
+        onclick={() => controller.host({ action: "lock", locked: !s.locked })}
       >
-        End for all
+        <DoorClosedLocked size={18} />
       </button>
     {/if}
-    <button class="button-danger" onclick={() => controller.leave()}>
-      <PhoneOff size={16} />
-      Leave
-    </button>
+    <span class="h-6 w-px bg-current opacity-15"></span>
+    <!-- Leaving, quiet until pointed at. The host may also end the call for
+         everyone, which can't be taken back, so they're asked which. -->
+    <div class="relative" data-menu>
+      <button
+        class="button-leave"
+        title="Leave"
+        aria-label="Leave"
+        aria-expanded={isHost ? menu === "leave" : undefined}
+        onclick={() =>
+          isHost
+            ? (menu = menu === "leave" ? null : "leave")
+            : controller.leave()}
+      >
+        <DoorExit size={18} />
+      </button>
+      {#if menu === "leave"}
+        <div class={[menuClass, "right-0"]}>
+          <button class={menuItem} onclick={() => controller.leave()}>
+            Leave the call
+          </button>
+          <button
+            class={[menuItem, "text-red-600 dark:text-red-400"]}
+            onclick={() => controller.host({ action: "end" })}
+          >
+            End the call for everyone
+          </button>
+        </div>
+      {/if}
+    </div>
   </footer>
 
   {#each mics as r (r.mid)}

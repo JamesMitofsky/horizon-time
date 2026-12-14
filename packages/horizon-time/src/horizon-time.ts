@@ -672,7 +672,7 @@ export function daylightZones(
   const edges = [from, ...[...cuts].sort((a, b) => a - b), to];
   const zones: { phase: DaylightPhase; from: Date; to: Date }[] = [];
   for (let i = 0; i + 1 < edges.length; i++) {
-    const [a, b] = [edges[i], edges[i + 1]];
+    const [a, b] = [edges[i]!, edges[i + 1]!];
     if (a >= b) continue;
     const phase = daylightPhase(new Date((a + b) / 2), coordinates);
     const last = zones.at(-1);

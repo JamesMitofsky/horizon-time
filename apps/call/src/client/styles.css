@@ -13,6 +13,7 @@
 @source "../../../web/src/components/islands/PageSky.svelte";
 @source "../../../web/src/components/islands/Sky.svelte";
 @source "../../../web/src/components/islands/ShareButton.svelte";
+@source "../../../web/src/components/islands/SunCircuit.svelte";
 
 /* A button beside the main one, of its size and shape, outlined in the
    ink rather than filled with it: Sign out beside New call, Home beside
@@ -25,14 +26,14 @@
 /* A call's controls, on the paper they're set on (`paper`): no outline,
    since the paper is their ground. Pressed (`aria-pressed`) is the site's
    selected state, filled in the ink, as the planner's calendar marks its
-   day; `data-off` is a device the caller has turned off, in red, so a muted
-   mic is seen at a glance. */
+   day; `data-off` is a device the caller has turned off, its icon in red,
+   so a muted mic is seen at a glance without the whole bar shouting. */
 @utility button-control {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent px-3.5 text-sm text-ink hover:bg-ink/[0.08] aria-pressed:bg-gray-900 aria-pressed:text-white data-off:bg-red-600 data-off:text-white data-off:hover:bg-red-500 dark:aria-pressed:bg-gray-100 dark:aria-pressed:text-gray-900;
+  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent px-3.5 text-sm text-ink hover:bg-ink/[0.08] aria-pressed:bg-gray-900 aria-pressed:text-white data-off:text-red-600 dark:aria-pressed:bg-gray-100 dark:aria-pressed:text-gray-900 dark:data-off:text-red-400;
 }
 
-/* What can't be taken back: leaving, ending the call for everyone. The
-   main button's shape, in red. */
-@utility button-danger {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent bg-red-600 px-4 text-sm text-white hover:bg-red-500;
+/* Leaving: a control whose icon is red, filling red only when pointed at,
+   so it's found at once without drawing the eye all call long. */
+@utility button-leave {
+  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent px-3.5 text-sm text-red-600 hover:bg-red-600 hover:text-white dark:text-red-400 dark:hover:text-white;
 }

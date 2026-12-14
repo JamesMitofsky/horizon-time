@@ -24,10 +24,25 @@ export type Role = "host" | "guest";
 export type Quality = "good" | "fair" | "poor";
 export type Profile = "standard" | "economy" | "audio-first";
 
+/** Where someone roughly is, for the sky their tile is framed in: from
+ * the IP geolocation Cloudflare attaches to their connection, so city-level
+ * at best and wrong behind a VPN. Rounded to two places (about a
+ * kilometre) before anyone else sees it, as the site rounds a place it
+ * shares (apps/web's lib/coordinates.ts). */
+export interface Place {
+  latitude: number;
+  longitude: number;
+  city: string | null;
+}
+
+export const PLACE_DECIMALS = 2;
+
 export interface ParticipantView {
   id: string;
   name: string;
   role: Role;
+  /** Null where Cloudflare couldn't place them. */
+  place: Place | null;
   micOn: boolean;
   cameraOn: boolean;
   handRaised: boolean;
@@ -388,6 +403,23 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 /** A display name as the room shows it: trimmed, inner whitespace
  * collapsed, control characters removed, at most `MAX_NAME_LENGTH`
  * characters. Null when nothing is left. */
+/** A place as everyone in the call may see it, or null for anything that
+ * isn't one: coordinates in range, rounded, and the city cleaned as a
+ * display name is. */
+export function cleanPlace(raw: unknown): Place | null {
+  if (!isRecord(raw)) return null;
+  const { latitude, longitude, city } = raw;
+  if (typeof latitude !== "number" || !Number.isFinite(latitude)) return null;
+  if (typeof longitude !== "number" || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  const round = (n: number) => +n.toFixed(PLACE_DECIMALS);
+  return {
+    latitude: round(latitude),
+    longitude: round(longitude),
+    city: cleanName(city),
+  };
+}
+
 export function cleanName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.replace(/\p{C}/gu, "").replace(/\s+/g, " ").trim();
