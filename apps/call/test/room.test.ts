@@ -25,6 +25,7 @@ const person = (id: string, extra: Partial<Participant> = {}): Participant => ({
   identity: `guest:${id}`,
   name: id,
   role: "guest",
+  place: null,
   resume: "r",
   sessionId: `s-${id}`,
   micOn: true,

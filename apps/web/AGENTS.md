@@ -36,7 +36,10 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   left over, centered, so seven across three go 1, 3, 3. That sky is
   `src/lib/sky.ts`'s, painted into the card rather than behind the page,
   so a change to how the sky is drawn there (`Sky.svelte`) may want making
-  here too. Under the cards, a scrubber
+  here too. The glyph is `SunCircuit.svelte`, which the call service
+  (apps/call) also draws, with `lib/sky.ts` and `lib/horizon-pair.ts`, in
+  the frame round each person's tile: the package exports all three, so a
+  change to them may want checking there. Under the cards, a scrubber
   (`HomeBaseScrubber.svelte`) moves every card together up to twelve hours
   either side of now, as an offset that keeps running with the clock; its
   glyph, Escape or a double-click bring it back to now. The people and
@@ -206,7 +209,9 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   carries no music, `SitePageSky.svelte` adding it for the site;
   `ShareButton.svelte`; `src/styles/global.css`, whose `paper` utility is
   the frosted surface of the nav, the music's switch and the call's
-  controls; the favicon; and `src/integrations/` (the inline-script plugin
+  panels, and whose `button-press` is how every button, the call's
+  included, moves: colours easing, a little give under a press, a thin
+  icon growing in as it's swapped; the favicon; and `src/integrations/` (the inline-script plugin
   and the browser floor). Those files, and everything they import, use
   relative imports rather than `@/`, which is this tsconfig's alias and
   doesn't resolve in a file built there. A change to any of them changes

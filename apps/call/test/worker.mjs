@@ -69,11 +69,11 @@ class Signal {
   messages = [];
   waiters = [];
   nextId = 1;
-  constructor(slug, token, resume) {
+  constructor(slug, token, resume, headers) {
     const q = new URLSearchParams({ token, ...(resume ? { resume } : {}) });
-    this.ws = new WebSocket(
-      `${base.replace("http", "ws")}/api/rooms/${slug}/ws?${q}`,
-    );
+    const url = `${base.replace("http", "ws")}/api/rooms/${slug}/ws?${q}`;
+    // Node's WebSocket (undici's) takes headers, which browsers' doesn't.
+    this.ws = headers ? new WebSocket(url, { headers }) : new WebSocket(url);
     const closed = new Promise((resolve) =>
       this.ws.addEventListener("close", (e) =>
         resolve({ code: e.code, reason: e.reason }),
@@ -197,6 +197,30 @@ test("the reader's rough place, for the sky, kept by no one", async () => {
   assert.equal(typeof place.longitude, "number");
   assert.ok(Math.abs(place.latitude) <= 90 && Math.abs(place.longitude) <= 180);
   assert.ok(place.city === null || typeof place.city === "string");
+});
+
+test("everyone's place is the Worker's to give, never the browser's", async () => {
+  // The room hears where a caller is from the Worker alone: a place header
+  // sent with the WebSocket is replaced by the one Cloudflare's
+  // geolocation gives, or dropped where it gives none (offline, here).
+  const res = await fetch(`${base}/api/approximate-location`);
+  const found = res.status === 200 ? await res.json() : null;
+  const { host, slug } = await hostRoom();
+  const { token } = await host.join(slug, "Hana");
+  const forged = JSON.stringify({ latitude: 1, longitude: 2, city: "Forged" });
+  const signal = new Signal(slug, token, null, { "X-Call-Place": forged });
+  const { self, participants } = await signal.next("welcome");
+  assert.deepEqual(
+    participants.find((p) => p.id === self.id).place,
+    self.place,
+  );
+  if (!found) assert.equal(self.place, null);
+  else {
+    assert.notEqual(self.place?.city, "Forged");
+    assert.equal(self.place.latitude, +found.latitude.toFixed(2));
+    assert.equal(self.place.longitude, +found.longitude.toFixed(2));
+  }
+  signal.ws.close();
 });
 
 test("guests need a name; tokens carry TURN servers", async () => {

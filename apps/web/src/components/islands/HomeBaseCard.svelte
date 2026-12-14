@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HorizonCoordinates } from "@horizon-time/core";
-  import { horizonPair, type HorizonPair } from "@/lib/horizon-pair";
+  import { horizonPair } from "@/lib/horizon-pair";
+  import SunCircuit from "@/components/islands/SunCircuit.svelte";
   import {
     CLOUDS,
     DRIFT_FROM,
@@ -98,27 +99,6 @@
     left: sky.glowCentre.x * 100,
     top: sky.glowCentre.y * 100,
   });
-
-  /** Where the sun is on its circuit, as an angle on a circle cut by the
-      horizon, east on the left as the sky has it: up from the east (π)
-      over to the west (0) through the day, on under the horizon back to the
-      east (−π) through the night. Each phase fills its half, whatever its
-      length, so noon is always at the top and midnight at the bottom.
-      Counted between the two crossings bracketing now, the reading's and the
-      flipside's, the earlier of which names the phase. */
-  function circuit({ reading, flipside }: HorizonPair) {
-    const [since, until] =
-      reading.crossing < flipside.crossing
-        ? [reading, flipside]
-        : [flipside, reading];
-    const start = since.crossing.getTime();
-    const through =
-      (now.getTime() - start) / (until.crossing.getTime() - start);
-    const up = since.crossingKind === "sunrise";
-    return { angle: up ? Math.PI * (1 - through) : -Math.PI * through, up };
-  }
-
-  const position = $derived(pair && circuit(pair));
 </script>
 
 <article
@@ -208,43 +188,13 @@
     <h2 class="font-mulish text-[0.95rem] font-bold tracking-wide text-muted">
       {name}
     </h2>
-    {#if position}
-      <!-- Where the sun is in their day: the horizon as a line through the
-           sun's circuit, and the sun on it, filled while up and hollow once
-           down. Rising on the left, as the sky behind it does. -->
-      <svg viewBox="-12 -12 24 24" class="size-6 shrink-0 text-ink">
-        <path
-          d="M8 0A8 8 0 0 0-8 0"
-          fill="none"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.25"
-        />
-        <path
-          d="M-8 0A8 8 0 0 0 8 0"
-          fill="none"
-          stroke="currentColor"
-          stroke-opacity="0.15"
-          stroke-width="1.25"
-          stroke-dasharray="1.5 2"
-        />
-        <line
-          x1="-11.5"
-          x2="11.5"
-          stroke="currentColor"
-          stroke-opacity="0.5"
-          stroke-width="1.25"
-          stroke-linecap="round"
-        />
-        <circle
-          cx={8 * Math.cos(position.angle)}
-          cy={-8 * Math.sin(position.angle)}
-          r="2.6"
-          fill={position.up ? "currentColor" : sky.color}
-          stroke="currentColor"
-          stroke-width="1.25"
-        />
-      </svg>
+    {#if pair}
+      <SunCircuit
+        {pair}
+        {now}
+        ground={sky.color}
+        class="size-6 shrink-0 text-ink"
+      />
     {/if}
   </div>
 

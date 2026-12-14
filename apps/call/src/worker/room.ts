@@ -17,10 +17,12 @@ import {
   CLOSE,
   TRACK_KINDS,
   cleanName,
+  cleanPlace,
   parseClientMessage,
   rejectedRequestId,
   type ClientMessage,
   type HostAction,
+  type Place,
   type Role,
   type ServerMessage,
   type SfuRequest,
@@ -52,6 +54,7 @@ import {
   type RoomRecord,
 } from "../shared/room.ts";
 import { ledger, type Env } from "./env.ts";
+import { PLACE_HEADER } from "./location.ts";
 import type { TelemetryRow } from "./ledger.ts";
 import { CloudflareSfu, SfuError, type MediaTransport } from "./sfu.ts";
 import { verify } from "./tokens.ts";
@@ -202,6 +205,7 @@ export class Room extends DurableObject<Env> {
       claims,
       url.searchParams.get("resume"),
       now,
+      placeFrom(request),
     );
     if (typeof participant === "string") {
       const code = participant === "token" ? CLOSE.unauthorized : CLOSE.refused;
@@ -243,6 +247,7 @@ export class Room extends DurableObject<Env> {
     claims: JoinClaims,
     resume: string | null,
     now: number,
+    place: Place | null,
   ): Promise<Participant | string> {
     let call = this.#call ?? null;
     if (call?.usedTokens.includes(claims.pid)) return "token";
@@ -253,6 +258,9 @@ export class Room extends DurableObject<Env> {
       const p = pid ? call.participants[pid] : undefined;
       if (p && p.resume === secret && p.identity === claims.idn) {
         p.disconnectedAt = null;
+        // A reconnect can come from another network, and with it another
+        // place.
+        p.place = place;
         call.emptySince = null;
         call.usedTokens.push(claims.pid);
         return p;
@@ -283,6 +291,7 @@ export class Room extends DurableObject<Env> {
       identity: claims.idn,
       name,
       role: claims.role,
+      place,
       resume: newResumeSecret(),
       sessionId: null,
       micOn: false,
@@ -879,5 +888,18 @@ export class Room extends DurableObject<Env> {
       participants: roster(call),
       locked: call.locked,
     });
+  }
+}
+
+/** The caller's place, as the Worker put it on the request
+ * (`withPlace`), held to the same shape as anything else the room parses
+ * before it's stored and shown to everyone. */
+function placeFrom(request: Request): Place | null {
+  const raw = request.headers.get(PLACE_HEADER);
+  if (!raw) return null;
+  try {
+    return cleanPlace(JSON.parse(raw));
+  } catch {
+    return null;
   }
 }

@@ -44,7 +44,9 @@ export interface Snapshot {
   micOn: boolean;
   cameraOn: boolean;
   handRaised: boolean;
-  error: string | null;
+  /** The latest error, until its toast is dismissed. Each has its own
+   * id, so the same message twice is two toasts. */
+  error: { id: number; message: string } | null;
 }
 
 export class CallController {
@@ -285,20 +287,24 @@ export class CallController {
     }
   }
 
-  #errorTimer: ReturnType<typeof setTimeout> | null = null;
+  #errorId = 0;
 
-  /** Show an error in the call's toast for a few seconds. */
+  /** Show an error in the call's toast, which dismisses it after a few
+   * seconds, or the person does. */
   showError = (err: unknown): void => {
     console.error(err);
-    this.#set({ error: err instanceof Error ? err.message : String(err) });
-    if (this.#errorTimer) clearTimeout(this.#errorTimer);
-    this.#errorTimer = setTimeout(this.dismissError, 6000);
+    this.#set({
+      error: {
+        id: ++this.#errorId,
+        message: err instanceof Error ? err.message : String(err),
+      },
+    });
   };
 
-  dismissError = (): void => {
-    if (this.#errorTimer) clearTimeout(this.#errorTimer);
-    this.#errorTimer = null;
-    this.#set({ error: null });
+  /** Dismiss an error, if it's still the one shown: a toast on its way
+   * out mustn't take a newer error with it. */
+  dismissError = (id: number): void => {
+    if (this.#snap.error?.id === id) this.#set({ error: null });
   };
 
   // ---- Controls ------------------------------------------------------------
@@ -458,7 +464,6 @@ export class CallController {
   dispose(): void {
     this.#disposed = true;
     if (this.#wantTimer) clearTimeout(this.#wantTimer);
-    if (this.#errorTimer) clearTimeout(this.#errorTimer);
     for (const t of this.#timers) clearInterval(t);
     navigator.mediaDevices.removeEventListener(
       "devicechange",

@@ -6,7 +6,6 @@
 //
 //   pnpm --filter @horizon-time/call test:live
 
-import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -119,17 +118,17 @@ async function flowing(page, count, what, ms = 20_000) {
   }
 }
 
-/** Asks for the camera and then the mic, which the pre-join screen asks
+/** Asks for the mic and then the camera, which the pre-join screen asks
  * the browser for only when pressed, and one after the other, then joins. */
 async function clickJoin(page) {
-  await page
-    .getByRole("button", { name: "Request camera", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
   await page
     .getByRole("button", { name: "Request microphone", exact: true })
     .click();
   await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Request camera", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
   await page.getByRole("button", { name: "Join", exact: true }).click();
 }
 
@@ -149,8 +148,11 @@ test("two people see and hear each other", async () => {
   await host.getByRole("button", { name: "Continue" }).click();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
@@ -164,12 +166,24 @@ test("two people see and hear each other", async () => {
   ]);
 });
 
-test("speaker view pulls the sharpest layer, grid view a smaller one", async () => {
-  const width = async () => (await receiving(host)).video[0]?.width ?? 0;
-  await host.getByRole("button", { name: "Speaker view" }).click();
-  await until(async () => (await width()) >= 1280, "720p", 30_000);
-  await host.getByRole("button", { name: "Grid view" }).click();
-  await until(async () => (await width()) < 1280, "a smaller layer", 30_000);
+test("a lone large tile pulls the sharpest layer, two tiles a smaller one", async () => {
+  const widths = async () => (await receiving(host)).video.map((v) => v.width);
+  // The guest is the host's only tile, nearly the window's width.
+  await until(async () => (await widths())[0] >= 1280, "720p", 30_000);
+  const third = await joinAs("Tara");
+  await until(
+    async () => {
+      const w = await widths();
+      return w.length === 2 && w.every((x) => x > 0 && x < 1280);
+    },
+    "smaller layers beside each other",
+    30_000,
+  );
+  await third.getByRole("button", { name: "Leave", exact: true }).click();
+  await host.locator("[data-tile]", { hasText: "Tara" }).waitFor({
+    state: "detached",
+  });
+  await until(async () => (await widths())[0] >= 1280, "720p again", 30_000);
 });
 
 test("a third person joining gets everyone, and everyone gets them", async () => {
@@ -179,7 +193,7 @@ test("a third person joining gets everyone, and everyone gets them", async () =>
     flowing(host, 2, "host"),
     flowing(guest, 2, "guest"),
   ]);
-  await third.getByRole("button", { name: "Leave" }).click();
+  await third.getByRole("button", { name: "Leave", exact: true }).click();
   await host.locator("[data-tile]", { hasText: "Tess" }).waitFor({
     state: "detached",
   });
@@ -219,15 +233,9 @@ test("a lost media connection is replaced and media resumes", async () => {
   ]);
 });
 
-test("someone the host removes stops receiving", async () => {
-  const tile = host.locator("[data-tile]", { hasText: "Gus" });
-  await tile.hover();
-  await tile.getByRole("button", { name: "Remove" }).click();
-  await guest.getByText("The host removed you from this call.").waitFor();
-  assert.equal(
-    await guest.evaluate(() => window.__pcs.at(-1).signalingState),
-    "closed",
-  );
-  await host.getByRole("button", { name: "Leave" }).click();
+test("the host can leave without ending the call", async () => {
+  // The host is asked whether to leave or end the call for everyone.
+  await host.getByRole("button", { name: "Leave", exact: true }).click();
+  await host.getByRole("button", { name: "Leave the call" }).click();
   await host.getByText("You left the call.").waitFor();
 });

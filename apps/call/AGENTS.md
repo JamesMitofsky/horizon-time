@@ -41,13 +41,21 @@ it.
   `activeEncodings` always keeps `q` on: it gives the SFU's fallback a
   layer to drop to, and the SFU garbage-collects a track that receives no
   packets for 30 s, so a camera with every layer paused would vanish.
-- `src/shared/layers.ts` — which RID each tile pulls (`f` for the
-  featured tile, `q` under 400 px, `h` otherwise), per quality profile,
-  and the degraded plan below the minimum connection.
+- `src/shared/layers.ts` — which RID each tile pulls (`f` for a tile at
+  least 960 px wide when it's the only one on screen, a call of two; `q`
+  under 400 px; `h` otherwise), per quality profile, and the degraded plan
+  below the minimum connection.
 - `src/shared/speaker.ts` — the active speaker from receivers' audio
   levels, smoothed, with a hold time so the highlight doesn't flicker.
 - `src/shared/quality.ts`, `src/shared/budget.ts` — the good/fair/poor
   indicator, and the month's 900 GB budget with its 80% warning.
+- `src/worker/location.ts` — where a request roughly is, from
+  Cloudflare's IP geolocation (`request.cf`): for the page sky's
+  `/api/approximate-location`, and for the room, which the Worker hands
+  each WebSocket on to with the caller's place in `X-Call-Place`, set by
+  the Worker alone (a copy the browser sent is replaced). The room cleans
+  it (`cleanPlace`, rounding to two places) and puts it in the roster, for
+  the sky each tile is framed in; it's taken again on every reconnect.
 - `src/worker/index.ts` — the routes. Every POST must carry our own
   `Origin`. The token route's lock and cap checks only spare the user a
   pointless WebSocket; the room enforces both. A participant reconnecting
@@ -135,27 +143,60 @@ it.
 - `src/client/components/` — the Svelte components. `Room.svelte` runs a
   room from pre-join (`PreJoin.svelte`, C-1) to the call
   (`CallView.svelte`) to how it ended. `CallView` follows the
-  controller's snapshot through `createSubscriber`. Tiles
-  (`Tile.svelte`) report their size and visibility, which drive the
+  controller's snapshot through `createSubscriber`. "Reconnecting…" and
+  errors are toasts (`Toast.svelte`) over the right end of the controls:
+  they slide in from the right, and go by their close button, a swipe to
+  the right or, for an error, after 6 s, though not while the pointer is
+  over one. An error carries an id, so a toast on its way out can't
+  dismiss a newer one. It shows the others
+  only, never the reader's own tile, in a grid whose short row comes
+  first, centred, as the site's home-base page lays out its cards; alone,
+  a card with the link to share. There's no top bar: the call's state
+  floats over the top in chips while it applies, and the controls are
+  icons in one bar at the foot (`button-icon`), each named by its title
+  and label: a device turned off and Leave have their icon red and no
+  more, Leave filling red only under the pointer (`button-leave`), and
+  for the host Leave asks whether to end the call for everyone. Leave's icon is Tabler's
+  door-exit (`DoorExit.svelte`, with its MIT notice). Tiles
+  (`Tile.svelte`) are framed in the sky over their person now, from
+  their place in the roster (apps/web's `lib/sky.ts`: its ground, glow
+  and sun, not its stars and clouds, which barely show in a frame), with
+  a band at the foot giving their name, city and Horizon Time there, and
+  the site's sun-circuit glyph (`SunCircuit.svelte`). A tile's picture
+  takes its camera's shape, never cropped (the frame and band are its
+  padding, so `aspect-ratio` is the picture's), as large as its cell
+  allows with the plain ground beside it; thumbnails under a
+  shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
+  thin frame and the words on the picture. One clock
+  in `CallView` repaints them as the readings change. While a call is on
+  screen the page's own sky gives way to the plain ground
+  (`page-sky.svelte.ts`, through `CallSky.svelte` in `Page.astro`), so
+  the only skies are the others'; every other screen keeps it. Tiles
+  report their size and visibility, which drive the
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
-  brings new participant objects. The caller's own camera is no tile
-  among the others but a picture-in-picture over the stage's top right,
-  shaped to the camera, which stays hidden until "Peek self" fades it in
-  for 9 s; alone, it's the call's only tile and there's nothing to peek
-  past. Host controls sit at a tile's top left, out from under it.
+  brings new participant objects. The caller's own camera is no tile but
+  a bare picture over the stage's top right, unframed since it isn't
+  someone else's sky, shaped to the camera and mirrored, which stays
+  hidden until "Peek self" fades it in for 9 s, alone or not. Host
+  controls sit at a tile's top left, out from under it.
   Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen has no card:
   a list of glass rows (`device-row`), standing on the sky by
-  themselves. Devices are asked for one at a time: the camera's row is a
-  request first, the mic's appears once the browser has answered for the
-  camera either way, and the speaker's test and Join once it has answered
-  for the mic. Join shows from the start only when the call can't be
+  themselves. Devices are asked for one at a time: the mic's row is a
+  request first, the camera's appears once the browser has answered for
+  the mic either way, and the speaker's test and Join once it has answered
+  for the camera. A request row says only what it asks, with no line
+  beneath. Join shows from the start only when the call can't be
   joined, saying why. Each row's icon is a segment at its left edge
   (`device-icon`); a granted device's row shares itself between that
-  segment, now its toggle, and its picker, which names the device: a
-  device on is lit, one waiting on the browser spins, and one the browser
-  refused is red. The camera's preview unfolds beneath the
+  segment, now its toggle, and its picker (`DevicePicker.svelte`), which
+  names the device: a device on is lit, one waiting on the browser spins,
+  and one the browser refused is red. The picker is no native select but
+  a button opening a glass menu, a popover in the top layer, since the
+  row clips its contents and its backdrop blur would contain anything
+  fixed inside it; while open, the menu follows the row every frame,
+  because the column re-centres as rows unfold. The camera's preview unfolds beneath the
   rows as it's asked for and opens from its middle at the first frame
   (`iris`); the mic's level fills its toggle. Nothing asks for the camera
   or the mic until its row is pressed, so the page opens with no
@@ -167,14 +208,27 @@ it.
 - `src/client/styles.css` — the Tailwind entry: it imports the site's
   (`styles/global.css`), names the site's components drawn here as
   `@source`, and adds the call's buttons, glass rounded rectangles over
-  the sky (`button-main`, `button-secondary`, `button-control`,
-  `button-danger`). Components are written in utilities, as the site's
+  the sky (`button-main`, `button-secondary`, `button-icon`,
+  `button-leave`), each moving by the site's `button-press`. Components are written in utilities, as the site's
   are; Prettier sorts their classes against this file. The browser tests
   find tiles and the error banner by `data-tile` and `data-banner`, not
   by class.
 
 ## Where this departs from the spec
 
+- **No speaker view, and no tile of your own.** F-2's grid stays; the
+  speaker view and the button that switched to it are gone, as is the
+  People panel (the host's lock is in the bar; mute is on each tile). H-3's
+  remove has no button for now, though the room and the controller still
+  carry it. A shared screen still gets the large view with everyone in a
+  strip under it. The `f` layer the featured tile pulled now goes to a
+  lone tile wide enough for it, so the budget's one large tile still
+  holds. You see yourself before joining, and in the call only when you
+  peek.
+- **Everyone's rough place is shown to the call**, as the sky round their
+  tile and the city in its band, from Cloudflare's IP geolocation, said
+  under Join. The spec has no such feature, and its privacy notice
+  (which isn't built yet) should name it.
 - **Reconnect replaces the connection instead of restarting ICE.**
   Cloudflare documents replacing a failed session (a new session,
   everything republished and resubscribed) and documents nothing about ICE
