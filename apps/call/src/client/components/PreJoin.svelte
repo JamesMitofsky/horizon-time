@@ -38,7 +38,14 @@
     saveChoice,
     type Devices,
   } from "../media.ts";
-  import { Mic, MicOff, Video, VideoOff, Volume2 } from "@lucide/svelte";
+  import {
+    LoaderCircle,
+    Mic,
+    MicOff,
+    Video,
+    VideoOff,
+    Volume2,
+  } from "@lucide/svelte";
   import DevicePicker from "./DevicePicker.svelte";
   import PageColumn from "./PageColumn.svelte";
 
@@ -286,20 +293,27 @@
           autofocus
         />
       {/if}
-      <!-- Each device's button beside its picker, on one grid so the
-           pickers line up. A picker shows once the browser has granted a
-           device, which is when it names them; till then its button keeps
-           its row, held to the first column. -->
+      <!-- Each device's button, its icon alone, beside its picker. A
+           picker shows once the browser has granted a device, which is
+           when it names them; till then its button keeps its row, held to
+           the first column. A device on is pressed, one waiting on the
+           browser spins, and one refused is red. -->
       <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
         <button
-          class="col-start-1 button-control"
-          data-off={!cameraOn || cameraAccess === "denied" || undefined}
+          class="col-start-1 button-icon"
+          aria-label={cameraLabel}
+          title={cameraLabel}
+          aria-pressed={cameraOn && cameraAccess === "granted"}
+          data-off={cameraOn && cameraAccess === "denied" ? true : undefined}
           onclick={() => (cameraOn = !cameraOn)}
         >
-          {#if cameraOn && cameraAccess !== "denied"}<Video
-              size={16}
-            />{:else}<VideoOff size={16} />{/if}
-          {cameraLabel}
+          {#if cameraOn && cameraAccess === "pending"}
+            <LoaderCircle size={18} class="animate-spin" />
+          {:else if cameraOn && cameraAccess === "granted"}
+            <Video size={18} />
+          {:else}
+            <VideoOff size={18} />
+          {/if}
         </button>
         <DevicePicker
           label="Camera"
@@ -308,15 +322,21 @@
           onChange={(camera) => pick({ camera })}
         />
         <button
-          class="col-start-1 button-control"
-          data-off={!micWanted || micAccess === "denied" || !micOn || undefined}
+          class="col-start-1 button-icon"
+          aria-label={micLabel}
+          title={micLabel}
+          aria-pressed={micWanted && micAccess === "granted" && micOn}
+          data-off={micWanted && micAccess === "denied" ? true : undefined}
           onclick={pressMic}
           disabled={micWanted && micAccess === "pending"}
         >
-          {#if micWanted && micAccess === "granted" && micOn}<Mic
-              size={16}
-            />{:else}<MicOff size={16} />{/if}
-          {micLabel}
+          {#if micWanted && micAccess === "pending"}
+            <LoaderCircle size={18} class="animate-spin" />
+          {:else if micWanted && micAccess === "granted" && micOn}
+            <Mic size={18} />
+          {:else}
+            <MicOff size={18} />
+          {/if}
         </button>
         <DevicePicker
           label="Microphone"
@@ -325,11 +345,12 @@
           onChange={(mic) => pick({ mic })}
         />
         <button
-          class="col-start-1 button-control"
+          class="col-start-1 button-icon"
+          aria-label="Test speaker"
+          title="Test speaker"
           onclick={() => void playTestTone(choice.speaker)}
         >
-          <Volume2 size={16} />
-          Test speaker
+          <Volume2 size={18} />
         </button>
         {#if canPickSpeaker()}
           <DevicePicker

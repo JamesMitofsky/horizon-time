@@ -141,13 +141,15 @@ it.
   on the participant's id, not the participant, since every snapshot
   brings new participant objects. Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen is one card on
-  the sky with no words but its buttons', which say what's wrong (a device
-  blocked, a call full). Nothing asks for the camera or the mic until its
-  button is pressed, so the page opens with no permission prompt; each
-  device's button sits beside its picker, the speaker's being Test
-  speaker, and Join waits only for a device asked for and not yet
-  answered, joining without any refused or left off, which is how C-1's "join
-  without devices" is met. The call's link is shared with
+  the sky with no words but Join's, which says when the call can't be
+  joined or the join failed. The camera, mic and speaker test are icon
+  buttons (`button-icon`), each beside its picker, named in their
+  tooltips: a device on is pressed, one waiting on the browser spins, and
+  one the browser refused is red. Nothing asks for the camera or the mic
+  until its button is pressed, so the page opens with no permission
+  prompt, and Join waits only for a device asked for and not yet
+  answered, joining without any refused or left off, which is how C-1's
+  "join without devices" is met. The call's link is shared with
   the site's `ShareButton`.
 - `src/client/styles.css` — the Tailwind entry: it imports the site's
   (`styles/global.css`), names the site's components drawn here as

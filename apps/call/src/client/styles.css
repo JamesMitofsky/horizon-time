@@ -37,6 +37,14 @@
   @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink/25 bg-white/40 px-4 text-sm font-bold text-ink no-underline backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500;
 }
 
+/* A control drawn as its icon alone, a square of the controls' height,
+   its name in `aria-label` and `title`. Pressed is a device on; `data-off`
+   is one the browser refused, the only state drawn red, since a slashed
+   icon already says off. */
+@utility button-icon {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink/25 bg-white/40 text-ink backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-300;
+}
+
 /* A call's controls, on its paper (`paper`). Pressed (`aria-pressed`: a
    panel open, a hand raised) firms the edge and tints the glass with the
    ink; `data-off`, a device the caller has turned off, turns both red, so a
