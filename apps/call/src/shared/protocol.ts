@@ -402,3 +402,16 @@ export interface IceServer {
   username?: string;
   credential?: string;
 }
+
+/** The ID of a request `parseClientMessage` refused, if it has one, so the
+ * refusal can be sent as that request's response. */
+export function rejectedRequestId(raw: string): number | null {
+  try {
+    const v = JSON.parse(raw) as { type?: unknown; id?: unknown } | null;
+    return v?.type === "request" && Number.isSafeInteger(v.id)
+      ? (v.id as number)
+      : null;
+  } catch {
+    return null;
+  }
+}

@@ -353,6 +353,112 @@ test("twelve seats, even when two people race for the last one", async () => {
   for (const s of [...signals, a, b]) s.ws.close(1000, "leave");
 });
 
+test("two people opening an empty room at once share one call", async () => {
+  // Starting a call asks the Ledger for the budget, which lets the second
+  // join in before the first has finished.
+  for (let round = 0; round < 5; round++) {
+    const { host, slug } = await hostRoom();
+    const guest = new Browser();
+    const [th, tg] = [await host.join(slug), await guest.join(slug, "Gus")];
+    const h = new Signal(slug, th.token);
+    const g = new Signal(slug, tg.token);
+    const [hw, gw] = await Promise.all([h.next("welcome"), g.next("welcome")]);
+    for (const s of [h, g])
+      await s.next(
+        "roster",
+        (m) =>
+          m.participants.some((p) => p.id === hw.self.id) &&
+          m.participants.some((p) => p.id === gw.self.id),
+      );
+    h.ws.close(1000, "leave");
+    g.ws.close(1000, "leave");
+  }
+});
+
+/** Hold the SFU's answers to publishes until `release`; `count` publishes
+ * have reached it once `arrived` resolves. */
+function holdPublishes(count) {
+  let release, arrive;
+  const released = new Promise((r) => (release = r));
+  const arrived = new Promise((r) => (arrive = r));
+  let seen = 0;
+  stack.sfu.hooks.intercept = async (c) => {
+    if (!c.path.endsWith("/tracks/new") || !c.body.sessionDescription) return;
+    if (++seen === count) arrive();
+    await released;
+  };
+  return {
+    arrived,
+    release: () => {
+      stack.sfu.hooks.intercept = null;
+      release();
+    },
+  };
+}
+
+test("two screen shares at the same moment: one wins", async () => {
+  const { host, slug } = await hostRoom();
+  const h = new Signal(slug, (await host.join(slug)).token);
+  await h.next("welcome");
+  const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
+  await g.next("welcome");
+  const held = holdPublishes(2);
+  const share = {
+    op: "publish",
+    offer: "o",
+    tracks: [{ mid: "2", trackName: "screen" }],
+  };
+  const both = Promise.all([h.request(share), g.request(share)]);
+  await held.arrived;
+  held.release();
+  const results = await both;
+  // The loser's offer was answered, so it gets the answer to apply and the
+  // failure, rather than an error that would leave its SDP behind the SFU's.
+  assert.ok(results.every((r) => r.ok && r.result.answer));
+  const failures = results.flatMap((r) => r.result.failed);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].error, /sharing/);
+  const late = new Signal(slug, (await new Browser().join(slug, "Late")).token);
+  assert.equal((await late.next("welcome")).publications.length, 1);
+  for (const s of [h, g, late]) s.ws.close(1000, "leave");
+});
+
+test("someone removed while publishing leaves nothing behind", async () => {
+  const { host, slug } = await hostRoom();
+  const h = new Signal(slug, (await host.join(slug)).token);
+  await h.next("welcome");
+  const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
+  const gw = await g.next("welcome");
+  const held = holdPublishes(1);
+  g.send({
+    type: "request",
+    id: 1,
+    request: {
+      op: "publish",
+      offer: "o",
+      tracks: [{ mid: "0", trackName: "mic" }],
+    },
+  });
+  await held.arrived;
+  h.send({
+    type: "host",
+    command: { action: "remove", participantId: gw.self.id },
+  });
+  assert.equal((await g.closed).code, CLOSE.removed);
+  stack.sfu.calls.length = 0;
+  held.release();
+  // Closed at the SFU once it answered, and never announced to the room.
+  const deadline = Date.now() + 5000;
+  while (!stack.sfu.calls.some((c) => c.path.endsWith("/tracks/close"))) {
+    assert.ok(Date.now() < deadline, "the late track is closed at the SFU");
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  const late = new Signal(slug, (await new Browser().join(slug, "Late")).token);
+  assert.deepEqual((await late.next("welcome")).publications, []);
+  h.ws.close(1000, "leave");
+  late.ws.close(1000, "leave");
+});
+
 test("lock, mute, remove, and end", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
@@ -487,6 +593,7 @@ test("chat, raised hands and bad messages", async () => {
   );
   h.send({ type: "request", id: 9, request: { op: "teleport" } });
   assert.equal((await h.next("error")).error, "bad message");
+  assert.equal((await h.next("response", (m) => m.id === 9)).ok, false);
   const late = new Signal(slug, (await new Browser().join(slug, "Late")).token);
   assert.deepEqual(
     (await late.next("welcome")).chat.map((c) => c.text),

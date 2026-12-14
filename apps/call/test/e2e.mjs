@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 import { chromium } from "playwright";
 import { root, startStack } from "./harness.mjs";
 
@@ -39,8 +39,12 @@ after(async () => {
   stack?.stop();
 });
 
-/** A page whose RTCPeerConnections the test can reach, without any hook
- * in the app itself. */
+afterEach(() => {
+  stack.sfu.hooks.intercept = null;
+});
+
+/** A page whose RTCPeerConnections and WebSockets the test can reach,
+ * without any hook in the app itself. */
 async function newPage() {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -55,6 +59,14 @@ async function newPage() {
       constructor(...args) {
         super(...args);
         window.__pcs.push(this);
+      }
+    };
+    const Socket = window.WebSocket;
+    window.__sockets = [];
+    window.WebSocket = class extends Socket {
+      constructor(...args) {
+        super(...args);
+        window.__sockets.push(this);
       }
     };
   });
@@ -211,4 +223,121 @@ test("a host and a guest in a call", async () => {
 
   await host.getByRole("button", { name: "Leave" }).click();
   await host.getByText("You left the call.").waitFor();
+});
+
+/** A signed-in host in a new call, alone, with mic and camera published. */
+async function hostInCall(name) {
+  const host = await newPage();
+  await host.goto(stack.base);
+  await host.getByPlaceholder("Local sign-in name").fill(name);
+  await host.getByRole("button", { name: "Sign in locally" }).click();
+  await host.getByRole("button", { name: "New call" }).click();
+  await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
+  stack.sfu.calls.length = 0;
+  await host.getByRole("button", { name: "Join", exact: true }).click();
+  await host.getByRole("button", { name: "Stop camera" }).waitFor();
+  await until(() => published("mic") && published("camera"), "both published");
+  return host;
+}
+
+const published = (kind) =>
+  publishes().filter((c) =>
+    c.body.tracks.some((t) => t.trackName.startsWith(kind)),
+  ).length;
+
+test("Join waits for the microphone, not only the camera", async () => {
+  const host = await newPage();
+  await host.addInitScript(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    const allowed = new Promise((r) => (window.__allowMic = r));
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      if (c.audio) await allowed;
+      return real(c);
+    };
+  });
+  await host.goto(stack.base);
+  await host.getByPlaceholder("Local sign-in name").fill("Slow Mic");
+  await host.getByRole("button", { name: "Sign in locally" }).click();
+  await host.getByRole("button", { name: "New call" }).click();
+  await host.getByText("Waiting for the microphone").waitFor();
+  const join = host.getByRole("button", { name: "Join", exact: true });
+  assert.equal(await join.isEnabled(), false);
+  await host.evaluate(() => window.__allowMic());
+  await until(() => join.isEnabled(), "Join to enable");
+  await host.context().close();
+});
+
+test("a refused publish turns the control off, and it can be tried again", async () => {
+  const host = await hostInCall("Refused");
+  await host.getByRole("button", { name: "Stop camera" }).click();
+  await host.getByRole("button", { name: "Start camera" }).waitFor();
+  let refusals = 0;
+  stack.sfu.hooks.intercept = (c) => {
+    if (!c.path.endsWith("/tracks/new") || !c.body.sessionDescription) return;
+    stack.sfu.hooks.intercept = null;
+    refusals++;
+    return { status: 500, body: { errorCode: "internal_error" } };
+  };
+  await host.getByRole("button", { name: "Start camera" }).click();
+  await until(() => refusals === 1, "the refusal");
+  await host.locator(".banner.warn").waitFor();
+  const before = published("camera");
+  await host.getByRole("button", { name: "Start camera" }).click();
+  await until(() => published("camera") > before, "camera published again");
+  await host.getByRole("button", { name: "Stop camera" }).waitFor();
+  await host.context().close();
+});
+
+test("a signaling drop in the middle of publishing starts the media over", async () => {
+  const host = await hostInCall("Dropped");
+  await host.getByRole("button", { name: "Stop camera" }).click();
+  await host.getByRole("button", { name: "Start camera" }).waitFor();
+  let release;
+  const released = new Promise((r) => (release = r));
+  let held = false;
+  stack.sfu.hooks.intercept = async (c) => {
+    if (held || !c.path.endsWith("/tracks/new") || !c.body.sessionDescription)
+      return;
+    held = true;
+    await released;
+  };
+  await host.getByRole("button", { name: "Start camera" }).click();
+  await until(() => held, "the publish to reach the SFU");
+  stack.sfu.calls.length = 0;
+  await host.evaluate(() => window.__sockets.at(-1).close(4000, "network"));
+  release();
+  await until(
+    () => published("mic") && published("camera"),
+    "mic and camera published on a new session",
+  );
+  stack.sfu.hooks.intercept = null;
+  await host.getByRole("button", { name: "Stop camera" }).waitFor();
+  await host.context().close();
+});
+
+test("a subscription the SFU isn't ready for is tried again", async () => {
+  const host = await hostInCall("Early");
+  const url = host.url();
+  const guest = await newPage();
+  await guest.goto(url);
+  await guest.getByLabel("Your name").fill("Gus");
+  stack.sfu.calls.length = 0;
+  await guest.getByRole("button", { name: "Join", exact: true }).click();
+  // The fake refuses every pull, so one that isn't retried is asked once.
+  const pulls = () => {
+    const asked = stack.sfu.calls
+      .filter(
+        (c) => c.path.endsWith("/tracks/new") && !c.body.sessionDescription,
+      )
+      .flatMap((c) => c.body.tracks.map((t) => t.trackName));
+    return Math.max(
+      0,
+      ...asked.map((name) => asked.filter((n) => n === name).length),
+    );
+  };
+  await until(() => pulls() >= 3, "the same track pulled three times");
+  await host.context().close();
+  await guest.context().close();
 });

@@ -12,6 +12,7 @@ import type {
   PublicationView,
   Quality,
   ServerMessage,
+  TrackName,
 } from "../shared/protocol.ts";
 import { SpeakerTracker } from "../shared/speaker.ts";
 import type { JoinGrant } from "./api.ts";
@@ -59,6 +60,9 @@ export class CallController {
   #poorSamples = 0;
   #listeners = new Set<() => void>();
   #snap: Snapshot;
+  /** Controls waiting for their device to open. */
+  #opening = new Set<TrackName>();
+  #disposed = false;
 
   constructor(
     slug: string,
@@ -98,6 +102,7 @@ export class CallController {
     this.signal.onState = (state) => this.#set({ signal: state });
     this.transport.onRemotes = (remotes) => this.#set({ remotes });
     this.transport.onConnection = (connection) => this.#set({ connection });
+    this.transport.onUnpublished = (name) => this.#unpublished(name);
     this.transport.onError = (err) => this.showError(err);
 
     // Publish what the pre-join screen captured. These queue behind the
@@ -292,16 +297,57 @@ export class CallController {
 
   // ---- Controls ------------------------------------------------------------
 
+  /** Open a device for a control. Null if there's nothing to do with it:
+   * it's already opening (a second click would open it twice, and nothing
+   * would stop the first), or the call was left meanwhile. */
+  async #open(
+    name: TrackName,
+    open: () => Promise<MediaStreamTrack>,
+  ): Promise<MediaStreamTrack | null> {
+    if (this.#opening.has(name)) return null;
+    this.#opening.add(name);
+    try {
+      const track = await open();
+      if (!this.#disposed) return track;
+      track.stop();
+      return null;
+    } finally {
+      this.#opening.delete(name);
+    }
+  }
+
+  /** The transport gave up on one of our tracks, so show it as off rather
+   * than as on with nobody receiving it. Turning it on tries again. */
+  #unpublished(name: TrackName): void {
+    if (name === "mic") {
+      this.#mic?.stop();
+      this.#mic = null;
+      this.#set({ micOn: false });
+    } else if (name === "camera") {
+      this.#snap.camera?.stop();
+      this.#set({ camera: null, cameraOn: false });
+    } else {
+      this.#snap.screen?.stop();
+      this.#set({ screen: null });
+    }
+    this.#sendState();
+  }
+
   async toggleMic(): Promise<void> {
     if (!this.#mic) {
-      this.#mic = await getMic(this.#choice.mic || undefined);
-      await this.transport.setLocal("mic", this.#mic);
+      const mic = await this.#open("mic", () =>
+        getMic(this.#choice.mic || undefined),
+      );
+      if (!mic) return;
+      this.#mic = mic;
       this.#set({ micOn: true });
+      this.#sendState();
+      await this.transport.setLocal("mic", mic);
     } else {
       this.#mic.enabled = !this.#mic.enabled;
       this.#set({ micOn: this.#mic.enabled });
+      this.#sendState();
     }
-    this.#sendState();
   }
 
   /** Off releases the camera and unpublishes it, so the light goes out and
@@ -314,7 +360,10 @@ export class CallController {
       this.#sendState();
       await this.transport.setLocal("camera", null);
     } else {
-      const track = await getCamera(this.#choice.camera || undefined);
+      const track = await this.#open("camera", () =>
+        getCamera(this.#choice.camera || undefined),
+      );
+      if (!track) return;
       this.#set({ camera: track, cameraOn: true });
       this.#sendState();
       await this.transport.setLocal("camera", track);
@@ -327,16 +376,11 @@ export class CallController {
   }
 
   async shareScreen(motion: boolean): Promise<void> {
-    const track = await getScreen(motion);
+    const track = await this.#open("screen", () => getScreen(motion));
+    if (!track) return;
     track.addEventListener("ended", () => void this.stopScreen());
     this.#set({ screen: track });
-    try {
-      await this.transport.setLocal("screen", track);
-    } catch (err) {
-      track.stop();
-      this.#set({ screen: null });
-      throw err;
-    }
+    await this.transport.setLocal("screen", track);
   }
 
   async stopScreen(): Promise<void> {
@@ -406,6 +450,9 @@ export class CallController {
   }
 
   dispose(): void {
+    this.#disposed = true;
+    if (this.#wantTimer) clearTimeout(this.#wantTimer);
+    if (this.#errorTimer) clearTimeout(this.#errorTimer);
     for (const t of this.#timers) clearInterval(t);
     navigator.mediaDevices.removeEventListener(
       "devicechange",

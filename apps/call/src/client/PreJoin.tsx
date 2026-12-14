@@ -66,7 +66,9 @@ export function PreJoin({
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const handedOff = useRef(false);
+  // Tracks the call has taken over. Every other track this screen opened is
+  // stopped when it goes, including one granted while joining.
+  const handedOff = useRef(new Set<MediaStreamTrack>());
 
   useEffect(() => {
     void fetchMe().then(setMe);
@@ -80,6 +82,7 @@ export function PreJoin({
     if (!cameraOn) return;
     let track: MediaStreamTrack | null = null;
     let cancelled = false;
+    setAccess((a) => ({ ...a, camera: "pending" }));
     getCamera(choice.camera || undefined).then(
       (t) => {
         if (cancelled) return t.stop();
@@ -88,11 +91,13 @@ export function PreJoin({
         setAccess((a) => ({ ...a, camera: "granted" }));
         void listDevices().then(setDevices);
       },
-      () => setAccess((a) => ({ ...a, camera: "denied" })),
+      () => {
+        if (!cancelled) setAccess((a) => ({ ...a, camera: "denied" }));
+      },
     );
     return () => {
       cancelled = true;
-      if (track && !handedOff.current) track.stop();
+      if (track && !handedOff.current.has(track)) track.stop();
       setCamera(null);
     };
   }, [choice.camera, cameraOn]);
@@ -100,6 +105,7 @@ export function PreJoin({
   useEffect(() => {
     let track: MediaStreamTrack | null = null;
     let cancelled = false;
+    setAccess((a) => ({ ...a, mic: "pending" }));
     getMic(choice.mic || undefined).then(
       (t) => {
         if (cancelled) return t.stop();
@@ -108,11 +114,13 @@ export function PreJoin({
         setAccess((a) => ({ ...a, mic: "granted" }));
         void listDevices().then(setDevices);
       },
-      () => setAccess((a) => ({ ...a, mic: "denied" })),
+      () => {
+        if (!cancelled) setAccess((a) => ({ ...a, mic: "denied" }));
+      },
     );
     return () => {
       cancelled = true;
-      if (track && !handedOff.current) track.stop();
+      if (track && !handedOff.current.has(track)) track.stop();
       setMic(null);
     };
   }, [choice.mic]);
@@ -142,6 +150,14 @@ export function PreJoin({
   };
 
   const granted = access.camera === "granted" || access.mic === "granted";
+  // Devices open one after the other, and each can wait on its own prompt.
+  // Joining before both have settled would silently leave one behind.
+  const waitingFor =
+    cameraOn && access.camera === "pending"
+      ? "camera"
+      : access.mic === "pending"
+        ? "microphone"
+        : null;
   const needsName = me !== null && me.user === null;
   const refusal =
     status === "missing"
@@ -160,13 +176,12 @@ export function PreJoin({
     try {
       if (needsName) localStorage.setItem("call.name", name);
       const grant = await fetchToken(slug, needsName ? name : null);
-      handedOff.current = true;
       // A muted mic is still published, so unmuting is instant (F-1).
       const sendMic = !withoutDevices ? mic : null;
       if (sendMic) sendMic.enabled = micOn;
       const sendCamera = cameraOn && !withoutDevices ? camera : null;
-      if (mic && !sendMic) mic.stop();
-      if (camera && !sendCamera) camera.stop();
+      for (const track of [sendMic, sendCamera])
+        if (track) handedOff.current.add(track);
       onJoin({
         grant,
         guestName: needsName ? name : null,
@@ -277,7 +292,7 @@ export function PreJoin({
           className="primary"
           disabled={
             joining ||
-            (!granted && !withoutDevices) ||
+            (!withoutDevices && (!granted || waitingFor !== null)) ||
             (needsName && !name.trim()) ||
             !!refusal
           }
@@ -285,6 +300,9 @@ export function PreJoin({
         >
           {joining ? "Joining…" : "Join"}
         </button>
+        {granted && waitingFor && (
+          <p className="muted">Waiting for the {waitingFor}…</p>
+        )}
         {error && <p className="error">{error}</p>}
       </section>
     </main>

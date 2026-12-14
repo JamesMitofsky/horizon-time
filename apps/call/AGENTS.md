@@ -57,7 +57,9 @@ it.
   reconnect with it and the same identity takes back the same participant,
   publications and subscriptions. Removal force-closes the participant's
   publications and subscriptions at the SFU, so a browser that ignores the
-  close stops receiving too. Telemetry is batched in storage and sent to
+  close stops receiving too. Waiting on the SFU or the Ledger lets other
+  events in, so anything checked before such a wait (a seat, the one screen
+  share) is checked again after it. Telemetry is batched in storage and sent to
   the Ledger about once a minute per full room.
 - `src/worker/ledger.ts` — the `Ledger`, one Durable Object for the
   account: the monthly egress counter, 90 days of telemetry, and the rate
@@ -83,7 +85,11 @@ it.
   the camera with three encodings, asks for Opus DTX by adding `usedtx=1`
   to the SFU's answer (DTX is the receiver's request), pauses the
   encodings the room says nobody pulls, and reconciles subscriptions with
-  what the call page wants. Turning the camera off unpublishes it, which
+  what the call page wants, retrying the ones that fail: a publication is
+  announced before its media reaches the SFU, which refuses pulls until
+  then. A negotiation that fails or loses its socket halfway is recovered
+  by `restart`, never by rolling the offer back, after which Chromium gives
+  the next sender no mid. Turning the camera off unpublishes it, which
   releases the hardware; muting the mic only disables the track, so
   unmuting is instant.
 - `src/client/signal.ts` — the WebSocket: requests and responses,
@@ -147,12 +153,15 @@ aren't stated there and need a call on real Realtime to settle:
   under `wrangler dev` (workerd), driven over HTTP and WebSockets, against
   `test/fake-sfu.mjs`. It covers sign-in, the cap with two people racing
   for the last seat, lock, mute, remove (with the forced SFU closes), end,
-  resume, single-use tokens, chat, and the token rate limit.
+  resume, single-use tokens, chat, the token rate limit, and what happens
+  when someone is removed, or two people share a screen, while the SFU is
+  still answering (`sfu.hooks.intercept` holds or replaces its answers).
   `test/harness.mjs` starts the stack for it and for the browser test.
 - `test/e2e.mjs` (`test:e2e`) — the built client in Chromium with fake
   devices. The fake SFU answers a browser's offer with SDP made from it,
   so publishing runs for real: simulcast in the offer, `usedtx=1` in the
-  applied answer, paused layers, a negotiated unpublish. The fake can't
+  applied answer, paused layers, a negotiated unpublish, and recovery from
+  a refused publish, a dropped socket and a refused pull. The fake can't
   make offers a browser would accept for subscriptions, so receiving media
   isn't covered; neither is ICE, which never connects.
 
