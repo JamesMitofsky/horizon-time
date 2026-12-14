@@ -48,6 +48,9 @@
 
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
+  import { cubicOut } from "svelte/easing";
+  import { prefersReducedMotion } from "svelte/motion";
+  import { fade, fly } from "svelte/transition";
   import { ChevronDown, LocateFixed, MapPin } from "@lucide/svelte";
   import HorizonTimeField from "@/components/islands/HorizonTimeField.svelte";
   import LocalTimeField from "@/components/islands/LocalTimeField.svelte";
@@ -125,6 +128,17 @@
     unknown: "Location Unknown",
   };
 
+  /* A panel (the city search, the calendar) drops in under its trigger
+     and fades out, unless the reader asks for less motion. */
+  const panelIn = $derived({
+    y: -6,
+    duration: prefersReducedMotion.current ? 0 : 220,
+    easing: cubicOut,
+  });
+  const panelOut = $derived({
+    duration: prefersReducedMotion.current ? 0 : 120,
+  });
+
   const trigger =
     "inline-flex max-w-full items-center gap-1 rounded transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500";
 </script>
@@ -181,7 +195,13 @@
   </div>
 
   {#if citySearch && open === "city"}
-    <div bind:this={boxes.city} id="{id}-city" class="flex flex-col gap-1">
+    <div
+      bind:this={boxes.city}
+      id="{id}-city"
+      class="flex flex-col gap-1"
+      in:fly={panelIn}
+      out:fade={panelOut}
+    >
       {@render citySearch(closePanel)}
     </div>
   {/if}
@@ -239,6 +259,8 @@
       id="{id}-calendar"
       class="min-w-0 sm:w-sm"
       role="presentation"
+      in:fly={panelIn}
+      out:fade={panelOut}
       onkeydown={(e) => {
         if (e.key !== "Escape") return;
         e.preventDefault();

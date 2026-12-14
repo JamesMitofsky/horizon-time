@@ -107,36 +107,59 @@
 /* Paper over the sky: thin enough to let it through, frosted so what passes
    under it stays out of the way, edged with a hairline of light as paper
    catches it, and shadowed soft and low. The nav's capsule (SiteNav.astro),
-   the music's switch (Base.astro), and the call service's controls
-   (apps/call) are all drawn on it. Its shape is the call site's. */
+   the music's switch (Base.astro), and the call service's panels
+   (apps/call) are all drawn on it; buttons are glass of their own
+   (`button-primary` and the rest, below). Its shape is the call site's. */
 @utility paper {
   @apply border border-white/70 bg-[#fbf6ee]/80 shadow-[0_8px_30px_-6px_rgb(60_40_20/0.18),0_1px_2px_rgb(60_40_20/0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#141821]/70 dark:shadow-[0_8px_30px_-6px_rgb(0_0_0/0.5)];
 }
 
-/* What every button shares, whatever its weight — layout, focus ring and
-   disabled state — whether it is a <button> or an <a>. Utilities rather than
-   components, because their call sites are split between Astro and Svelte.
-   Its weight is stated, and each weight below states its colour, so a link
-   drawn as one doesn't keep a link's. */
+/* How every button moves, whatever it looks like: its colours ease rather
+   than snap, it gives a little under a press, and an icon drawn in it is
+   drawn thin and grows in from small when it first appears, so an icon
+   swapped for another (a mic muted, a link copied) turns over rather than
+   blinking. Its focus ring and disabled state too. It states no colour,
+   size or shape, so the call service's buttons (apps/call) compose it with
+   their own. */
+@utility button-press {
+  @apply transition-[background-color,border-color,box-shadow,color,opacity,scale] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100 motion-reduce:active:scale-100 dark:focus-visible:ring-gray-500 [&_svg]:[stroke-width:1.75] [&_svg]:transition-[opacity,scale] [&_svg]:duration-300 [&_svg]:ease-out [&_svg]:starting:scale-50 [&_svg]:starting:opacity-0 motion-reduce:[&_svg]:starting:scale-100;
+}
+
+/* What every button shares, whatever its weight — layout, and how it moves
+   (`button-press`) — whether it is a <button> or an <a>. Utilities rather
+   than components, because their call sites are split between Astro and
+   Svelte. Each weight below states its colour, so a link drawn as one
+   doesn't keep a link's. */
 @utility button-base {
-  @apply inline-flex shrink-0 items-center border font-medium no-underline transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:focus-visible:ring-gray-500;
+  @apply inline-flex shrink-0 button-press items-center border no-underline;
 }
 
-/* The page's main action — Share on the planner. Filled in the ink the
-   text is set in, so it stands out from every other control on the card,
-   and labelled as well as marked with its icon. */
+/* The buttons are glass over the sky, as the call service's pre-join rows
+   are: a thin white wash frosting what's behind it, rimmed in white,
+   brightest along the top edge where the light catches it, and shadowed
+   soft and low. Over a night's sky the wash and rim thin out, so the glass
+   stays dark. */
+
+/* The page's main action — Share on the planner. The brightest glass, near
+   white, so it stands out from every other control on the card, and
+   labelled as well as marked with its icon. */
 @utility button-primary {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent bg-gray-900 px-4 text-sm text-white hover:bg-gray-700 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white;
+  @apply button-base h-9 justify-center gap-1.5 rounded-xl border-white/90 bg-white/75 px-4 text-sm font-semibold text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_4px_14px_-6px_rgb(30_50_80/0.3)] backdrop-blur-xl hover:bg-white/95 dark:border-white/15 dark:bg-white/15 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_4px_14px_-6px_rgb(0_0_0/0.5)] dark:hover:bg-white/25;
 }
 
-/* A labelled button a step quieter than a secondary one — the calendar
-   links, an aside to the moment rather than the point of the page. Still a
-   button, since it keeps a button's outline, but with no fill of its own, so
-   the sky shows through; and its outline, label and hover are the same ink
-   as `text-muted`, thinned by alpha, so they hold their contrast over every
-   sky as a caption does, where a fixed grey would only suit a white page. */
+/* A labelled button a step quieter — the calendar links, an aside to the
+   moment rather than the point of the page. Thinner glass, so more of the
+   sky shows through, and its label the ink of `text-muted`, thinned by
+   alpha, so it holds its contrast over every sky as a caption does. */
 @utility button-outline {
-  @apply button-base h-8 gap-1.5 rounded-md border-foreground/20 px-2.5 text-xs text-muted hover:bg-foreground/5 hover:text-ink;
+  @apply button-base h-8 gap-1.5 rounded-lg border-white/60 bg-white/25 px-2.5 text-xs font-medium text-muted shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_2px_8px_-4px_rgb(30_50_80/0.2)] backdrop-blur-md hover:bg-white/45 hover:text-ink dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10;
+}
+
+/* The smallest: a chip set in a line of text, such as "Use your location"
+   under the reading. Glass as thin as the outline's, its label as faint as
+   the line it sits in. */
+@utility button-chip {
+  @apply button-base gap-1 rounded-md border-white/60 bg-white/25 px-2 py-0.5 text-xs text-faint shadow-[inset_0_1px_0_rgb(255_255_255/0.5)] backdrop-blur-md hover:bg-white/45 hover:text-ink dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10;
 }
 
 /* What arrives once the page is up — a reading found, a clock read, a place

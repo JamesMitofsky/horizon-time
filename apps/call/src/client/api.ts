@@ -53,7 +53,6 @@ export const devSignIn = (name: string) =>
     method: "POST",
     body: { name },
   });
-export const signOut = () => call("/api/auth/logout", { method: "POST" });
 export const createRoom = () =>
   call<{ slug: string }>("/api/rooms", { method: "POST" });
 export const roomStatus = (slug: string) =>

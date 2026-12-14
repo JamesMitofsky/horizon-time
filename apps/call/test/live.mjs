@@ -119,17 +119,17 @@ async function flowing(page, count, what, ms = 20_000) {
   }
 }
 
-/** Asks for the camera and then the mic, which the pre-join screen asks
+/** Asks for the mic and then the camera, which the pre-join screen asks
  * the browser for only when pressed, and one after the other, then joins. */
 async function clickJoin(page) {
-  await page
-    .getByRole("button", { name: "Request camera", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
   await page
     .getByRole("button", { name: "Request microphone", exact: true })
     .click();
   await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Request camera", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
   await page.getByRole("button", { name: "Join", exact: true }).click();
 }
 
@@ -149,8 +149,11 @@ test("two people see and hear each other", async () => {
   await host.getByRole("button", { name: "Continue" }).click();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();

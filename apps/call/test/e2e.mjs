@@ -80,20 +80,20 @@ async function enterPassword(page, password = "horizon coordination") {
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
-/** Asks for the camera and then the mic on the pre-join screen, where
- * nothing is asked of the browser until its button is pressed and the mic
- * is offered once the camera has been answered; then, unless told not to,
- * waits for the mic to open. */
+/** Asks for the mic and then the camera on the pre-join screen, where
+ * nothing is asked of the browser until its button is pressed and the
+ * camera is offered once the mic has been answered; then, unless told not
+ * to, waits for the camera to open. */
 async function devicesOn(page, { wait = true } = {}) {
-  await page
-    .getByRole("button", { name: "Request camera", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
   await page
     .getByRole("button", { name: "Request microphone", exact: true })
     .click();
-  if (!wait) return;
   await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Request camera", exact: true })
+    .click();
+  if (!wait) return;
+  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
 }
 
 const shot = (page, name) =>
@@ -129,8 +129,11 @@ test("a host and a guest in a call", async () => {
   await host.reload();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
@@ -292,8 +295,11 @@ async function hostInCall(name) {
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill(name);
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
@@ -311,33 +317,36 @@ const published = (kind) =>
     c.body.tracks.some((t) => t.trackName.startsWith(kind)),
   ).length;
 
-test("Join waits for the microphone, not only the camera", async () => {
+test("Join waits for the camera, not only the microphone", async () => {
   const host = await newPage();
   await host.addInitScript(() => {
     const real = navigator.mediaDevices.getUserMedia.bind(
       navigator.mediaDevices,
     );
-    const allowed = new Promise((r) => (window.__allowMic = r));
+    const allowed = new Promise((r) => (window.__allowCamera = r));
     navigator.mediaDevices.getUserMedia = async (c) => {
-      if (c.audio) await allowed;
+      if (c.video) await allowed;
       return real(c);
     };
   });
   await host.goto(stack.base);
   await enterPassword(host);
-  await host.getByPlaceholder("Local sign-in name").fill("Slow Mic");
+  await host.getByPlaceholder("Local sign-in name").fill("Slow Camera");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
   await devicesOn(host, { wait: false });
-  await host.getByRole("button", { name: "Starting mic…" }).waitFor();
-  // Join isn't offered until the browser has answered for the mic.
+  await host.getByRole("button", { name: "Starting camera…" }).waitFor();
+  // Join isn't offered until the browser has answered for the camera.
   const join = host.getByRole("button", { name: "Join", exact: true });
   assert.equal(await join.count(), 0);
-  await host.evaluate(() => window.__allowMic());
+  await host.evaluate(() => window.__allowCamera());
   await until(() => join.isEnabled(), "Join to enable");
   await host.context().close();
 });
