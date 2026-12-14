@@ -64,7 +64,7 @@
 
   /* The picture takes its camera's shape, so it's neither cropped to the
      space the tile is given nor padded out to it: where the shapes differ,
-     the plain ground shows beside the tile. Until the first frame, the
+     the page's sky shows beside the tile. Until the first frame, the
      shape the camera says it sends, where it says; else a landscape
      camera's. A camera turned off keeps the last shape seen. */
   let measured = $state(0);

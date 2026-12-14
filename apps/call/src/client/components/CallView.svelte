@@ -21,7 +21,6 @@
   import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { canShareScreen } from "../media.ts";
-  import { plainGround } from "../page-sky.svelte.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
   import SharedScreen from "./SharedScreen.svelte";
@@ -42,10 +41,6 @@
     subscribe();
     return controller.getSnapshot();
   });
-
-  /* Each tile is framed in its person's sky, so the page behind them is
-     the plain ground rather than the reader's own sky. */
-  plainGround();
 
   let chatOpen = $state(false);
   let menu = $state<Menu>(null);
@@ -227,7 +222,7 @@
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles on the plain ground, its controls
+<!-- The call fills the window, its tiles over the reader's sky, its controls
      on the site's paper (`paper`) as the site's nav and music switch are. -->
 <div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
   <!-- What the call needs to say, floating over its top, only while it

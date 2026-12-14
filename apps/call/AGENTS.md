@@ -160,13 +160,12 @@ it.
   the site's sun-circuit glyph (`SunCircuit.svelte`). A tile's picture
   takes its camera's shape, never cropped (the frame and band are its
   padding, so `aspect-ratio` is the picture's), as large as its cell
-  allows with the plain ground beside it; thumbnails under a
+  allows with the page's sky beside it; thumbnails under a
   shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
   thin frame and the words on the picture. One clock
-  in `CallView` repaints them as the readings change. While a call is on
-  screen the page's own sky gives way to the plain ground
-  (`page-sky.svelte.ts`, through `CallSky.svelte` in `Page.astro`), so
-  the only skies are the others'; every other screen keeps it. Tiles
+  in `CallView` repaints them as the readings change. The page's own
+  sky, the reader's now, stays behind the call as behind every other
+  screen (`Page.astro`). Tiles
   report their size and visibility, which drive the
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot

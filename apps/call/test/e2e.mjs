@@ -147,7 +147,7 @@ test("a host and a guest in a call", async () => {
   await until(() => join.isEnabled(), "Join to enable");
   await shot(host, "prejoin");
   await join.click();
-  // Alone, the call waits with the link to hand out, on the plain ground.
+  // Alone, the call waits with the link to hand out.
   await host.getByText("Waiting for others").waitFor();
   await host.getByRole("button", { name: "Share", exact: true }).waitFor();
 
