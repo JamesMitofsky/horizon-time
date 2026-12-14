@@ -176,6 +176,9 @@ export type ServerMessage =
    * the rest with `RTCRtpSender.setParameters()`. */
   | { type: "encodings"; trackName: TrackName; active: Rid[] }
   | { type: "muted-by-host" }
+  /** Someone else started sharing their screen, which ends yours: the room
+   * has already closed it at the SFU. `by` is the new sharer. */
+  | { type: "screen-taken"; by: string }
   | { type: "profile"; profile: Profile }
   | {
       type: "response";

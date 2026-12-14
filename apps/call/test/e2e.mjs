@@ -274,9 +274,34 @@ test("a host and a guest in a call", async () => {
   await host.getByText("You left the call.").waitFor();
 });
 
+/** Stands in for the browser's screen picker, which a test can't press:
+ * `getDisplayMedia` answers with a canvas's stream, or, while
+ * `window.__screenRefusal` is set, rejects with it. Also lets a test break
+ * the camera with `window.__cameraRefusal`. */
+function fakeScreen() {
+  const refuse = (name, message) => new DOMException(message, name);
+  navigator.mediaDevices.getDisplayMedia = async () => {
+    const r = window.__screenRefusal;
+    if (r) throw refuse(r.name, r.message);
+    const canvas = Object.assign(document.createElement("canvas"), {
+      width: 640,
+      height: 360,
+    });
+    canvas.getContext("2d").fillRect(0, 0, 640, 360);
+    return canvas.captureStream(5);
+  };
+  const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (c) => {
+    const r = window.__cameraRefusal;
+    if (r && c.video) throw refuse(r.name, r.message);
+    return real(c);
+  };
+}
+
 /** A signed-in host in a new call, alone, with mic and camera published. */
-async function hostInCall(name) {
+async function hostInCall(name, { init } = {}) {
   const host = await newPage();
+  if (init) await host.addInitScript(init);
   await host.goto(stack.base);
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill(name);
@@ -350,7 +375,10 @@ test("a refused publish turns the control off, and it can be tried again", async
   };
   await host.getByRole("button", { name: "Start camera" }).click();
   await until(() => refusals === 1, "the refusal");
-  await host.locator("[data-banner]").waitFor();
+  await host
+    .locator("[data-banner]")
+    .getByText("Your camera couldn't be sent to the call")
+    .waitFor();
   const before = published("camera");
   await host.getByRole("button", { name: "Start camera" }).click();
   await until(() => published("camera") > before, "camera published again");
@@ -395,6 +423,69 @@ async function watchToasts(page) {
   });
   return () => page.evaluate(() => window.__toasts);
 }
+
+test("a new screen share takes over from the current one", async () => {
+  const host = await hostInCall("Sharer", { init: fakeScreen });
+  const guest = await newPage();
+  await guest.addInitScript(fakeScreen);
+  await guest.goto(host.url());
+  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await devicesOn(guest);
+  await guest.getByRole("button", { name: "Join", exact: true }).click();
+  await guest.getByRole("button", { name: "Stop camera" }).waitFor();
+  const hostToasts = await watchToasts(host);
+  const guestToasts = await watchToasts(guest);
+
+  await host.getByRole("button", { name: "Share screen" }).click();
+  await host.getByRole("button", { name: "Stop sharing" }).waitFor();
+  // Not refused while someone shares: Gus's share replaces the host's.
+  await guest.getByRole("button", { name: "Share screen" }).click();
+  await guest.getByRole("button", { name: "Stop sharing" }).waitFor();
+  await host.getByRole("button", { name: "Share screen" }).waitFor();
+  await host.getByText("Gus is sharing their screen now").waitFor();
+  assert.equal(await hostToasts(), 0, "no error for the host");
+  assert.equal(await guestToasts(), 0, "no error for Gus");
+  await host.context().close();
+  await guest.context().close();
+});
+
+test("a device that won't open is explained, with its details to copy", async () => {
+  const host = await hostInCall("Devices", { init: fakeScreen });
+  await host.context().grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: stack.base,
+  });
+  await host.getByRole("button", { name: "Stop camera" }).click();
+  await host.evaluate(() => {
+    window.__cameraRefusal = {
+      name: "NotReadableError",
+      message: "Device in use",
+    };
+  });
+  await host.getByRole("button", { name: "Start camera" }).click();
+  const toast = host.locator("[data-banner]");
+  await toast.getByText("Your camera is busy or couldn't start").waitFor();
+  assert.doesNotMatch(await toast.innerText(), /NotReadable|Device in use/);
+  await toast.getByRole("button", { name: "Debug message" }).click();
+  await toast.getByText("Copied").waitFor();
+  const copied = await host.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /What: opening the camera/);
+  assert.match(copied, /NotReadableError: Device in use/);
+  await toast.getByRole("button", { name: "Dismiss" }).click();
+  await toast.waitFor({ state: "detached" });
+
+  // Closing the screen picker is no failure, and says nothing.
+  const toasts = await watchToasts(host);
+  await host.evaluate(() => {
+    window.__screenRefusal = {
+      name: "NotAllowedError",
+      message: "Permission denied",
+    };
+  });
+  await host.getByRole("button", { name: "Share screen" }).click();
+  await host.waitForTimeout(500);
+  assert.equal(await toasts(), 0, "no toast for a closed picker");
+  await host.context().close();
+});
 
 /** The SFU's refusal for a session whose connection it takes for down. */
 const SESSION_DOWN = {

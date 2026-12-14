@@ -16,6 +16,7 @@ import type {
   Rid,
   TrackName,
 } from "../shared/protocol.ts";
+import type { Failure } from "./problems.ts";
 import { ConnectionLost, RequestFailed, type Signal } from "./signal.ts";
 
 export interface Remote {
@@ -54,6 +55,10 @@ const RETRY_MAX_MS = 8000;
 /** Pulls the SFU refuses in a row as on a session that's down, while the
  * browser's connection is up, before the session is taken to be gone. */
 const NOT_READY_RUNS = 3;
+/** Failed pulls in a row before the person hears about it. They go on
+ * being retried either way; a few are normal while a publication's media
+ * is on its way to the SFU. */
+const PULL_FAILURES_SHOWN = 3;
 
 const key = (participantId: string, trackName: TrackName) =>
   `${participantId}/${trackName}`;
@@ -122,6 +127,8 @@ export class CallTransport {
   #awaitConnected = false;
   /** Pulls refused in a row as on a session that's down. */
   #notReadyRuns = 0;
+  /** Pulls refused in a row for any other reason. */
+  #pullFailures = 0;
   /** What this participant wants to publish. Changed as soon as it's asked
    * for, ahead of the negotiation, so a replacement connection publishes
    * it even if that negotiation never ran. */
@@ -137,7 +144,10 @@ export class CallTransport {
   onConnection: (state: RTCPeerConnectionState) => void = () => {};
   /** A track couldn't be published and has been given up on. */
   onUnpublished: (trackName: TrackName) => void = () => {};
-  onError: (err: Error) => void = (err) => console.error(err);
+  /** Something went wrong that the person should hear about: what it was,
+   * and the error behind it for the debug message. Failures the transport
+   * recovers from by itself go to the console instead. */
+  onError: (err: Error, failure: Failure) => void = (err) => console.error(err);
 
   constructor(signal: Signal, iceServers: IceServer[]) {
     this.#signal = signal;
@@ -260,12 +270,22 @@ export class CallTransport {
         throw err;
       }
     });
-    this.#queue = run.catch((err: unknown) => this.#report(err));
+    this.#queue = run.catch((err: unknown) =>
+      this.#report(err, { kind: "other" }),
+    );
     return this.#queue;
   }
 
-  #report(err: unknown): void {
-    this.onError(err instanceof Error ? err : new Error(String(err)));
+  #report(err: unknown, failure: Failure): void {
+    this.onError(err instanceof Error ? err : new Error(String(err)), failure);
+  }
+
+  /** A negotiation that failed halfway, leaving SDP on one side that the
+   * other never took: replace the connection, which is the recovery, and
+   * which the person needn't hear about. */
+  #recover(what: string, err: unknown): void {
+    console.warn(`${what} failed, replacing the connection:`, err);
+    this.restart();
   }
 
   // ---- Publishing ------------------------------------------------------
@@ -291,6 +311,20 @@ export class CallTransport {
     this.#local.delete(trackName);
     return this.#enqueue(async () => {
       if (current?.transceiver) await this.#unpublish(current.transceiver);
+    });
+  }
+
+  /** Forget a local track the room has already closed at the SFU (a
+   * screen share someone else's took over). There's nothing left to close,
+   * so its sender stops without a negotiation, as a refused publish's
+   * does; it stops in the queue, so not in the middle of one. */
+  dropLocal(trackName: TrackName): void {
+    const local = this.#local.get(trackName);
+    if (!local) return;
+    this.#local.delete(trackName);
+    void this.#enqueue(async () => {
+      local.transceiver?.stop();
+      local.transceiver = null;
     });
   }
 
@@ -353,14 +387,15 @@ export class CallTransport {
       // Refused, with no answer to this connection's offer. Rolling it back
       // isn't enough: Chromium then leaves the next sender without a mid.
       // Cloudflare's recovery is a new session, here without these tracks.
-      this.#report(err);
+      this.#report(err, { kind: "publish", tracks: added.map((a) => a.name) });
       giveUp(added);
       this.restart();
       return;
     }
-    giveUp(
-      added.filter((a) => failed.some((f) => f.mid === a.transceiver.mid)),
+    const refused = added.filter((a) =>
+      failed.some((f) => f.mid === a.transceiver.mid),
     );
+    giveUp(refused);
     for (const { name } of added) {
       const active = this.#encodings.get(name);
       if (active) await this.#applyEncodings(name, active);
@@ -368,6 +403,7 @@ export class CallTransport {
     if (failed.length)
       this.#report(
         new Error(`publish failed: ${failed.map((f) => f.error).join(", ")}`),
+        { kind: "publish", tracks: refused.map((a) => a.name) },
       );
   }
 
@@ -392,8 +428,7 @@ export class CallTransport {
         throw err;
       // A close that failed may still have closed the track. Left alone, the
       // room would go on listing it, and refuse it when it's turned back on.
-      this.#report(err);
-      this.restart();
+      this.#recover("unpublish", err);
     }
   }
 
@@ -459,7 +494,11 @@ export class CallTransport {
       const k = key(r.participantId, r.trackName);
       return !this.#wanted.has(k) || current.get(k)?.id !== r.publicationId;
     });
+    const pc = this.#pc;
     if (stale.length) await this.#unsubscribe(stale);
+    // Replaced, if the close failed: the new connection's own reconcile
+    // takes it from here.
+    if (pc !== this.#pc) return;
 
     const held = new Map(
       [...this.#remote.values()].map((r) => [
@@ -478,7 +517,11 @@ export class CallTransport {
             rid: w.rid,
           }));
         } catch (err) {
-          if (!this.#pullNotReady(err)) throw err;
+          if (err instanceof ConnectionLost) throw err;
+          // The layer stays as it was meanwhile, which is no failure to
+          // show.
+          if (!this.#pullNotReady(err))
+            console.warn("layer change failed, trying again:", err);
           this.#retryLater();
           return;
         }
@@ -535,10 +578,15 @@ export class CallTransport {
       });
     } catch (err) {
       if (pc !== this.#pc || err instanceof ConnectionLost) throw err;
-      if (!this.#pullNotReady(err)) this.#report(err);
+      if (!this.#pullNotReady(err)) {
+        console.warn("pull failed, trying again:", err);
+        if (++this.#pullFailures === PULL_FAILURES_SHOWN)
+          this.#report(err, { kind: "pull" });
+      }
       return true;
     }
     this.#notReadyRuns = 0;
+    this.#pullFailures = 0;
     // These belong to the session of a connection since replaced.
     if (pc !== this.#pc) return false;
     const { offer, tracks } = result;
@@ -561,13 +609,21 @@ export class CallTransport {
       });
     }
     if (offer) {
-      await pc.setRemoteDescription({ type: "offer", sdp: offer });
-      await pc.setLocalDescription(await pc.createAnswer());
-      await gathered(pc);
-      await this.#signal.request({
-        op: "renegotiate",
-        answer: pc.localDescription!.sdp,
-      });
+      try {
+        await pc.setRemoteDescription({ type: "offer", sdp: offer });
+        await pc.setLocalDescription(await pc.createAnswer());
+        await gathered(pc);
+        await this.#signal.request({
+          op: "renegotiate",
+          answer: pc.localDescription!.sdp,
+        });
+      } catch (err) {
+        if (pc !== this.#pc || err instanceof ConnectionLost || notReady(err))
+          throw err;
+        // The SFU waits on an answer it may never have taken.
+        this.#recover("renegotiation", err);
+        return false;
+      }
     }
     this.#emit();
     return held < add.length;
@@ -586,14 +642,23 @@ export class CallTransport {
     }
     this.#emit();
     if (!mids.length) return;
-    await pc.setLocalDescription(await pc.createOffer());
-    await gathered(pc);
-    const { answer } = await this.#signal.request({
-      op: "unsubscribe",
-      offer: pc.localDescription!.sdp,
-      mids,
-    });
-    if (answer) await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    try {
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered(pc);
+      const { answer } = await this.#signal.request({
+        op: "unsubscribe",
+        offer: pc.localDescription!.sdp,
+        mids,
+      });
+      if (pc !== this.#pc) return;
+      if (answer)
+        await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    } catch (err) {
+      if (pc !== this.#pc || err instanceof ConnectionLost || notReady(err))
+        throw err;
+      // The offer is left without an answer.
+      this.#recover("unsubscribe", err);
+    }
   }
 
   // ---- Recovery --------------------------------------------------------
@@ -606,6 +671,7 @@ export class CallTransport {
     this.#epoch++;
     this.#wake();
     this.#notReadyRuns = 0;
+    this.#pullFailures = 0;
     this.#queue = Promise.resolve();
     this.#reconcileQueued = false;
     this.#cancelRetry();

@@ -17,7 +17,13 @@ import type {
 import { SpeakerTracker } from "../shared/speaker.ts";
 import type { JoinGrant } from "./api.ts";
 import { getCamera, getMic, getScreen, type DeviceChoice } from "./media.ts";
-import { Signal, type SignalState } from "./signal.ts";
+import {
+  callProblem,
+  deviceProblem,
+  GENERIC,
+  type Failure,
+} from "./problems.ts";
+import { RequestFailed, Signal, type SignalState } from "./signal.ts";
 import { STATS_INTERVAL_MS, StatsCollector, qualityOf } from "./stats.ts";
 import { CallTransport, type Remote, type Wanted } from "./transport.ts";
 
@@ -44,10 +50,23 @@ export interface Snapshot {
   micOn: boolean;
   cameraOn: boolean;
   handRaised: boolean;
-  /** The latest error, until its toast is dismissed. Each has its own
-   * id, so the same message twice is two toasts. */
-  error: { id: number; message: string } | null;
+  /** The latest notice, until its toast is dismissed. */
+  notice: Notice | null;
 }
+
+export interface Notice {
+  /** Each its own, so the same message twice is two toasts. */
+  id: number;
+  tone: "error" | "info";
+  /** In plain words. */
+  message: string;
+  /** The technical account, for the toast's "Debug message" to copy. */
+  debug: string | null;
+}
+
+/** On a Mac, rather than an iPad, which also says "Macintosh". */
+const onMac = () =>
+  /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1;
 
 export class CallController {
   readonly signal: Signal;
@@ -94,7 +113,7 @@ export class CallController {
       micOn: !!local.mic?.enabled,
       cameraOn: !!local.camera,
       handRaised: false,
-      error: null,
+      notice: null,
     };
 
     this.signal = new Signal(slug, guestName);
@@ -105,7 +124,7 @@ export class CallController {
     this.transport.onRemotes = (remotes) => this.#set({ remotes });
     this.transport.onConnection = (connection) => this.#set({ connection });
     this.transport.onUnpublished = (name) => this.#unpublished(name);
-    this.transport.onError = (err) => this.showError(err);
+    this.transport.onError = (err, failure) => this.#failed(err, failure);
 
     // Publish what the pre-join screen captured. These queue behind the
     // signaling connection, which the transport waits for.
@@ -192,7 +211,10 @@ export class CallController {
         this.#updateWanted();
         return;
       case "error":
-        this.showError(new Error(msg.error));
+        this.showError(new Error(msg.error), "a refusal from the room");
+        return;
+      case "screen-taken":
+        this.#screenTaken(msg.by);
         return;
       case "end":
       case "pong":
@@ -287,31 +309,82 @@ export class CallController {
     }
   }
 
-  #errorId = 0;
+  #noticeId = 0;
 
-  /** Show an error in the call's toast, which dismisses it after a few
-   * seconds, or the person does. */
-  showError = (err: unknown): void => {
+  #notify(tone: Notice["tone"], message: string, debug: string | null): void {
+    this.#set({ notice: { id: ++this.#noticeId, tone, message, debug } });
+  }
+
+  /** Show an error nothing more specific explains. */
+  showError = (err: unknown, what = "an unexpected error"): void => {
     console.error(err);
-    this.#set({
-      error: {
-        id: ++this.#errorId,
-        message: err instanceof Error ? err.message : String(err),
-      },
-    });
+    this.#notify("error", GENERIC, this.#debug(err, what));
   };
 
-  /** Dismiss an error, if it's still the one shown: a toast on its way
-   * out mustn't take a newer error with it. */
-  dismissError = (id: number): void => {
-    if (this.#snap.error?.id === id) this.#set({ error: null });
+  #failed(err: Error, failure: Failure): void {
+    console.error(err);
+    const what =
+      failure.kind === "publish"
+        ? `publishing ${failure.tracks.join(", ") || "tracks"}`
+        : failure.kind === "pull"
+          ? "receiving media (pulls keep failing)"
+          : "a negotiation with the media server";
+    this.#notify("error", callProblem(failure), this.#debug(err, what));
+  }
+
+  /** A device that wouldn't open, said plainly or, for a screen picker
+   * that was closed, not at all. */
+  #deviceFailed(device: TrackName, err: unknown): void {
+    const message = deviceProblem(device, err, { mac: onMac() });
+    if (!message) return console.info(`${device} not opened:`, err);
+    console.error(err);
+    this.#notify("error", message, this.#debug(err, `opening the ${device}`));
+  }
+
+  #debug(err: unknown, what: string): string {
+    const e = err instanceof Error || err instanceof DOMException ? err : null;
+    const sfu = err instanceof RequestFailed ? err.sfu : null;
+    const { connection, signal, self } = this.#snap;
+    return [
+      `What: ${what}`,
+      `Error: ${e ? `${e.name}: ${e.message}` : String(err)}`,
+      ...(sfu ? [`SFU: ${sfu.status}${sfu.code ? ` ${sfu.code}` : ""}`] : []),
+      `Time: ${new Date().toISOString()}`,
+      `Room: ${this.signal.slug}`,
+      `Participant: ${self?.id ?? "not yet seated"}`,
+      `Media connection: ${connection}; signaling: ${signal.kind}`,
+      `Browser: ${navigator.userAgent}`,
+    ].join("\n");
+  }
+
+  /** Dismiss a notice, if it's still the one shown: a toast on its way out
+   * mustn't take a newer notice with it. */
+  dismissNotice = (id: number): void => {
+    if (this.#snap.notice?.id === id) this.#set({ notice: null });
   };
+
+  /** Someone else's screen share took over from ours. The room has closed
+   * it at the SFU already, so it goes without a negotiation. */
+  #screenTaken(by: string): void {
+    const track = this.#snap.screen;
+    if (!track) return;
+    track.stop();
+    this.#set({ screen: null });
+    this.transport.dropLocal("screen");
+    const name = this.#snap.participants.find((p) => p.id === by)?.name;
+    this.#notify(
+      "info",
+      `${name ?? "Someone else"} is sharing their screen now, so yours has stopped.`,
+      null,
+    );
+  }
 
   // ---- Controls ------------------------------------------------------------
 
   /** Open a device for a control. Null if there's nothing to do with it:
    * it's already opening (a second click would open it twice, and nothing
-   * would stop the first), or the call was left meanwhile. */
+   * would stop the first), the call was left meanwhile, or it wouldn't
+   * open, which the person is told. */
   async #open(
     name: TrackName,
     open: () => Promise<MediaStreamTrack>,
@@ -322,6 +395,9 @@ export class CallController {
       const track = await open();
       if (!this.#disposed) return track;
       track.stop();
+      return null;
+    } catch (err) {
+      if (!this.#disposed) this.#deviceFailed(name, err);
       return null;
     } finally {
       this.#opening.delete(name);

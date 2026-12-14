@@ -202,7 +202,8 @@
   const pill =
     "paper rounded-full px-3 py-1 text-xs font-semibold text-muted pointer-events-auto";
   /** How long an error's toast shows, unless held under the pointer. */
-  const ERROR_MS = 6000;
+  const ERROR_MS = 8000;
+  const INFO_MS = 5000;
   const warnPill =
     "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 shadow-sm pointer-events-auto dark:bg-amber-950 dark:text-amber-200";
   /* The bottom bar's menus, on paper above the button that opens them. */
@@ -399,18 +400,19 @@
           Reconnecting…
         </Toast>
       {/if}
-      {#if s.error}
-        {#key s.error.id}
-          {@const id = s.error.id}
-          <!-- `data-banner` is what the browser tests find it by. -->
+      {#if s.notice}
+        {#key s.notice.id}
+          {@const { id, tone, message, debug } = s.notice}
+          <!-- An error's `data-banner` is what the browser tests find it by. -->
           <Toast
-            data-banner="error"
-            tone="error"
-            timeout={ERROR_MS}
+            data-banner={tone === "error" ? "error" : undefined}
+            {tone}
+            {debug}
+            timeout={tone === "error" ? ERROR_MS : INFO_MS}
             {motion}
-            ondismiss={() => controller.dismissError(id)}
+            ondismiss={() => controller.dismissNotice(id)}
           >
-            {s.error.message}
+            {message}
           </Toast>
         {/key}
       {/if}
@@ -460,8 +462,7 @@
         {:else}
           <button
             class="button-icon"
-            disabled={!!sharer}
-            title={sharer ? "Someone else is sharing" : "Share screen"}
+            title={sharer ? "Share your screen instead" : "Share screen"}
             aria-label="Share screen"
             onclick={() =>
               void controller.shareScreen().catch(controller.showError)}

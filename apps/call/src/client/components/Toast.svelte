@@ -1,23 +1,27 @@
 <!-- A toast: a small card that slides in from the right and goes the same
      way, dismissed by its close button, by a swipe to the right, or, given
      `timeout`, by itself, though never while the pointer is over it or
-     dragging it: one that runs out then goes when the pointer leaves. -->
+     dragging it: one that runs out then goes when the pointer leaves.
+     Given `debug`, it offers that text to copy, small, beneath its own. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
   import { cubicOut } from "svelte/easing";
   import { fly } from "svelte/transition";
-  import { X } from "@lucide/svelte";
+  import { Check, Copy, X } from "@lucide/svelte";
 
   let {
-    tone = "paper",
+    tone = "info",
+    debug = null,
     timeout,
     motion = 1,
     ondismiss,
     children,
     ...rest
   }: {
-    tone?: "paper" | "error";
+    tone?: "info" | "error";
+    /** The technical account behind it, which "Debug message" copies. */
+    debug?: string | null;
     /** Milliseconds until it dismisses itself; never without. */
     timeout?: number;
     /** 0 for no motion. */
@@ -51,6 +55,20 @@
   $effect(() => {
     if (expired && !hovered && !drag) dismiss();
   });
+
+  let copied = $state<"yes" | "failed" | null>(null);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(copiedTimer));
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(debug ?? "");
+      copied = "yes";
+    } catch {
+      copied = "failed";
+    }
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => (copied = null), 1600);
+  }
 
   // Once: on its way out it can still be hovered, swiped or clicked.
   let dismissed = false;
@@ -110,7 +128,22 @@
   in:fly={{ x: 24, duration: 250 * motion, easing: cubicOut }}
   out:fly={{ x: 24, duration: 150 * motion }}
 >
-  <span class="min-w-0 cursor-default">{@render children()}</span>
+  <div class="flex min-w-0 flex-col items-start gap-1">
+    <span class="cursor-default">{@render children()}</span>
+    {#if debug}
+      <button
+        class="-ml-1 flex items-center gap-1 rounded-md px-1 text-xs opacity-75 hover:opacity-100"
+        onclick={copy}
+      >
+        {#if copied === "yes"}
+          <Check size={12} /> Copied
+        {:else}
+          <Copy size={12} />
+          {copied === "failed" ? "Couldn't copy" : "Debug message"}
+        {/if}
+      </button>
+    {/if}
+  </div>
   <button
     class={[
       "-my-0.5 grid size-6 flex-none place-items-center rounded-lg",
