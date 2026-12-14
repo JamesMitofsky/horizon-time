@@ -128,7 +128,11 @@ it.
   (`Tile.svelte`) report their size and visibility, which drive the
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
-  brings new participant objects. `styles.css` is global and the
+  brings new participant objects. The caller's own camera is no tile among the
+  others but a picture-in-picture over the stage's top right, shaped to
+  the camera, which stays hidden until "Peek self" fades it in for 9 s;
+  alone, it's the call's only tile and there's nothing to peek past. Host
+  controls sit at a tile's top left, out from under it. `styles.css` is global and the
   components use its classes, with no scoped styles.
 
 ## Where this departs from the spec

@@ -1,9 +1,11 @@
 <script lang="ts">
   import { createSubscriber } from "svelte/reactivity";
+  import { fade } from "svelte/transition";
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
     Clapperboard,
+    Eye,
     Hand,
     LayoutGrid,
     MessageSquare,
@@ -70,12 +72,37 @@
       s.connection === "disconnected" ||
       s.connection === "failed",
   );
-  const everyone = $derived(
-    self
-      ? [...others, s.participants.find((p) => p.id === self.id) ?? self]
-      : others,
+  // The caller's own camera isn't a tile among the others but a small
+  // picture-in-picture over the stage's top right, hidden until they peek
+  // at it; alone, it's the only tile.
+  const me = $derived(
+    self ? (s.participants.find((p) => p.id === self.id) ?? self) : null,
   );
-  const strip = $derived(everyone.filter((p) => p.id !== featuredId));
+  const alone = $derived(others.length === 0);
+  const pip = $derived(alone ? null : me);
+  const tiles = $derived(alone && me ? [me] : others);
+  const strip = $derived(tiles.filter((p) => p.id !== featuredId));
+  // The picture's shape follows the camera's, so a phone's portrait camera
+  // isn't cropped to a landscape box; until it plays, a landscape one's.
+  let pipAspect = $state(16 / 9);
+
+  // A peek shows the picture for PEEK_MS once it has faded in; another
+  // peek while it shows starts the time over.
+  const FADE_MS = 350;
+  const PEEK_MS = 9000;
+  let peeking = $state(false);
+  let peekTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(peekTimer));
+
+  function peekSelf() {
+    // The camera's own size shapes the picture before the video reports
+    // it, so it doesn't change shape as it fades in.
+    const { width, height } = s.camera?.getSettings() ?? {};
+    if (!peeking && width && height) pipAspect = width / height;
+    peeking = true;
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
+  }
   const mics = $derived(
     s.remotes.flatMap((r) =>
       r.trackName === "mic" && r.track ? [{ mid: r.mid, track: r.track }] : [],
@@ -112,7 +139,7 @@
   }
 </script>
 
-{#snippet tile(p: ParticipantView)}
+{#snippet tile(p: ParticipantView, onaspect?: (ratio: number) => void)}
   <Tile
     {controller}
     participant={p}
@@ -121,6 +148,7 @@
     featured={p.id === featuredId}
     speaking={p.id === s.speaker}
     {isHost}
+    {onaspect}
   />
 {/snippet}
 
@@ -200,37 +228,58 @@
   {/if}
 
   <div class="flex min-h-0 flex-1 gap-2 md:gap-3">
-    {#if screenTrack || featured}
-      <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
-        <div class="flex min-h-0 flex-1 *:flex-1">
-          {#if screenTrack}
+    <!-- The stage: what the caller is watching, with their own picture
+         over its top right, which stays put while a phone's grid scrolls
+         under it. -->
+    <div class="relative flex min-w-0 flex-1">
+      {#if screenTrack || featured}
+        <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
+          <div class="flex min-h-0 flex-1 *:flex-1">
+            {#if screenTrack}
+              <div
+                class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
+              >
+                <Video track={screenTrack} contain />
+              </div>
+            {:else if featured}
+              {#key featured.id}{@render tile(featured)}{/key}
+            {/if}
+          </div>
+          {#if strip.length}
             <div
-              class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
+              class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
             >
-              <Video track={screenTrack} contain />
+              {#each strip as p (p.id)}
+                {@render tile(p)}
+              {/each}
             </div>
-          {:else if featured}
-            {#key featured.id}{@render tile(featured)}{/key}
           {/if}
         </div>
+      {:else}
         <div
-          class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
+          class="grid flex-1 auto-rows-[minmax(0,1fr)] grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-2 md:gap-3 max-sm:portrait:auto-rows-[minmax(9rem,1fr)] max-sm:portrait:grid-cols-[repeat(min(var(--cols),2),minmax(0,1fr))] max-sm:portrait:overflow-y-auto"
+          style:--cols={Math.ceil(Math.sqrt(tiles.length || 1))}
         >
-          {#each screenTrack ? everyone : strip as p (p.id)}
+          {#each tiles as p (p.id)}
             {@render tile(p)}
           {/each}
         </div>
-      </div>
-    {:else}
-      <div
-        class="grid flex-1 auto-rows-[minmax(0,1fr)] grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-2 md:gap-3 max-sm:portrait:auto-rows-[minmax(9rem,1fr)] max-sm:portrait:grid-cols-[repeat(min(var(--cols),2),minmax(0,1fr))] max-sm:portrait:overflow-y-auto"
-        style:--cols={Math.ceil(Math.sqrt(everyone.length || 1))}
-      >
-        {#each everyone as p (p.id)}
-          {@render tile(p)}
-        {/each}
-      </div>
-    {/if}
+      {/if}
+      {#if pip && peeking}
+        <!-- Sized on its longer side, so a portrait camera is as small as a
+           landscape one. -->
+        <div
+          transition:fade={{ duration: FADE_MS }}
+          class={[
+            "absolute top-2 right-2 z-1 grid",
+            pipAspect >= 1 ? "w-36 sm:w-48 md:w-60" : "h-36 sm:h-48 md:h-60",
+          ]}
+          style:aspect-ratio={pipAspect}
+        >
+          {@render tile(pip, (ratio) => (pipAspect = ratio))}
+        </div>
+      {/if}
+    </div>
 
     {#if panel === "people"}
       <aside class={panelClass}>
@@ -304,6 +353,15 @@
     >
       {#if s.cameraOn}<VideoOn size={16} />{:else}<VideoOff size={16} />{/if}
       {s.cameraOn ? "Stop camera" : "Start camera"}
+    </button>
+    <button
+      class="button-control"
+      aria-pressed={peeking && !!pip}
+      disabled={!pip}
+      onclick={peekSelf}
+    >
+      <Eye size={16} />
+      Peek self
     </button>
     {#if canShareScreen()}
       {#if s.screen}
