@@ -206,7 +206,9 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   carries no music, `SitePageSky.svelte` adding it for the site;
   `ShareButton.svelte`; `src/styles/global.css`, whose `paper` utility is
   the frosted surface of the nav, the music's switch and the call's
-  controls; the favicon; and `src/integrations/` (the inline-script plugin
+  panels, and whose `button-press` is how every button, the call's
+  included, moves: colours easing, a little give under a press, a thin
+  icon growing in as it's swapped; the favicon; and `src/integrations/` (the inline-script plugin
   and the browser floor). Those files, and everything they import, use
   relative imports rather than `@/`, which is this tsconfig's alias and
   doesn't resolve in a file built there. A change to any of them changes

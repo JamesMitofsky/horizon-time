@@ -1,6 +1,8 @@
 <script lang="ts">
   import { createSubscriber } from "svelte/reactivity";
-  import { fade } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import { prefersReducedMotion } from "svelte/motion";
+  import { fade, fly } from "svelte/transition";
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
@@ -97,6 +99,9 @@
   // A peek shows the picture for PEEK_MS once it has faded in; another
   // peek while it shows starts the time over.
   const FADE_MS = 350;
+  /** 0 where the reader asks for less motion, which makes every
+      transition below instant. */
+  const motion = $derived(prefersReducedMotion.current ? 0 : 1);
   const PEEK_MS = 9000;
   let peeking = $state(false);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
@@ -123,13 +128,13 @@
     return controller.choice.speaker;
   });
 
-  /* A call's state, said in a chip: the nav's pill (apps/web's
-     SiteNav.astro), the ink thinned by alpha so it holds on the paper in
-     either scheme. A warning's is amber. */
+  /* A call's state, said in a chip on the sky beside the controls: glass
+     as theirs is, a shade thinner, its label the muted ink. A warning's is
+     tinted amber. */
   const pill =
-    "rounded-full bg-ink/[0.08] px-2.5 py-1 text-xs font-semibold text-muted dark:bg-ink/[0.14]";
+    "rounded-full border border-white/60 bg-white/25 px-2.5 py-1 text-xs font-semibold text-muted backdrop-blur-md dark:border-white/10 dark:bg-white/5";
   const warnPill =
-    "rounded-full bg-amber-400/30 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200";
+    "rounded-full border border-amber-300/60 bg-amber-400/30 px-2.5 py-1 text-xs font-semibold text-amber-900 backdrop-blur-md dark:text-amber-200";
   /* The people and the chat, on paper beside the tiles; over them, and
      nearly the window's height, on a phone. */
   const panelClass =
@@ -160,12 +165,11 @@
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles over the sky, its controls on the
-     site's paper (`paper`) as the site's nav and music switch are. -->
+<!-- The call fills the window, its tiles over the sky, and its controls
+     too: glass buttons standing on the sky with no bar behind them, as the
+     pre-join's rows do. -->
 <div class="flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
-  <header
-    class="flex flex-wrap items-center gap-2 rounded-3xl paper px-2 py-1.5"
-  >
+  <header class="flex flex-wrap items-center gap-2">
     <!-- The site's own share button: the system's share sheet where there
          is one, the clipboard elsewhere. -->
     <ShareButton
@@ -216,13 +220,24 @@
     </button>
   </header>
 
+  <!-- What comes and goes over the call (reconnecting, audio to enable,
+       an error) drops in from above and fades out. -->
   {#if reconnecting}
-    <div class="mx-auto rounded-full paper px-4 py-1.5 text-sm text-ink">
+    <div
+      class="mx-auto rounded-full paper px-4 py-1.5 text-sm text-ink"
+      in:fly={{ y: -8, duration: 250 * motion, easing: cubicOut }}
+      out:fade={{ duration: 150 * motion }}
+    >
       Reconnecting…
     </div>
   {/if}
   {#if audioBlocked}
-    <button class="mx-auto button-main" onclick={enableAudio}>
+    <button
+      class="mx-auto button-main"
+      onclick={enableAudio}
+      in:fly={{ y: -8, duration: 250 * motion, easing: cubicOut }}
+      out:fade={{ duration: 150 * motion }}
+    >
       Click to enable audio
     </button>
   {/if}
@@ -231,6 +246,8 @@
     <div
       data-banner="error"
       class="mx-auto rounded-full bg-red-600 px-4 py-1.5 text-sm text-white"
+      in:fly={{ y: -8, duration: 250 * motion, easing: cubicOut }}
+      out:fade={{ duration: 150 * motion }}
     >
       {s.error}
     </div>
@@ -301,7 +318,11 @@
     </div>
 
     {#if panel === "people"}
-      <aside class={panelClass}>
+      <aside
+        class={panelClass}
+        in:fly={{ x: 16, duration: 280 * motion, easing: cubicOut }}
+        out:fade={{ duration: 120 * motion }}
+      >
         <h2 class="font-bitter text-lg font-semibold tracking-tight">People</h2>
         {#if isHost}
           <label class="flex items-center gap-2 text-sm">
@@ -335,7 +356,11 @@
       </aside>
     {/if}
     {#if panel === "chat"}
-      <aside class={panelClass}>
+      <aside
+        class={panelClass}
+        in:fly={{ x: 16, duration: 280 * motion, easing: cubicOut }}
+        out:fade={{ duration: 120 * motion }}
+      >
         <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
         <ol class="flex flex-1 flex-col gap-2 overflow-y-auto text-sm">
           {#each s.chat as m (`${m.from}-${m.at}`)}
@@ -355,7 +380,7 @@
   </div>
 
   <footer
-    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-3xl paper p-1.5"
+    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-2"
   >
     <button
       class="button-icon"
