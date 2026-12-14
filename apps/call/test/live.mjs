@@ -149,8 +149,11 @@ test("two people see and hear each other", async () => {
   await host.getByRole("button", { name: "Continue" }).click();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();

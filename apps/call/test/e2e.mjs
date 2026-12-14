@@ -129,8 +129,11 @@ test("a host and a guest in a call", async () => {
   await host.reload();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
@@ -284,8 +287,11 @@ async function hostInCall(name) {
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill(name);
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
@@ -319,8 +325,11 @@ test("Join waits for the camera, not only the microphone", async () => {
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill("Slow Camera");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
-  await host.getByText(/^Signed in as /).waitFor();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await host
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
