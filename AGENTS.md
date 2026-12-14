@@ -34,6 +34,12 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   itself with esbuild, so it has no port, and its icons are rendered from
   the site's favicon at build time. The site skips deploying for commits
   that only touch it.
+- `apps/call/` — a browser video call for up to 12 people, separate from
+  Horizon Time: a Cloudflare Worker with Durable Objects for sign-in,
+  rooms and signaling, Cloudflare Realtime's SFU for media, and a static
+  Astro site with Svelte the Worker serves. Its specification is in
+  `apps/call/docs/`. The site skips deploying for commits that only touch
+  it.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package
@@ -57,6 +63,9 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 - `.github/workflows/chrome.yml` — the extension's tests, type check and
   build, and its end-to-end test in Chromium, for changes to it, the spec
   or the favicon its icons come from.
+- `.github/workflows/call.yml` — the call service's tests, type check and
+  build, its Worker against a fake SFU, and its client in Chromium, for
+  changes to it.
 - `.github/workflows/android.yml` — the Android app's port against the
   fixtures, and a build of the app, on Linux, for changes to the app, the
   site's sky images or the fixtures.

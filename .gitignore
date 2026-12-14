@@ -55,6 +55,10 @@ apps/android/play-service-account.json
 apps/android/release/
 # the Chrome extension's Web Store zips (its dist/ is ignored above)
 apps/chrome/build/
+# the call service's local secrets and wrangler's local state (its dist/ is
+# ignored above)
+apps/call/.dev.vars
+apps/call/.wrangler/
 # Connect IQ developer keys, which sign every watch face build
 *.der
 .build/

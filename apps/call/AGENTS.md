@@ -1,0 +1,180 @@
+# AGENTS.md — the call service
+
+A browser video call for up to 12 people, built to the beta specification
+in `docs/beta-spec.md`: WebRTC through Cloudflare Realtime's SFU, with the
+room layer written here on Workers and Durable Objects so the whole stack
+runs on free tiers. Paths below are relative to `apps/call/`; the
+repository's layout and checks are in the root `AGENTS.md`. The spec is
+the source of the requirement IDs (F-, H-, C-, N-) used in comments and
+tests.
+
+It has nothing to do with Horizon Time's spec or fixtures, and the site
+skips deploying for commits that only touch it.
+
+## Two planes
+
+Signaling is ours: one Worker for sign-in, room creation and join tokens,
+and one Durable Object per room for everything after the WebSocket opens.
+Media never passes through our code. Each browser holds one
+`RTCPeerConnection` to the SFU, and the room makes every SFU API call on
+its behalf, so the SFU's app secret and the TURN key never reach a
+browser. The browser owns the SDP; the room checks each request against
+the caller's permissions and the room's publications before forwarding
+it.
+
+## Files
+
+- `src/shared/protocol.ts` — every WebSocket message in both directions,
+  and `parseClientMessage`, the room's only way in: anything a browser
+  sends that it doesn't accept is dropped with an `error`. Close codes in
+  `CLOSE` tell the client which closes are final (removed, ended, refused,
+  closed) and which are worth a reconnect.
+- `src/shared/room.ts` — the room's state and rules with no I/O: the cap
+  (`admission`, which counts participants inside their reconnect grace
+  period, so a reconnect can't lose its seat to a newcomer), publications
+  and subscriptions, and the deadlines the room's alarm runs on.
+  `activeEncodings` always keeps `q` on: it gives the SFU's fallback a
+  layer to drop to, and the SFU garbage-collects a track that receives no
+  packets for 30 s, so a camera with every layer paused would vanish.
+- `src/shared/layers.ts` — which RID each tile pulls (`f` for the
+  featured tile, `q` under 400 px, `h` otherwise), per quality profile,
+  and the degraded plan below the minimum connection.
+- `src/shared/speaker.ts` — the active speaker from receivers' audio
+  levels, smoothed, with a hold time so the highlight doesn't flicker.
+- `src/shared/quality.ts`, `src/shared/budget.ts` — the good/fair/poor
+  indicator, and the month's 900 GB budget with its 80% warning.
+- `src/worker/index.ts` — the routes. Every POST must carry our own
+  `Origin`. The token route's lock and cap checks only spare the user a
+  pointless WebSocket; the room enforces both. A participant reconnecting
+  after its token expired asks with `resuming: true`, which skips them,
+  since its seat is still held. Rate limits (20 rooms per host per hour,
+  30 tokens per IP per minute) live in the Ledger.
+- `src/worker/room.ts` — the `Room` Durable Object. State lives in
+  storage, not fields, because hibernation rebuilds the object on its next
+  event. A refusal is sent as a close code on an accepted socket, since a
+  browser can't read the HTTP status of a failed upgrade. A join token is
+  single-use (`usedTokens`); the welcome carries a resume secret, and a
+  reconnect with it and the same identity takes back the same participant,
+  publications and subscriptions. Removal force-closes the participant's
+  publications and subscriptions at the SFU, so a browser that ignores the
+  close stops receiving too. Waiting on the SFU or the Ledger lets other
+  events in, so anything checked before such a wait (a seat, the one screen
+  share) is checked again after it. Telemetry is batched in storage and sent to
+  the Ledger about once a minute per full room.
+- `src/worker/ledger.ts` — the `Ledger`, one Durable Object for the
+  account: the monthly egress counter, 90 days of telemetry, and the rate
+  limits. The counter is built from clients' own `bytesReceived`, clamped
+  per sample, so a participant can inflate it a little (which can only
+  refuse calls early, never cost money); Cloudflare's dashboard is the
+  figure that counts, compared weekly.
+- `src/worker/sfu.ts` — `MediaTransport` and `CloudflareSfu`, its only
+  implementation, after the API reference and OpenAPI schema at
+  https://developers.cloudflare.com/realtime/sfu/api/. Track names at the
+  SFU are unique per publication (`camera-<random>`), because a closed
+  track can linger in a session's records under its name. The self-hosted
+  fallback would be a second implementation of this interface.
+- `src/worker/auth.ts` — GitHub and Google sign-in, both with PKCE, a
+  signed session cookie, and a signed guest cookie that gives a signed-out
+  participant an identity for the host's "remove". Clearing cookies gets a
+  removed guest a new identity; the host's lock is the backstop.
+- `src/worker/tokens.ts` — HS256 tokens with WebCrypto. One secret signs
+  every kind, so each carries a `use` claim that `verify` checks.
+- `src/client/transport.ts` — the browser's connection to the SFU. Every
+  negotiation runs through one queue, because the SFU requires a session's
+  mutations to be serialized, each finished before the next. It publishes
+  the camera with three encodings, asks for Opus DTX by adding `usedtx=1`
+  to the SFU's answer (DTX is the receiver's request), pauses the
+  encodings the room says nobody pulls, and reconciles subscriptions with
+  what the call page wants, retrying the ones that fail: a publication is
+  announced before its media reaches the SFU, which refuses pulls until
+  then. A negotiation that fails or loses its socket halfway is recovered
+  by `restart`, never by rolling the offer back, after which Chromium gives
+  the next sender no mid. Turning the camera off unpublishes it, which
+  releases the hardware; muting the mic only disables the track, so
+  unmuting is instant.
+- `src/client/signal.ts` — the WebSocket: requests and responses,
+  reconnecting with backoff and the resume secret, a fresh token per
+  attempt.
+- `src/client/controller.ts` — one call outside Svelte: decides what to
+  pull from the tiles the page reports, polls the active speaker, sends
+  stats every 30 s, follows the system default mic when devices change.
+- `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
+- `src/client/gate.ts`, `Gate.tsx` — the beta's password gate in front of
+  the home page, so making a call needs it; a call's link opens without
+  it, so guests don't. It's client-side only: the bundle carries the
+  password's SHA-256, and a right answer is remembered in `localStorage`.
+  It keeps a casual visitor from starting calls and nothing more, since
+  the Worker's routes (room creation included) don't check it, so it's no
+  substitute for the sign-in below it. Change the password by replacing
+  the hash.
+- `src/client/` Astro pages and Svelte components, `styles.css` — the
+  pages: home, pre-join (C-1), the call. Tiles report their size and
+  visibility, which drive the layer each pulls; hidden tiles pull no
+  video.
+
+## Where this departs from the spec
+
+- **Reconnect replaces the connection instead of restarting ICE.**
+  Cloudflare documents replacing a failed session (a new session,
+  everything republished and resubscribed) and documents nothing about ICE
+  restarts against its SFU, so `CallTransport.restart` does that. It
+  costs a renegotiation, and the 30 s grace period keeps the seat while
+  it happens.
+- **Join tokens are single-use**, with a resume secret for reconnects. The
+  spec's 10-minute token alone would let a copied token seat a second
+  person.
+
+## Not built yet
+
+End-to-end encryption behind its flag; the dashboards and alerts in
+Observability; the time-to-first-video event (N-3); Economy's 15 fps cap
+on the publisher; switching a running call's profile when the budget
+crosses 80% (the spec only asks this of new calls, and the `profile`
+message exists for it); the 12-client load test, network impairment and
+device-matrix runs in the test plan, which need the real SFU.
+
+## Assumptions to check against the real SFU
+
+The fake in `test/fake-sfu.mjs` follows the API reference, but these
+aren't stated there and need a call on real Realtime to settle:
+
+- A subscriber whose preferred RID was paused and fell back through
+  `ridNotAvailable` gets the preferred one again when the publisher
+  resumes it.
+- `tracks/update` with a `simulcast` object: whether omitted fields keep
+  their values or reset. `setLayers` sends the whole object either way.
+- What `tracks/new` returns when every remote track in it fails: the
+  client copes with an offer or without one.
+
+Settled: usage past 1,000 GB a month is billed, at $0.05 a GB, to the card
+Cloudflare requires before it activates Realtime (the spec's open question).
+The 900 GB guard only refuses new calls, on a count clients report.
+
+## Testing
+
+- `test/*.test.ts` (`test`) — the shared rules under Node.
+- `test/worker.mjs` (`test:worker`) — the Worker and both Durable Objects
+  under `wrangler dev` (workerd), driven over HTTP and WebSockets, against
+  `test/fake-sfu.mjs`. It covers sign-in, the cap with two people racing
+  for the last seat, lock, mute, remove (with the forced SFU closes), end,
+  resume, single-use tokens, chat, the token rate limit, and what happens
+  when someone is removed, or two people share a screen, while the SFU is
+  still answering (`sfu.hooks.intercept` holds or replaces its answers).
+  `test/harness.mjs` starts the stack for it and for the browser test.
+- `test/e2e.mjs` (`test:e2e`) — the built client in Chromium with fake
+  devices. The fake SFU answers a browser's offer with SDP made from it,
+  so publishing runs for real: simulcast in the offer, `usedtx=1` in the
+  applied answer, paused layers, a negotiated unpublish, and recovery from
+  a refused publish, a dropped socket and a refused pull. The fake can't
+  make offers a browser would accept for subscriptions, so receiving media
+  isn't covered; neither is ICE, which never connects.
+
+- `test/live.mjs` (`test:live`) — up to three Chromium browsers in a call
+  through Cloudflare's SFU, on the credentials in `.dev.vars`: media
+  arriving in both directions, the layer each view pulls, a camera turned
+  off and on, a replaced connection, removal. It uses real traffic, so CI
+  doesn't run it.
+
+For real cameras, run `pnpm --filter @horizon-time/call dev` with the same
+credentials and join from two browsers. After changing `transport.ts` or anything about subscriptions, do that
+before merging.
