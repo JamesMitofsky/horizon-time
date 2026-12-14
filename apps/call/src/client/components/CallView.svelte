@@ -86,29 +86,13 @@
   const PEEK_MS = 9000;
   let peeking = $state(false);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
-  // A pulse is a short peek, shown as a mouse or a pen comes onto the
-  // camera, so the picture is found before Peek self is.
-  const PULSE_MS = 300;
-  let pulsing = $state(false);
-  let pulseTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => {
-    clearTimeout(peekTimer);
-    clearTimeout(pulseTimer);
-  });
-
-  function pulseSelf(e: PointerEvent) {
-    if (e.pointerType === "touch" || peeking || pulsing || !self) return;
-    const { width, height } = s.camera?.getSettings() ?? {};
-    if (width && height) pipAspect = width / height;
-    pulsing = true;
-    pulseTimer = setTimeout(() => (pulsing = false), FADE_MS + PULSE_MS);
-  }
+  $effect(() => () => clearTimeout(peekTimer));
 
   function peekSelf() {
     // The camera's own size shapes the picture before the video reports
     // it, so it doesn't change shape as it fades in.
     const { width, height } = s.camera?.getSettings() ?? {};
-    if (!peeking && !pulsing && width && height) pipAspect = width / height;
+    if (!peeking && width && height) pipAspect = width / height;
     peeking = true;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
@@ -336,7 +320,7 @@
           </p>
         </div>
       {/if}
-      {#if (peeking || pulsing) && self}
+      {#if peeking && self}
         <!-- Sized on its longer side, so a portrait camera is as small as a
            landscape one. Mirrored, as a mirror shows a face. -->
         <div
@@ -409,12 +393,7 @@
          open on the way up. Hover only shows it where there's a pointer
          that hovers (Tailwind's `hover` needs `(hover: hover)`), so a tap
          on a phone's camera doesn't open it. -->
-    <div
-      role="group"
-      class="group/camera relative flex"
-      data-menu
-      onpointerenter={pulseSelf}
-    >
+    <div role="group" class="group/camera relative flex" data-menu>
       <div
         class={[
           "absolute bottom-full left-0 pb-3 transition-[opacity,visibility] duration-150",
