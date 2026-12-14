@@ -27,12 +27,30 @@
    selected state, filled in the ink, as the planner's calendar marks its
    day; `data-off` is a device the caller has turned off, in red, so a muted
    mic is seen at a glance. */
+@utility control-look {
+  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent text-sm text-ink hover:bg-ink/[0.08] aria-pressed:bg-gray-900 aria-pressed:text-white data-off:bg-red-600 data-off:text-white data-off:hover:bg-red-500 dark:aria-pressed:bg-gray-100 dark:aria-pressed:text-gray-900;
+}
+
 @utility button-control {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent px-3.5 text-sm text-ink hover:bg-ink/[0.08] aria-pressed:bg-gray-900 aria-pressed:text-white data-off:bg-red-600 data-off:text-white data-off:hover:bg-red-500 dark:aria-pressed:bg-gray-100 dark:aria-pressed:text-gray-900;
+  @apply control-look px-3.5;
+}
+
+/* The call's bottom bar: icons alone, each in a circle, named by its
+   tooltip. */
+@utility button-control-icon {
+  @apply control-look w-9;
 }
 
 /* What can't be taken back: leaving, ending the call for everyone. The
    main button's shape, in red. */
+@utility danger-look {
+  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent bg-red-600 text-sm text-white hover:bg-red-500;
+}
+
 @utility button-danger {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent bg-red-600 px-4 text-sm text-white hover:bg-red-500;
+  @apply danger-look px-4;
+}
+
+@utility button-danger-icon {
+  @apply danger-look w-9;
 }

@@ -3,13 +3,13 @@
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
-    Clapperboard,
     Hand,
     LayoutGrid,
     MessageSquare,
     Mic,
     MicOff,
     PhoneOff,
+    Power,
     ScreenShare,
     ScreenShareOff,
     SquareUser,
@@ -290,70 +290,65 @@
     class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-3xl paper p-1.5"
   >
     <button
-      class="button-control"
+      class="button-control-icon"
+      title={s.micOn ? "Mute" : "Unmute"}
       data-off={!s.micOn || undefined}
       onclick={() => void controller.toggleMic().catch(controller.showError)}
     >
       {#if s.micOn}<Mic size={16} />{:else}<MicOff size={16} />{/if}
-      {s.micOn ? "Mute" : "Unmute"}
     </button>
     <button
-      class="button-control"
+      class="button-control-icon"
+      title={s.cameraOn ? "Stop camera" : "Start camera"}
       data-off={!s.cameraOn || undefined}
       onclick={() => void controller.toggleCamera().catch(controller.showError)}
     >
       {#if s.cameraOn}<VideoOn size={16} />{:else}<VideoOff size={16} />{/if}
-      {s.cameraOn ? "Stop camera" : "Start camera"}
     </button>
     {#if canShareScreen()}
       {#if s.screen}
         <button
-          class="button-control"
+          class="button-control-icon"
+          title="Stop sharing"
           onclick={() => void controller.stopScreen()}
         >
           <ScreenShareOff size={16} />
-          Stop sharing
         </button>
       {:else}
         <button
-          class="button-control"
+          class="button-control-icon"
+          title="Share screen"
           disabled={!!sharer}
           onclick={() =>
-            void controller.shareScreen(false).catch(controller.showError)}
+            void controller.shareScreen().catch(controller.showError)}
         >
           <ScreenShare size={16} />
-          Share screen
-        </button>
-        <button
-          class="button-control"
-          disabled={!!sharer}
-          onclick={() =>
-            void controller.shareScreen(true).catch(controller.showError)}
-        >
-          <Clapperboard size={16} />
-          Share video
         </button>
       {/if}
     {/if}
     <button
-      class="button-control"
+      class="button-control-icon"
+      title={s.handRaised ? "Lower hand" : "Raise hand"}
       aria-pressed={s.handRaised}
       onclick={() => controller.toggleHand()}
     >
       <Hand size={16} />
-      {s.handRaised ? "Lower hand" : "Raise hand"}
     </button>
     {#if isHost}
       <button
-        class="button-danger"
+        class="button-danger-icon"
+        title="End for all"
         onclick={() => controller.host({ action: "end" })}
       >
-        End for all
+        <Power size={16} />
       </button>
     {/if}
-    <button class="button-danger" onclick={() => controller.leave()}>
+    <button
+      class="button-danger-icon"
+      title="Leave"
+      onclick={() => controller.leave()}
+    >
       <PhoneOff size={16} />
-      Leave
     </button>
   </footer>
 
