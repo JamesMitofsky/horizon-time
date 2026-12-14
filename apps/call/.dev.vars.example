@@ -14,6 +14,11 @@ REALTIME_APP_SECRET=
 TURN_KEY_ID=
 TURN_KEY_API_TOKEN=
 
+# Who may start calls when signed in with OAuth, separated by commas:
+# user:github:<numeric id> (`gh api user --jq .id`), user:google:<sub>.
+# Local sign-in doesn't need it.
+# HOSTS=
+
 # Sign in without OAuth on localhost. Never set this in production (it is
 # refused on any other host anyway).
 DEV_LOGIN=1

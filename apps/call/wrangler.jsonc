@@ -25,7 +25,7 @@
   // Secrets, set with `wrangler secret put` (and in .dev.vars locally):
   // AUTH_SECRET, REALTIME_APP_ID, REALTIME_APP_SECRET, TURN_KEY_ID,
   // TURN_KEY_API_TOKEN, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
-  // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
+  // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, HOSTS (who may start calls).
   "env": {
     "staging": {
       "name": "call-staging",

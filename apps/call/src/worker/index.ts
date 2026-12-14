@@ -3,6 +3,7 @@
 // before the Worker runs (wrangler.jsonc's `run_worker_first` sends only
 // `/api/*` here), so page loads cost no Worker requests.
 
+import { mayHost } from "../shared/hosts.ts";
 import { isSlug, newParticipantId, newSlug } from "../shared/ids.ts";
 import { cleanName, type IceServer, type Role } from "../shared/protocol.ts";
 import {
@@ -113,6 +114,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (path === "/api/rooms" && method === "POST") {
     const user = await currentUser(request, env);
     if (!user) return error("sign-in", 401);
+    if (!mayHost(env.HOSTS, user.identity)) return error("not-a-host", 403);
     const allowed = await ledger(env).take(
       `create:${user.identity}`,
       ROOMS_PER_HOST_PER_HOUR,

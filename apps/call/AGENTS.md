@@ -43,6 +43,8 @@ it.
   levels, smoothed, with a hold time so the highlight doesn't flicker.
 - `src/shared/quality.ts`, `src/shared/budget.ts` — the good/fair/poor
   indicator, and the month's 900 GB budget with its 80% warning.
+- `src/shared/hosts.ts` — who may start calls, from the `HOSTS` secret. It
+  fails closed.
 - `src/worker/index.ts` — the routes. Every POST must carry our own
   `Origin`. The token route's lock and cap checks only spare the user a
   pointless WebSocket; the room enforces both. A participant reconnecting

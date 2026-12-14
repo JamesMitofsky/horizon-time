@@ -56,11 +56,15 @@ Then set the secrets and deploy:
 
 ```bash
 for s in AUTH_SECRET REALTIME_APP_ID REALTIME_APP_SECRET TURN_KEY_ID TURN_KEY_API_TOKEN \
-         GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+         GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET HOSTS; do
   pnpm wrangler secret put "$s" --env ""      # --env staging for staging
 done
 pnpm deploy
 ```
+
+`HOSTS` lists who may start calls, as `user:github:<numeric id>` separated
+by commas (`gh api user --jq .id` prints yours). Without it nobody can, since
+anyone can sign in and traffic past the free tier is billed.
 
 Never set `DEV_LOGIN` in a deployed environment. The Worker refuses it on
 any host but localhost anyway.

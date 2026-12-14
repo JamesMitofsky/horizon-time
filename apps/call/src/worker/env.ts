@@ -22,6 +22,10 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Who may start calls: identities like `user:github:<numeric id>`,
+   * separated by commas. Nobody, if unset. Signing in only says who someone
+   * is, and traffic past the free tier is billed. */
+  HOSTS?: string;
   /** "1" turns on `POST /api/auth/dev`, a sign-in without OAuth for local
    * development and the Worker tests. It also refuses any host but
    * localhost, so a stray production setting still can't sign anyone in. */

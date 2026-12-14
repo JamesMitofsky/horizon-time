@@ -79,5 +79,6 @@ export const refusalText: Record<string, string> = {
   "not-found": "There's no call at this link. It may have expired.",
   "rate-limit": "Too many attempts. Wait a minute and try again.",
   closed: "This call has closed.",
+  "not-a-host": "This account can't start calls. You can still join by a link.",
   lost: "The connection was lost and couldn't be restored.",
 };
