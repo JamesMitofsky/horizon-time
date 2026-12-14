@@ -136,6 +136,7 @@
       url={`${location.origin}/r/${slug}`}
       title="Join the call"
       name="Share the call's link"
+      class="button-control"
     />
     {#if s.locked}
       <span class={pill}>Locked</span>
@@ -185,7 +186,7 @@
     </div>
   {/if}
   {#if audioBlocked}
-    <button class="mx-auto button-primary" onclick={enableAudio}>
+    <button class="mx-auto button-main" onclick={enableAudio}>
       Click to enable audio
     </button>
   {/if}

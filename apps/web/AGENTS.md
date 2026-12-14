@@ -194,9 +194,23 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   which shows whether it can be heard rather than whether it is meant to,
   starting at their first gesture, since browsers allow audio no sooner, and
   fading in and out however it starts or stops. It
-  follows the moment the sky is drawn for (`PageSky.svelte`), and
+  follows the moment the sky is drawn for (`PageSky.svelte`, which hands it
+  over through `SitePageSky.svelte`, the sky with the music), and
   `sunset-song.ts` thins it to its drone over the 15 minutes before sunset
   and fills it back in over the 15 after.
+- The call service (`apps/call`) draws its pages in this site's document,
+  sky and design, imported from here as `@horizon-time/web` (the `exports`
+  in `package.json`): `src/layouts/Shell.astro`, the document `Base.astro`
+  is built on (the head that guesses the sky, the faces, the body with the
+  sky behind the content, and slots for the rest); `PageSky.svelte`, which
+  carries no music, `SitePageSky.svelte` adding it for the site;
+  `ShareButton.svelte`; `src/styles/global.css`, whose `paper` utility is
+  the frosted surface of the nav, the music's switch and the call's
+  controls; the favicon; and `src/integrations/` (the inline-script plugin
+  and the browser floor). Those files, and everything they import, use
+  relative imports rather than `@/`, which is this tsconfig's alias and
+  doesn't resolve in a file built there. A change to any of them changes
+  the call too, so the call's CI runs on changes here.
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
 - `src/lib/sky.ts` is also the specification for the iOS widget's sky:
