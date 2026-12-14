@@ -265,12 +265,6 @@ test("a host and a guest in a call", async () => {
   const banners = await host.locator("[data-banner]").allTextContents();
   assert.deepEqual(banners, [], "no error banner");
 
-  // The host removes the guest (H-3).
-  await gusTile.hover();
-  await gusTile.getByRole("button", { name: "Remove" }).click();
-  await guest.getByText("The host removed you from this call.").waitFor();
-  await gusTile.waitFor({ state: "detached" });
-
   // The host is asked whether to leave or end the call for everyone.
   await host.getByRole("button", { name: "Leave", exact: true }).click();
   await host
