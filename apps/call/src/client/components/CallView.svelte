@@ -361,9 +361,13 @@
             <li><span class="font-semibold">{m.name}</span> {m.text}</li>
           {/each}
         </ol>
-        <form onsubmit={send}>
+        <!-- Closer to the panel's edge than the messages are, its bottom
+             corners sitting in the panel's, so they take its radius and
+             curve with it; its top corners, under the messages, stay the
+             field's. -->
+        <form class="-mx-2 -mb-2" onsubmit={send}>
           <input
-            class="field"
+            class="field rounded-b-3xl"
             bind:value={draft}
             maxlength={2000}
             placeholder="Message everyone"

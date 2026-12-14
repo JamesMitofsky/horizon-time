@@ -120,14 +120,16 @@ it.
   pull from the tiles the page reports, polls the active speaker, sends
   stats every 30 s, follows the system default mic when devices change.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
-- `src/client/gate.ts`, `components/Gate.svelte` — the beta's password
-  gate in front of the home page, so making a call needs it; a call's
-  link opens without it, so guests don't. It's client-side only: the
+- `src/client/gate.ts`, `components/Home.svelte` — the beta's password
+  gate on the home page: its field sits over the one button there, which
+  answers it and opens the call in one press, and goes once this browser
+  has given it. Making a call needs it; a call's link opens without it,
+  so guests don't. It's client-side only: the
   bundle carries the password's SHA-256, and a right answer is remembered
   in `localStorage`. It keeps a casual visitor from starting calls and
   nothing more, since the Worker's routes (room creation included) don't
-  check it. With sign-in optional, it's the only thing in front of making
-  a call. Change the password by replacing the hash.
+  check it. With no sign-in offered, it's the only thing in front of
+  making a call. Change the password by replacing the hash.
 - `src/client/pages/`, `layouts/Page.astro` — the static Astro site the
   Worker serves, every page drawn in the site's `Shell.astro` under its
   `PageSky` (the sky for now where the reader is), with no router, since a
@@ -236,10 +238,12 @@ it.
 - **Join tokens are single-use**, with a resume secret for reconnects. The
   spec's 10-minute token alone would let a copied token seat a second
   person.
-- **Hosts needn't sign in.** The spec has the host sign in before New
-  call. Here sign-in is optional and the password gate is what stands in
+- **Hosts don't sign in.** The spec has the host sign in before New
+  call. Here the home page offers no sign-in, the host giving a name on
+  the pre-join as a guest does, and the password gate is what stands in
   front of making a call, so the service runs with no OAuth provider
-  configured. A signed-out host's rooms belong to its guest cookie, so it's
+  configured. The Worker still has its sign-in routes (`auth.ts`), with
+  nothing on the page leading to them. A signed-out host's rooms belong to its guest cookie, so it's
   host only in that browser, and the 20-rooms-an-hour limit counts per
   cookie, which clearing cookies resets.
 
