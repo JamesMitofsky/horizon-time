@@ -356,18 +356,23 @@
         out:fade={{ duration: 120 * motion }}
       >
         <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
-        <ol class="flex flex-1 flex-col gap-2 overflow-y-auto text-sm">
+        <!-- Each message under its sender's name, the name a quieter
+             caption on a line of its own, so the two don't read as one
+             sentence. -->
+        <ol class="flex flex-1 flex-col gap-3 overflow-y-auto text-sm">
           {#each s.chat as m (`${m.from}-${m.at}`)}
-            <li><span class="font-semibold">{m.name}</span> {m.text}</li>
+            <li class="flex flex-col gap-0.5">
+              <span class="text-xs font-semibold text-muted">{m.name}</span>
+              <span class="break-words">{m.text}</span>
+            </li>
           {/each}
         </ol>
-        <!-- Closer to the panel's edge than the messages are, its bottom
-             corners sitting in the panel's, so they take its radius and
-             curve with it; its top corners, under the messages, stay the
-             field's. -->
+        <!-- Closer to the panel's edge than the messages are, its corners
+             the panel's radius less that gap (24 − 8 px), so they curve
+             with the panel's. -->
         <form class="-mx-2 -mb-2" onsubmit={send}>
           <input
-            class="field rounded-b-3xl"
+            class="field rounded-2xl"
             bind:value={draft}
             maxlength={2000}
             placeholder="Message everyone"
