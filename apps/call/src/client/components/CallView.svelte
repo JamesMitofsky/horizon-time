@@ -85,6 +85,14 @@
   // The picture's shape follows the camera's, so a phone's portrait camera
   // isn't cropped to a landscape box; until it plays, a landscape one's.
   let pipAspect = $state(16 / 9);
+  // The featured tile's shape follows its camera's too, as large as the
+  // stage allows, so it's neither cropped to the stage's shape nor padded
+  // out to it. Each new speaker starts from a landscape camera's shape, which
+  // a speaker whose camera is off keeps.
+  let featuredCamera = $state<{ id: string; aspect: number } | null>(null);
+  const featuredAspect = $derived(
+    featuredCamera?.id === featuredId ? featuredCamera.aspect : 16 / 9,
+  );
 
   // A peek shows the picture for PEEK_MS once it has faded in; another
   // peek while it shows starts the time over.
@@ -239,7 +247,21 @@
             {#if screenTrack}
               {#key screenTrack}<SharedScreen track={screenTrack} />{/key}
             {:else if featured}
-              {#key featured.id}{@render tile(featured)}{/key}
+              <!-- A size container, as the shared screen's stage is, so the
+                   tile can be sized against its width and its height. -->
+              <div class="[container-type:size] grid place-items-center">
+                <div
+                  class="grid"
+                  style:aspect-ratio={featuredAspect}
+                  style:width={`min(100cqw, ${featuredAspect} * 100cqh)`}
+                >
+                  {#key featured.id}
+                    {@render tile(featured, (aspect) => {
+                      featuredCamera = { id: featured.id, aspect };
+                    })}
+                  {/key}
+                </div>
+              </div>
             {/if}
           </div>
           {#if strip.length}
