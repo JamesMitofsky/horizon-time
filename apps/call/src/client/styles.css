@@ -34,8 +34,8 @@
   @apply inline-flex h-12 shrink-0 button-press items-center justify-center gap-2 rounded-xl border border-white/90 bg-white/70 px-7 text-base font-semibold text-ink no-underline shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_6px_20px_-8px_rgb(30_50_80/0.3)] backdrop-blur-xl hover:bg-white/90 data-off:border-red-300/70 data-off:bg-red-500/15 data-off:text-red-700 dark:border-white/15 dark:bg-white/15 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_6px_20px_-8px_rgb(0_0_0/0.5)] dark:hover:bg-white/25 dark:data-off:text-red-300;
 }
 
-/* Beside the main one, a size down and thinner glass: Sign out, Home
-   beside Rejoin, a sign-in. `data-off` is an action refused, as on the
+/* Beside the main one, a size down and thinner glass: Home beside
+   Rejoin, a sign-in. `data-off` is an action refused, as on the
    main one. */
 @utility button-secondary {
   @apply inline-flex h-10 shrink-0 button-press items-center justify-center gap-2 rounded-xl border border-white/60 bg-white/25 px-4 text-sm font-semibold text-ink no-underline shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 data-off:border-red-300/70 data-off:bg-red-500/15 data-off:text-red-700 dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:data-off:text-red-300;
