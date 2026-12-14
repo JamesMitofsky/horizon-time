@@ -17,8 +17,8 @@ let stack, browser, host, guest, roomUrl;
 
 before(async () => {
   execFileSync(
-    join(root, "node_modules/.bin/vite"),
-    ["build", "--logLevel", "warn"],
+    join(root, "node_modules/.bin/astro"),
+    ["build", "--silent"],
     { cwd: root, stdio: "inherit" },
   );
   stack = await startStack({ live: true });

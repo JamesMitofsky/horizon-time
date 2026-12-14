@@ -99,18 +99,33 @@ it.
   pull from the tiles the page reports, polls the active speaker, sends
   stats every 30 s, follows the system default mic when devices change.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
-- `src/client/gate.ts`, `Gate.tsx` — the beta's password gate in front of
-  the home page, so making a call needs it; a call's link opens without
-  it, so guests don't. It's client-side only: the bundle carries the
-  password's SHA-256, and a right answer is remembered in `localStorage`.
-  It keeps a casual visitor from starting calls and nothing more, since
-  the Worker's routes (room creation included) don't check it, so it's no
-  substitute for the sign-in below it. Change the password by replacing
-  the hash.
-- `src/client/` Astro pages and Svelte components, `styles.css` — the
-  pages: home, pre-join (C-1), the call. Tiles report their size and
-  visibility, which drive the layer each pulls; hidden tiles pull no
-  video.
+- `src/client/gate.ts`, `components/Gate.svelte` — the beta's password
+  gate in front of the home page, so making a call needs it; a call's
+  link opens without it, so guests don't. It's client-side only: the
+  bundle carries the password's SHA-256, and a right answer is remembered
+  in `localStorage`. It keeps a casual visitor from starting calls and
+  nothing more, since the Worker's routes (room creation included) don't
+  check it, so it's no substitute for the sign-in below it. Change the
+  password by replacing the hash.
+- `src/client/pages/`, `layouts/Page.astro` — the static Astro site the
+  Worker serves: home (`index.astro`, behind the gate), the room
+  (`room.astro`) and a 404.
+  Rooms have random slugs, so there's one room page, which
+  `public/_redirects` serves at every `/r/<slug>` with the address kept
+  (a 200 rewrite at Cloudflare's asset layer, which doesn't run the
+  Worker) and the page reads the slug from it. Astro's dev server doesn't
+  read `_redirects`, so `astro.config.mjs` repeats the rule for it. Every
+  page is a Svelte island rendered only in the browser (`client:only`),
+  since it all needs the camera, `localStorage` or the API.
+- `src/client/components/` — the Svelte components. `Room.svelte` runs a
+  room from pre-join (`PreJoin.svelte`, C-1) to the call
+  (`CallView.svelte`) to how it ended. `CallView` follows the
+  controller's snapshot through `createSubscriber`. Tiles
+  (`Tile.svelte`) report their size and visibility, which drive the
+  layer each pulls; hidden tiles pull no video. A tile's observers key
+  on the participant's id, not the participant, since every snapshot
+  brings new participant objects. `styles.css` is global and the
+  components use its classes, with no scoped styles.
 
 ## Where this departs from the spec
 
@@ -153,6 +168,9 @@ The 900 GB guard only refuses new calls, on a count clients report.
 ## Testing
 
 - `test/*.test.ts` (`test`) — the shared rules under Node.
+- `typecheck` runs `astro check` for the `.astro` files and
+  `svelte-check` for the `.svelte` ones: `astro check` passes a `.svelte`
+  file with a type error in it.
 - `test/worker.mjs` (`test:worker`) — the Worker and both Durable Objects
   under `wrangler dev` (workerd), driven over HTTP and WebSockets, against
   `test/fake-sfu.mjs`. It covers sign-in, the cap with two people racing
