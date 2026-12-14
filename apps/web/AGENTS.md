@@ -119,7 +119,15 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   the page's own sky eases in over it once the place is known. The swap
   that keeps the sky in place is `src/lib/page-swap.ts`. It also waits
   briefly for the new page's eagerly loaded pictures, so none comes in as
-  its alt text. Each page's stylesheet is inlined and differs with its
+  its alt text, and for its islands' modules, so a `client:only` island
+  mounts as the page comes in rather than leaving a hole a round trip or two
+  long. Those modules are evaluated on the page being left, so an island's
+  modules must do nothing at their top level that belongs to their own page.
+  The pages the nav lists are loaded ahead, islands' modules and all, once
+  the first page is in (`src/lib/page-warm.ts`, from `SiteNav.astro`), so
+  following one has nothing left to wait on. A link to a file rather than a
+  page says `data-astro-prefetch="false"`, or the router prefetches it on
+  hover like a page. Each page's stylesheet is inlined and differs with its
   components, so the swap replaces it; a face declared there would be
   declared again, unloaded, on every such navigation, and every line of
   text, the nav's included, would blink. So every `@font-face` lives in

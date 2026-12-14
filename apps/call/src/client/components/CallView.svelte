@@ -8,8 +8,6 @@
   import type { CallController, Snapshot } from "../controller.ts";
   import {
     ChevronUp,
-    DoorClosedLocked,
-    Hand,
     MessageSquare,
     Mic,
     MicOff,
@@ -25,6 +23,7 @@
   import DoorExit from "./DoorExit.svelte";
   import SharedScreen from "./SharedScreen.svelte";
   import Tile from "./Tile.svelte";
+  import Toast from "./Toast.svelte";
   import Video from "./Video.svelte";
 
   type Menu = "camera" | "leave" | null;
@@ -68,13 +67,19 @@
       s.connection === "disconnected" ||
       s.connection === "failed",
   );
+  // Dismissing "Reconnecting…" hides it until the next time it's needed.
+  let reconnectingDismissed = $state(false);
+  $effect(() => {
+    if (!reconnecting) reconnectingDismissed = false;
+  });
   /* The caller's own camera has no tile: it's a small picture over the
      stage's top right, hidden until they peek at it. Its shape follows the
      camera's, so a phone's portrait camera isn't cropped to a landscape
      box; until it plays, a landscape one's. */
   let pipAspect = $state(16 / 9);
   // A peek shows the picture for PEEK_MS once it has faded in; another
-  // peek while it shows starts the time over.
+  // peek while it shows starts the time over, and the bar along its
+  // bottom with it.
   const FADE_MS = 350;
   /** 0 where the reader asks for less motion, which makes every
       transition below instant. */
@@ -83,10 +88,26 @@
      or slides in and fades out. */
   const dropIn = $derived({ y: -8, duration: 250 * motion, easing: cubicOut });
   const fadeOut = $derived({ duration: 150 * motion });
-  const PEEK_MS = 9000;
+  const PEEK_MS = 7000;
   let peeking = $state(false);
+  /** Counts peeks, so a peek while the picture shows restarts its bar. */
+  let peeks = $state(0);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(peekTimer));
+
+  /* The time a peek has left, as a bar that holds full while the picture
+     fades in and runs out as it starts to fade away. Drawn with the Web
+     Animations API rather than a timer, so it stays smooth and in step
+     with the timeout without repainting from script; it re-runs, and so
+     starts over, with each peek. */
+  function countdown(bar: HTMLElement) {
+    void peeks;
+    const run = bar.animate(
+      [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+      { duration: PEEK_MS, delay: FADE_MS, easing: "linear", fill: "both" },
+    );
+    return () => run.cancel();
+  }
 
   function peekSelf() {
     // The camera's own size shapes the picture before the video reports
@@ -94,6 +115,7 @@
     const { width, height } = s.camera?.getSettings() ?? {};
     if (!peeking && width && height) pipAspect = width / height;
     peeking = true;
+    peeks++;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
   }
@@ -189,6 +211,9 @@
      amber. */
   const pill =
     "paper rounded-full px-3 py-1 text-xs font-semibold text-muted pointer-events-auto";
+  /** How long a notice's toast shows, unless held under the pointer. */
+  const ERROR_MS = 8000;
+  const INFO_MS = 5000;
   const warnPill =
     "rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 shadow-sm pointer-events-auto dark:bg-amber-950 dark:text-amber-200";
   /* The bottom bar's menus, on paper above the button that opens them. */
@@ -230,9 +255,6 @@
   <div
     class="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-wrap justify-center gap-2 px-3 md:top-4"
   >
-    {#if reconnecting}<span class={pill} in:fly={dropIn} out:fade={fadeOut}
-        >Reconnecting…</span
-      >{/if}
     {#if s.locked}<span class={pill} in:fly={dropIn} out:fade={fadeOut}
         >Locked</span
       >{/if}
@@ -260,17 +282,6 @@
       >
         Click to enable audio
       </button>
-    {/if}
-    {#if s.error}
-      <!-- `data-banner` is what the browser tests find it by. -->
-      <div
-        data-banner="error"
-        class="pointer-events-auto rounded-full bg-red-600 px-4 py-1.5 text-sm text-white"
-        in:fly={dropIn}
-        out:fade={fadeOut}
-      >
-        {s.error}
-      </div>
     {/if}
   </div>
 
@@ -345,6 +356,11 @@
               Camera off
             </div>
           {/if}
+          <div
+            {@attach countdown}
+            data-peek-left
+            class="absolute inset-x-0 bottom-0 h-1 origin-left bg-white/80 shadow-[0_0_4px_rgb(0_0_0/0.35)]"
+          ></div>
         </div>
       {/if}
     </div>
@@ -384,157 +400,168 @@
 
   <!-- The controls, as icons, each named by what a click does (its title,
        which is also its label). -->
-  <footer
-    class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4"
-  >
-    <button
-      class="button-icon"
-      data-off={!s.micOn || undefined}
-      title={s.micOn ? "Mute" : "Unmute"}
-      aria-label={s.micOn ? "Mute" : "Unmute"}
-      onclick={() => void controller.toggleMic().catch(controller.showError)}
+  <!-- The controls, with the toasts stacked over their right end: just
+       above the controls at the window's right, whatever height the
+       controls wrap to. -->
+  <div class="relative flex">
+    <div
+      class="pointer-events-none absolute right-0 bottom-full z-20 mb-2 flex flex-col items-end gap-2 md:mb-3"
     >
-      {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
-    </button>
-    <!-- The camera, its menu's caret joined to its left. The menu rises
+      {#if reconnecting && !reconnectingDismissed}
+        <Toast {motion} ondismiss={() => (reconnectingDismissed = true)}>
+          Reconnecting…
+        </Toast>
+      {/if}
+      {#if s.notice}
+        {#key s.notice.id}
+          {@const { id, tone, message, debug } = s.notice}
+          <!-- An error's `data-banner` is what the browser tests find it by. -->
+          <Toast
+            data-banner={tone === "error" ? "error" : undefined}
+            {tone}
+            {debug}
+            timeout={tone === "error" ? ERROR_MS : INFO_MS}
+            {motion}
+            ondismiss={() => controller.dismissNotice(id)}
+          >
+            {message}
+          </Toast>
+        {/key}
+      {/if}
+    </div>
+    <footer
+      class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4"
+    >
+      <button
+        class="button-icon"
+        data-off={!s.micOn || undefined}
+        title={s.micOn ? "Mute" : "Unmute"}
+        aria-label={s.micOn ? "Mute" : "Unmute"}
+        onclick={() => void controller.toggleMic().catch(controller.showError)}
+      >
+        {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
+      </button>
+      <!-- The camera, its menu's caret joined to its left. The menu rises
          over the pair, flush with its left edge, opened by the caret or
          shown while the pointer is over the pair; its padding, rather than
          the other menus' margin, bridges the gap, so the pointer keeps it
          open on the way up. Hover only shows it where there's a pointer
          that hovers (Tailwind's `hover` needs `(hover: hover)`), so a tap
          on a phone's camera doesn't open it. -->
-    <div role="group" class="group/camera relative flex" data-menu>
-      <div
-        class={[
-          "absolute bottom-full left-0 pb-3 transition-[opacity,visibility] duration-150",
-          menu === "camera"
-            ? "visible opacity-100"
-            : "invisible opacity-0 group-hover/camera:visible group-hover/camera:opacity-100",
-        ]}
-      >
-        <div class="flex rounded-2xl paper p-1.5">
+      <div role="group" class="group/camera relative flex" data-menu>
+        <div
+          class={[
+            "absolute bottom-full left-0 pb-3 transition-[opacity,visibility] duration-150",
+            menu === "camera"
+              ? "visible opacity-100"
+              : "invisible opacity-0 group-hover/camera:visible group-hover/camera:opacity-100",
+          ]}
+        >
+          <div class="flex rounded-2xl paper p-1.5">
+            <button
+              class="button-icon"
+              aria-pressed={peeking}
+              title="Peek self"
+              aria-label="Peek self"
+              onclick={() => {
+                menu = null;
+                peekSelf();
+              }}
+            >
+              <UserRound size={18} />
+            </button>
+          </div>
+        </div>
+        <button
+          class="button-caret"
+          title="Camera options"
+          aria-label="Camera options"
+          aria-expanded={menu === "camera"}
+          onclick={() => (menu = menu === "camera" ? null : "camera")}
+        >
+          <ChevronUp size={14} />
+        </button>
+        <button
+          class="button-icon-joined"
+          data-off={!s.cameraOn || undefined}
+          title={s.cameraOn ? "Stop camera" : "Start camera"}
+          aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
+          onclick={() =>
+            void controller.toggleCamera().catch(controller.showError)}
+        >
+          {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff
+              size={18}
+            />{/if}
+        </button>
+      </div>
+      {#if canShareScreen()}
+        {#if s.screen}
           <button
             class="button-icon"
-            aria-pressed={peeking}
-            title="Peek self"
-            aria-label="Peek self"
-            onclick={() => {
-              menu = null;
-              peekSelf();
-            }}
+            aria-pressed="true"
+            title="Stop sharing"
+            aria-label="Stop sharing"
+            onclick={() => void controller.stopScreen()}
           >
-            <UserRound size={18} />
+            <ScreenShareOff size={18} />
           </button>
-        </div>
-      </div>
-      <button
-        class="button-caret"
-        title="Camera options"
-        aria-label="Camera options"
-        aria-expanded={menu === "camera"}
-        onclick={() => (menu = menu === "camera" ? null : "camera")}
-      >
-        <ChevronUp size={14} />
-      </button>
-      <button
-        class="button-icon-joined"
-        data-off={!s.cameraOn || undefined}
-        title={s.cameraOn ? "Stop camera" : "Start camera"}
-        aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
-        onclick={() =>
-          void controller.toggleCamera().catch(controller.showError)}
-      >
-        {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff size={18} />{/if}
-      </button>
-    </div>
-    {#if canShareScreen()}
-      {#if s.screen}
-        <button
-          class="button-icon"
-          aria-pressed="true"
-          title="Stop sharing"
-          aria-label="Stop sharing"
-          onclick={() => void controller.stopScreen()}
-        >
-          <ScreenShareOff size={18} />
-        </button>
-      {:else}
-        <button
-          class="button-icon"
-          disabled={!!sharer}
-          title={sharer ? "Someone else is sharing" : "Share screen"}
-          aria-label="Share screen"
-          onclick={() =>
-            void controller.shareScreen().catch(controller.showError)}
-        >
-          <ScreenShare size={18} />
-        </button>
+        {:else}
+          <button
+            class="button-icon"
+            title={sharer ? "Share your screen instead" : "Share screen"}
+            aria-label="Share screen"
+            onclick={() =>
+              void controller.shareScreen().catch(controller.showError)}
+          >
+            <ScreenShare size={18} />
+          </button>
+        {/if}
       {/if}
-    {/if}
-    <button
-      class="button-icon"
-      aria-pressed={s.handRaised}
-      title={s.handRaised ? "Lower hand" : "Raise hand"}
-      aria-label={s.handRaised ? "Lower hand" : "Raise hand"}
-      onclick={() => controller.toggleHand()}
-    >
-      <Hand size={18} />
-    </button>
-    <button
-      class="button-icon"
-      aria-pressed={chatOpen}
-      title="Chat"
-      aria-label="Chat"
-      onclick={() => (chatOpen = !chatOpen)}
-    >
-      <MessageSquare size={18} />
-    </button>
-    {#if isHost}
       <button
         class="button-icon"
-        aria-pressed={s.locked}
-        title={s.locked ? "Unlock the call" : "Lock the call"}
-        aria-label={s.locked ? "Unlock the call" : "Lock the call"}
-        onclick={() => controller.host({ action: "lock", locked: !s.locked })}
+        aria-pressed={chatOpen}
+        title="Chat"
+        aria-label="Chat"
+        onclick={() => (chatOpen = !chatOpen)}
       >
-        <DoorClosedLocked size={18} />
+        <MessageSquare size={18} />
       </button>
-    {/if}
-    <span class="h-6 w-px bg-current opacity-15"></span>
-    <!-- Leaving, quiet until pointed at. The host may also end the call for
+      <span class="h-6 w-px bg-current opacity-15"></span>
+      <!-- Leaving, quiet until pointed at. The host may also end the call for
          everyone, which can't be taken back, so they're asked which. -->
-    <div class="relative" data-menu>
-      <button
-        class="button-leave"
-        title="Leave"
-        aria-label="Leave"
-        aria-expanded={isHost ? menu === "leave" : undefined}
-        onclick={() =>
-          isHost
-            ? (menu = menu === "leave" ? null : "leave")
-            : controller.leave()}
-      >
-        <DoorExit size={18} />
-      </button>
-      {#if menu === "leave"}
-        <div
-          class={[menuClass, "right-0"]}
-          in:fly={{ y: 6, duration: 200 * motion, easing: cubicOut }}
-          out:fade={{ duration: 120 * motion }}
+      <div class="relative" data-menu>
+        <button
+          class="button-leave"
+          title="Leave"
+          aria-label="Leave"
+          aria-expanded={isHost ? menu === "leave" : undefined}
+          onclick={() =>
+            isHost
+              ? (menu = menu === "leave" ? null : "leave")
+              : controller.leave()}
         >
-          <button class={menuItem} onclick={() => controller.leave()}>
-            Leave the call
-          </button>
-          <button
-            class={[menuItem, "text-red-600 dark:text-red-400"]}
-            onclick={() => controller.host({ action: "end" })}
+          <DoorExit size={18} />
+        </button>
+        {#if menu === "leave"}
+          <div
+            class={[menuClass, "right-0"]}
+            in:fly={{ y: 6, duration: 200 * motion, easing: cubicOut }}
+            out:fade={{ duration: 120 * motion }}
           >
-            End the call for everyone
-          </button>
-        </div>
-      {/if}
-    </div>
-  </footer>
+            <button class={menuItem} onclick={() => controller.leave()}>
+              Leave the call
+            </button>
+            <button
+              class={[menuItem, "text-red-600 dark:text-red-400"]}
+              onclick={() => controller.host({ action: "end" })}
+            >
+              End the call for everyone
+            </button>
+          </div>
+        {/if}
+      </div>
+    </footer>
+  </div>
 
   {#each mics as r (r.mid)}
     <AudioSink

@@ -14,8 +14,8 @@
  * Only the body's own children can be kept in place, since everything else
  * is swapped out around them.
  *
- * Before any of that, the new page's pictures are loaded (`loadImages`), so it
- * comes in drawn whole.
+ * Before any of that, the new page's pictures are loaded (`loadImages`), and
+ * its islands' modules (`loadIslands`), so it comes in drawn whole.
  */
 import { swapFunctions } from "astro:transitions/client";
 
@@ -109,6 +109,67 @@ export async function loadImages(next: Document, signal: AbortSignal) {
   await Promise.race([
     Promise.all(decoded),
     new Promise((resolve) => setTimeout(resolve, IMAGE_WAIT_MS)),
+  ]);
+}
+
+/* The longest the router waits on a new page's islands' modules before
+   swapping it in anyway. Longer than for pictures, since an island not yet
+   mounted is a gap in the page, often most of it, where a picture not yet
+   drawn is a gap of its own size; still short enough that a click on a slow
+   connection isn't left looking ignored. Pages the nav leads to have usually
+   had their modules loaded already (lib/page-warm), and then there is no
+   wait at all. */
+const ISLAND_WAIT_MS = 500;
+
+/* What an island loads to mount: its component, its framework's renderer, and
+   whatever runs before it hydrates. */
+const ISLAND_MODULE_ATTRS = [
+  "component-url",
+  "renderer-url",
+  "before-hydration-url",
+];
+
+/** The modules the islands in `doc` load to mount, as absolute URLs on this
+    site. */
+export function islandModules(doc: Document): string[] {
+  const urls = new Set<string>();
+  for (const island of doc.querySelectorAll("astro-island")) {
+    for (const attr of ISLAND_MODULE_ATTRS) {
+      const value = island.getAttribute(attr);
+      if (!value) continue;
+      const url = new URL(value, location.href);
+      if (url.origin === location.origin) urls.add(url.href);
+    }
+  }
+  return [...urls];
+}
+
+/** Imports `urls`, each with everything it imports, so that an island asking
+    for one finds it already evaluated. A module that fails is left for the
+    island to fail on, as it would have. */
+export const importModules = (urls: string[]) =>
+  Promise.all(
+    urls.map((url) => import(/* @vite-ignore */ url).catch(() => {})),
+  );
+
+/**
+ * Has the browser fetch and evaluate the modules of the new page's islands,
+ * so that each mounts as the page is swapped in rather than after its modules
+ * come down: a `client:only` island is empty until it mounts, and without this
+ * the page would come in with a hole where it goes, filled a round trip or two
+ * later. Astro's router fetches the new page, but none of what its islands
+ * import. Waits `ISLAND_WAIT_MS` at most; past that the islands mount after the
+ * swap, as they would have.
+ *
+ * The modules are evaluated on the page being left, so an island's modules
+ * must do nothing at the top level that belongs to the page they're for.
+ */
+export async function loadIslands(next: Document, signal: AbortSignal) {
+  const urls = islandModules(next);
+  if (urls.length === 0 || signal.aborted) return;
+  await Promise.race([
+    importModules(urls),
+    new Promise((resolve) => setTimeout(resolve, ISLAND_WAIT_MS)),
   ]);
 }
 

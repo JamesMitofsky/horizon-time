@@ -319,43 +319,46 @@ test("publish, subscribe, layers and encoding pause", async () => {
   g.ws.close(1000, "leave");
 });
 
-test("one screen share at a time", async () => {
+test("one screen share at a time: a new one takes over", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
   await h.next("welcome");
   const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
-  await g.next("welcome");
-  assert.equal(
-    (
-      await h.request({
-        op: "publish",
-        offer: "o",
-        tracks: [{ mid: "2", trackName: "screen" }],
-      })
-    ).ok,
-    true,
-  );
-  const second = await g.request({
+  const gus = (await g.next("welcome")).self.id;
+  const share = {
     op: "publish",
     offer: "o",
     tracks: [{ mid: "2", trackName: "screen" }],
-  });
-  assert.equal(second.ok, false);
-  assert.match(second.error, /sharing/);
-  const stop = await h.request({ op: "unpublish", offer: "o", mids: ["2"] });
-  assert.equal(stop.result.answer, "fake-close-answer");
-  assert.equal(
-    (
-      await g.request({
-        op: "publish",
-        offer: "o",
-        tracks: [{ mid: "2", trackName: "screen" }],
-      })
-    ).ok,
-    true,
+  };
+  assert.equal((await h.request(share)).ok, true);
+  stack.sfu.calls.length = 0;
+  const second = await g.request(share);
+  assert.equal(second.ok, true);
+  assert.deepEqual(second.result.failed, []);
+  // The host is told, and its share is stopped at the SFU whatever its
+  // browser does.
+  assert.equal((await h.next("screen-taken")).by, gus);
+  assert.ok(
+    stack.sfu.calls.some(
+      (c) =>
+        c.path.endsWith("/tracks/close") &&
+        c.body.force === true &&
+        c.body.tracks.some((t) => t.mid === "2"),
+    ),
+    "the host's share force-closed",
   );
-  h.ws.close(1000, "leave");
-  g.ws.close(1000, "leave");
+  const late = new Signal(slug, (await new Browser().join(slug, "Late")).token);
+  const { publications } = await late.next("welcome");
+  assert.deepEqual(
+    publications.map((p) => [p.participantId, p.trackName]),
+    [[gus, "screen"]],
+  );
+  // It's no longer the host's to close.
+  assert.equal(
+    (await h.request({ op: "unpublish", offer: "o", mids: ["2"] })).ok,
+    false,
+  );
+  for (const s of [h, g, late]) s.ws.close(1000, "leave");
 });
 
 test("twelve seats, even when two people race for the last one", async () => {
@@ -446,12 +449,12 @@ function holdPublishes(count) {
   };
 }
 
-test("two screen shares at the same moment: one wins", async () => {
+test("two screen shares at the same moment: one stays", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
-  await h.next("welcome");
+  const hostId = (await h.next("welcome")).self.id;
   const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
-  await g.next("welcome");
+  const gusId = (await g.next("welcome")).self.id;
   const held = holdPublishes(2);
   const share = {
     op: "publish",
@@ -462,14 +465,18 @@ test("two screen shares at the same moment: one wins", async () => {
   await held.arrived;
   held.release();
   const results = await both;
-  // The loser's offer was answered, so it gets the answer to apply and the
-  // failure, rather than an error that would leave its SDP behind the SFU's.
-  assert.ok(results.every((r) => r.ok && r.result.answer));
-  const failures = results.flatMap((r) => r.result.failed);
-  assert.equal(failures.length, 1);
-  assert.match(failures[0].error, /sharing/);
+  // Both are published, the later taking over from the earlier.
+  assert.ok(results.every((r) => r.ok && !r.result.failed.length));
+  const taken = await Promise.any(
+    [h, g].map((s) => s.next("screen-taken").then(() => s)),
+  );
   const late = new Signal(slug, (await new Browser().join(slug, "Late")).token);
-  assert.equal((await late.next("welcome")).publications.length, 1);
+  const { publications } = await late.next("welcome");
+  // The one left is the one that took over.
+  assert.deepEqual(
+    publications.map((p) => p.participantId),
+    [taken === h ? gusId : hostId],
+  );
   for (const s of [h, g, late]) s.ws.close(1000, "leave");
 });
 
@@ -630,16 +637,16 @@ test("a dropped connection resumes its seat with a fresh token", async () => {
   h.ws.close(1000, "leave");
 });
 
-test("chat, raised hands and bad messages", async () => {
+test("chat, state and bad messages", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
   const hw = await h.next("welcome");
   h.send({ type: "chat", text: "  hello  " });
   assert.equal((await h.next("chat")).message.text, "hello");
-  h.send({ type: "state", handRaised: true });
+  h.send({ type: "state", micOn: true });
   await h.next(
     "roster",
-    (m) => m.participants.find((p) => p.id === hw.self.id)?.handRaised,
+    (m) => m.participants.find((p) => p.id === hw.self.id)?.micOn,
   );
   h.send({ type: "request", id: 9, request: { op: "teleport" } });
   assert.equal((await h.next("error")).error, "bad message");

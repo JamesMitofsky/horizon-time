@@ -18,17 +18,17 @@ Non-goal for the beta: rooms larger than 12. The design keeps a path open to lar
 
 The beta ships the core call loop (create, join, talk, share screen, leave) and nothing that depends on storing media. Recording, transcription and dial-in all need extra server components, so they wait until the core loop is proven.
 
-| Area          | In beta                                                            | Deferred                                            |
-| ------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
-| Room size     | Up to 12 participants with camera and mic on                       | Larger rooms, webinar or broadcast mode             |
-| Media         | Audio, camera video, one screen share at a time                    | Multiple simultaneous screen shares                 |
-| Join          | Shareable link, optional guest name, pre-join device check         | Calendar integration, scheduled meetings            |
-| Accounts      | Host sign-in (GitHub or Google OAuth)                              | Teams, orgs, admin console                          |
-| In-call       | Mute, camera toggle, grid and speaker views, text chat, raise hand | Reactions, breakout rooms, whiteboard               |
-| Host controls | Lock room, mute or remove a participant, end call for all          | Waiting room with per-person admit, co-hosts        |
-| Platforms     | Desktop Chrome, Edge, Firefox, Safari; iOS Safari; Android Chrome  | Native mobile and desktop apps                      |
-| Storage       | None (no media is written to disk)                                 | Cloud recording, transcripts                        |
-| Privacy       | Transport encryption (DTLS-SRTP)                                   | End-to-end encryption, behind a flag (see Security) |
+| Area          | In beta                                                           | Deferred                                            |
+| ------------- | ----------------------------------------------------------------- | --------------------------------------------------- |
+| Room size     | Up to 12 participants with camera and mic on                      | Larger rooms, webinar or broadcast mode             |
+| Media         | Audio, camera video, one screen share at a time                   | Multiple simultaneous screen shares                 |
+| Join          | Shareable link, optional guest name, pre-join device check        | Calendar integration, scheduled meetings            |
+| Accounts      | Host sign-in (GitHub or Google OAuth)                             | Teams, orgs, admin console                          |
+| In-call       | Mute, camera toggle, grid and speaker views, text chat            | Reactions, breakout rooms, whiteboard               |
+| Host controls | Lock room, mute or remove a participant, end call for all         | Waiting room with per-person admit, co-hosts        |
+| Platforms     | Desktop Chrome, Edge, Firefox, Safari; iOS Safari; Android Chrome | Native mobile and desktop apps                      |
+| Storage       | None (no media is written to disk)                                | Cloud recording, transcripts                        |
+| Privacy       | Transport encryption (DTLS-SRTP)                                  | End-to-end encryption, behind a flag (see Security) |
 
 ## User flows and functional requirements
 
@@ -56,7 +56,7 @@ Four flows cover the beta: a host creates a room, a guest joins by link, everyon
 | F-3 | Active-speaker indicator on the speaking tile, driven by the audio levels each browser reads from the tracks it receives. |
 | F-4 | Screen share: one sharer at a time, shown as the main tile for all participants.                                          |
 | F-5 | Text chat with messages for the session only (not persisted after the call ends).                                         |
-| F-6 | Raise hand, shown on the tile and in the participant list.                                                                |
+| F-6 | Withdrawn: raise hand was cut from the beta.                                                                              |
 | F-7 | Switch camera, mic or speaker mid-call without rejoining.                                                                 |
 | F-8 | Network quality indicator per participant (good, fair, poor).                                                             |
 | F-9 | Automatic reconnect after a network change (Wi-Fi to cellular) without user action, for gaps up to 30 s.                  |

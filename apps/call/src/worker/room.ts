@@ -45,7 +45,6 @@ import {
   publicationViews,
   removePublications,
   roster,
-  screenSharer,
   shouldClose,
   view,
   type Call,
@@ -56,7 +55,7 @@ import {
 import { ledger, type Env } from "./env.ts";
 import { PLACE_HEADER } from "./location.ts";
 import type { TelemetryRow } from "./ledger.ts";
-import { CloudflareSfu, type MediaTransport } from "./sfu.ts";
+import { CloudflareSfu, SfuError, type MediaTransport } from "./sfu.ts";
 import { verify } from "./tokens.ts";
 
 export interface JoinClaims {
@@ -296,7 +295,6 @@ export class Room extends DurableObject<Env> {
       sessionId: null,
       micOn: false,
       cameraOn: false,
-      handRaised: false,
       quality: null,
       joinedAt: now,
       disconnectedAt: null,
@@ -416,6 +414,9 @@ export class Room extends DurableObject<Env> {
             id: msg.id,
             ok: false,
             error: err instanceof Error ? err.message : String(err),
+            ...(err instanceof SfuError
+              ? { sfu: { status: err.status, code: err.code } }
+              : {}),
           });
         }
         await this.#save();
@@ -424,7 +425,6 @@ export class Room extends DurableObject<Env> {
       case "state": {
         if (msg.micOn !== undefined) me.micOn = msg.micOn;
         if (msg.cameraOn !== undefined) me.cameraOn = msg.cameraOn;
-        if (msg.handRaised !== undefined) me.handRaised = msg.handRaised;
         await this.#save();
         this.#broadcastRoster();
         return;
@@ -495,9 +495,6 @@ export class Room extends DurableObject<Env> {
           if (findPublication(call, me.id, t.trackName))
             throw new Error(`${t.trackName} is already published`);
         }
-        const sharer = screenSharer(call);
-        if (names.includes("screen") && sharer && sharer !== me.id)
-          throw new Error("someone else is sharing their screen");
         const sessionId = await this.#sessionFor(me);
         const tracks = req.tracks.map((t) => ({
           ...t,
@@ -516,24 +513,23 @@ export class Room extends DurableObject<Env> {
           throw new Error("no longer in the call");
         }
         const failed = [];
-        const refused: string[] = [];
+        // One screen at a time, the latest share winning: a new one takes
+        // over from whoever is sharing. Checked now, after the SFU's
+        // answer, since a share may have started during the wait.
+        const taken: Publication[] = [];
         for (const t of tracks) {
-          const other = t.trackName === "screen" ? screenSharer(call) : null;
-          if (other && other !== me.id) {
-            // Someone else's share got there first. The SFU has answered
-            // this offer, so the browser still needs the answer.
-            refused.push(t.mid);
-            failed.push({
-              mid: t.mid,
-              error: "someone else is sharing their screen",
-            });
-            continue;
-          }
           const r = res.tracks.find((x) => x.trackName === t.sfuTrackName);
           if (!r || r.error) {
             failed.push({ mid: t.mid, error: r?.error ?? "no result" });
             continue;
           }
+          if (t.trackName === "screen")
+            for (const pub of call.publications.filter(
+              (p) => p.trackName === "screen" && p.participantId !== me.id,
+            ))
+              taken.push(
+                ...removePublications(call, pub.participantId, [pub.mid]),
+              );
           call.publications.push({
             participantId: me.id,
             trackName: t.trackName,
@@ -545,11 +541,17 @@ export class Room extends DurableObject<Env> {
           });
           if (t.simulcast) this.#sendEncodings(call, me.id, t.trackName);
         }
+        for (const pub of taken)
+          for (const ws of this.ctx.getWebSockets(pub.participantId))
+            this.#send(ws, { type: "screen-taken", by: me.id });
         this.#broadcast({
           type: "publications",
           publications: publicationViews(call),
         });
-        await this.#forceClose(sessionId, refused);
+        // Its sharer's browser stops sending when told, but the SFU stops
+        // forwarding now, whatever that browser does.
+        for (const pub of taken)
+          await this.#forceClose(pub.sessionId, [pub.mid]);
         return { op: "publish", answer: res.answer, failed };
       }
 

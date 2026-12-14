@@ -153,15 +153,19 @@ const ogUrl = Astro.props.ogUrl ?? canonical;
 </Shell>
 
 <script>
-  import { loadImages, swapPage } from "@/lib/page-swap";
+  import { loadImages, loadIslands, swapPage } from "@/lib/page-swap";
 
-  /* The new page is swapped in once its pictures are in hand, as its
-     stylesheets already are, not as they trickle in after it. */
+  /* The new page is swapped in once its pictures and its islands' modules
+     are in hand, as its stylesheets already are, not as they trickle in
+     after it. */
   document.addEventListener("astro:before-preparation", (event) => {
     const load = event.loader;
     event.loader = async () => {
       await load();
-      await loadImages(event.newDocument, event.signal);
+      await Promise.all([
+        loadImages(event.newDocument, event.signal),
+        loadIslands(event.newDocument, event.signal),
+      ]);
     };
   });
 

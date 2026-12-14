@@ -244,6 +244,8 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 </style>
 
 <script>
+  import { warmPages } from "@/lib/page-warm";
+
   /* Run once, on the first page loaded: the nav is kept across navigations,
      so this script's listeners outlive every page after it. Elements are
      looked up when needed rather than held, so nothing here depends on that
@@ -395,4 +397,10 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
   const relayout = () => setActive(location.pathname, false);
   addEventListener("resize", relayout);
   document.fonts.ready.then(relayout);
+
+  /* The pages the nav lists are where readers go from any page, so each is
+     loaded, islands and all, once the first page is in, and following one
+     swaps it in whole at once (lib/page-warm). */
+  const listed = parts()?.links.querySelectorAll<HTMLAnchorElement>("a");
+  if (listed) warmPages(listed);
 </script>

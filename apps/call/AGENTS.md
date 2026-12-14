@@ -75,8 +75,11 @@ it.
   reconnect with it and the same identity takes back the same participant,
   publications and subscriptions. Removal force-closes the participant's
   publications and subscriptions at the SFU, so a browser that ignores the
-  close stops receiving too. Waiting on the SFU or the Ledger lets other
-  events in, so anything checked before such a wait (a seat, the one screen
+  close stops receiving too. One screen is shared at a time, the latest
+  share winning: publishing a screen takes over from whoever is sharing,
+  whose publication is dropped and force-closed at the SFU, and who is
+  sent `screen-taken`. Waiting on the SFU or the Ledger lets other events
+  in, so anything checked before such a wait (a seat, the one screen
   share) is checked again after it. Telemetry is batched in storage and sent to
   the Ledger about once a minute per full room.
 - `src/worker/ledger.ts` — the `Ledger`, one Durable Object for the
@@ -119,6 +122,16 @@ it.
 - `src/client/controller.ts` — one call outside Svelte: decides what to
   pull from the tiles the page reports, polls the active speaker, sends
   stats every 30 s, follows the system default mic when devices change.
+  Whatever goes wrong becomes a notice: plain words, and a debug text
+  (the error, the SFU's status and code, what was being done, the time,
+  the connection's states, the browser) that the toast copies.
+- `src/client/problems.ts` — the plain words for what goes wrong, and only
+  those. Devices are told apart by their errors' standard names, and a
+  capture the operating system refused by Chromium's "Permission denied by
+  system"; a closed screen picker says nothing. The transport says what
+  failed (a publish, pulls that keep failing, anything else) and recovers
+  from the rest without a word: the session not being up, and
+  negotiations that fail halfway, which replace the connection.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
 - `src/client/gate.ts`, `components/Home.svelte` — the beta's password
   gate on the home page: its field sits over the one button there, which
@@ -145,7 +158,13 @@ it.
 - `src/client/components/` — the Svelte components. `Room.svelte` runs a
   room from pre-join (`PreJoin.svelte`, C-1) to the call
   (`CallView.svelte`) to how it ended. `CallView` follows the
-  controller's snapshot through `createSubscriber`. It shows the others
+  controller's snapshot through `createSubscriber`. "Reconnecting…" and
+  notices are toasts (`Toast.svelte`) over the right end of the controls:
+  they slide in from the right, and go by their close button, a swipe to
+  the right or, for a notice, after a few seconds, though not while the
+  pointer is over one. An error's offers "Debug message", which copies its
+  debug text. A notice carries an id, so a toast on its way out can't
+  dismiss a newer one. It shows the others
   only, never the reader's own tile, in a grid whose short row comes
   first, centred, as the site's home-base page lays out its cards; alone,
   a card with the link to share. There's no top bar: the call's state
@@ -218,9 +237,9 @@ it.
 
 - **No speaker view, and no tile of your own.** F-2's grid stays; the
   speaker view and the button that switched to it are gone, as is the
-  People panel (the host's lock is in the bar; mute is on each tile). H-3's
-  remove has no button for now, though the room and the controller still
-  carry it. A shared screen still gets the large view with everyone in a
+  People panel (mute is on each tile). H-1's lock and H-3's remove have
+  no button for now, though the room and the controller still carry
+  them, and a locked call still shows its Locked pill. A shared screen still gets the large view with everyone in a
   strip under it. The `f` layer the featured tile pulled now goes to a
   lone tile wide enough for it, so the budget's one large tile still
   holds. You see yourself before joining, and in the call only when you

@@ -45,7 +45,6 @@ export interface ParticipantView {
   place: Place | null;
   micOn: boolean;
   cameraOn: boolean;
-  handRaised: boolean;
   quality: Quality | null;
   /** Lost its WebSocket and is inside the reconnect grace period. */
   reconnecting: boolean;
@@ -139,7 +138,6 @@ export type ClientMessage =
       type: "state";
       micOn?: boolean;
       cameraOn?: boolean;
-      handRaised?: boolean;
     }
   | { type: "chat"; text: string }
   | { type: "stats"; samples: StatsSample[]; quality: Quality | null }
@@ -176,6 +174,9 @@ export type ServerMessage =
    * the rest with `RTCRtpSender.setParameters()`. */
   | { type: "encodings"; trackName: TrackName; active: Rid[] }
   | { type: "muted-by-host" }
+  /** Someone else started sharing their screen, which ends yours: the room
+   * has already closed it at the SFU. `by` is the new sharer. */
+  | { type: "screen-taken"; by: string }
   | { type: "profile"; profile: Profile }
   | {
       type: "response";
@@ -183,7 +184,15 @@ export type ServerMessage =
       ok: true;
       result: SfuResult;
     }
-  | { type: "response"; id: number; ok: false; error: string }
+  | {
+      type: "response";
+      id: number;
+      ok: false;
+      error: string;
+      /** The SFU's own answer, when it was the SFU that refused, so the
+       * browser can tell a session that isn't ready from a real failure. */
+      sfu?: { status: number; code: string | null };
+    }
   | { type: "error"; error: string }
   | { type: "end"; reason: EndReason }
   | { type: "pong" };
@@ -361,7 +370,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case "state": {
       const out: ClientMessage & { type: "state" } = { type: "state" };
-      for (const key of ["micOn", "cameraOn", "handRaised"] as const) {
+      for (const key of ["micOn", "cameraOn"] as const) {
         if (v[key] === undefined) continue;
         if (typeof v[key] !== "boolean") return null;
         out[key] = v[key];
