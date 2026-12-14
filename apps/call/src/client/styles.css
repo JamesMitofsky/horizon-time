@@ -32,9 +32,10 @@
 }
 
 /* Beside the main one, a size down: Sign out, Home beside Rejoin, a
-   sign-in, the pre-join's devices. */
+   sign-in, the pre-join's requests for its devices. `data-off` is a
+   request the browser refused, as on the main one. */
 @utility button-secondary {
-  @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink/25 bg-white/40 px-4 text-sm font-bold text-ink no-underline backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500;
+  @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink/25 bg-white/40 px-4 text-sm font-bold text-ink no-underline backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:data-off:text-red-300;
 }
 
 /* A control drawn as its icon alone, a square of the controls' height,
@@ -63,4 +64,69 @@
    beside its `button-icon` controls. */
 @utility button-danger-icon {
   @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-red-500/70 bg-red-500/15 text-red-700 backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
+}
+
+/* The pre-join's card: glass rather than the site's paper (`paper`), thin
+   enough that the sky reads through it, not only its colour. White a
+   quarter strong, edged in white, frosted a little so the clouds behind
+   soften without vanishing. */
+@utility glass {
+  @apply border border-white/60 bg-white/20 shadow-[0_12px_40px_-12px_rgb(30_50_80/0.25)] backdrop-blur-md backdrop-saturate-150 dark:border-white/10 dark:bg-[#141821]/30 dark:shadow-[0_12px_40px_-12px_rgb(0_0_0/0.5)];
+}
+
+/* The site's `appear`, with a rise: the card lifts into place as it
+   fades in. */
+@utility rise {
+  transition:
+    opacity 600ms ease-out,
+    translate 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @starting-style {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* The camera's preview opening: from a small circle at its middle, blurred
+   and drawn in a little close, to the whole picture, sharp, when
+   `data-live` says its first frame is in; and back when it goes. Reduced
+   motion keeps only a short fade. */
+@utility iris {
+  clip-path: circle(8% at 50% 50%);
+  opacity: 0;
+  filter: blur(14px);
+  scale: 1.08;
+  transition:
+    clip-path 900ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 400ms ease-out,
+    filter 900ms ease-out,
+    scale 1200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  &[data-live] {
+    clip-path: circle(75% at 50% 50%);
+    opacity: 1;
+    filter: blur(0);
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    clip-path: none;
+    filter: none;
+    scale: 1;
+    transition: opacity 200ms ease-out;
+  }
+}
+
+/* A row of the pre-join's list: a device asked for, or a device's toggle
+   and picker once it's granted. Glass a shade firmer than its card, edged
+   in white, an icon's width at its left, its title over a quieter line.
+   `data-off` is a device the browser refused. */
+@utility device-row {
+  @apply flex min-h-15 w-full items-center gap-3 rounded-xl border border-white/70 bg-white/35 py-2.5 pr-4 pl-2.5 text-left text-ink shadow-[0_1px_2px_rgb(30_50_80/0.06)] backdrop-blur-md transition-colors dark:border-white/10 dark:bg-white/5;
+}
+
+/* The same row as a button: it lightens under the pointer, and dims while
+   it waits on the browser. */
+@utility device-row-button {
+  @apply device-row hover:bg-white/50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:cursor-progress disabled:opacity-70 data-off:border-red-500/50 data-off:bg-red-500/10 data-off:text-red-700 dark:hover:bg-white/10 dark:focus-visible:ring-gray-500 dark:data-off:text-red-300;
 }

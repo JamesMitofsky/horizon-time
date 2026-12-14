@@ -140,16 +140,21 @@ it.
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
   brings new participant objects. Pages are set in `PageColumn.svelte`,
-  after the site's `SitePage.astro`; the pre-join screen is one card on
-  the sky with no words but Join's, which says when the call can't be
-  joined or the join failed. The camera, mic and speaker test are icon
-  buttons (`button-icon`), each beside its picker, named in their
-  tooltips: a device on is pressed, one waiting on the browser spins, and
-  one the browser refused is red. Nothing asks for the camera or the mic
-  until its button is pressed, so the page opens with no permission
-  prompt, and Join waits only for a device asked for and not yet
-  answered, joining without any refused or left off, which is how C-1's
-  "join without devices" is met. The call's link is shared with
+  after the site's `SitePage.astro`; the pre-join screen is one card of
+  glass on the sky (`glass`, thinner than the site's `paper`), a list of
+  rows (`device-row`) over Join. Devices are asked for one at a time: the
+  camera's row is a request first, the mic's appears once the browser has
+  answered for the camera either way, and the speaker's test once it has
+  answered for the mic. A granted device's row becomes its toggle
+  (`button-icon`) beside its picker, which names the device over how it
+  stands: a device on is pressed, one waiting on the browser spins, and one
+  the browser refused is red. The camera's preview unfolds beneath the
+  rows as it's asked for and opens from its middle at the first frame
+  (`iris`); the mic's level fills its toggle. Nothing asks for the camera
+  or the mic until its row is pressed, so the page opens with no
+  permission prompt, and Join waits only for a device asked for and not
+  yet answered, joining without any refused or left off, which is how
+  C-1's "join without devices" is met. The call's link is shared with
   the site's `ShareButton`.
 - `src/client/styles.css` — the Tailwind entry: it imports the site's
   (`styles/global.css`), names the site's components drawn here as

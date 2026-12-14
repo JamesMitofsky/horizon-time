@@ -11,13 +11,15 @@
 </script>
 
 <script lang="ts">
-  // The pre-join screen (C-1): a camera preview, a mic level meter and
-  // device pickers, with no words beyond the buttons, which say themselves
-  // what's wrong: a device blocked, a call full. Nothing asks the browser
-  // for a device until its button is pressed, so the page opens with no
-  // permission prompt; both start off, and Join joins with whatever has been
-  // turned on (the spec's "join without devices" is joining before that).
-  // Join waits only for a device asked for and not yet answered.
+  // The pre-join screen (C-1): the devices asked for one at a time, a
+  // camera preview, a mic level, with no words beyond the buttons, which
+  // say themselves what's wrong: a device blocked, a call full. Nothing asks
+  // the browser for a device until its button is pressed, so the page opens
+  // with no permission prompt. The camera is offered first; once the browser
+  // has answered for it, the mic; once it has answered for that, the
+  // speaker's test. Join joins with whatever has been turned on (the spec's
+  // "join without devices" is joining before that), and waits only for a
+  // device asked for and not yet answered.
   import {
     ApiError,
     fetchMe,
@@ -39,6 +41,7 @@
     type Devices,
   } from "../media.ts";
   import {
+    ChevronRight,
     LoaderCircle,
     Mic,
     MicOff,
@@ -46,6 +49,9 @@
     VideoOff,
     Volume2,
   } from "@lucide/svelte";
+  import { cubicOut } from "svelte/easing";
+  import { prefersReducedMotion } from "svelte/motion";
+  import { fade, slide } from "svelte/transition";
   import DevicePicker from "./DevicePicker.svelte";
   import PageColumn from "./PageColumn.svelte";
 
@@ -70,6 +76,18 @@
       unmuted: muting keeps the track, so unmuting in the call is instant. */
   let micWanted = $state(false);
   let micOn = $state(true);
+  /** Whether the browser has ever granted the device here. Until it has,
+      the device is offered as a request, a button that says so; after, as
+      its toggle beside its picker, even while it's off or reopening. */
+  let cameraKnown = $state(false);
+  let micKnown = $state(false);
+  /** How far the requests have come, and never back: 0 offers the camera,
+      1 the mic too, once the browser has answered for the camera either
+      way, and 2 the speaker's test, once it has answered for the mic. */
+  let step = $state(0);
+  /** Whether the preview is showing a picture: from its first frame, so
+      it opens on one rather than on black. */
+  let live = $state(false);
   let level = $state(0);
   let error = $state<string | null>(null);
   let joining = $state(false);
@@ -130,7 +148,11 @@
       getCamera,
       cameraId,
       (t) => (camera = t),
-      (a) => (cameraAccess = a),
+      (a) => {
+        cameraAccess = a;
+        if (a === "granted") cameraKnown = true;
+        if (a !== "pending") step = Math.max(step, 1);
+      },
     );
   });
 
@@ -140,13 +162,24 @@
       getMic,
       micId,
       (t) => (mic = t),
-      (a) => (micAccess = a),
+      (a) => {
+        micAccess = a;
+        if (a === "granted") micKnown = true;
+        if (a !== "pending") step = Math.max(step, 2);
+      },
     );
   });
 
+  // A new picture opens from nothing at its first frame. A camera that goes
+  // keeps its stream on the element, so the preview closes on its last
+  // frame rather than on black.
   $effect(() => {
-    if (video) video.srcObject = camera ? new MediaStream([camera]) : null;
+    live = false;
+    if (video && camera) video.srcObject = new MediaStream([camera]);
   });
+
+  const motion = $derived(prefersReducedMotion.current ? 0 : 1);
+  const unfold = $derived({ duration: 450 * motion, easing: cubicOut });
 
   $effect(() => {
     if (!mic) return;
@@ -187,11 +220,13 @@
             : null
         : null,
   );
-  /* What the device buttons say: whether the device is still opening, was
-     refused, or is on or off. */
+  /* What the device buttons say: asked for or not yet, still opening,
+     refused, or on or off. */
   const micLabel = $derived(
     !micWanted
-      ? "Mic off"
+      ? micKnown
+        ? "Mic off"
+        : "Request microphone"
       : micAccess === "pending"
         ? "Starting mic…"
         : micAccess === "denied"
@@ -202,13 +237,18 @@
   );
   const cameraLabel = $derived(
     !cameraOn
-      ? "Camera off"
+      ? cameraKnown
+        ? "Camera off"
+        : "Request camera"
       : cameraAccess === "pending"
         ? "Starting camera…"
         : cameraAccess === "denied"
           ? "Camera blocked"
           : "Camera on",
   );
+  /** The preview's place opens as the camera is asked for, so the picture
+      has somewhere to arrive, and closes when it's turned off or refused. */
+  const stageOpen = $derived(cameraOn && cameraAccess !== "denied");
 
   /* Off, it asks for the mic; refused, it lets the refusal go, so the next
      press asks again; open, it mutes and unmutes. */
@@ -254,117 +294,228 @@
 {#if refusal === "not-found"}
   <PageColumn heading={refusalText["not-found"] ?? "There's no call here."} />
 {:else}
-  <!-- One card on the sky, on the site's paper (`paper`), so the sky shows
-       through it. The camera's preview sits small at its head, and only
-       while there's a picture to show. -->
-  <div class="flex flex-1 items-center justify-center px-5 py-10 appear">
+  <!-- One card of glass on the sky (`glass`), which rises in. Its rows
+       unfold one at a time, the camera's first, and the preview opens
+       beneath them, above Join. -->
+  <div class="flex flex-1 items-center justify-center px-5 py-10">
     <section
-      class="flex w-full max-w-md flex-col gap-4 rounded-2xl paper p-5 text-ink"
+      class="flex w-full max-w-md rise flex-col rounded-3xl glass p-5 text-ink"
     >
-      {#if camera}
-        <div
-          class="mx-auto aspect-video w-48 overflow-hidden rounded-xl bg-gray-900 ring-1 ring-black/5"
-        >
-          <video
-            bind:this={video}
-            autoplay
-            playsinline
-            muted
-            class="size-full -scale-x-100 object-cover"
-          ></video>
-        </div>
-      {/if}
-      {#if mic}
-        <!-- The mic's level, so the caller sees it hears them. -->
-        <div class="h-1.5 overflow-hidden rounded-full bg-ink/10">
-          <div
-            class="h-full rounded-full bg-emerald-500 transition-[width] duration-[60ms] ease-linear"
-            style:width="{Math.round(level * 100)}%"
-          ></div>
-        </div>
-      {/if}
       {#if needsName}
         <!-- svelte-ignore a11y_autofocus -->
         <input
-          class="field"
+          class="mb-3 h-12 w-full rounded-xl border border-white/70 bg-white/35 px-4 text-sm text-ink backdrop-blur-md placeholder:text-ink/50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:border-white/10 dark:bg-white/5"
           placeholder="Name"
           bind:value={name}
           maxlength={40}
           autofocus
         />
       {/if}
-      <!-- Each device's button, its icon alone, beside its picker. A
-           picker shows once the browser has granted a device, which is
-           when it names them; till then its button keeps its row, held to
-           the first column. A device on is pressed, one waiting on the
-           browser spins, and one refused is red. -->
-      <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+
+      <!-- The devices, a list of rows. A device not yet granted is a
+           request: its icon, what it asks and why; waiting on the browser,
+           it spins; refused, it's red and says so, and pressing it lets the
+           refusal go. Granted, it becomes its toggle beside its picker,
+           which names the device over how it stands: the toggle pressed
+           when on, spinning while it reopens, red if refused. -->
+      {#snippet request(
+        Icon: typeof Video,
+        label: string,
+        caption: string,
+        pending: boolean,
+        denied: boolean,
+        onclick: () => void,
+      )}
         <button
-          class="col-start-1 button-icon"
-          aria-label={cameraLabel}
-          title={cameraLabel}
-          aria-pressed={cameraOn && cameraAccess === "granted"}
-          data-off={cameraOn && cameraAccess === "denied" ? true : undefined}
-          onclick={() => (cameraOn = !cameraOn)}
+          class="device-row-button"
+          aria-label={label}
+          data-off={denied || undefined}
+          disabled={pending}
+          {onclick}
         >
-          {#if cameraOn && cameraAccess === "pending"}
-            <LoaderCircle size={18} class="animate-spin" />
-          {:else if cameraOn && cameraAccess === "granted"}
-            <Video size={18} />
-          {:else}
-            <VideoOff size={18} />
-          {/if}
+          <span class="flex size-10 shrink-0 items-center justify-center">
+            {#if pending}
+              <LoaderCircle size={20} class="animate-spin" />
+            {:else}
+              <Icon size={20} />
+            {/if}
+          </span>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="text-sm font-semibold">{label}</span>
+            <span class="truncate text-xs opacity-70">{caption}</span>
+          </span>
+          <ChevronRight size={16} class="shrink-0 opacity-60" />
         </button>
-        <DevicePicker
-          label="Camera"
-          devices={devices.cameras}
-          value={choice.camera}
-          onChange={(camera) => pick({ camera })}
-        />
-        <button
-          class="col-start-1 button-icon"
-          aria-label={micLabel}
-          title={micLabel}
-          aria-pressed={micWanted && micAccess === "granted" && micOn}
-          data-off={micWanted && micAccess === "denied" ? true : undefined}
-          onclick={pressMic}
-          disabled={micWanted && micAccess === "pending"}
-        >
-          {#if micWanted && micAccess === "pending"}
-            <LoaderCircle size={18} class="animate-spin" />
-          {:else if micWanted && micAccess === "granted" && micOn}
-            <Mic size={18} />
-          {:else}
-            <MicOff size={18} />
-          {/if}
-        </button>
-        <DevicePicker
-          label="Microphone"
-          devices={devices.mics}
-          value={choice.mic}
-          onChange={(mic) => pick({ mic })}
-        />
-        <button
-          class="col-start-1 button-icon"
-          aria-label="Test speaker"
-          title="Test speaker"
-          onclick={() => void playTestTone(choice.speaker)}
-        >
-          <Volume2 size={18} />
-        </button>
-        {#if canPickSpeaker()}
-          <DevicePicker
-            label="Speaker"
-            devices={devices.speakers}
-            value={choice.speaker}
-            onChange={(speaker) => pick({ speaker })}
-          />
+      {/snippet}
+
+      <div class="flex flex-col">
+        {#if cameraKnown}
+          <div class="device-row" in:fade={{ duration: 250 * motion }}>
+            <button
+              class="button-icon"
+              aria-label={cameraLabel}
+              title={cameraLabel}
+              aria-pressed={cameraOn && cameraAccess === "granted"}
+              data-off={cameraOn && cameraAccess === "denied"
+                ? true
+                : undefined}
+              onclick={() => (cameraOn = !cameraOn)}
+            >
+              {#if cameraOn && cameraAccess === "pending"}
+                <LoaderCircle size={18} class="animate-spin" />
+              {:else if cameraOn && cameraAccess === "granted"}
+                <Video size={18} />
+              {:else}
+                <VideoOff size={18} />
+              {/if}
+            </button>
+            <DevicePicker
+              label="Camera"
+              caption={cameraLabel}
+              devices={devices.cameras}
+              value={choice.camera}
+              onChange={(camera) => pick({ camera })}
+            />
+          </div>
+        {:else}
+          {@render request(
+            cameraOn && cameraAccess === "denied" ? VideoOff : Video,
+            cameraLabel,
+            !cameraOn
+              ? "So the call can see you."
+              : cameraAccess === "denied"
+                ? "Allow it in your browser, then try again."
+                : "Waiting for your browser.",
+            cameraOn && cameraAccess === "pending",
+            cameraOn && cameraAccess === "denied",
+            () => (cameraOn = !cameraOn),
+          )}
+        {/if}
+
+        {#if step >= 1}
+          <div class="pt-2" transition:slide={unfold}>
+            {#if micKnown}
+              <div class="device-row" in:fade={{ duration: 250 * motion }}>
+                <!-- The mic's level fills its button from below while it's
+                     on, so the caller sees it hears them. -->
+                <button
+                  class="relative button-icon overflow-hidden"
+                  aria-label={micLabel}
+                  title={micLabel}
+                  aria-pressed={micWanted && micAccess === "granted" && micOn}
+                  data-off={micWanted && micAccess === "denied"
+                    ? true
+                    : undefined}
+                  onclick={pressMic}
+                  disabled={micWanted && micAccess === "pending"}
+                >
+                  {#if mic && micOn}
+                    <span
+                      class="absolute inset-0 origin-bottom bg-emerald-500/40 transition-[scale] duration-[60ms] ease-linear"
+                      style:scale="1 {level}"
+                    ></span>
+                  {/if}
+                  {#if micWanted && micAccess === "pending"}
+                    <LoaderCircle size={18} class="relative animate-spin" />
+                  {:else if micWanted && micAccess === "granted" && micOn}
+                    <Mic size={18} class="relative" />
+                  {:else}
+                    <MicOff size={18} class="relative" />
+                  {/if}
+                </button>
+                <DevicePicker
+                  label="Microphone"
+                  caption={micLabel}
+                  devices={devices.mics}
+                  value={choice.mic}
+                  onChange={(mic) => pick({ mic })}
+                />
+              </div>
+            {:else}
+              {@render request(
+                micWanted && micAccess === "denied" ? MicOff : Mic,
+                micLabel,
+                !micWanted
+                  ? "So the call can hear you."
+                  : micAccess === "denied"
+                    ? "Allow it in your browser, then try again."
+                    : "Waiting for your browser.",
+                micWanted && micAccess === "pending",
+                micWanted && micAccess === "denied",
+                pressMic,
+              )}
+            {/if}
+          </div>
+        {/if}
+
+        {#if step >= 2}
+          <!-- The speaker's test beside its picker where the browser lets a
+               page pick one; elsewhere a row of its own. -->
+          <div class="pt-2" transition:slide={unfold}>
+            {#if canPickSpeaker() && devices.speakers.length}
+              <div class="device-row">
+                <button
+                  class="button-icon"
+                  aria-label="Test speaker"
+                  title="Test speaker"
+                  onclick={() => void playTestTone(choice.speaker)}
+                >
+                  <Volume2 size={18} />
+                </button>
+                <DevicePicker
+                  label="Speaker"
+                  caption="Press to play a tone."
+                  devices={devices.speakers}
+                  value={choice.speaker}
+                  onChange={(speaker) => pick({ speaker })}
+                />
+              </div>
+            {:else}
+              {@render request(
+                Volume2,
+                "Test speaker",
+                "Play a tone to check you can hear.",
+                false,
+                false,
+                () => void playTestTone(choice.speaker),
+              )}
+            {/if}
+          </div>
         {/if}
       </div>
+
+      <!-- The preview's place unfolds as the camera is asked for, softly
+           lit while it waits; at the first frame the picture opens from its
+           middle (`iris`), and it closes the same way. -->
+      {#if stageOpen}
+        <div class="pt-4" transition:slide={unfold}>
+          <div
+            class="relative aspect-video overflow-hidden rounded-2xl bg-ink/5 ring-1 ring-white/50 dark:ring-white/10"
+          >
+            {#if !live}
+              <div
+                class="absolute inset-0 animate-pulse bg-[radial-gradient(circle_at_50%_55%,rgb(255_255_255/0.55),transparent_70%)] dark:bg-[radial-gradient(circle_at_50%_55%,rgb(255_255_255/0.08),transparent_70%)]"
+                out:fade={{ duration: 600 * motion }}
+              ></div>
+            {/if}
+            <div class="absolute inset-0 iris" data-live={live || undefined}>
+              <video
+                bind:this={video}
+                autoplay
+                playsinline
+                muted
+                onloadeddata={() => (live = true)}
+                class="size-full -scale-x-100 object-cover"
+              ></video>
+            </div>
+          </div>
+        </div>
+      {/if}
+
       <!-- Says why the call can't be joined, or why joining failed, in
            place of its label; a failure can be tried again. -->
       <button
-        class="button-main w-full"
+        class="mt-5 button-main w-full"
         data-off={refusal || error ? true : undefined}
         disabled={joining ||
           waitingFor !== null ||

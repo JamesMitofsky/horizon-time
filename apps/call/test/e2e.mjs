@@ -80,14 +80,19 @@ async function enterPassword(page, password = "horizon coordination") {
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
-/** Turns on the camera and the mic on the pre-join screen, where both
- * start off and nothing is asked of the browser until its button is
- * pressed; then, unless told not to, waits for both to open. */
+/** Asks for the camera and then the mic on the pre-join screen, where
+ * nothing is asked of the browser until its button is pressed and the mic
+ * is offered once the camera has been answered; then, unless told not to,
+ * waits for the mic to open. */
 async function devicesOn(page, { wait = true } = {}) {
-  await page.getByRole("button", { name: "Camera off", exact: true }).click();
-  await page.getByRole("button", { name: "Mic off", exact: true }).click();
-  if (!wait) return;
+  await page
+    .getByRole("button", { name: "Request camera", exact: true })
+    .click();
   await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Request microphone", exact: true })
+    .click();
+  if (!wait) return;
   await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
 }
 
