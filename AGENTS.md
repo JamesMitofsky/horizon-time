@@ -36,9 +36,10 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   that only touch it.
 - `apps/call/` — a browser video call for up to 12 people, separate from
   Horizon Time: a Cloudflare Worker with Durable Objects for sign-in,
-  rooms and signaling, Cloudflare Realtime's SFU for media, and a React
-  client the Worker serves. Its specification is in `apps/call/docs/`. The
-  site skips deploying for commits that only touch it.
+  rooms and signaling, Cloudflare Realtime's SFU for media, and a static
+  Astro site with Svelte the Worker serves. Its specification is in
+  `apps/call/docs/`. The site skips deploying for commits that only touch
+  it.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package

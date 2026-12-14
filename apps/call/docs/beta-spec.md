@@ -185,7 +185,7 @@ How often a relay is needed: aggregated callstats.io data published on webrtcHac
 
 ## Client requirements
 
-The client is a single-page web app in TypeScript with React for the UI, calling the browser's WebRTC APIs directly with no vendor SDK. A thin internal `MediaTransport` module owns the peer connection and talks to the room over the signaling WebSocket, so the UI never depends on Cloudflare's API shape. The client supports the latest two major versions of each browser below and shows an unsupported-browser page, not a broken call, everywhere else.
+The client is a static Astro site in TypeScript with Svelte for the UI, calling the browser's WebRTC APIs directly with no vendor SDK. A thin internal `MediaTransport` module owns the peer connection and talks to the room over the signaling WebSocket, so the UI never depends on Cloudflare's API shape. The client supports the latest two major versions of each browser below and shows an unsupported-browser page, not a broken call, everywhere else.
 
 | Platform              | Browsers                                                    | Notes                                                                            |
 | --------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
