@@ -135,7 +135,7 @@ async function clickJoin(page) {
 async function joinAs(name) {
   const page = await newPage(name);
   await page.goto(roomUrl);
-  await page.getByPlaceholder("Name", { exact: true }).fill(name);
+  await page.getByPlaceholder("Your name", { exact: true }).fill(name);
   await clickJoin(page);
   return page;
 }
@@ -143,21 +143,16 @@ async function joinAs(name) {
 test("two people see and hear each other", async () => {
   host = await newPage("host");
   await host.goto(stack.base);
-  // The beta's password gate in front of the home page.
+  // The beta's password gate on the home page, whose button opens the call
+  // once the password is right.
   await host.getByPlaceholder("Password").fill("horizon coordination");
-  await host.getByRole("button", { name: "Continue" }).click();
-  await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
-  await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
-  // the sign-in to land: the sign-in options go once it has.
-  await host
-    .getByPlaceholder("Local sign-in name")
-    .waitFor({ state: "detached" });
   await host
     .getByRole("button", { name: "Open a Portal To Distant Horizons" })
     .click();
   await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
   roomUrl = host.url();
+  // Not signed in, the host gives a name on the pre-join, as a guest does.
+  await host.getByPlaceholder("Your name", { exact: true }).fill("Hana Host");
   await clickJoin(host);
   guest = await joinAs("Gus");
   await Promise.all([

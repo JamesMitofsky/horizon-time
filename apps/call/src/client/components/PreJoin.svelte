@@ -346,7 +346,7 @@
         <!-- svelte-ignore a11y_autofocus -->
         <input
           class="mb-3 h-12 w-full rounded-xl border border-white/60 bg-white/25 px-4 text-sm text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6)] backdrop-blur-xl placeholder:text-ink/50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:border-white/10 dark:bg-white/5"
-          placeholder="Name"
+          placeholder="Your name"
           bind:value={name}
           maxlength={40}
           autofocus

@@ -76,10 +76,15 @@ async function newPage({ granted = true } = {}) {
   return page;
 }
 
-/** Gets past the beta's password gate in front of the home page. */
+const ROOM_URL = /\/r\/[A-Za-z0-9_-]{22}$/;
+const portal = (page) =>
+  page.getByRole("button", { name: "Open a Portal To Distant Horizons" });
+
+/** Answers the beta's password gate on the home page, whose button opens
+ * the call once the password is right. */
 async function enterPassword(page, password = "horizon coordination") {
   await page.getByPlaceholder("Password").fill(password);
-  await page.getByRole("button", { name: "Continue" }).click();
+  await portal(page).click();
 }
 
 /** Turns the mic and then the camera on on the pre-join screen: a device
@@ -100,21 +105,13 @@ async function devicesOn(page, { wait = true, granted = true } = {}) {
   await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
 }
 
-/** Signs a page in and opens a new call, onto its pre-join screen. */
+/** Opens a new call from the home page, onto its pre-join screen, with the
+ * host's name given there, as a host who isn't signed in gives it. */
 async function toPreJoin(page, name) {
   await page.goto(stack.base);
   await enterPassword(page);
-  await page.getByPlaceholder("Local sign-in name").fill(name);
-  await page.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
-  // the sign-in to land: the sign-in options go once it has.
-  await page
-    .getByPlaceholder("Local sign-in name")
-    .waitFor({ state: "detached" });
-  await page
-    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
-    .click();
-  await page.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
+  await page.waitForURL(ROOM_URL);
+  await page.getByPlaceholder("Your name", { exact: true }).fill(name);
 }
 
 const shot = (page, name) =>
@@ -141,25 +138,22 @@ test("a host and a guest in a call", async () => {
   const host = await newPage();
   await host.goto(stack.base);
 
-  // The gate turns a wrong password away, lets the right one through, and
-  // remembers it across a reload.
+  // The gate turns a wrong password away and lets the right one through,
+  // opening a call with the same press. Back on the home page it's
+  // remembered: the field is gone, and the button alone opens a call.
   await enterPassword(host, "horizon");
   await host.getByText("That password isn't right.").waitFor();
+  assert.equal(host.url(), new URL("/", stack.base).href);
   await enterPassword(host);
-  await host.getByPlaceholder("Local sign-in name").waitFor();
-  await host.reload();
-  await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
-  await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
-  // the sign-in to land: the sign-in options go once it has.
-  await host
-    .getByPlaceholder("Local sign-in name")
-    .waitFor({ state: "detached" });
-  await host
-    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
-    .click();
-  await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
+  await host.waitForURL(ROOM_URL);
+  await host.goto(stack.base);
+  await portal(host).waitFor();
+  assert.equal(await host.getByPlaceholder("Password").count(), 0);
+  await portal(host).click();
+  await host.waitForURL(ROOM_URL);
   const roomUrl = host.url();
+  // Not signed in, the host gives a name on the pre-join, as a guest does.
+  await host.getByPlaceholder("Your name", { exact: true }).fill("Hana Host");
 
   // Pre-join: the devices are turned on, the fake camera previews and
   // Join opens up.
@@ -224,7 +218,7 @@ test("a host and a guest in a call", async () => {
   const guest = await newPage();
   // A call's link needs no password, only the home page does.
   await guest.goto(roomUrl);
-  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await guest.getByPlaceholder("Your name", { exact: true }).fill("Gus");
   await devicesOn(guest);
   await until(
     () => guest.getByRole("button", { name: "Join", exact: true }).isEnabled(),
@@ -245,13 +239,27 @@ test("a host and a guest in a call", async () => {
   await gusTile.locator('[title="Muted"]').waitFor();
 
   // Chat (F-5).
-  await host.getByRole("button", { name: "Chat" }).click();
+  // A message marks the chat's button on the closed side only, and opening
+  // the chat clears the mark.
+  await host.getByRole("button", { name: "Open chat" }).click();
   await host.getByPlaceholder("Message everyone").fill("hello from the host");
   await host.getByPlaceholder("Message everyone").press("Enter");
-  await guest.getByRole("button", { name: "Chat" }).click();
+  const guestChat = guest.getByRole("button", { name: "Open chat" });
+  await guest.locator("[data-unread]").waitFor();
+  if (shots) await guest.waitForTimeout(400);
+  await shot(guest, "call-unread");
+  await guestChat.click();
   await guest.getByText("hello from the host").waitFor();
   await shot(host, "call-host");
   await shot(guest, "call-guest");
+  // The open chat closes from its own corner, and its button comes back.
+  await guest.getByRole("button", { name: "Close chat" }).click();
+  await guest
+    .getByPlaceholder("Message everyone")
+    .waitFor({ state: "detached" });
+  await guestChat.waitFor();
+  assert.equal(await guest.locator("[data-unread]").count(), 0);
+  await shot(guest, "call-chat-closed");
 
   // The caller's own picture shows only when they peek at it, and isn't a
   // tile: coming onto the camera doesn't show it.
@@ -335,7 +343,7 @@ function fakeScreen() {
   };
 }
 
-/** A signed-in host in a new call, alone, with mic and camera published. */
+/** A host in a new call, alone, with mic and camera published. */
 async function hostInCall(name, { init } = {}) {
   const host = await newPage();
   if (init) await host.addInitScript(init);
@@ -484,7 +492,7 @@ test("a new screen share takes over from the current one", async () => {
   const guest = await newPage();
   await guest.addInitScript(fakeScreen);
   await guest.goto(host.url());
-  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await guest.getByPlaceholder("Your name", { exact: true }).fill("Gus");
   await devicesOn(guest);
   await guest.getByRole("button", { name: "Join", exact: true }).click();
   await guest.getByRole("button", { name: "Stop camera" }).waitFor();
@@ -582,7 +590,7 @@ test("a pull refused as on a session that's down is tried again, unseen", async 
   const host = await hostInCall("Down Pull");
   const guest = await newPage();
   await guest.goto(host.url());
-  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await guest.getByPlaceholder("Your name", { exact: true }).fill("Gus");
   await devicesOn(guest);
   const hostToasts = await watchToasts(host);
   const guestToasts = await watchToasts(guest);
@@ -615,7 +623,7 @@ test("a subscription the SFU isn't ready for is tried again", async () => {
   const url = host.url();
   const guest = await newPage();
   await guest.goto(url);
-  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await guest.getByPlaceholder("Your name", { exact: true }).fill("Gus");
   await devicesOn(guest);
   stack.sfu.calls.length = 0;
   await guest.getByRole("button", { name: "Join", exact: true }).click();

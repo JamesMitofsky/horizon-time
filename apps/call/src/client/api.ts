@@ -48,11 +48,6 @@ async function call<T>(
 }
 
 export const fetchMe = () => call<Me>("/api/me");
-export const devSignIn = (name: string) =>
-  call<{ user: Me["user"] }>("/api/auth/dev", {
-    method: "POST",
-    body: { name },
-  });
 export const createRoom = () =>
   call<{ slug: string }>("/api/rooms", { method: "POST" });
 export const roomStatus = (slug: string) =>
