@@ -1,0 +1,8 @@
+---
+import Home from "../components/Home.svelte";
+import Page from "../layouts/Page.astro";
+---
+
+<Page>
+  <Home client:only="svelte" />
+</Page>

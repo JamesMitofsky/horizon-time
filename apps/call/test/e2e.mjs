@@ -20,11 +20,10 @@ let stack, browser;
 const shots = process.env.SCREENSHOTS;
 
 before(async () => {
-  execFileSync(
-    join(root, "node_modules/.bin/vite"),
-    ["build", "--logLevel", "warn"],
-    { cwd: root, stdio: "inherit" },
-  );
+  execFileSync(join(root, "node_modules/.bin/astro"), ["build", "--silent"], {
+    cwd: root,
+    stdio: "inherit",
+  });
   stack = await startStack({ subscriptions: false });
   browser = await chromium.launch({
     args: [

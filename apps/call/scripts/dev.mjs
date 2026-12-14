@@ -1,6 +1,6 @@
 // Local development: the Worker under `wrangler dev` on :8787 and the
-// client under Vite on :5173, which passes /api (WebSockets included) to
-// the Worker. Open http://localhost:5173.
+// client under Astro's dev server on :5173, which passes /api (WebSockets
+// included) to the Worker. Open http://localhost:5173.
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
@@ -14,8 +14,8 @@ if (!existsSync(join(root, ".dev.vars"))) {
   );
   process.exit(1);
 }
-// wrangler refuses to start without its assets directory; Vite serves the
-// client in development, so an empty one does.
+// wrangler refuses to start without its assets directory; Astro serves
+// the client in development, so an empty one does.
 mkdirSync(join(root, "dist/client"), { recursive: true });
 
 const bin = (name) => join(root, "node_modules/.bin", name);
@@ -24,7 +24,14 @@ const children = [
     cwd: root,
     stdio: "inherit",
   }),
-  spawn(bin("vite"), [], { cwd: root, stdio: "inherit" }),
+  // Astro moves its dev server into the background when it thinks an AI
+  // agent started it, which would end this child at once and, with it,
+  // wrangler. `--ignore-lock` keeps it in the foreground, where this script
+  // stops it with the rest.
+  spawn(bin("astro"), ["dev", "--ignore-lock"], {
+    cwd: root,
+    stdio: "inherit",
+  }),
 ];
 const stop = () => children.forEach((c) => c.kill());
 process.on("SIGINT", stop);
