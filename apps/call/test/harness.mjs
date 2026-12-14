@@ -1,5 +1,6 @@
 // Starts the Worker under `wrangler dev` (workerd, as in production)
-// against the fake SFU, on free ports, with throwaway storage.
+// against the fake SFU, on free ports, with throwaway storage. With
+// `live`, it runs against Cloudflare's SFU on .dev.vars' credentials.
 
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -19,22 +20,26 @@ export const freePort = () =>
     });
   });
 
-export async function startStack(sfuOptions = {}) {
-  const sfu = await startFakeSfu(sfuOptions);
+export async function startStack({ live = false, ...sfuOptions } = {}) {
+  const sfu = live ? null : await startFakeSfu(sfuOptions);
   // wrangler needs the assets directory to exist; a build fills it.
   mkdirSync(join(root, "dist/client"), { recursive: true });
   const persist = mkdtempSync(join(tmpdir(), "call-worker-"));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const vars = {
-    SFU_API_BASE: `http://127.0.0.1:${sfu.port}/v1`,
-    AUTH_SECRET: "test-secret",
-    REALTIME_APP_ID: "app",
-    REALTIME_APP_SECRET: "app-secret",
-    TURN_KEY_ID: "turn-key",
-    TURN_KEY_API_TOKEN: "turn-token",
-    DEV_LOGIN: "1",
-  };
+  // These win over .dev.vars, so a test never reaches the real SFU by
+  // accident.
+  const vars = live
+    ? { DEV_LOGIN: "1" }
+    : {
+        SFU_API_BASE: `http://127.0.0.1:${sfu.port}/v1`,
+        AUTH_SECRET: "test-secret",
+        REALTIME_APP_ID: "app",
+        REALTIME_APP_SECRET: "app-secret",
+        TURN_KEY_ID: "turn-key",
+        TURN_KEY_API_TOKEN: "turn-token",
+        DEV_LOGIN: "1",
+      };
   const worker = spawn(
     join(root, "node_modules/.bin/wrangler"),
     [
@@ -67,7 +72,7 @@ export async function startStack(sfuOptions = {}) {
   worker.stderr.on("data", (d) => (log += d));
   const stop = () => {
     worker.kill();
-    sfu.close();
+    sfu?.close();
     rmSync(persist, { recursive: true, force: true });
   };
   const deadline = Date.now() + 60_000;

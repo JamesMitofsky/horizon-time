@@ -145,8 +145,10 @@ aren't stated there and need a call on real Realtime to settle:
   their values or reset. `setLayers` sends the whole object either way.
 - What `tracks/new` returns when every remote track in it fails: the
   client copes with an offer or without one.
-- Whether a free account's usage past 1,000 GB is blocked or billed (the
-  spec's open question).
+
+Settled: usage past 1,000 GB a month is billed, at $0.05 a GB, to the card
+Cloudflare requires before it activates Realtime (the spec's open question).
+The 900 GB guard only refuses new calls, on a count clients report.
 
 ## Testing
 
@@ -167,7 +169,12 @@ aren't stated there and need a call on real Realtime to settle:
   make offers a browser would accept for subscriptions, so receiving media
   isn't covered; neither is ICE, which never connects.
 
-Media end to end needs a Realtime app: put its credentials in `.dev.vars`,
-run `pnpm --filter @horizon-time/call dev`, and join from two browsers.
-After changing `transport.ts` or anything about subscriptions, do that
+- `test/live.mjs` (`test:live`) — up to three Chromium browsers in a call
+  through Cloudflare's SFU, on the credentials in `.dev.vars`: media
+  arriving in both directions, the layer each view pulls, a camera turned
+  off and on, a replaced connection, removal. It uses real traffic, so CI
+  doesn't run it.
+
+For real cameras, run `pnpm --filter @horizon-time/call dev` with the same
+credentials and join from two browsers. After changing `transport.ts` or anything about subscriptions, do that
 before merging.
