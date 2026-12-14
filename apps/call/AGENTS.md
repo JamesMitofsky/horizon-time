@@ -143,7 +143,9 @@ it.
   among the others but a picture-in-picture over the stage's top right,
   shaped to the camera, which stays hidden until "Peek self" fades it in
   for 9 s. Peek self is in the camera's menu, which rises over the camera
-  from the caret joined to its left, or while the pointer is over it.
+  from the caret joined to its left, or while the pointer is over it; a
+  mouse or a pen coming onto the camera also shows the picture for a
+  moment, so it's found before Peek self is.
   Alone, it's the call's only tile and there's nothing to peek past.
   Host controls sit at a tile's top left, out from under it. Pages are
   set in `PageColumn.svelte`, after the site's `SitePage.astro`; the

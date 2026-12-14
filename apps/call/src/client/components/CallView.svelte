@@ -5,7 +5,7 @@
   import type { CallController, Snapshot } from "../controller.ts";
   import {
     ChevronUp,
-    Eye,
+    UserRound,
     Hand,
     LayoutGrid,
     MessageSquare,
@@ -93,7 +93,23 @@
   const PEEK_MS = 9000;
   let peeking = $state(false);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => clearTimeout(peekTimer));
+  // A pulse is a short peek, shown as a mouse or a pen comes onto the
+  // camera, so the picture is found before Peek self is.
+  const PULSE_MS = 300;
+  let pulsing = $state(false);
+  let pulseTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => {
+    clearTimeout(peekTimer);
+    clearTimeout(pulseTimer);
+  });
+
+  function pulseSelf(e: PointerEvent) {
+    if (e.pointerType === "touch" || peeking || pulsing || !pip) return;
+    const { width, height } = s.camera?.getSettings() ?? {};
+    if (width && height) pipAspect = width / height;
+    pulsing = true;
+    pulseTimer = setTimeout(() => (pulsing = false), FADE_MS + PULSE_MS);
+  }
 
   // The camera's menu, opened by its caret or shown while the pointer is
   // over the camera; a click outside it or Escape closes it.
@@ -119,7 +135,7 @@
     // The camera's own size shapes the picture before the video reports
     // it, so it doesn't change shape as it fades in.
     const { width, height } = s.camera?.getSettings() ?? {};
-    if (!peeking && width && height) pipAspect = width / height;
+    if (!peeking && !pulsing && width && height) pipAspect = width / height;
     peeking = true;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
@@ -288,7 +304,7 @@
           {/each}
         </div>
       {/if}
-      {#if pip && peeking}
+      {#if pip && (peeking || pulsing)}
         <!-- Sized on its longer side, so a portrait camera is as small as a
            landscape one. -->
         <div
@@ -371,14 +387,19 @@
       {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
     </button>
     <!-- The camera, its menu's caret joined to its left. The menu rises
-         over the camera; its padding bridges the gap, so the pointer
+         over the pair, flush with its left edge; its padding bridges the gap, so the pointer
          keeps it open on the way up. Hover only shows it where there's a
          pointer that hovers (Tailwind's `hover` needs `(hover: hover)`), so
          a tap on a phone's camera doesn't open it. -->
-    <div bind:this={cameraGroup} class="group/camera relative flex">
+    <div
+      bind:this={cameraGroup}
+      role="group"
+      class="group/camera relative flex"
+      onpointerenter={pulseSelf}
+    >
       <div
         class={[
-          "absolute right-5 bottom-full translate-x-1/2 pb-2 transition-[opacity,visibility] duration-150",
+          "absolute bottom-full left-0 pb-2 transition-[opacity,visibility] duration-150",
           cameraMenu
             ? "visible opacity-100"
             : "invisible opacity-0 group-hover/camera:visible group-hover/camera:opacity-100",
@@ -398,7 +419,7 @@
               peekSelf();
             }}
           >
-            <Eye size={18} />
+            <UserRound size={18} />
           </button>
         </div>
       </div>
