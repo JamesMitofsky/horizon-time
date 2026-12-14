@@ -261,11 +261,19 @@ test("a host and a guest in a call", async () => {
   await shot(guest, "call-guest");
 
   // The caller's own picture shows only when they peek at it, and isn't a
-  // tile.
+  // tile. Coming onto the camera shows it for a moment, a pulse.
   const pip = host.locator("video.-scale-x-100");
   assert.equal(await pip.count(), 0);
+  await host.getByRole("button", { name: "Stop camera" }).hover();
+  await pip.waitFor();
+  await pip.waitFor({ state: "detached", timeout: 3000 });
+  // Peek self is in the camera's menu, which its caret opens; a peek
+  // outlasts a pulse.
+  await host.getByRole("button", { name: "Camera options" }).click();
   await host.getByRole("button", { name: "Peek self" }).click();
   await pip.waitFor();
+  await host.waitForTimeout(1500);
+  assert.equal(await pip.count(), 1);
   assert.equal(await host.locator("[data-tile]").count(), 1);
   // Past its fade, so the picture is seen whole.
   if (shots) await host.waitForTimeout(500);
