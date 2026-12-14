@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { isSlug } from "../shared/ids.ts";
+import { Gate } from "./Gate.tsx";
 import { Home } from "./Home.tsx";
 import { supported } from "./media.ts";
 import { RoomPage } from "./RoomPage.tsx";
@@ -29,7 +30,11 @@ function App() {
     );
   const slug = path.match(/^\/r\/([^/]+)$/)?.[1];
   if (slug && isSlug(slug)) return <RoomPage key={slug} slug={slug} />;
-  return <Home />;
+  return (
+    <Gate>
+      <Home />
+    </Gate>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(
