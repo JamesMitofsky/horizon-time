@@ -352,6 +352,85 @@ test("a signaling drop in the middle of publishing starts the media over", async
   await host.context().close();
 });
 
+/** Note any error toast that shows on a page from now on, however briefly. */
+async function watchToasts(page) {
+  await page.evaluate(() => {
+    window.__toasts = 0;
+    new MutationObserver(() => {
+      if (document.querySelector("[data-banner]")) window.__toasts++;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  return () => page.evaluate(() => window.__toasts);
+}
+
+/** The SFU's refusal for a session whose connection it takes for down. */
+const SESSION_DOWN = {
+  status: 410,
+  body: {
+    errorCode: "session_error",
+    errorDescription:
+      "Session appears to be disconnected. Please check if the PeerConnection is connected.",
+  },
+};
+
+test("a publish refused as on a session that's down starts over, unseen", async () => {
+  const host = await hostInCall("Down");
+  await host.getByRole("button", { name: "Stop camera" }).click();
+  await host.getByRole("button", { name: "Start camera" }).waitFor();
+  const toasts = await watchToasts(host);
+  let refusals = 0;
+  stack.sfu.hooks.intercept = (c) => {
+    if (!c.path.endsWith("/tracks/new") || !c.body.sessionDescription) return;
+    stack.sfu.hooks.intercept = null;
+    refusals++;
+    return SESSION_DOWN;
+  };
+  stack.sfu.calls.length = 0;
+  await host.getByRole("button", { name: "Start camera" }).click();
+  await until(() => refusals === 1, "the refusal");
+  // Not given up, as a refused publish is: republished on a new session,
+  // with the camera's control left on.
+  await until(
+    () => published("mic") && published("camera"),
+    "mic and camera published on a new session",
+  );
+  await host.getByRole("button", { name: "Stop camera" }).waitFor();
+  assert.equal(await toasts(), 0, "no toast");
+  await host.context().close();
+});
+
+test("a pull refused as on a session that's down is tried again, unseen", async () => {
+  const host = await hostInCall("Down Pull");
+  const guest = await newPage();
+  await guest.goto(host.url());
+  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await devicesOn(guest);
+  const hostToasts = await watchToasts(host);
+  const guestToasts = await watchToasts(guest);
+  let refusals = 0;
+  stack.sfu.hooks.intercept = (c) => {
+    if (!c.path.endsWith("/tracks/new") || c.body.sessionDescription) return;
+    if (refusals++ >= 2) stack.sfu.hooks.intercept = null;
+    return SESSION_DOWN;
+  };
+  stack.sfu.calls.length = 0;
+  await guest.getByRole("button", { name: "Join", exact: true }).click();
+  await until(() => refusals >= 3, "three refusals");
+  // Every request is recorded, the refused ones too.
+  await until(
+    () =>
+      stack.sfu.calls.filter(
+        (c) => c.path.endsWith("/tracks/new") && !c.body.sessionDescription,
+      ).length > 3,
+    "a pull past the refusals",
+  );
+  assert.equal(await hostToasts(), 0, "no toast for the host");
+  assert.equal(await guestToasts(), 0, "no toast for the guest");
+  stack.sfu.hooks.intercept = null;
+  await host.context().close();
+  await guest.context().close();
+});
+
 test("a subscription the SFU isn't ready for is tried again", async () => {
   const host = await hostInCall("Early");
   const url = host.url();

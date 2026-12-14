@@ -35,6 +35,19 @@ export class ConnectionLost extends Error {
   }
 }
 
+/** The room answered a request with a refusal. `sfu` is set when the
+ * refusal was the SFU's. */
+export class RequestFailed extends Error {
+  readonly sfu: { status: number; code: string | null } | null;
+  constructor(
+    message: string,
+    sfu: { status: number; code: string | null } | null,
+  ) {
+    super(message);
+    this.sfu = sfu;
+  }
+}
+
 const PING_MS = 20_000;
 /** Give up after this long without a connection: past the room's 30 s
  * grace period the seat is gone anyway, but a new seat may be free. */
@@ -100,7 +113,7 @@ export class Signal {
         const p = this.#pending.get(msg.id);
         this.#pending.delete(msg.id);
         if (msg.ok) p?.resolve(msg.result);
-        else p?.reject(new Error(msg.error));
+        else p?.reject(new RequestFailed(msg.error, msg.sfu ?? null));
         return;
       }
       this.onMessage(msg);

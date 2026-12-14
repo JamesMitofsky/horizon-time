@@ -53,7 +53,7 @@ import {
 } from "../shared/room.ts";
 import { ledger, type Env } from "./env.ts";
 import type { TelemetryRow } from "./ledger.ts";
-import { CloudflareSfu, type MediaTransport } from "./sfu.ts";
+import { CloudflareSfu, SfuError, type MediaTransport } from "./sfu.ts";
 import { verify } from "./tokens.ts";
 
 export interface JoinClaims {
@@ -407,6 +407,9 @@ export class Room extends DurableObject<Env> {
             id: msg.id,
             ok: false,
             error: err instanceof Error ? err.message : String(err),
+            ...(err instanceof SfuError
+              ? { sfu: { status: err.status, code: err.code } }
+              : {}),
           });
         }
         await this.#save();

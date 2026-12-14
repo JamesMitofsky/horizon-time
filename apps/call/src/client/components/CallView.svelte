@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createSubscriber } from "svelte/reactivity";
-  import { fade } from "svelte/transition";
+  import { fade, fly } from "svelte/transition";
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
@@ -18,6 +18,7 @@
     Users,
     Video as VideoOn,
     VideoOff,
+    X,
   } from "@lucide/svelte";
   import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { canShareScreen } from "../media.ts";
@@ -72,6 +73,11 @@
       s.connection === "disconnected" ||
       s.connection === "failed",
   );
+  // Dismissing "Reconnecting…" hides it until the next time it's needed.
+  let reconnectingDismissed = $state(false);
+  $effect(() => {
+    if (!reconnecting) reconnectingDismissed = false;
+  });
   // The caller's own camera isn't a tile among the others but a small
   // picture-in-picture over the stage's top right, hidden until they peek
   // at it; alone, it's the only tile.
@@ -120,6 +126,9 @@
      either scheme. A warning's is amber. */
   const pill =
     "rounded-full bg-ink/[0.08] px-2.5 py-1 text-xs font-semibold text-muted dark:bg-ink/[0.14]";
+  /* Toasts drop in from above the window's top edge. */
+  const TOAST = { y: -24, duration: 250 };
+  const toastClose = "grid size-7 flex-none place-items-center rounded-full";
   const warnPill =
     "rounded-full bg-amber-400/30 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200";
   /* The people and the chat, on paper beside the tiles; over them, and
@@ -215,25 +224,53 @@
     </button>
   </header>
 
-  {#if reconnecting}
-    <div class="mx-auto rounded-full paper px-4 py-1.5 text-sm text-ink">
-      Reconnecting…
-    </div>
-  {/if}
-  {#if audioBlocked}
-    <button class="mx-auto button-main" onclick={enableAudio}>
-      Click to enable audio
-    </button>
-  {/if}
-  {#if s.error}
-    <!-- `data-banner` is what the browser tests find it by. -->
-    <div
-      data-banner="error"
-      class="mx-auto rounded-full bg-red-600 px-4 py-1.5 text-sm text-white"
-    >
-      {s.error}
-    </div>
-  {/if}
+  <!-- Notices: toasts over everything, across the top, so one coming or
+       going never moves the call under it. Only the toasts take clicks. -->
+  <div
+    class="pointer-events-none fixed inset-x-2 top-2 z-50 flex flex-col items-center gap-2 md:top-3"
+  >
+    {#if reconnecting && !reconnectingDismissed}
+      <div
+        transition:fly={TOAST}
+        class="pointer-events-auto flex items-center gap-1 rounded-full paper py-1 pr-1 pl-4 text-sm text-ink shadow-lg"
+      >
+        Reconnecting…
+        <button
+          class={[toastClose, "hover:bg-ink/[0.08]"]}
+          aria-label="Dismiss"
+          onclick={() => (reconnectingDismissed = true)}
+        >
+          <X size={14} />
+        </button>
+      </div>
+    {/if}
+    {#if audioBlocked}
+      <button
+        transition:fly={TOAST}
+        class="pointer-events-auto button-main shadow-lg"
+        onclick={enableAudio}
+      >
+        Click to enable audio
+      </button>
+    {/if}
+    {#if s.error}
+      <!-- `data-banner` is what the browser tests find it by. -->
+      <div
+        data-banner="error"
+        transition:fly={TOAST}
+        class="pointer-events-auto flex max-w-full items-center gap-1 rounded-3xl bg-red-600 py-1 pr-1 pl-4 text-sm text-white shadow-lg"
+      >
+        <span class="min-w-0 py-0.5">{s.error}</span>
+        <button
+          class={[toastClose, "hover:bg-white/15"]}
+          aria-label="Dismiss"
+          onclick={controller.dismissError}
+        >
+          <X size={14} />
+        </button>
+      </div>
+    {/if}
+  </div>
 
   <div class="flex min-h-0 flex-1 gap-2 md:gap-3">
     <!-- The stage: what the caller is watching, with their own picture

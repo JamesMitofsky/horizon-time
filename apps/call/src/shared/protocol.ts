@@ -168,7 +168,15 @@ export type ServerMessage =
       ok: true;
       result: SfuResult;
     }
-  | { type: "response"; id: number; ok: false; error: string }
+  | {
+      type: "response";
+      id: number;
+      ok: false;
+      error: string;
+      /** The SFU's own answer, when it was the SFU that refused, so the
+       * browser can tell a session that isn't ready from a real failure. */
+      sfu?: { status: number; code: string | null };
+    }
   | { type: "error"; error: string }
   | { type: "end"; reason: EndReason }
   | { type: "pong" };

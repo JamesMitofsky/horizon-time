@@ -287,12 +287,18 @@ export class CallController {
 
   #errorTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Show an error in the call's banner for a few seconds. */
+  /** Show an error in the call's toast for a few seconds. */
   showError = (err: unknown): void => {
     console.error(err);
     this.#set({ error: err instanceof Error ? err.message : String(err) });
     if (this.#errorTimer) clearTimeout(this.#errorTimer);
-    this.#errorTimer = setTimeout(() => this.#set({ error: null }), 6000);
+    this.#errorTimer = setTimeout(this.dismissError, 6000);
+  };
+
+  dismissError = (): void => {
+    if (this.#errorTimer) clearTimeout(this.#errorTimer);
+    this.#errorTimer = null;
+    this.#set({ error: null });
   };
 
   // ---- Controls ------------------------------------------------------------

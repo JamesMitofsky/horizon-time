@@ -16,7 +16,7 @@ import type {
   Rid,
   TrackName,
 } from "../shared/protocol.ts";
-import { ConnectionLost, type Signal } from "./signal.ts";
+import { ConnectionLost, RequestFailed, type Signal } from "./signal.ts";
 
 export interface Remote {
   mid: string;
@@ -51,6 +51,9 @@ const GATHER_TIMEOUT_MS = 2500;
 /** Waits between attempts at subscriptions that failed. */
 const RETRY_MIN_MS = 500;
 const RETRY_MAX_MS = 8000;
+/** Pulls the SFU refuses in a row as on a session that's down, while the
+ * browser's connection is up, before the session is taken to be gone. */
+const NOT_READY_RUNS = 3;
 
 const key = (participantId: string, trackName: TrackName) =>
   `${participantId}/${trackName}`;
@@ -64,6 +67,20 @@ export function withOpusDtx(sdp: string): string {
   return sdp.replace(new RegExp(`(a=fmtp:${pt} [^\\r\\n]*)`, "g"), (line) =>
     /usedtx=/.test(line) ? line : `${line};usedtx=1`,
   );
+}
+
+/** The SFU refused a mutation because the session's connection isn't up
+ * as it sees it: still connecting (425), or disconnected (410). Its error
+ * reference says to finish setup for the one and to replace the session
+ * for the other (https://developers.cloudflare.com/realtime/sfu/observability/error-codes/).
+ * Neither is a failure to show the person: the transport waits, retries,
+ * or replaces the connection. Returns the status, or null for any other
+ * error. */
+function notReady(err: unknown): 410 | 425 | null {
+  if (!(err instanceof RequestFailed) || err.sfu?.code !== "session_error")
+    return null;
+  const { status } = err.sfu;
+  return status === 410 || status === 425 ? status : null;
 }
 
 function gathered(pc: RTCPeerConnection): Promise<void> {
@@ -96,6 +113,15 @@ export class CallTransport {
   #disconnectTimer: ReturnType<typeof setTimeout> | null = null;
   #retryTimer: ReturnType<typeof setTimeout> | null = null;
   #retries = 0;
+  /** Negotiations waiting for the connection, woken by any change in it. */
+  #waiting = new Set<() => void>();
+  /** Set once the SFU has refused a mutation as too early (425): from then
+   * on mutations wait for `connected` instead of going out while
+   * connecting. Kept across replaced connections, or each replacement
+   * would be refused the same way and replaced again. */
+  #awaitConnected = false;
+  /** Pulls refused in a row as on a session that's down. */
+  #notReadyRuns = 0;
   /** What this participant wants to publish. Changed as soon as it's asked
    * for, ahead of the negotiation, so a replacement connection publishes
    * it even if that negotiation never ran. */
@@ -143,6 +169,7 @@ export class CallTransport {
     };
     pc.onconnectionstatechange = () => {
       if (pc !== this.#pc) return;
+      this.#wake();
       this.onConnection(pc.connectionState);
       if (this.#disconnectTimer) clearTimeout(this.#disconnectTimer);
       this.#disconnectTimer = null;
@@ -159,6 +186,51 @@ export class CallTransport {
     this.onRemotes([...this.#remote.values()]);
   }
 
+  #wake(): void {
+    for (const wake of this.#waiting) wake();
+    this.#waiting.clear();
+  }
+
+  /** Hold a negotiation while the connection is down. The SFU refuses a
+   * session's mutations then, and Cloudflare says to pause them while
+   * recovering; the connection either comes back or, after
+   * DISCONNECTED_GRACE_MS, is replaced, which makes the negotiation stale.
+   * A new connection, with nothing negotiated yet, never waits. */
+  async #ready(stale: () => boolean): Promise<void> {
+    while (!stale()) {
+      const state = this.#pc.connectionState;
+      const down =
+        state === "disconnected" ||
+        (state === "connecting" && this.#awaitConnected);
+      if (!down) return;
+      await new Promise<void>((wake) => this.#waiting.add(wake));
+    }
+  }
+
+  /** Note a refusal for a session that wasn't up, which goes to the
+   * console rather than to the person. */
+  #notReady(status: 410 | 425, err: unknown): void {
+    console.warn("SFU session not ready, recovering:", err);
+    if (status === 425) this.#awaitConnected = true;
+  }
+
+  /** A pull or layer change refused for a session that wasn't up. It
+   * changed nothing at the SFU and no SDP is waiting on it, so it's tried
+   * again with the next reconcile. But a session the SFU goes on calling
+   * down while the browser's connection is up is gone, and is replaced.
+   * Returns whether that was the refusal. */
+  #pullNotReady(err: unknown): boolean {
+    const status = notReady(err);
+    if (!status) return false;
+    this.#notReady(status, err);
+    if (
+      ++this.#notReadyRuns >= NOT_READY_RUNS &&
+      this.#pc.connectionState === "connected"
+    )
+      this.restart();
+    return true;
+  }
+
   /** Run a negotiation after every earlier one. An operation queued before
    * the connection was replaced is dropped, and one it interrupted doesn't
    * count as failed: its SDP belongs to a dead connection, and the new one
@@ -168,6 +240,7 @@ export class CallTransport {
     const epoch = this.#epoch;
     const stale = () => epoch !== this.#epoch || this.#closed;
     const run = this.#queue.then(async () => {
+      await this.#ready(stale);
       if (stale()) return;
       try {
         await op();
@@ -176,6 +249,14 @@ export class CallTransport {
         // Whether the room carried the request out is unknown, so the two
         // sides may disagree about the session. Start it over.
         if (err instanceof ConnectionLost) return this.restart();
+        // The SFU took the session for down in the middle of an exchange,
+        // with SDP on one side it never accepted: there's no going on
+        // from there, and Cloudflare's recovery is a new session.
+        const status = notReady(err);
+        if (status) {
+          this.#notReady(status, err);
+          return this.restart();
+        }
         throw err;
       }
     });
@@ -265,7 +346,10 @@ export class CallTransport {
         sdp: withOpusDtx(res.answer),
       });
     } catch (err) {
-      if (pc !== this.#pc || err instanceof ConnectionLost) throw err;
+      // Not refused, only early or late: a new session publishes them all
+      // again, these included.
+      if (pc !== this.#pc || err instanceof ConnectionLost || notReady(err))
+        throw err;
       // Refused, with no answer to this connection's offer. Rolling it back
       // isn't enough: Chromium then leaves the next sender without a mid.
       // Cloudflare's recovery is a new session, here without these tracks.
@@ -304,7 +388,8 @@ export class CallTransport {
       if (answer)
         await pc.setRemoteDescription({ type: "answer", sdp: answer });
     } catch (err) {
-      if (pc !== this.#pc || err instanceof ConnectionLost) throw err;
+      if (pc !== this.#pc || err instanceof ConnectionLost || notReady(err))
+        throw err;
       // A close that failed may still have closed the track. Left alone, the
       // room would go on listing it, and refuse it when it's turned back on.
       this.#report(err);
@@ -385,11 +470,19 @@ export class CallTransport {
     for (const [k, w] of desired) {
       const r = held.get(k);
       if (r && w.rid && r.rid && r.rid !== w.rid) {
-        const { failed } = await this.#signal.request({
-          op: "layer",
-          mid: r.mid,
-          rid: w.rid,
-        });
+        let failed;
+        try {
+          ({ failed } = await this.#signal.request({
+            op: "layer",
+            mid: r.mid,
+            rid: w.rid,
+          }));
+        } catch (err) {
+          if (!this.#pullNotReady(err)) throw err;
+          this.#retryLater();
+          return;
+        }
+        this.#notReadyRuns = 0;
         if (!failed.length) r.rid = w.rid;
       }
     }
@@ -442,9 +535,10 @@ export class CallTransport {
       });
     } catch (err) {
       if (pc !== this.#pc || err instanceof ConnectionLost) throw err;
-      this.#report(err);
+      if (!this.#pullNotReady(err)) this.#report(err);
       return true;
     }
+    this.#notReadyRuns = 0;
     // These belong to the session of a connection since replaced.
     if (pc !== this.#pc) return false;
     const { offer, tracks } = result;
@@ -510,6 +604,8 @@ export class CallTransport {
   restart(): void {
     if (this.#closed) return;
     this.#epoch++;
+    this.#wake();
+    this.#notReadyRuns = 0;
     this.#queue = Promise.resolve();
     this.#reconcileQueued = false;
     this.#cancelRetry();
@@ -530,6 +626,7 @@ export class CallTransport {
 
   close(): void {
     this.#closed = true;
+    this.#wake();
     this.#cancelRetry();
     if (this.#disconnectTimer) clearTimeout(this.#disconnectTimer);
     this.#pc.close();
