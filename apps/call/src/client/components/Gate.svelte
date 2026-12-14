@@ -29,11 +29,11 @@
 {:else}
   <PageColumn heading="Video calls">
     <p>Starting calls is in a private beta. Enter the password to continue.</p>
-    <form class="mt-6 flex flex-wrap items-center gap-2" onsubmit={submit}>
+    <form class="mt-6 flex max-w-xs flex-col gap-3" onsubmit={submit}>
       <!-- svelte-ignore a11y_autofocus -->
       <input
         type="password"
-        class="field max-w-xs"
+        class="field"
         placeholder="Password"
         autocomplete="current-password"
         autocapitalize="none"
@@ -41,7 +41,7 @@
         bind:value={password}
         oninput={() => (wrong = false)}
       />
-      <button type="submit" class="button-primary" disabled={checking}>
+      <button type="submit" class="button-main" disabled={checking}>
         Continue
       </button>
     </form>

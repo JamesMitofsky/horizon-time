@@ -1,11 +1,12 @@
 <script lang="ts">
   import { createSubscriber, MediaQuery } from "svelte/reactivity";
   import { onMount } from "svelte";
+  import { fade } from "svelte/transition";
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
-    Clapperboard,
     DoorClosedLocked,
+    Eye,
     Hand,
     MessageSquare,
     Mic,
@@ -21,10 +22,11 @@
   import { plainGround } from "../page-sky.svelte.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
+  import SharedScreen from "./SharedScreen.svelte";
   import Tile from "./Tile.svelte";
   import Video from "./Video.svelte";
 
-  type Menu = "share" | "leave" | null;
+  type Menu = "leave" | null;
 
   let { controller, slug }: { controller: CallController; slug: string } =
     $props();
@@ -70,6 +72,29 @@
       s.connection === "disconnected" ||
       s.connection === "failed",
   );
+  /* The caller's own camera has no tile: it's a small picture over the
+     stage's top right, hidden until they peek at it. Its shape follows the
+     camera's, so a phone's portrait camera isn't cropped to a landscape
+     box; until it plays, a landscape one's. */
+  let pipAspect = $state(16 / 9);
+  // A peek shows the picture for PEEK_MS once it has faded in; another
+  // peek while it shows starts the time over.
+  const FADE_MS = 350;
+  const PEEK_MS = 9000;
+  let peeking = $state(false);
+  let peekTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(peekTimer));
+
+  function peekSelf() {
+    // The camera's own size shapes the picture before the video reports
+    // it, so it doesn't change shape as it fades in.
+    const { width, height } = s.camera?.getSettings() ?? {};
+    if (!peeking && width && height) pipAspect = width / height;
+    peeking = true;
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
+  }
+
   const mics = $derived(
     s.remotes.flatMap((r) =>
       r.trackName === "mic" && r.track ? [{ mid: r.mid, track: r.track }] : [],
@@ -179,11 +204,6 @@
     if (draft.trim()) controller.sendChat(draft);
     draft = "";
   }
-
-  function share(motion: boolean) {
-    menu = null;
-    void controller.shareScreen(motion).catch(controller.showError);
-  }
 </script>
 
 {#snippet tile(p: ParticipantView, compact = false)}
@@ -220,7 +240,7 @@
       <span class={warnPill}>Over 80% of this month's video allowance</span>
     {/if}
     {#if audioBlocked}
-      <button class="pointer-events-auto button-primary" onclick={enableAudio}>
+      <button class="pointer-events-auto button-main" onclick={enableAudio}>
         Click to enable audio
       </button>
     {/if}
@@ -236,66 +256,94 @@
   </div>
 
   <div class="flex min-h-0 flex-1 gap-2 md:gap-3">
-    {#if screenTrack}
-      <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
-        <div class="flex min-h-0 flex-1 *:flex-1">
-          <div
-            class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
-          >
-            <Video track={screenTrack} contain />
+    <!-- The stage: what the caller is watching, with their own picture
+         over its top right while they peek at it, which stays put while a
+         phone's grid scrolls under it. -->
+    <div class="relative flex min-w-0 flex-1">
+      {#if screenTrack}
+        <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
+          <div class="flex min-h-0 flex-1 *:flex-1">
+            {#key screenTrack}<SharedScreen track={screenTrack} />{/key}
           </div>
+          {#if others.length}
+            <div
+              class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
+            >
+              {#each others as p (p.id)}
+                {@render tile(p, true)}
+              {/each}
+            </div>
+          {/if}
         </div>
-        {#if others.length}
-          <div
-            class="flex h-34 flex-none gap-2 overflow-x-auto *:w-52 *:flex-none md:gap-3"
-          >
-            {#each others as p (p.id)}
-              {@render tile(p, true)}
-            {/each}
-          </div>
-        {/if}
-      </div>
-    {:else if others.length}
-      <div
-        class={[
-          "grid flex-1 gap-2 md:gap-3",
-          portraitPhone.current
-            ? "auto-rows-[minmax(9rem,1fr)] overflow-y-auto"
-            : "grid-rows-[repeat(var(--rows),minmax(0,1fr))]",
-        ]}
-        style:grid-template-columns="repeat({columns * 2}, minmax(0, 1fr))"
-        style:--rows={rows}
-      >
-        {#each others as p, i (p.id)}
-          <div
-            class="col-span-2 flex min-h-0 *:flex-1"
-            style:grid-column-start={columnStarts[i]}
-          >
-            {@render tile(p)}
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <!-- Alone: nobody's tile to show yet, and the one time the link is
-           worth handing out from inside the call. -->
-      <div class="grid flex-1 place-items-center">
+      {:else if others.length}
         <div
-          class="flex max-w-sm flex-col items-center gap-3 rounded-3xl paper p-6 text-center text-ink"
+          class={[
+            "grid flex-1 gap-2 md:gap-3",
+            portraitPhone.current
+              ? "auto-rows-[minmax(9rem,1fr)] overflow-y-auto"
+              : "grid-rows-[repeat(var(--rows),minmax(0,1fr))]",
+          ]}
+          style:grid-template-columns="repeat({columns * 2}, minmax(0, 1fr))"
+          style:--rows={rows}
         >
-          <p class="font-bitter text-xl font-semibold tracking-tight">
-            Waiting for others
-          </p>
-          <p class="text-sm text-muted">
-            Send them the link to this call to bring them in.
-          </p>
-          <ShareButton
-            url={`${location.origin}/r/${slug}`}
-            title="Join the call"
-            name="Share the call's link"
-          />
+          {#each others as p, i (p.id)}
+            <div
+              class="col-span-2 flex min-h-0 *:flex-1"
+              style:grid-column-start={columnStarts[i]}
+            >
+              {@render tile(p)}
+            </div>
+          {/each}
         </div>
-      </div>
-    {/if}
+      {:else}
+        <!-- Alone: nobody's tile to show yet, and the one time the link is
+           worth handing out from inside the call. -->
+        <div class="grid flex-1 place-items-center">
+          <div
+            class="flex max-w-sm flex-col items-center gap-3 rounded-3xl paper p-6 text-center text-ink"
+          >
+            <p class="font-bitter text-xl font-semibold tracking-tight">
+              Waiting for others
+            </p>
+            <p class="text-sm text-muted">
+              Send them the link to this call to bring them in.
+            </p>
+            <ShareButton
+              url={`${location.origin}/r/${slug}`}
+              title="Join the call"
+              name="Share the call's link"
+              class="button-main"
+            />
+          </div>
+        </div>
+      {/if}
+      {#if peeking && self}
+        <!-- Sized on its longer side, so a portrait camera is as small as a
+           landscape one. Mirrored, as a mirror shows a face. -->
+        <div
+          transition:fade={{ duration: FADE_MS }}
+          class={[
+            "absolute top-2 right-2 z-1 overflow-hidden rounded-2xl bg-gray-900 shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 ring-black/5 dark:ring-white/10",
+            pipAspect >= 1 ? "w-36 sm:w-48 md:w-60" : "h-36 sm:h-48 md:h-60",
+          ]}
+          style:aspect-ratio={pipAspect}
+        >
+          {#if s.camera && s.cameraOn}
+            <Video
+              track={s.camera}
+              mirror
+              onaspect={(ratio) => (pipAspect = ratio)}
+            />
+          {:else}
+            <div
+              class="grid size-full place-items-center text-sm font-semibold text-white/70"
+            >
+              Camera off
+            </div>
+          {/if}
+        </div>
+      {/if}
+    </div>
 
     {#if chatOpen}
       <aside
@@ -325,7 +373,7 @@
     class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4 rounded-3xl paper px-2.5 py-1.5"
   >
     <button
-      class="button-control"
+      class="button-icon"
       data-off={!s.micOn || undefined}
       title={s.micOn ? "Mute" : "Unmute"}
       aria-label={s.micOn ? "Mute" : "Unmute"}
@@ -334,7 +382,7 @@
       {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
     </button>
     <button
-      class="button-control"
+      class="button-icon"
       data-off={!s.cameraOn || undefined}
       title={s.cameraOn ? "Stop camera" : "Start camera"}
       aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
@@ -342,10 +390,19 @@
     >
       {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff size={18} />{/if}
     </button>
+    <button
+      class="button-icon"
+      aria-pressed={peeking}
+      title="Peek self"
+      aria-label="Peek self"
+      onclick={peekSelf}
+    >
+      <Eye size={18} />
+    </button>
     {#if canShareScreen()}
       {#if s.screen}
         <button
-          class="button-control"
+          class="button-icon"
           aria-pressed="true"
           title="Stop sharing"
           aria-label="Stop sharing"
@@ -354,34 +411,20 @@
           <ScreenShareOff size={18} />
         </button>
       {:else}
-        <!-- One button for both kinds of share: the screen, or a tab with
-             its sound (a video), which differ in how they're encoded. -->
-        <div class="relative" data-menu>
-          <button
-            class="button-control"
-            disabled={!!sharer}
-            title={sharer ? "Someone else is sharing" : "Share your screen"}
-            aria-label="Share your screen"
-            aria-expanded={menu === "share"}
-            onclick={() => (menu = menu === "share" ? null : "share")}
-          >
-            <ScreenShare size={18} />
-          </button>
-          {#if menu === "share"}
-            <div class={[menuClass, "left-1/2 -translate-x-1/2"]}>
-              <button class={menuItem} onclick={() => share(false)}>
-                <ScreenShare size={16} /> Share screen
-              </button>
-              <button class={menuItem} onclick={() => share(true)}>
-                <Clapperboard size={16} /> Share a video with sound
-              </button>
-            </div>
-          {/if}
-        </div>
+        <button
+          class="button-icon"
+          disabled={!!sharer}
+          title={sharer ? "Someone else is sharing" : "Share screen"}
+          aria-label="Share screen"
+          onclick={() =>
+            void controller.shareScreen().catch(controller.showError)}
+        >
+          <ScreenShare size={18} />
+        </button>
       {/if}
     {/if}
     <button
-      class="button-control"
+      class="button-icon"
       aria-pressed={s.handRaised}
       title={s.handRaised ? "Lower hand" : "Raise hand"}
       aria-label={s.handRaised ? "Lower hand" : "Raise hand"}
@@ -390,7 +433,7 @@
       <Hand size={18} />
     </button>
     <button
-      class="button-control"
+      class="button-icon"
       aria-pressed={chatOpen}
       title="Chat"
       aria-label="Chat"
@@ -400,7 +443,7 @@
     </button>
     {#if isHost}
       <button
-        class="button-control"
+        class="button-icon"
         aria-pressed={s.locked}
         title={s.locked ? "Unlock the call" : "Lock the call"}
         aria-label={s.locked ? "Unlock the call" : "Lock the call"}

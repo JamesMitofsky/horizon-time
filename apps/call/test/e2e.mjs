@@ -80,6 +80,22 @@ async function enterPassword(page, password = "horizon coordination") {
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
+/** Asks for the camera and then the mic on the pre-join screen, where
+ * nothing is asked of the browser until its button is pressed and the mic
+ * is offered once the camera has been answered; then, unless told not to,
+ * waits for the mic to open. */
+async function devicesOn(page, { wait = true } = {}) {
+  await page
+    .getByRole("button", { name: "Request camera", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Request microphone", exact: true })
+    .click();
+  if (!wait) return;
+  await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
+}
+
 const shot = (page, name) =>
   shots && page.screenshot({ path: join(shots, `${name}.png`) });
 
@@ -113,13 +129,17 @@ test("a host and a guest in a call", async () => {
   await host.reload();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "New call" is offered signed out too, so wait for the sign-in to land.
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
   await host.getByText(/^Signed in as /).waitFor();
-  await host.getByRole("button", { name: "New call" }).click();
+  await host
+    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
+    .click();
   await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
   const roomUrl = host.url();
 
-  // Pre-join: the fake camera previews and Join opens up.
+  // Pre-join: the devices are turned on, the fake camera previews and
+  // Join opens up.
+  await devicesOn(host);
   const join = host.getByRole("button", { name: "Join", exact: true });
   await until(() => join.isEnabled(), "Join to enable");
   await shot(host, "prejoin");
@@ -177,7 +197,8 @@ test("a host and a guest in a call", async () => {
   const guest = await newPage();
   // A call's link needs no password, only the home page does.
   await guest.goto(roomUrl);
-  await guest.getByLabel("Your name").fill("Gus");
+  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await devicesOn(guest);
   await until(
     () => guest.getByRole("button", { name: "Join", exact: true }).isEnabled(),
     "guest Join",
@@ -214,6 +235,17 @@ test("a host and a guest in a call", async () => {
   await guest.getByText("hello from the host").waitFor();
   await shot(host, "call-host");
   await shot(guest, "call-guest");
+
+  // The caller's own picture shows only when they peek at it, and isn't a
+  // tile.
+  const pip = host.locator("video.-scale-x-100");
+  assert.equal(await pip.count(), 0);
+  await host.getByRole("button", { name: "Peek self" }).click();
+  await pip.waitFor();
+  assert.equal(await host.locator("[data-tile]").count(), 1);
+  // Past its fade, so the picture is seen whole.
+  if (shots) await host.waitForTimeout(500);
+  await shot(host, "call-peek");
 
   // Camera off unpublishes through a negotiated close; on publishes anew.
   const before = publishes().length;
@@ -252,10 +284,13 @@ async function hostInCall(name) {
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill(name);
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "New call" is offered signed out too, so wait for the sign-in to land.
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
   await host.getByText(/^Signed in as /).waitFor();
-  await host.getByRole("button", { name: "New call" }).click();
+  await host
+    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
+    .click();
   await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
+  await devicesOn(host);
   stack.sfu.calls.length = 0;
   await host.getByRole("button", { name: "Join", exact: true }).click();
   await host.getByRole("button", { name: "Stop camera" }).waitFor();
@@ -284,12 +319,16 @@ test("Join waits for the microphone, not only the camera", async () => {
   await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill("Slow Mic");
   await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "New call" is offered signed out too, so wait for the sign-in to land.
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for the sign-in to land.
   await host.getByText(/^Signed in as /).waitFor();
-  await host.getByRole("button", { name: "New call" }).click();
-  await host.getByText("Waiting for the microphone").waitFor();
+  await host
+    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
+    .click();
+  await devicesOn(host, { wait: false });
+  await host.getByRole("button", { name: "Starting mic…" }).waitFor();
+  // Join isn't offered until the browser has answered for the mic.
   const join = host.getByRole("button", { name: "Join", exact: true });
-  assert.equal(await join.isEnabled(), false);
+  assert.equal(await join.count(), 0);
   await host.evaluate(() => window.__allowMic());
   await until(() => join.isEnabled(), "Join to enable");
   await host.context().close();
@@ -348,7 +387,8 @@ test("a subscription the SFU isn't ready for is tried again", async () => {
   const url = host.url();
   const guest = await newPage();
   await guest.goto(url);
-  await guest.getByLabel("Your name").fill("Gus");
+  await guest.getByPlaceholder("Name", { exact: true }).fill("Gus");
+  await devicesOn(guest);
   stack.sfu.calls.length = 0;
   await guest.getByRole("button", { name: "Join", exact: true }).click();
   // The fake refuses every pull, so one that isn't retried is asked once.

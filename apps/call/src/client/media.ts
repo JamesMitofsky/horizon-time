@@ -51,14 +51,14 @@ export async function getMic(deviceId?: string): Promise<MediaStreamTrack> {
   return stream.getAudioTracks()[0]!;
 }
 
-/** A screen at its native resolution: 5 fps for documents, 15 for motion. */
-export async function getScreen(motion: boolean): Promise<MediaStreamTrack> {
+/** A screen at its native resolution and 5 fps, kept sharp over smooth. */
+export async function getScreen(): Promise<MediaStreamTrack> {
   const stream = await navigator.mediaDevices.getDisplayMedia({
-    video: { frameRate: { ideal: motion ? 15 : 5, max: motion ? 15 : 5 } },
+    video: { frameRate: { ideal: 5, max: 5 } },
     audio: false,
   });
   const track = stream.getVideoTracks()[0]!;
-  track.contentHint = motion ? "motion" : "detail";
+  track.contentHint = "detail";
   return track;
 }
 

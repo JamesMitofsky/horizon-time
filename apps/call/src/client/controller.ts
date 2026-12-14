@@ -375,8 +375,8 @@ export class CallController {
     this.#sendState();
   }
 
-  async shareScreen(motion: boolean): Promise<void> {
-    const track = await this.#open("screen", () => getScreen(motion));
+  async shareScreen(): Promise<void> {
+    const track = await this.#open("screen", () => getScreen());
     if (!track) return;
     track.addEventListener("ended", () => void this.stopScreen());
     this.#set({ screen: track });

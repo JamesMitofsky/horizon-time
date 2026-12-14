@@ -9,7 +9,11 @@ the source of the requirement IDs (F-, H-, C-, N-) used in comments and
 tests.
 
 It has nothing to do with Horizon Time's spec or fixtures, and the site
-skips deploying for commits that only touch it.
+skips deploying for commits that only touch it. It does wear the site's
+look: every page is drawn in the site's document and under its sky, in
+its design system, all imported from the site's source
+(`@horizon-time/web`, apps/web/AGENTS.md says which files). The site's
+nav, footer, music, pages and copy stay the site's.
 
 ## Two planes
 
@@ -58,6 +62,11 @@ it.
   after its token expired asks with `resuming: true`, which skips them,
   since its seat is still held. Rate limits (20 rooms per host per hour,
   30 tokens per IP per minute) live in the Ledger.
+- `src/worker/location.ts` — `GET /api/approximate-location`, the reader's
+  rough place from `request.cf`, which the site's sky asks for
+  (apps/web's `lib/viewer-location`), in the shape the site's own route
+  answers it from Vercel's headers. Without it the sky would stay on its
+  first-paint guess.
 - `src/worker/room.ts` — the `Room` Durable Object. State lives in
   storage, not fields, because hibernation rebuilds the object on its next
   event. A refusal is sent as a close code on an accepted socket, since a
@@ -120,7 +129,9 @@ it.
   check it. With sign-in optional, it's the only thing in front of making
   a call. Change the password by replacing the hash.
 - `src/client/pages/`, `layouts/Page.astro` — the static Astro site the
-  Worker serves: home (`index.astro`, behind the gate), the room
+  Worker serves, every page drawn in the site's `Shell.astro` under its
+  `PageSky` (the sky for now where the reader is), with no router, since a
+  call must end with its page: home (`index.astro`, behind the gate), the room
   (`room.astro`) and a 404.
   Rooms have random slugs, so there's one room page, which
   `public/_redirects` serves at every `/r/<slug>` with the address kept
@@ -137,16 +148,18 @@ it.
   first, centred, as the site's home-base page lays out its cards; alone,
   a card with the link to share. There's no top bar: the call's state
   floats over the top in chips while it applies, and the controls are
-  icons in one bar at the foot, each named by its title and label, the
-  screen share's two kinds under one button and, for the host, Leave
-  asking whether to end the call for everyone. Leave's icon is Tabler's
+  icons in one bar at the foot (`button-icon`), each named by its title
+  and label: a device turned off and Leave have their icon red and no
+  more, Leave filling red only under the pointer (`button-leave`), and
+  for the host Leave asks whether to end the call for everyone. Leave's icon is Tabler's
   door-exit (`DoorExit.svelte`, with its MIT notice). Tiles
   (`Tile.svelte`) are framed in the sky over their person now, from
   their place in the roster (apps/web's `lib/sky.ts`: its ground, glow
   and sun, not its stars and clouds, which barely show in a frame), with
   a band at the foot giving their name, city and Horizon Time there, and
   the site's sun-circuit glyph (`SunCircuit.svelte`); thumbnails under a
-  shared screen get a thin frame and the words on the picture. One clock
+  shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
+  thin frame and the words on the picture. One clock
   in `CallView` repaints them as the readings change. While a call is on
   screen the page's own sky gives way to the plain ground
   (`page-sky.svelte.ts`, through `CallSky.svelte` in `Page.astro`), so
@@ -154,8 +167,39 @@ it.
   report their size and visibility, which drive the
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
-  brings new participant objects. `styles.css` is global and the
-  components use its classes, with no scoped styles.
+  brings new participant objects. The caller's own camera is no tile but
+  a bare picture over the stage's top right, unframed since it isn't
+  someone else's sky, shaped to the camera and mirrored, which stays
+  hidden until "Peek self" fades it in for 9 s, alone or not. Host
+  controls sit at a tile's top left, out from under it.
+  Pages are set in `PageColumn.svelte`,
+  after the site's `SitePage.astro`; the pre-join screen has no card:
+  a list of glass rows (`device-row`), standing on the sky by
+  themselves. Devices are asked for one at a time: the camera's row is a
+  request first, the mic's appears once the browser has answered for the
+  camera either way, and the speaker's test and Join once it has answered
+  for the mic. Join shows from the start only when the call can't be
+  joined, saying why. Each row's icon is a segment at its left edge
+  (`device-icon`); a granted device's row shares itself between that
+  segment, now its toggle, and its picker, which names the device: a
+  device on is lit, one waiting on the browser spins, and one the browser
+  refused is red. The camera's preview unfolds beneath the
+  rows as it's asked for and opens from its middle at the first frame
+  (`iris`); the mic's level fills its toggle. Nothing asks for the camera
+  or the mic until its row is pressed, so the page opens with no
+  permission prompt. Join waits for a device asked for and not yet
+  answered, and joins without any refused or turned off since, which is
+  how C-1's "join without devices" is met: both must be answered, but
+  either answer will do. The call's link is shared with
+  the site's `ShareButton`.
+- `src/client/styles.css` — the Tailwind entry: it imports the site's
+  (`styles/global.css`), names the site's components drawn here as
+  `@source`, and adds the call's buttons, glass rounded rectangles over
+  the sky (`button-main`, `button-secondary`, `button-icon`,
+  `button-leave`). Components are written in utilities, as the site's
+  are; Prettier sorts their classes against this file. The browser tests
+  find tiles and the error banner by `data-tile` and `data-banner`, not
+  by class.
 
 ## Where this departs from the spec
 
@@ -165,7 +209,8 @@ it.
   tile). A shared screen still gets the large view with everyone in a
   strip under it. The `f` layer the featured tile pulled now goes to a
   lone tile wide enough for it, so the budget's one large tile still
-  holds. You see yourself before joining, not during the call.
+  holds. You see yourself before joining, and in the call only when you
+  peek.
 - **Everyone's rough place is shown to the call**, as the sky round their
   tile and the city in its band, from Cloudflare's IP geolocation, said
   under Join. The spec has no such feature, and its privacy notice
@@ -220,7 +265,7 @@ The 900 GB guard only refuses new calls, on a count clients report.
   file with a type error in it.
 - `test/worker.mjs` (`test:worker`) — the Worker and both Durable Objects
   under `wrangler dev` (workerd), driven over HTTP and WebSockets, against
-  `test/fake-sfu.mjs`. It covers sign-in, the cap with two people racing
+  `test/fake-sfu.mjs`. It covers sign-in, the location route, the cap with two people racing
   for the last seat, lock, mute, remove (with the forced SFU closes), end,
   resume, single-use tokens, chat, the token rate limit, and what happens
   when someone is removed, or two people share a screen, while the SFU is

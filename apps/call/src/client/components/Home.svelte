@@ -48,7 +48,9 @@
   {:else if me.user}
     <p>Signed in as {me.user.name}.</p>
     <div class="mt-6 flex flex-wrap items-center gap-2">
-      <button class="button-primary" onclick={newCall}>New call</button>
+      <button class="button-main" onclick={newCall}
+        >Open a Portal To Distant Horizons</button
+      >
       <button
         class="button-secondary"
         onclick={() => void signOut().then(load)}
@@ -57,9 +59,10 @@
       </button>
     </div>
   {:else}
-    <p>Anyone with a call's link can join it, no account needed.</p>
-    <div class="mt-6 flex flex-wrap items-center gap-2">
-      <button class="button-primary" onclick={newCall}>New call</button>
+    <div class="flex flex-wrap items-center gap-2">
+      <button class="button-main" onclick={newCall}
+        >Open a Portal To Distant Horizons</button
+      >
     </div>
     {#if me.providers.length || me.devLogin}
       <p class="mt-10 text-sm text-muted">

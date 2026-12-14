@@ -179,8 +179,11 @@
       </div>
     {/if}
 
+    <!-- Top left, since the caller's own picture, when they peek at it,
+         covers the stage's top right, and with it the top right tile's
+         corner. -->
     {#if isHost}
-      <div class="absolute top-2 right-2 hidden gap-1 group-hover:flex">
+      <div class="absolute top-2 left-2 hidden gap-1 group-hover:flex">
         {#if p.micOn}
           <button
             class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
