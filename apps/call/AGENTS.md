@@ -205,7 +205,9 @@ it.
   (`styles/global.css`), names the site's components drawn here as
   `@source`, and adds the call's buttons, glass rounded rectangles over
   the sky (`button-main`, `button-secondary`, `button-icon`,
-  `button-leave`), each moving by the site's `button-press`. Components are written in utilities, as the site's
+  `button-leave`), each moving by the site's `button-press`. The call's
+  bar has no surface behind it: its buttons stand on the sky, as the
+  pre-join's rows do. Components are written in utilities, as the site's
   are; Prettier sorts their classes against this file. The browser tests
   find tiles and the error banner by `data-tile` and `data-banner`, not
   by class.
