@@ -96,10 +96,10 @@
   $effect(() => () => clearTimeout(peekTimer));
 
   /* The time a peek has left, as a bar that holds full while the picture
-     fades in and runs out as it starts to fade away. Drawn with the Web
-     Animations API rather than a timer, so it stays smooth and in step
-     with the timeout without repainting from script; it re-runs, and so
-     starts over, with each peek. */
+     fades in and runs out as it starts to fade away, shrinking into its right end.
+     Drawn with the Web Animations API rather than a timer, so it stays
+     smooth and in step with the timeout without repainting from script;
+     it re-runs, and so starts over, with each peek. */
   function countdown(bar: HTMLElement) {
     void peeks;
     const run = bar.animate(
@@ -359,7 +359,7 @@
           <div
             {@attach countdown}
             data-peek-left
-            class="absolute inset-x-0 bottom-0 h-1 origin-left bg-white/80 shadow-[0_0_4px_rgb(0_0_0/0.35)]"
+            class="absolute inset-x-0 bottom-0 h-1 origin-right bg-white/80 shadow-[0_0_4px_rgb(0_0_0/0.35)]"
           ></div>
         </div>
       {/if}
