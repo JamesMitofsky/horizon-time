@@ -4,7 +4,6 @@
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
-    Clapperboard,
     Eye,
     Hand,
     LayoutGrid,
@@ -12,6 +11,7 @@
     Mic,
     MicOff,
     PhoneOff,
+    Power,
     ScreenShare,
     ScreenShareOff,
     SquareUser,
@@ -22,8 +22,8 @@
   import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
+  import SharedScreen from "./SharedScreen.svelte";
   import Tile from "./Tile.svelte";
-  import Video from "./Video.svelte";
 
   type Layout = "grid" | "speaker";
   type Panel = "people" | "chat" | null;
@@ -164,6 +164,7 @@
       url={`${location.origin}/r/${slug}`}
       title="Join the call"
       name="Share the call's link"
+      class="button-control"
     />
     {#if s.locked}
       <span class={pill}>Locked</span>
@@ -213,7 +214,7 @@
     </div>
   {/if}
   {#if audioBlocked}
-    <button class="mx-auto button-primary" onclick={enableAudio}>
+    <button class="mx-auto button-main" onclick={enableAudio}>
       Click to enable audio
     </button>
   {/if}
@@ -236,11 +237,7 @@
         <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
           <div class="flex min-h-0 flex-1 *:flex-1">
             {#if screenTrack}
-              <div
-                class="relative overflow-hidden rounded-2xl bg-black shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
-              >
-                <Video track={screenTrack} contain />
-              </div>
+              {#key screenTrack}<SharedScreen track={screenTrack} />{/key}
             {:else if featured}
               {#key featured.id}{@render tile(featured)}{/key}
             {/if}
@@ -339,79 +336,82 @@
     class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-2 rounded-3xl paper p-1.5"
   >
     <button
-      class="button-control"
+      class="button-icon"
+      aria-label={s.micOn ? "Mute" : "Unmute"}
+      title={s.micOn ? "Mute" : "Unmute"}
       data-off={!s.micOn || undefined}
       onclick={() => void controller.toggleMic().catch(controller.showError)}
     >
-      {#if s.micOn}<Mic size={16} />{:else}<MicOff size={16} />{/if}
-      {s.micOn ? "Mute" : "Unmute"}
+      {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
     </button>
     <button
-      class="button-control"
+      class="button-icon"
+      aria-label={s.cameraOn ? "Stop camera" : "Start camera"}
+      title={s.cameraOn ? "Stop camera" : "Start camera"}
       data-off={!s.cameraOn || undefined}
       onclick={() => void controller.toggleCamera().catch(controller.showError)}
     >
-      {#if s.cameraOn}<VideoOn size={16} />{:else}<VideoOff size={16} />{/if}
-      {s.cameraOn ? "Stop camera" : "Start camera"}
+      {#if s.cameraOn}<VideoOn size={18} />{:else}<VideoOff size={18} />{/if}
     </button>
     <button
-      class="button-control"
+      class="button-icon"
+      aria-label="Peek self"
+      title="Peek self"
       aria-pressed={peeking && !!pip}
       disabled={!pip}
       onclick={peekSelf}
     >
-      <Eye size={16} />
-      Peek self
+      <Eye size={18} />
     </button>
     {#if canShareScreen()}
       {#if s.screen}
         <button
-          class="button-control"
+          class="button-icon"
+          aria-label="Stop sharing"
+          title="Stop sharing"
           onclick={() => void controller.stopScreen()}
         >
-          <ScreenShareOff size={16} />
-          Stop sharing
+          <ScreenShareOff size={18} />
         </button>
       {:else}
         <button
-          class="button-control"
+          class="button-icon"
+          aria-label="Share screen"
+          title="Share screen"
           disabled={!!sharer}
           onclick={() =>
-            void controller.shareScreen(false).catch(controller.showError)}
+            void controller.shareScreen().catch(controller.showError)}
         >
-          <ScreenShare size={16} />
-          Share screen
-        </button>
-        <button
-          class="button-control"
-          disabled={!!sharer}
-          onclick={() =>
-            void controller.shareScreen(true).catch(controller.showError)}
-        >
-          <Clapperboard size={16} />
-          Share video
+          <ScreenShare size={18} />
         </button>
       {/if}
     {/if}
     <button
-      class="button-control"
+      class="button-icon"
+      aria-label={s.handRaised ? "Lower hand" : "Raise hand"}
+      title={s.handRaised ? "Lower hand" : "Raise hand"}
       aria-pressed={s.handRaised}
       onclick={() => controller.toggleHand()}
     >
-      <Hand size={16} />
-      {s.handRaised ? "Lower hand" : "Raise hand"}
+      <Hand size={18} />
     </button>
     {#if isHost}
       <button
-        class="button-danger"
+        class="button-danger-icon"
+        aria-label="End for all"
+        title="End for all"
         onclick={() => controller.host({ action: "end" })}
       >
-        End for all
+        <Power size={18} />
       </button>
     {/if}
-    <button class="button-danger" onclick={() => controller.leave()}>
-      <PhoneOff size={16} />
-      Leave
+    <button
+      class="button-danger-icon"
+      aria-label="Leave"
+      title="Leave"
+      onclick={() => controller.leave()}
+    >
+      <PhoneOff size={18} />
     </button>
   </footer>
 

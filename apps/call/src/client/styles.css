@@ -14,25 +14,53 @@
 @source "../../../web/src/components/islands/Sky.svelte";
 @source "../../../web/src/components/islands/ShareButton.svelte";
 
-/* A button beside the main one, of its size and shape, outlined in the
-   ink rather than filled with it: Sign out beside New call, Home beside
-   Rejoin. Its outline and fill are the ink thinned by alpha, as the site's
-   `button-outline` is, so they hold over every sky. */
+/* The service's buttons: a card of glass over the sky. A rounded
+   rectangle rather than the site's pill, edged with a firm line of the ink,
+   filled with white thinned so the sky shows through and frosted so what's
+   behind it stays out of the way, its label bold. The edge and the label
+   are the site's ink (`text-ink`, thinned by alpha), so they hold over a
+   day's sky and a night's alike. Each weight below is this, at its size and
+   in its colour; none composes another, since utilities applied together
+   take their order from Tailwind, not from the order they're named in. */
+
+/* The page's main action: opening a call, joining one, Continue.
+   `data-off` is the action refused or failed (a call full, a join that
+   didn't go through), its edge and label red, with the reason as its
+   label. */
+@utility button-main {
+  @apply inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl border-2 border-ink/25 bg-white/40 px-7 text-base font-bold text-ink no-underline backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 data-off:border-red-500/70 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:data-off:text-red-300;
+}
+
+/* Beside the main one, a size down: Sign out, Home beside Rejoin, a
+   sign-in, the pre-join's devices. */
 @utility button-secondary {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-foreground/20 px-4 text-sm text-ink hover:bg-foreground/5;
+  @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink/25 bg-white/40 px-4 text-sm font-bold text-ink no-underline backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500;
 }
 
-/* A call's controls, on the paper they're set on (`paper`): no outline,
-   since the paper is their ground. Pressed (`aria-pressed`) is the site's
-   selected state, filled in the ink, as the planner's calendar marks its
-   day; `data-off` is a device the caller has turned off, in red, so a muted
-   mic is seen at a glance. */
+/* A control drawn as its icon alone, a square of the controls' height,
+   its name in `aria-label` and `title`. Pressed is a device on; `data-off`
+   is one the browser refused, the only state drawn red, since a slashed
+   icon already says off. */
+@utility button-icon {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink/25 bg-white/40 text-ink backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-300;
+}
+
+/* A call's controls, on its paper (`paper`). Pressed (`aria-pressed`: a
+   panel open, a hand raised) firms the edge and tints the glass with the
+   ink; `data-off`, a device the caller has turned off, turns both red, so a
+   muted mic is seen at a glance. */
 @utility button-control {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent px-3.5 text-sm text-ink hover:bg-ink/[0.08] aria-pressed:bg-gray-900 aria-pressed:text-white data-off:bg-red-600 data-off:text-white data-off:hover:bg-red-500 dark:aria-pressed:bg-gray-100 dark:aria-pressed:text-gray-900;
+  @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-ink/25 bg-white/40 px-4 text-sm font-bold text-ink no-underline backdrop-blur-md transition-colors hover:border-ink/40 hover:bg-white/55 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 aria-pressed:border-ink/70 aria-pressed:bg-ink/10 data-off:border-red-500/70 data-off:bg-red-500/15 data-off:text-red-700 dark:bg-white/10 dark:hover:bg-white/15 dark:focus-visible:ring-gray-500 dark:aria-pressed:bg-ink/15 dark:data-off:text-red-300;
 }
 
-/* What can't be taken back: leaving, ending the call for everyone. The
-   main button's shape, in red. */
+/* What can't be taken back: leaving, ending the call for everyone. A
+   control's glass, edged and tinted red. */
 @utility button-danger {
-  @apply button-base h-9 justify-center gap-1.5 rounded-full border-transparent bg-red-600 px-4 text-sm text-white hover:bg-red-500;
+  @apply inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-red-500/70 bg-red-500/15 px-4 text-sm font-bold text-red-700 no-underline backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
+}
+
+/* The same, as its icon alone: Leave and End for all on the call's bar,
+   beside its `button-icon` controls. */
+@utility button-danger-icon {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-xl border-2 border-red-500/70 bg-red-500/15 text-red-700 backdrop-blur-md transition-colors hover:border-red-500 hover:bg-red-500/25 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:opacity-50 dark:text-red-300 dark:focus-visible:ring-gray-500;
 }

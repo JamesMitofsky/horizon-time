@@ -6,6 +6,7 @@
     url,
     title,
     name = "Share",
+    class: buttonClass = "button-primary",
   }: {
     /** The absolute link to share, or null while there is nothing whole to
         share — the button is disabled until there is. */
@@ -15,6 +16,9 @@
     /** What the button says on hover, where "Share" alone wouldn't say
         what is shared. */
     name?: string;
+    /** The button's look: the site's main button, unless the page drawing
+        it has its own (the call service's, apps/call). */
+    class?: string;
   } = $props();
 
   /** How long the copied (or failed) mark stays up before the button reads as
@@ -82,7 +86,7 @@
      below, and the rest wait below, out of sight. -->
 <button
   type="button"
-  class="button-primary"
+  class={buttonClass}
   onclick={share}
   disabled={!url}
   title={name}

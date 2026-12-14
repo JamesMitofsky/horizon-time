@@ -8,9 +8,9 @@
     track: MediaStreamTrack | null;
     mirror?: boolean;
     contain?: boolean;
-    /** Told the picture's width over its height whenever it changes, as a
-        phone turning does. */
-    onaspect?: (ratio: number) => void;
+    /** The picture's width over its height, each time it's known anew: at
+        its first frame, and whenever the sender's size changes. */
+    onaspect?: (aspect: number) => void;
   } = $props();
 
   let video = $state<HTMLVideoElement>();
@@ -18,6 +18,11 @@
   $effect(() => {
     if (video) video.srcObject = track ? new MediaStream([track]) : null;
   });
+
+  function measure() {
+    if (video?.videoWidth && video.videoHeight)
+      onaspect?.(video.videoWidth / video.videoHeight);
+  }
 </script>
 
 <video
@@ -25,13 +30,11 @@
   autoplay
   playsinline
   muted
-  onresize={(e) => {
-    const { videoWidth: w, videoHeight: h } = e.currentTarget;
-    if (w && h) onaspect?.(w / h);
-  }}
+  onloadedmetadata={measure}
+  onresize={measure}
   class={[
     "block size-full",
-    contain ? "bg-black object-contain" : "object-cover",
+    contain ? "object-contain" : "object-cover",
     mirror && "-scale-x-100",
   ]}
 ></video>

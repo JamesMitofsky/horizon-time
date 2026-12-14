@@ -9,7 +9,11 @@ the source of the requirement IDs (F-, H-, C-, N-) used in comments and
 tests.
 
 It has nothing to do with Horizon Time's spec or fixtures, and the site
-skips deploying for commits that only touch it.
+skips deploying for commits that only touch it. It does wear the site's
+look: every page is drawn in the site's document and under its sky, in
+its design system, all imported from the site's source
+(`@horizon-time/web`, apps/web/AGENTS.md says which files). The site's
+nav, footer, music, pages and copy stay the site's.
 
 ## Two planes
 
@@ -50,6 +54,11 @@ it.
   after its token expired asks with `resuming: true`, which skips them,
   since its seat is still held. Rate limits (20 rooms per host per hour,
   30 tokens per IP per minute) live in the Ledger.
+- `src/worker/location.ts` — `GET /api/approximate-location`, the reader's
+  rough place from `request.cf`, which the site's sky asks for
+  (apps/web's `lib/viewer-location`), in the shape the site's own route
+  answers it from Vercel's headers. Without it the sky would stay on its
+  first-paint guess.
 - `src/worker/room.ts` — the `Room` Durable Object. State lives in
   storage, not fields, because hibernation rebuilds the object on its next
   event. A refusal is sent as a close code on an accepted socket, since a
@@ -112,7 +121,9 @@ it.
   check it. With sign-in optional, it's the only thing in front of making
   a call. Change the password by replacing the hash.
 - `src/client/pages/`, `layouts/Page.astro` — the static Astro site the
-  Worker serves: home (`index.astro`, behind the gate), the room
+  Worker serves, every page drawn in the site's `Shell.astro` under its
+  `PageSky` (the sky for now where the reader is), with no router, since a
+  call must end with its page: home (`index.astro`, behind the gate), the room
   (`room.astro`) and a 404.
   Rooms have random slugs, so there's one room page, which
   `public/_redirects` serves at every `/r/<slug>` with the address kept
@@ -128,12 +139,31 @@ it.
   (`Tile.svelte`) report their size and visibility, which drive the
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
-  brings new participant objects. The caller's own camera is no tile among the
-  others but a picture-in-picture over the stage's top right, shaped to
-  the camera, which stays hidden until "Peek self" fades it in for 9 s;
-  alone, it's the call's only tile and there's nothing to peek past. Host
-  controls sit at a tile's top left, out from under it. `styles.css` is global and the
-  components use its classes, with no scoped styles.
+  brings new participant objects. The caller's own camera is no tile
+  among the others but a picture-in-picture over the stage's top right,
+  shaped to the camera, which stays hidden until "Peek self" fades it in
+  for 9 s; alone, it's the call's only tile and there's nothing to peek
+  past. Host controls sit at a tile's top left, out from under it.
+  Pages are set in `PageColumn.svelte`, after the site's
+  `SitePage.astro`; the pre-join screen is one card on
+  the sky with no words but Join's, which says when the call can't be
+  joined or the join failed. The camera, mic and speaker test are icon
+  buttons (`button-icon`), each beside its picker, named in their
+  tooltips: a device on is pressed, one waiting on the browser spins, and
+  one the browser refused is red. Nothing asks for the camera or the mic
+  until its button is pressed, so the page opens with no permission
+  prompt, and Join waits only for a device asked for and not yet
+  answered, joining without any refused or left off, which is how C-1's
+  "join without devices" is met. The call's link is shared with
+  the site's `ShareButton`.
+- `src/client/styles.css` — the Tailwind entry: it imports the site's
+  (`styles/global.css`), names the site's components drawn here as
+  `@source`, and adds the call's buttons, glass rounded rectangles over
+  the sky (`button-main`, `button-secondary`, `button-control`,
+  `button-danger`). Components are written in utilities, as the site's
+  are; Prettier sorts their classes against this file. The browser tests
+  find tiles and the error banner by `data-tile` and `data-banner`, not
+  by class.
 
 ## Where this departs from the spec
 
@@ -187,7 +217,7 @@ The 900 GB guard only refuses new calls, on a count clients report.
   file with a type error in it.
 - `test/worker.mjs` (`test:worker`) — the Worker and both Durable Objects
   under `wrangler dev` (workerd), driven over HTTP and WebSockets, against
-  `test/fake-sfu.mjs`. It covers sign-in, the cap with two people racing
+  `test/fake-sfu.mjs`. It covers sign-in, the location route, the cap with two people racing
   for the last seat, lock, mute, remove (with the forced SFU closes), end,
   resume, single-use tokens, chat, the token rate limit, and what happens
   when someone is removed, or two people share a screen, while the SFU is
