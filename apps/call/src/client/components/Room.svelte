@@ -74,7 +74,7 @@
     <div class="flex flex-wrap items-center gap-2">
       {#if !FINAL.includes(phase.reason)}
         <button
-          class="button-primary"
+          class="button-main"
           onclick={() => (phase = { kind: "prejoin" })}
         >
           Rejoin
