@@ -32,6 +32,7 @@ offers a local sign-in without OAuth. A TURN key is optional locally.
 | `pnpm build`          | The client into `dist/client`, and a dry-run Worker bundle |
 | `pnpm test:worker`    | The Worker and its Durable Objects against a fake SFU      |
 | `pnpm test:e2e`       | The client in headless Chromium with fake camera and mic   |
+| `pnpm test:live`      | Real calls through Cloudflare, on `.dev.vars`' credentials |
 | `pnpm deploy`         | Build and deploy production                                |
 | `pnpm deploy:staging` | Build and deploy staging (`call-staging`)                  |
 
