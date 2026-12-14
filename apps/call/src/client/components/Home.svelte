@@ -8,8 +8,6 @@
     signOut,
     type Me,
   } from "../api.ts";
-  import { supported } from "../media.ts";
-  import Unsupported from "./Unsupported.svelte";
 
   const PROVIDER_NAMES = { github: "GitHub", google: "Google" } as const;
 
@@ -43,9 +41,7 @@
   }
 </script>
 
-{#if !supported()}
-  <Unsupported />
-{:else if !me}
+{#if !me}
   <main class="page narrow">{error ?? "Loading…"}</main>
 {:else}
   <main class="page narrow">

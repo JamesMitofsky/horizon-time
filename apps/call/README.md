@@ -7,6 +7,10 @@ all on free tiers. The specification is in
 [`docs/beta-spec.md`](docs/beta-spec.md), and how it's built is in
 [`AGENTS.md`](AGENTS.md).
 
+During the beta, starting a call needs a password checked in the browser
+(`src/client/gate.ts`); joining by a call's link doesn't. It keeps the app
+out of casual view and doesn't protect the API.
+
 ## Local development
 
 From the repository root, `pnpm install` once. Then in `apps/call/`:

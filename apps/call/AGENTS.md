@@ -99,8 +99,17 @@ it.
   pull from the tiles the page reports, polls the active speaker, sends
   stats every 30 s, follows the system default mic when devices change.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
+- `src/client/gate.ts`, `components/Gate.svelte` — the beta's password
+  gate in front of the home page, so making a call needs it; a call's
+  link opens without it, so guests don't. It's client-side only: the
+  bundle carries the password's SHA-256, and a right answer is remembered
+  in `localStorage`. It keeps a casual visitor from starting calls and
+  nothing more, since the Worker's routes (room creation included) don't
+  check it, so it's no substitute for the sign-in below it. Change the
+  password by replacing the hash.
 - `src/client/pages/`, `layouts/Page.astro` — the static Astro site the
-  Worker serves: home (`index.astro`), the room (`room.astro`) and a 404.
+  Worker serves: home (`index.astro`, behind the gate), the room
+  (`room.astro`) and a 404.
   Rooms have random slugs, so there's one room page, which
   `public/_redirects` serves at every `/r/<slug>` with the address kept
   (a 200 rewrite at Cloudflare's asset layer, which doesn't run the
