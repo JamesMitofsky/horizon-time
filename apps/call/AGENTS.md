@@ -93,6 +93,12 @@ it.
   pull from the tiles the page reports, polls the active speaker, sends
   stats every 30 s, follows the system default mic when devices change.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
+- `src/client/gate.ts`, `Gate.tsx` — the beta's password gate in front of
+  every page, the call link included. It's client-side only: the bundle
+  carries the password's SHA-256, and a right answer is remembered in
+  `localStorage`. It hides the app from a casual visitor and nothing more,
+  since the Worker's routes don't check it, so it's no substitute for the
+  sign-in below it. Change the password by replacing the hash.
 - `src/client/*.tsx`, `styles.css` — the pages: home, pre-join (C-1),
   the call. Tiles report their size and visibility, which drive the layer
   each pulls; hidden tiles pull no video.

@@ -63,6 +63,12 @@ async function newPage() {
   return page;
 }
 
+/** Gets past the beta's password gate, which every page sits behind. */
+async function enterPassword(page, password = "horizon coordination") {
+  await page.getByPlaceholder("Password").fill(password);
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
 const shot = (page, name) =>
   shots && page.screenshot({ path: join(shots, `${name}.png`) });
 
@@ -86,6 +92,14 @@ const publishes = () =>
 test("a host and a guest in a call", async () => {
   const host = await newPage();
   await host.goto(stack.base);
+
+  // The gate turns a wrong password away, lets the right one through, and
+  // remembers it across a reload.
+  await enterPassword(host, "horizon");
+  await host.getByText("That password isn't right.").waitFor();
+  await enterPassword(host);
+  await host.getByPlaceholder("Local sign-in name").waitFor();
+  await host.reload();
   await host.getByPlaceholder("Local sign-in name").fill("Hana Host");
   await host.getByRole("button", { name: "Sign in locally" }).click();
   await host.getByRole("button", { name: "New call" }).click();
@@ -147,6 +161,7 @@ test("a host and a guest in a call", async () => {
   // A guest joins by the link with a name.
   const guest = await newPage();
   await guest.goto(roomUrl);
+  await enterPassword(guest);
   await guest.getByLabel("Your name").fill("Gus");
   await until(
     () => guest.getByRole("button", { name: "Join", exact: true }).isEnabled(),
