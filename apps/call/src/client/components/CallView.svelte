@@ -1,7 +1,9 @@
 <script lang="ts">
   import { createSubscriber, MediaQuery } from "svelte/reactivity";
   import { onMount } from "svelte";
-  import { fade } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import { prefersReducedMotion } from "svelte/motion";
+  import { fade, fly } from "svelte/transition";
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
@@ -80,6 +82,13 @@
   // A peek shows the picture for PEEK_MS once it has faded in; another
   // peek while it shows starts the time over.
   const FADE_MS = 350;
+  /** 0 where the reader asks for less motion, which makes every
+      transition below instant. */
+  const motion = $derived(prefersReducedMotion.current ? 0 : 1);
+  /* What comes and goes over the call (a notice, the chat, a menu) drops
+     or slides in and fades out. */
+  const dropIn = $derived({ y: -8, duration: 250 * motion, easing: cubicOut });
+  const fadeOut = $derived({ duration: 150 * motion });
   const PEEK_MS = 9000;
   let peeking = $state(false);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
@@ -226,21 +235,34 @@
   <div
     class="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-wrap justify-center gap-2 px-3 md:top-4"
   >
-    {#if reconnecting}<span class={pill}>Reconnecting…</span>{/if}
-    {#if s.locked}<span class={pill}>Locked</span>{/if}
+    {#if reconnecting}<span class={pill} in:fly={dropIn} out:fade={fadeOut}
+        >Reconnecting…</span
+      >{/if}
+    {#if s.locked}<span class={pill} in:fly={dropIn} out:fade={fadeOut}
+        >Locked</span
+      >{/if}
     {#if s.profile !== "standard"}
-      <span class={pill}>
+      <span class={pill} in:fly={dropIn} out:fade={fadeOut}>
         {s.profile === "economy" ? "Economy video" : "Audio-first"}
       </span>
     {/if}
     {#if s.degraded}
-      <span class={warnPill}>Weak connection: showing the speaker only</span>
+      <span class={warnPill} in:fly={dropIn} out:fade={fadeOut}
+        >Weak connection: showing the speaker only</span
+      >
     {/if}
     {#if isHost && s.budgetWarning}
-      <span class={warnPill}>Over 80% of this month's video allowance</span>
+      <span class={warnPill} in:fly={dropIn} out:fade={fadeOut}
+        >Over 80% of this month's video allowance</span
+      >
     {/if}
     {#if audioBlocked}
-      <button class="pointer-events-auto button-main" onclick={enableAudio}>
+      <button
+        class="pointer-events-auto button-main"
+        onclick={enableAudio}
+        in:fly={dropIn}
+        out:fade={fadeOut}
+      >
         Click to enable audio
       </button>
     {/if}
@@ -249,6 +271,8 @@
       <div
         data-banner="error"
         class="pointer-events-auto rounded-full bg-red-600 px-4 py-1.5 text-sm text-white"
+        in:fly={dropIn}
+        out:fade={fadeOut}
       >
         {s.error}
       </div>
@@ -346,6 +370,8 @@
     {#if chatOpen}
       <aside
         class="flex w-72 flex-none flex-col gap-3 overflow-y-auto rounded-3xl paper p-4 text-ink max-sm:fixed max-sm:inset-x-2 max-sm:top-2 max-sm:bottom-20 max-sm:z-10 max-sm:w-auto"
+        in:fly={{ x: 16, duration: 280 * motion, easing: cubicOut }}
+        out:fade={{ duration: 120 * motion }}
       >
         <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
         <ol class="flex flex-1 flex-col gap-2 overflow-y-auto text-sm">
@@ -467,7 +493,11 @@
         <DoorExit size={18} />
       </button>
       {#if menu === "leave"}
-        <div class={[menuClass, "right-0"]}>
+        <div
+          class={[menuClass, "right-0"]}
+          in:fly={{ y: 6, duration: 200 * motion, easing: cubicOut }}
+          out:fade={{ duration: 120 * motion }}
+        >
           <button class={menuItem} onclick={() => controller.leave()}>
             Leave the call
           </button>
