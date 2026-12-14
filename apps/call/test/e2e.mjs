@@ -43,14 +43,16 @@ afterEach(() => {
 });
 
 /** A page whose RTCPeerConnections and WebSockets the test can reach,
- * without any hook in the app itself. */
-async function newPage() {
+ * without any hook in the app itself; its browser has already granted the
+ * camera and mic, unless told it hasn't. */
+async function newPage({ granted = true } = {}) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   });
-  await context.grantPermissions(["camera", "microphone"], {
-    origin: stack.base,
-  });
+  if (granted)
+    await context.grantPermissions(["camera", "microphone"], {
+      origin: stack.base,
+    });
   await context.addInitScript(() => {
     const Original = window.RTCPeerConnection;
     window.__pcs = [];
@@ -80,20 +82,39 @@ async function enterPassword(page, password = "horizon coordination") {
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
-/** Asks for the mic and then the camera on the pre-join screen, where
- * nothing is asked of the browser until its button is pressed and the
- * camera is offered once the mic has been answered; then, unless told not
- * to, waits for the camera to open. */
-async function devicesOn(page, { wait = true } = {}) {
-  await page
-    .getByRole("button", { name: "Request microphone", exact: true })
-    .click();
+/** Turns the mic and then the camera on on the pre-join screen: a device
+ * the browser has already granted opens by itself, and one it hasn't is
+ * asked for by pressing its button, the camera's offered once the mic has
+ * been answered; then, unless told not to, waits for the camera to open. */
+async function devicesOn(page, { wait = true, granted = true } = {}) {
+  if (!granted)
+    await page
+      .getByRole("button", { name: "Request microphone", exact: true })
+      .click();
   await page.getByRole("button", { name: "Mic on", exact: true }).waitFor();
-  await page
-    .getByRole("button", { name: "Request camera", exact: true })
-    .click();
+  if (!granted)
+    await page
+      .getByRole("button", { name: "Request camera", exact: true })
+      .click();
   if (!wait) return;
   await page.getByRole("button", { name: "Camera on", exact: true }).waitFor();
+}
+
+/** Signs a page in and opens a new call, onto its pre-join screen. */
+async function toPreJoin(page, name) {
+  await page.goto(stack.base);
+  await enterPassword(page);
+  await page.getByPlaceholder("Local sign-in name").fill(name);
+  await page.getByRole("button", { name: "Sign in locally" }).click();
+  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
+  // the sign-in to land: the sign-in options go once it has.
+  await page
+    .getByPlaceholder("Local sign-in name")
+    .waitFor({ state: "detached" });
+  await page
+    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
+    .click();
+  await page.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
 }
 
 const shot = (page, name) =>
@@ -277,19 +298,7 @@ test("a host and a guest in a call", async () => {
 /** A signed-in host in a new call, alone, with mic and camera published. */
 async function hostInCall(name) {
   const host = await newPage();
-  await host.goto(stack.base);
-  await enterPassword(host);
-  await host.getByPlaceholder("Local sign-in name").fill(name);
-  await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
-  // the sign-in to land: the sign-in options go once it has.
-  await host
-    .getByPlaceholder("Local sign-in name")
-    .waitFor({ state: "detached" });
-  await host
-    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
-    .click();
-  await host.waitForURL(/\/r\/[A-Za-z0-9_-]{22}$/);
+  await toPreJoin(host, name);
   await devicesOn(host);
   stack.sfu.calls.length = 0;
   await host.getByRole("button", { name: "Join", exact: true }).click();
@@ -315,18 +324,7 @@ test("Join waits for the camera, not only the microphone", async () => {
       return real(c);
     };
   });
-  await host.goto(stack.base);
-  await enterPassword(host);
-  await host.getByPlaceholder("Local sign-in name").fill("Slow Camera");
-  await host.getByRole("button", { name: "Sign in locally" }).click();
-  // "Open a Portal To Distant Horizons" is offered signed out too, so wait for
-  // the sign-in to land: the sign-in options go once it has.
-  await host
-    .getByPlaceholder("Local sign-in name")
-    .waitFor({ state: "detached" });
-  await host
-    .getByRole("button", { name: "Open a Portal To Distant Horizons" })
-    .click();
+  await toPreJoin(host, "Slow Camera");
   await devicesOn(host, { wait: false });
   await host.getByRole("button", { name: "Starting camera…" }).waitFor();
   // Join isn't offered until the browser has answered for the camera.
@@ -335,6 +333,47 @@ test("Join waits for the camera, not only the microphone", async () => {
   await host.evaluate(() => window.__allowCamera());
   await until(() => join.isEnabled(), "Join to enable");
   await host.context().close();
+});
+
+test("devices already granted open by themselves; others wait to be asked for", async () => {
+  // Granted: no request is offered, and both devices open on their own.
+  const granted = await newPage();
+  await toPreJoin(granted, "Granted");
+  await devicesOn(granted);
+  for (const name of ["Request microphone", "Request camera"])
+    assert.equal(
+      await granted.getByRole("button", { name, exact: true }).count(),
+      0,
+    );
+  await granted.context().close();
+
+  // Not yet granted: nothing is asked of the browser until a button is
+  // pressed. The page's own query is answered once the app's, made as the
+  // screen opened, has been.
+  const asked = await newPage({ granted: false });
+  await asked.addInitScript(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    window.__asked = 0;
+    navigator.mediaDevices.getUserMedia = (c) => {
+      window.__asked++;
+      return real(c);
+    };
+  });
+  await toPreJoin(asked, "Not Granted");
+  await asked
+    .getByRole("button", { name: "Request microphone", exact: true })
+    .waitFor();
+  assert.equal(
+    await asked.evaluate(() =>
+      navigator.permissions.query({ name: "microphone" }).then((p) => p.state),
+    ),
+    "prompt",
+  );
+  assert.equal(await asked.evaluate(() => window.__asked), 0);
+  await devicesOn(asked, { granted: false });
+  await asked.context().close();
 });
 
 test("a refused publish turns the control off, and it can be tried again", async () => {
