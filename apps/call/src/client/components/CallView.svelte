@@ -19,7 +19,6 @@
     UserRound,
     VideoOff,
   } from "@lucide/svelte";
-  import ShareButton from "@horizon-time/web/components/ShareButton.svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
@@ -31,8 +30,7 @@
 
   type Menu = "camera" | "leave" | null;
 
-  let { controller, slug }: { controller: CallController; slug: string } =
-    $props();
+  let { controller }: { controller: CallController } = $props();
 
   // The controller's snapshot, read again each time the controller says it
   // changed, for as long as anything on the page reads it.
@@ -94,29 +92,13 @@
   const PEEK_MS = 9000;
   let peeking = $state(false);
   let peekTimer: ReturnType<typeof setTimeout> | undefined;
-  // A pulse is a short peek, shown as a mouse or a pen comes onto the
-  // camera, so the picture is found before Peek self is.
-  const PULSE_MS = 300;
-  let pulsing = $state(false);
-  let pulseTimer: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => () => {
-    clearTimeout(peekTimer);
-    clearTimeout(pulseTimer);
-  });
-
-  function pulseSelf(e: PointerEvent) {
-    if (e.pointerType === "touch" || peeking || pulsing || !self) return;
-    const { width, height } = s.camera?.getSettings() ?? {};
-    if (width && height) pipAspect = width / height;
-    pulsing = true;
-    pulseTimer = setTimeout(() => (pulsing = false), FADE_MS + PULSE_MS);
-  }
+  $effect(() => () => clearTimeout(peekTimer));
 
   function peekSelf() {
     // The camera's own size shapes the picture before the video reports
     // it, so it doesn't change shape as it fades in.
     const { width, height } = s.camera?.getSettings() ?? {};
-    if (!peeking && !pulsing && width && height) pipAspect = width / height;
+    if (!peeking && width && height) pipAspect = width / height;
     peeking = true;
     clearTimeout(peekTimer);
     peekTimer = setTimeout(() => (peeking = false), FADE_MS + PEEK_MS);
@@ -248,8 +230,9 @@
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles over the reader's sky, its controls
-     on the site's paper (`paper`) as the site's nav and music switch are. -->
+<!-- The call fills the window, its tiles over the reader's sky, and its
+     controls too: glass buttons standing on the sky with no bar behind
+     them, as the pre-join's rows do. -->
 <div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
   <!-- What the call needs to say, floating over its top, only while it
        applies. -->
@@ -325,28 +308,15 @@
           {/each}
         </div>
       {:else}
-        <!-- Alone: nobody's tile to show yet, and the one time the link is
-           worth handing out from inside the call. -->
+        <!-- Alone: nobody's tile to show yet, so a word in the middle of
+           the window, standing on the sky by itself. -->
         <div class="grid flex-1 place-items-center">
-          <div
-            class="flex max-w-sm flex-col items-center gap-3 rounded-3xl paper p-6 text-center text-ink"
-          >
-            <p class="font-bitter text-xl font-semibold tracking-tight">
-              Waiting for others
-            </p>
-            <p class="text-sm text-muted">
-              Send them the link to this call to bring them in.
-            </p>
-            <ShareButton
-              url={`${location.origin}/r/${slug}`}
-              title="Join the call"
-              name="Share the call's link"
-              class="button-main"
-            />
-          </div>
+          <p class="font-bitter text-xl font-semibold tracking-tight text-ink">
+            Waiting for others…
+          </p>
         </div>
       {/if}
-      {#if (peeking || pulsing) && self}
+      {#if peeking && self}
         <!-- Sized on its longer side, so a portrait camera is as small as a
            landscape one. Mirrored, as a mirror shows a face. -->
         <div
@@ -430,7 +400,7 @@
       {/if}
     </div>
     <footer
-      class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4 rounded-3xl paper px-2.5 py-1.5"
+      class="mx-auto flex max-w-full flex-wrap items-center justify-center gap-4"
     >
       <button
         class="button-icon"
@@ -448,12 +418,7 @@
          open on the way up. Hover only shows it where there's a pointer
          that hovers (Tailwind's `hover` needs `(hover: hover)`), so a tap
          on a phone's camera doesn't open it. -->
-      <div
-        role="group"
-        class="group/camera relative flex"
-        data-menu
-        onpointerenter={pulseSelf}
-      >
+      <div role="group" class="group/camera relative flex" data-menu>
         <div
           class={[
             "absolute bottom-full left-0 pb-3 transition-[opacity,visibility] duration-150",

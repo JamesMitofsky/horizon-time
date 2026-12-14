@@ -75,7 +75,8 @@
     ontime: (time: string) => void;
     /** A Horizon reading typed in. */
     onreading: (reading: ClockReading) => void;
-    /** Buttons at the end of the clock's heading. */
+    /** Icon buttons in the clock's top-right corner, at the end of its
+        heading. */
     actions?: Snippet;
     /** A calendar for picking the clock's date, shown under the readings
         while its date is pressed, and handed the means to close itself. */
@@ -175,7 +176,12 @@
         {/if}
       </h2>
       <p class="text-xs text-faint">
-        {#if view.located}
+        <!-- An approximate place is only marked with a tilde before it, the
+             way a rough figure is; the label stays for hovering, and for a
+             place with no detail to mark. -->
+        {#if view.located === "approximate" && view.detail}
+          <span title={LOCATED.approximate}>~{view.detail}</span>
+        {:else if view.located}
           <span
             class="inline-flex items-center gap-1 align-[-0.125em] whitespace-nowrap"
           >
@@ -185,12 +191,16 @@
               <LocateFixed size={11} aria-hidden="true" />
             {/if}
             {LOCATED[view.located]}</span
-          >{#if view.detail}{" · "}{/if}
-        {/if}{view.detail}
+          >{#if view.detail}{" · "}{/if}{view.detail}
+        {:else}{view.detail}{/if}
       </p>
     </div>
     {#if actions}
-      <div class="flex shrink-0 items-center gap-2">{@render actions()}</div>
+      <!-- Pulled out by the icon buttons' own padding, so their glyphs sit
+           in the card's corner, square with its edges. -->
+      <div class="-mt-1 -mr-2 flex shrink-0 items-center gap-1">
+        {@render actions()}
+      </div>
     {/if}
   </div>
 

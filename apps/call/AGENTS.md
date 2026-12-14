@@ -193,9 +193,7 @@ it.
   someone else's sky, shaped to the camera and mirrored, which stays
   hidden until "Peek self" fades it in for 9 s, alone or not. Peek self
   is in the camera's menu, which rises over the camera from the caret
-  joined to its left, or while the pointer is over it; a mouse or a pen
-  coming onto the camera also shows the picture for a moment, so it's
-  found before Peek self is. Host controls sit at a tile's top left, out
+  joined to its left, or while the pointer is over it. Host controls sit at a tile's top left, out
   from under it.
   Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen has no card:
@@ -226,7 +224,9 @@ it.
   (`styles/global.css`), names the site's components drawn here as
   `@source`, and adds the call's buttons, glass rounded rectangles over
   the sky (`button-main`, `button-secondary`, `button-icon`,
-  `button-leave`), each moving by the site's `button-press`. Components are written in utilities, as the site's
+  `button-leave`), each moving by the site's `button-press`. The call's
+  bar has no surface behind it: its buttons stand on the sky, as the
+  pre-join's rows do. Components are written in utilities, as the site's
   are; Prettier sorts their classes against this file. The browser tests
   find tiles and the error banner by `data-tile` and `data-banner`, not
   by class.

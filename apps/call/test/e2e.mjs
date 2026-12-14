@@ -168,9 +168,12 @@ test("a host and a guest in a call", async () => {
   await until(() => join.isEnabled(), "Join to enable");
   await shot(host, "prejoin");
   await join.click();
-  // Alone, the call waits with the link to hand out.
-  await host.getByText("Waiting for others").waitFor();
-  await host.getByRole("button", { name: "Share", exact: true }).waitFor();
+  // Alone, the call says it's waiting, and nothing more.
+  await host.getByText("Waiting for others…").waitFor();
+  assert.equal(
+    await host.getByRole("button", { name: "Share", exact: true }).count(),
+    0,
+  );
 
   // The camera goes up as three simulcast layers, mic and camera together
   // or one after the other.
@@ -235,7 +238,7 @@ test("a host and a guest in a call", async () => {
   // Each sees only the other: no tile of their own.
   assert.equal(await host.locator("[data-tile]").count(), 1);
   assert.equal(await guest.locator("[data-tile]").count(), 1);
-  await host.getByText("Waiting for others").waitFor({ state: "detached" });
+  await host.getByText("Waiting for others…").waitFor({ state: "detached" });
 
   // The host locks the call from the bar, and everyone is told (H-1).
   await host.getByRole("button", { name: "Lock the call" }).click();
@@ -261,14 +264,13 @@ test("a host and a guest in a call", async () => {
   await shot(guest, "call-guest");
 
   // The caller's own picture shows only when they peek at it, and isn't a
-  // tile. Coming onto the camera shows it for a moment, a pulse.
+  // tile: coming onto the camera doesn't show it.
   const pip = host.locator("video.-scale-x-100");
   assert.equal(await pip.count(), 0);
   await host.getByRole("button", { name: "Stop camera" }).hover();
-  await pip.waitFor();
-  await pip.waitFor({ state: "detached", timeout: 3000 });
-  // Peek self is in the camera's menu, which its caret opens; a peek
-  // outlasts a pulse.
+  await host.waitForTimeout(500);
+  assert.equal(await pip.count(), 0);
+  // Peek self is in the camera's menu, which its caret opens.
   await host.getByRole("button", { name: "Camera options" }).click();
   await host.getByRole("button", { name: "Peek self" }).click();
   await pip.waitFor();
