@@ -30,13 +30,15 @@ function App() {
     );
   const slug = path.match(/^\/r\/([^/]+)$/)?.[1];
   if (slug && isSlug(slug)) return <RoomPage key={slug} slug={slug} />;
-  return <Home />;
+  return (
+    <Gate>
+      <Home />
+    </Gate>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Gate>
-      <App />
-    </Gate>
+    <App />
   </StrictMode>,
 );

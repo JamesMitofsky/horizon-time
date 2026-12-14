@@ -75,7 +75,7 @@ async function newPage() {
   return page;
 }
 
-/** Gets past the beta's password gate, which every page sits behind. */
+/** Gets past the beta's password gate in front of the home page. */
 async function enterPassword(page, password = "horizon coordination") {
   await page.getByPlaceholder("Password").fill(password);
   await page.getByRole("button", { name: "Continue" }).click();
@@ -172,8 +172,8 @@ test("a host and a guest in a call", async () => {
 
   // A guest joins by the link with a name.
   const guest = await newPage();
+  // A call's link needs no password, only the home page does.
   await guest.goto(roomUrl);
-  await enterPassword(guest);
   await guest.getByLabel("Your name").fill("Gus");
   await until(
     () => guest.getByRole("button", { name: "Join", exact: true }).isEnabled(),
@@ -229,6 +229,7 @@ test("a host and a guest in a call", async () => {
 async function hostInCall(name) {
   const host = await newPage();
   await host.goto(stack.base);
+  await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill(name);
   await host.getByRole("button", { name: "Sign in locally" }).click();
   await host.getByRole("button", { name: "New call" }).click();
@@ -258,6 +259,7 @@ test("Join waits for the microphone, not only the camera", async () => {
     };
   });
   await host.goto(stack.base);
+  await enterPassword(host);
   await host.getByPlaceholder("Local sign-in name").fill("Slow Mic");
   await host.getByRole("button", { name: "Sign in locally" }).click();
   await host.getByRole("button", { name: "New call" }).click();

@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { unlock, unlocked } from "./gate.ts";
 
-/** Shows the password form until it's answered, then its children. */
+/** Shows the password form until it's answered, then its children. It
+ * stands in front of the home page, where calls are made, and not in front
+ * of a call's link, which anyone can join. */
 export function Gate({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(unlocked);
   const [password, setPassword] = useState("");
@@ -12,7 +14,9 @@ export function Gate({ children }: { children: ReactNode }) {
   return (
     <main className="page narrow">
       <h1>Video calls</h1>
-      <p>This is a private beta. Enter the password to continue.</p>
+      <p>
+        Starting calls is in a private beta. Enter the password to continue.
+      </p>
       <form
         className="row"
         onSubmit={(e) => {

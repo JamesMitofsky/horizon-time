@@ -1,6 +1,6 @@
-// The beta's password gate. It runs in the browser only, so it keeps the
-// app out of casual view and nothing more: anyone who reads the bundle can
-// get past it, and the Worker's routes stay open. Only the SHA-256 of the
+// The beta's password gate in front of making a call. It runs in the
+// browser only, so it keeps a casual visitor out and nothing more: anyone
+// who reads the bundle can get past it, and the Worker's routes stay open. Only the SHA-256 of the
 // password is shipped, so the password itself isn't in the source.
 
 const PASSWORD_SHA256 =
