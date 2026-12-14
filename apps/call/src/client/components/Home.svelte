@@ -41,49 +41,53 @@
   }
 </script>
 
-<PageColumn heading="Video calls">
-  {#if !me}
-    <p class="text-muted">{error ?? "Loading…"}</p>
-  {:else}
-    <div class="flex flex-wrap items-center gap-2">
-      <button class="button-main" onclick={newCall}
-        >Open a Portal To Distant Horizons</button
-      >
-    </div>
-    {#if !me.user && (me.providers.length || me.devLogin)}
-      <p class="mt-10 text-sm text-muted">
-        Signing in is optional. Without it, you're the host only in this
-        browser.
-      </p>
-      {#if me.providers.length}
-        <div class="mt-3 flex flex-wrap items-center gap-2">
-          {#each me.providers as p (p)}
-            <a class="button-secondary" href={`/api/auth/${p}/start?next=/`}>
-              Sign in with {PROVIDER_NAMES[p]}
-            </a>
-          {/each}
-        </div>
-      {/if}
-      {#if me.devLogin}
-        <form
-          class="mt-3 flex flex-wrap items-center gap-2"
-          onsubmit={signInLocally}
+<PageColumn>
+  <!-- With no heading, the page is its button: in the middle of the page,
+       anything under it (sign-in, an error) centred beneath it. -->
+  <div class="flex flex-1 flex-col items-center justify-center text-center">
+    {#if !me}
+      <p class="text-muted">{error ?? "Loading…"}</p>
+    {:else}
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <button class="button-glass" onclick={newCall}
+          >Open a Portal To Distant Horizons</button
         >
-          <input
-            class="field max-w-xs"
-            placeholder="Local sign-in name"
-            bind:value={devName}
-          />
-          <button type="submit" class="button-secondary">
-            Sign in locally
-          </button>
-        </form>
+      </div>
+      {#if !me.user && (me.providers.length || me.devLogin)}
+        <p class="mt-10 text-sm text-muted">
+          Signing in is optional. Without it, you're the host only in this
+          browser.
+        </p>
+        {#if me.providers.length}
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+            {#each me.providers as p (p)}
+              <a class="button-secondary" href={`/api/auth/${p}/start?next=/`}>
+                Sign in with {PROVIDER_NAMES[p]}
+              </a>
+            {/each}
+          </div>
+        {/if}
+        {#if me.devLogin}
+          <form
+            class="mt-3 flex flex-wrap items-center justify-center gap-2"
+            onsubmit={signInLocally}
+          >
+            <input
+              class="field max-w-xs"
+              placeholder="Local sign-in name"
+              bind:value={devName}
+            />
+            <button type="submit" class="button-secondary">
+              Sign in locally
+            </button>
+          </form>
+        {/if}
       {/if}
     {/if}
-  {/if}
-  {#if me && error}
-    <p class="mt-3 text-sm text-red-700 dark:text-red-400" role="status">
-      {error}
-    </p>
-  {/if}
+    {#if me && error}
+      <p class="mt-3 text-sm text-red-700 dark:text-red-400" role="status">
+        {error}
+      </p>
+    {/if}
+  </div>
 </PageColumn>

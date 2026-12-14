@@ -27,7 +27,7 @@
 {#if open}
   {@render children()}
 {:else}
-  <PageColumn heading="Video calls">
+  <PageColumn>
     <p>Starting calls is in a private beta. Enter the password to continue.</p>
     <form class="mt-6 flex max-w-xs flex-col gap-3" onsubmit={submit}>
       <!-- svelte-ignore a11y_autofocus -->
