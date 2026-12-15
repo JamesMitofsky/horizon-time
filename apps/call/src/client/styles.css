@@ -72,11 +72,16 @@
   @apply inline-flex h-10 w-6 shrink-0 button-press items-center justify-center rounded-l-xl border border-r-0 border-white/60 bg-white/25 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-expanded:bg-white/80 aria-expanded:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-expanded:bg-white/20;
 }
 
-/* The chat on a phone: the whole screen, frosted over the call so the
-   panels behind are no more than their colours, and darkened under the
-   paper's charcoal so its words hold over a day's sky as over the stage. */
+/* A phone's open chat (CallView.svelte): the call under it blurred to
+   no more than its colours (`frosted`), and tinted with the paper's
+   charcoal (`chat-sheet`) so the chat's words hold over a day's sky as
+   over the stage. */
+@utility frosted {
+  @apply blur-[28px] saturate-150;
+}
+
 @utility chat-sheet {
-  @apply bg-[#141821]/60 backdrop-blur-[40px] backdrop-saturate-150;
+  @apply bg-[#141821]/55;
 }
 
 /* A `button-icon` that rises over the panels rather than standing on the

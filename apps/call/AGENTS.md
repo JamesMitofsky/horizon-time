@@ -227,8 +227,11 @@ it.
   joined to its left, or while the pointer is over it; it rises over a
   panel, whose sky can be as pale as glass, so it's backed nearly opaque
   (`button-float`). The chat is a panel beside the stage, except on a
-  phone (under 640 px), where it's the whole screen, frosted over the call
-  (`chat-sheet`), open or closed and never a card half over the panels.
+  phone (under 640 px), where it's the whole screen over the call, open or
+  closed and never a card half over the panels. The call behind it is
+  blurred as elements (`frosted`) under a tint (`chat-sheet`), not through
+  a `backdrop-filter`, which fills its own edges from themselves and left
+  a strip down the screen's side sharp.
   The call is fixed to the window, and the page doesn't scroll while it's
   on (only the panels' grid does, past what a phone fits). A phone's
   keyboard doesn't resize the page in Safari but pans it up to the

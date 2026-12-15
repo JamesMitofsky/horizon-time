@@ -277,6 +277,16 @@
      call stays where it was on the screen and the chat sits above the
      keyboard (visual-viewport.svelte.ts). */
   const visible = visibleViewport();
+  /* Behind a phone's open chat, the call is frosted: its stage, chips and
+     bar blurred where they are (`frosted`), under the chat's tint. Blurred
+     as elements rather than through the chat's `backdrop-filter`, which
+     reads only what lies within its own box and fills its edges from
+     themselves, leaving a strip down the screen's side sharp. A blurred
+     element spreads into the stage round it, whose colour is the gaps'
+     and the page's, so the whole screen is frosted alike. */
+  const frosted = $derived(chatOpen && narrow.current);
+  const frostable =
+    "transition-[filter] duration-300 ease-out motion-reduce:transition-none";
   const portraitPhone = new MediaQuery(
     "(max-width: 639px) and (orientation: portrait)",
   );
@@ -364,7 +374,11 @@
   <!-- What the call needs to say, floating over its top, only while it
        applies. -->
   <div
-    class="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-wrap justify-center gap-2 px-3 md:top-4"
+    class={[
+      "pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-wrap justify-center gap-2 px-3 md:top-4",
+      frostable,
+      frosted && "frosted",
+    ]}
   >
     {#if s.locked}<span class={pill} in:fly={dropIn} out:fade={fadeOut}
         >Locked</span
@@ -400,7 +414,9 @@
     <!-- The stage: what the caller is watching, with their own picture
          over its top right while they peek at it, which stays put while a
          phone's grid scrolls under it. -->
-    <div class="relative flex min-w-0 flex-1">
+    <div
+      class={["relative flex min-w-0 flex-1", frostable, frosted && "frosted"]}
+    >
       {#if screenTrack}
         <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
           <div class="flex min-h-0 flex-1 *:flex-1">
@@ -477,6 +493,14 @@
       {/if}
     </div>
 
+    {#if frosted}
+      <!-- The chat's tint over the frosted call (`frosted` above), so its
+           words hold over a day's sky as over the stage. -->
+      <div
+        class="pointer-events-none fixed inset-0 z-30 chat-sheet"
+        transition:fade={{ duration: 220 * motion }}
+      ></div>
+    {/if}
     {#if chatOpen}
       <!-- On a phone, the whole screen: the call blurred behind it and
            nothing else, so the chat is open or closed and never a card
@@ -488,7 +512,7 @@
         class={[
           "flex flex-col gap-3 overflow-y-auto overscroll-contain text-ink",
           narrow.current
-            ? "fixed inset-x-0 top-0 z-30 h-dvh chat-sheet px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            ? "fixed inset-x-0 top-0 z-30 h-dvh px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             : "w-72 flex-none rounded-3xl paper p-4",
         ]}
         style:height={narrow.current && visible.current.height
@@ -547,7 +571,13 @@
        chat opens, the chat's own button. The toasts stack over the row's
        right end: just above it at the window's right, whatever height the
        controls wrap to. -->
-  <div class="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+  <div
+    class={[
+      "relative grid grid-cols-[1fr_auto_1fr] items-center gap-2",
+      frostable,
+      frosted && "frosted",
+    ]}
+  >
     <div
       class="pointer-events-none absolute right-0 bottom-full z-20 mb-2 flex flex-col items-end gap-2 md:mb-3"
     >
