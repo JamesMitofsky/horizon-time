@@ -131,7 +131,13 @@ it.
 - `src/client/problems.ts` — the plain words for what goes wrong, and only
   those. Devices are told apart by their errors' standard names, and a
   capture the operating system refused by Chromium's "Permission denied by
-  system"; a closed screen picker says nothing. The transport says what
+  system"; a closed screen picker says nothing. WebKit also says
+  NotAllowedError for a mic it has lost track of (on iOS, one that isn't
+  the audio route's input), told apart by its message (`deviceLost` in
+  `media.ts`), so it isn't called blocked; `getMic` and `getCamera` fall
+  back to the default for it, and for a picked device that's gone. On iOS
+  a real block points at Settings, since Safari has no icon in its
+  address bar for it. The transport says what
   failed (a publish, pulls that keep failing, anything else) and recovers
   from the rest without a word: the session not being up, and
   negotiations that fail halfway, which replace the connection.

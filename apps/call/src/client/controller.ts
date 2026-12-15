@@ -66,6 +66,10 @@ export interface Notice {
 /** On a Mac, rather than an iPad, which also says "Macintosh". */
 const onMac = () =>
   /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1;
+// iPadOS reports itself as a Mac, told apart by its touch screen.
+const onIOS = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 export class CallController {
   readonly signal: Signal;
@@ -333,7 +337,10 @@ export class CallController {
   /** A device that wouldn't open, said plainly or, for a screen picker
    * that was closed, not at all. */
   #deviceFailed(device: TrackName, err: unknown): void {
-    const message = deviceProblem(device, err, { mac: onMac() });
+    const message = deviceProblem(device, err, {
+      mac: onMac(),
+      ios: onIOS(),
+    });
     if (!message) return console.info(`${device} not opened:`, err);
     console.error(err);
     this.#notify("error", message, this.#debug(err, `opening the ${device}`));
@@ -505,7 +512,9 @@ export class CallController {
    * out (C-3): reopen the mic and swap it in if it's now another device. */
   #onDeviceChange = async (): Promise<void> => {
     if (this.#choice.mic || !this.#mic) return;
-    const next = await getMic();
+    // Out of any press, so a refusal has no one to tell: keep the mic there is.
+    const next = await getMic().catch(() => null);
+    if (!next || !this.#mic) return next?.stop();
     if (next.getSettings().deviceId === this.#mic.getSettings().deviceId) {
       next.stop();
       return;

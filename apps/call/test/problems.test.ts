@@ -22,6 +22,27 @@ test("a camera or mic the browser blocks says where to allow it", () => {
   );
 });
 
+test("on iOS, where there's no icon in the address bar, it points at Settings", () => {
+  assert.match(
+    deviceProblem("mic", dom("NotAllowedError"), { mac: false, ios: true })!,
+    /blocking the microphone\. Allow it in Settings › Apps › Safari .*› Microphone/,
+  );
+});
+
+test("a device WebKit has lost isn't called blocked", () => {
+  for (const message of [
+    "No AVAudioSessionCaptureDevice device",
+    "No CoreAudioCaptureSource device",
+  ]) {
+    const problem = deviceProblem("mic", dom("NotAllowedError", message), {
+      mac: false,
+      ios: true,
+    })!;
+    assert.match(problem, /microphone isn't available/);
+    assert.doesNotMatch(problem, /blocking/);
+  }
+});
+
 test("one the system blocks points at the system's settings", () => {
   assert.match(
     deviceProblem(

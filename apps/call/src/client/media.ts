@@ -38,29 +38,73 @@ export const canPickSpeaker = (): boolean =>
 const exact = (deviceId: string | undefined) =>
   deviceId ? { deviceId: { exact: deviceId } } : {};
 
-export async function getCamera(deviceId?: string): Promise<MediaStreamTrack> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: {
-      ...exact(deviceId),
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
-      frameRate: { ideal: 30 },
-    },
-  });
-  return stream.getVideoTracks()[0]!;
+/** Whether WebKit refused a device because it has lost track of it, which
+ * it reports as NotAllowedError, the error of a refused permission, with
+ * only its message to tell them apart (CoreAudioCaptureSource::create, in
+ * WebCore's platform/mediastream/cocoa/CoreAudioCaptureSource.cpp). On iOS
+ * it's a mic that is neither the audio route's input nor one AVAudioSession
+ * still lists: picked before headphones came or went, or remembered by
+ * Safari from an earlier capture, or any mic at all after the system's
+ * media services reset (WebKit bug 319706). WebKit refreshes its list as it
+ * refuses, so asking again can succeed. A refused permission carries
+ * the exception's default message instead. */
+export const deviceLost = (err: unknown): boolean =>
+  err instanceof DOMException &&
+  err.name === "NotAllowedError" &&
+  /^No (AVAudioSessionCaptureDevice|CoreAudioCaptureSource) device$/.test(
+    err.message,
+  );
+
+/** Opens a device: the one picked, or the system's default. A picked device
+ * that's gone, or that WebKit has lost (`deviceLost`), gives way to the
+ * default rather than failing the call's device, and a default WebKit has
+ * lost is asked for once more, after its list has been refreshed. Asking
+ * again comes after an await, out of the press that asked; WebKit lets it
+ * through without a prompt, since the first was granted before it failed. */
+async function capture(
+  open: (deviceId: string | undefined) => Promise<MediaStreamTrack>,
+  deviceId: string | undefined,
+): Promise<MediaStreamTrack> {
+  try {
+    return await open(deviceId);
+  } catch (err) {
+    const gone =
+      deviceLost(err) ||
+      (!!deviceId &&
+        err instanceof DOMException &&
+        (err.name === "OverconstrainedError" || err.name === "NotFoundError"));
+    if (!gone) throw err;
+    // The list again, so WebKit's refresh has a round trip to land in.
+    await navigator.mediaDevices.enumerateDevices().catch(() => undefined);
+    return open(undefined);
+  }
 }
 
-export async function getMic(deviceId?: string): Promise<MediaStreamTrack> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      ...exact(deviceId),
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
-  });
-  return stream.getAudioTracks()[0]!;
-}
+export const getCamera = (deviceId?: string): Promise<MediaStreamTrack> =>
+  capture(async (id) => {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        ...exact(id),
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+        frameRate: { ideal: 30 },
+      },
+    });
+    return stream.getVideoTracks()[0]!;
+  }, deviceId);
+
+export const getMic = (deviceId?: string): Promise<MediaStreamTrack> =>
+  capture(async (id) => {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        ...exact(id),
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+    return stream.getAudioTracks()[0]!;
+  }, deviceId);
 
 /** A screen at its native resolution and 5 fps, kept sharp over smooth. */
 export async function getScreen(): Promise<MediaStreamTrack> {
