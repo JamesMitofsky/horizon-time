@@ -35,6 +35,17 @@ export class ConnectionLost extends Error {
   }
 }
 
+/** The signal has ended for good (left, removed, ended, refused, lost): a
+ * request made or waiting now will never be sent. */
+export class SignalEnded extends ConnectionLost {
+  readonly reason: string;
+  constructor(reason: string) {
+    super();
+    this.reason = reason;
+    this.message = `signal ended: ${reason}`;
+  }
+}
+
 /** The room answered a request with a refusal. `sfu` is set when the
  * refusal was the SFU's. */
 export class RequestFailed extends Error {
@@ -45,6 +56,28 @@ export class RequestFailed extends Error {
   ) {
     super(message);
     this.sfu = sfu;
+  }
+}
+
+/** A result is the answer to the request it's paired with by ID. */
+const answers = <R extends SfuResult["op"]>(
+  result: SfuResult,
+  op: R,
+): result is Extract<SfuResult, { op: R }> => result.op === op;
+
+/** The next time the socket opens, as something to wait on, or to be told
+ * it never will. */
+class Opening {
+  readonly promise: Promise<void>;
+  resolve!: () => void;
+  reject!: (err: Error) => void;
+  constructor() {
+    this.promise = new Promise((resolve, reject) => {
+      this.resolve = resolve;
+      this.reject = reject;
+    });
+    // Nobody may be waiting when it's refused.
+    this.promise.catch(() => {});
   }
 }
 
@@ -63,8 +96,7 @@ export class Signal {
     number,
     { resolve: (r: SfuResult) => void; reject: (e: Error) => void }
   >();
-  #open: Promise<void>;
-  #markOpen!: () => void;
+  #open = new Opening();
   #ping: ReturnType<typeof setInterval> | null = null;
   #lostAt: number | null = null;
   #attempt = 0;
@@ -78,7 +110,6 @@ export class Signal {
   constructor(slug: string, name: string | null) {
     this.slug = slug;
     this.#name = name;
-    this.#open = new Promise((r) => (this.#markOpen = r));
   }
 
   /** Connect with a grant from the pre-join screen. */
@@ -100,14 +131,22 @@ export class Signal {
       `${proto}//${location.host}/api/rooms/${this.slug}/ws?${q}`,
     );
     this.#ws = ws;
-    ws.onmessage = (e) => {
-      const msg = JSON.parse(e.data as string) as ServerMessage;
+    ws.onmessage = (e: MessageEvent<unknown>) => {
+      if (ws !== this.#ws || typeof e.data !== "string") return;
+      let msg: ServerMessage;
+      try {
+        // The room's own messages, from the Worker deployed with this page.
+        msg = JSON.parse(e.data) as ServerMessage;
+      } catch (err) {
+        console.warn("Unreadable message from the room:", err);
+        return;
+      }
       if (msg.type === "welcome") {
         this.#resume = msg.resume;
         this.#attempt = 0;
         this.#lostAt = null;
         this.#setState({ kind: "open" });
-        this.#markOpen();
+        this.#open.resolve();
       }
       if (msg.type === "response") {
         const p = this.#pending.get(msg.id);
@@ -125,9 +164,8 @@ export class Signal {
   #closed(ws: WebSocket, code: number, reason: string): void {
     if (ws !== this.#ws) return;
     this.#ws = null;
-    for (const p of this.#pending.values()) p.reject(new ConnectionLost());
-    this.#pending.clear();
-    this.#open = new Promise((r) => (this.#markOpen = r));
+    this.#rejectPending(new ConnectionLost());
+    this.#open = new Opening();
     const final = FINAL[code];
     if (this.#stopped || final) {
       this.#stop(final ? `${final}${reason ? `:${reason}` : ""}` : "left");
@@ -167,9 +205,20 @@ export class Signal {
     }
   }
 
+  #rejectPending(err: Error): void {
+    for (const p of this.#pending.values()) p.reject(err);
+    this.#pending.clear();
+  }
+
+  /** End for good, once: whatever is waiting on the socket hears that it
+   * never will. */
   #stop(reason: string): void {
+    if (this.state.kind === "ended") return;
     this.#stopped = true;
     if (this.#ping) clearInterval(this.#ping);
+    const ended = new SignalEnded(reason);
+    this.#rejectPending(ended);
+    this.#open.reject(ended);
     this.#setState({ kind: "ended", reason });
   }
 
@@ -189,13 +238,22 @@ export class Signal {
   async request<R extends SfuResult["op"]>(
     request: SfuRequest & { op: R },
   ): Promise<Extract<SfuResult, { op: R }>> {
-    // It can drop again between opening and this running.
-    do await this.#open;
+    // It can drop again between opening and this running. Once the signal
+    // has ended, the wait is refused rather than kept forever.
+    do await this.#open.promise;
     while (!this.#ws);
     const id = this.#nextId++;
     return new Promise((resolve, reject) => {
       this.#pending.set(id, {
-        resolve: resolve as (r: SfuResult) => void,
+        resolve: (result) =>
+          answers(result, request.op)
+            ? resolve(result)
+            : reject(
+                new RequestFailed(
+                  `${request.op} answered as ${result.op}`,
+                  null,
+                ),
+              ),
         reject,
       });
       // Not sent if the socket is already closing; its close, still to
@@ -206,8 +264,10 @@ export class Signal {
 
   /** Leave for good. */
   leave(): void {
-    this.#stopped = true;
-    this.#ws?.close(1000, "leave");
+    const ws = this.#ws;
+    // Forgotten first, so its close, still to come, isn't taken for a drop.
+    this.#ws = null;
+    ws?.close(1000, "leave");
     this.#stop("left");
   }
 }

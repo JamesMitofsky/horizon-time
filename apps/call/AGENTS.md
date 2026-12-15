@@ -191,7 +191,10 @@ it.
   the page's sky is the call's, not the reader's: Horizon Time averaged
   over everyone in it (`src/shared/mean-sky.ts`), which `CallView` hands
   to the page's sky (`call-sky.svelte.ts`, `CallSky.svelte`) on that clock
-  and as people join and leave. Each person's place in their sun cycle is
+  and as people join and leave. It reads only who is in the call and
+  where, kept while unchanged (`client/stable.ts`), since the snapshot is
+  replaced on every change in the call, the speaker's several times a
+  second. Each person's place in their sun cycle is
   an angle (sunrise 0, sunset π, each phase spread evenly over its own
   length), the angles' circular mean is the call's, and it's drawn over
   the reader's own place at the moment in their cycle that stands there,

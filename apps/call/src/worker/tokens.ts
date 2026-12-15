@@ -4,8 +4,33 @@
 // be replayed as a join token, or the reverse.
 
 import { base64url, fromBase64url } from "../shared/ids.ts";
+import type { Role } from "../shared/protocol.ts";
 
-export type TokenUse = "join" | "session" | "guest" | "oauth";
+/** What a join token admits: one participant, once, to one room. */
+export interface JoinClaims {
+  room: string;
+  /** Participant ID: fresh for every token. */
+  pid: string;
+  /** Identity: `user:<provider>:<id>` or `guest:<id>`. */
+  idn: string;
+  name: string;
+  role: Role;
+}
+
+/** The claims each use of a token carries, so a token is read back as the
+ * kind it was signed as: `verify(…, "join", …)` gives `JoinClaims`, and
+ * `sign` can't be handed another use's. */
+export interface TokenClaims {
+  join: JoinClaims;
+  /** A signed-in user. */
+  session: { sub: string; name: string };
+  /** A signed-out browser's identity. */
+  guest: { sub: string };
+  /** An OAuth sign-in under way, between leaving and coming back. */
+  oauth: { state: string; verifier: string; provider: string; next: string };
+}
+
+export type TokenUse = keyof TokenClaims;
 
 export interface Claims {
   use: TokenUse;
@@ -34,10 +59,10 @@ function key(secret: string): Promise<CryptoKey> {
   return k;
 }
 
-export async function sign<T extends object>(
+export async function sign<U extends TokenUse>(
   secret: string,
-  use: TokenUse,
-  claims: T,
+  use: U,
+  claims: TokenClaims[U],
   ttlSeconds: number,
   now = Date.now(),
 ): Promise<string> {
@@ -58,25 +83,31 @@ export async function sign<T extends object>(
 
 /** The token's claims, or null if it's malformed, forged, expired, or was
  * minted for another use. */
-export async function verify<T extends object>(
+export async function verify<U extends TokenUse>(
   secret: string,
-  use: TokenUse,
+  use: U,
   token: string | null | undefined,
   now = Date.now(),
-): Promise<(T & Claims) | null> {
+): Promise<(TokenClaims[U] & Claims) | null> {
   if (!token || token.length > 4096) return null;
-  const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== HEADER) return null;
-  const mac = fromBase64url(parts[2]!);
+  const [header, payload, signature, ...rest] = token.split(".");
+  if (
+    header !== HEADER ||
+    payload === undefined ||
+    signature === undefined ||
+    rest.length > 0
+  )
+    return null;
+  const mac = fromBase64url(signature);
   if (!mac) return null;
   const ok = await crypto.subtle.verify(
     "HMAC",
     await key(secret),
     mac,
-    new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+    new TextEncoder().encode(`${header}.${payload}`),
   );
   if (!ok) return null;
-  const body = fromBase64url(parts[1]!);
+  const body = fromBase64url(payload);
   if (!body) return null;
   let claims: unknown;
   try {
@@ -88,5 +119,7 @@ export async function verify<T extends object>(
   const c = claims as Partial<Claims>;
   if (c.use !== use || typeof c.exp !== "number") return null;
   if (c.exp <= Math.floor(now / 1000)) return null;
-  return claims as T & Claims;
+  // Sound because the MAC checked: only `sign` writes a payload, and it
+  // writes `use`'s own claims, which `use` matching says these are.
+  return claims as TokenClaims[U] & Claims;
 }

@@ -234,10 +234,14 @@ const isMid = (v: unknown): v is string =>
 const isParticipantId = (v: unknown): v is string =>
   typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v);
 
-const isRid = (v: unknown): v is Rid => RIDS.includes(v as Rid);
+/** Whether `v` is one of `options`, compared as they are rather than cast
+    to their type first. */
+export const isOneOf = <T>(options: readonly T[], v: unknown): v is T =>
+  options.some((option) => option === v);
 
-const isTrackName = (v: unknown): v is TrackName =>
-  TRACK_NAMES.includes(v as TrackName);
+const isRid = (v: unknown): v is Rid => isOneOf(RIDS, v);
+
+const isTrackName = (v: unknown): v is TrackName => isOneOf(TRACK_NAMES, v);
 
 const isQuality = (v: unknown): v is Quality =>
   v === "good" || v === "fair" || v === "poor";
@@ -324,12 +328,10 @@ function parseSample(v: unknown): StatsSample | null {
     concealment: finiteOrNull(v.concealment),
     bytesReceived: count(v.bytesReceived),
     bytesSent: count(v.bytesSent),
-    candidateType: candidateTypes.includes(v.candidateType as never)
-      ? (v.candidateType as StatsSample["candidateType"])
+    candidateType: isOneOf(candidateTypes, v.candidateType)
+      ? v.candidateType
       : null,
-    transport: transports.includes(v.transport as never)
-      ? (v.transport as StatsSample["transport"])
-      : null,
+    transport: isOneOf(transports, v.transport) ? v.transport : null,
   };
 }
 

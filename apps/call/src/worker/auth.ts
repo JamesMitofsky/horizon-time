@@ -83,7 +83,11 @@ const PROVIDERS: Record<Provider, ProviderConfig> = {
   },
 };
 
-export const isProvider = (v: string): v is Provider => v in PROVIDERS;
+/* An own key only: `in` also finds what PROVIDERS inherits, so
+   `/api/auth/constructor/start` passed as a provider, and threw on calling
+   Object's constructor's `clientId`. */
+export const isProvider = (v: string): v is Provider =>
+  Object.hasOwn(PROVIDERS, v);
 
 export const configuredProviders = (env: Env): Provider[] =>
   (Object.keys(PROVIDERS) as Provider[]).filter(
@@ -120,7 +124,7 @@ export async function currentUser(
   request: Request,
   env: Env,
 ): Promise<User | null> {
-  const claims = await verify<{ sub: string; name: string }>(
+  const claims = await verify(
     env.AUTH_SECRET,
     "session",
     readCookie(request, "session"),
@@ -148,12 +152,23 @@ export async function readGuestIdentity(
   request: Request,
   env: Env,
 ): Promise<string | null> {
-  const claims = await verify<{ sub: string }>(
+  const claims = await verify(
     env.AUTH_SECRET,
     "guest",
     readCookie(request, "guest"),
   );
   return claims?.sub ?? null;
+}
+
+/** Who is asking: the signed-in user, or else the browser's guest identity,
+ * with the cookie that keeps a new one. */
+export async function requester(
+  request: Request,
+  env: Env,
+): Promise<{ user: User | null; identity: string; setCookie: string | null }> {
+  const user = await currentUser(request, env);
+  if (user) return { user, identity: user.identity, setCookie: null };
+  return { user: null, ...(await guestIdentity(request, env)) };
 }
 
 /** A signed-out browser's identity, from its guest cookie, or a new one with
@@ -237,13 +252,16 @@ export async function finishSignIn(
   provider: Provider,
 ): Promise<Response> {
   const cfg = PROVIDERS[provider];
+  const clientId = cfg.clientId(env);
+  const clientSecret = cfg.clientSecret(env);
+  if (!clientId || !clientSecret)
+    return new Response("Provider not configured", { status: 404 });
   const url = new URL(request.url);
-  const flow = await verify<{
-    state: string;
-    verifier: string;
-    provider: string;
-    next: string;
-  }>(env.AUTH_SECRET, "oauth", readCookie(request, "oauth"));
+  const flow = await verify(
+    env.AUTH_SECRET,
+    "oauth",
+    readCookie(request, "oauth"),
+  );
   const code = url.searchParams.get("code");
   if (
     !flow ||
@@ -262,8 +280,8 @@ export async function finishSignIn(
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: new URLSearchParams({
-      client_id: cfg.clientId(env)!,
-      client_secret: cfg.clientSecret(env)!,
+      client_id: clientId,
+      client_secret: clientSecret,
       code,
       code_verifier: flow.verifier,
       redirect_uri: `${url.origin}/api/auth/${provider}/callback`,

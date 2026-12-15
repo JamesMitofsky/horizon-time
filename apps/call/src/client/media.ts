@@ -38,6 +38,15 @@ export const canPickSpeaker = (): boolean =>
 const exact = (deviceId: string | undefined) =>
   deviceId ? { deviceId: { exact: deviceId } } : {};
 
+/** The track a capture asked for one kind of. A capture that resolves
+    always has it; a stream without one would otherwise surface later as a
+    null track published or shown. */
+function onlyTrack(tracks: MediaStreamTrack[]): MediaStreamTrack {
+  const [track] = tracks;
+  if (!track) throw new DOMException("No track was captured", "NotFoundError");
+  return track;
+}
+
 export async function getCamera(deviceId?: string): Promise<MediaStreamTrack> {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: {
@@ -47,7 +56,7 @@ export async function getCamera(deviceId?: string): Promise<MediaStreamTrack> {
       frameRate: { ideal: 30 },
     },
   });
-  return stream.getVideoTracks()[0]!;
+  return onlyTrack(stream.getVideoTracks());
 }
 
 export async function getMic(deviceId?: string): Promise<MediaStreamTrack> {
@@ -59,7 +68,7 @@ export async function getMic(deviceId?: string): Promise<MediaStreamTrack> {
       autoGainControl: true,
     },
   });
-  return stream.getAudioTracks()[0]!;
+  return onlyTrack(stream.getAudioTracks());
 }
 
 /** A screen at its native resolution and 5 fps, kept sharp over smooth. */
@@ -68,7 +77,7 @@ export async function getScreen(): Promise<MediaStreamTrack> {
     video: { frameRate: { ideal: 5, max: 5 } },
     audio: false,
   });
-  const track = stream.getVideoTracks()[0]!;
+  const track = onlyTrack(stream.getVideoTracks());
   track.contentHint = "detail";
   return track;
 }

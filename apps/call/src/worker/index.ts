@@ -10,15 +10,15 @@ import {
   cookie,
   currentUser,
   finishSignIn,
-  guestIdentity,
   isProvider,
   readGuestIdentity,
+  requester,
   sessionCookie,
   startSignIn,
 } from "./auth.ts";
 import { ledger, type Env } from "./env.ts";
 import { approximateLocation, withPlace } from "./location.ts";
-import type { JoinClaims } from "./room.ts";
+import type { JoinClaims } from "./tokens.ts";
 import { iceServers } from "./sfu.ts";
 import { sign } from "./tokens.ts";
 
@@ -101,7 +101,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const auth = path.match(/^\/api\/auth\/([a-z]+)\/(start|callback)$/);
   if (auth && method === "GET") {
     const [, provider, step] = auth;
-    if (!isProvider(provider!)) return error("provider", 404);
+    if (provider === undefined || !isProvider(provider))
+      return error("provider", 404);
     return step === "start"
       ? startSignIn(request, env, provider)
       : finishSignIn(request, env, provider);
@@ -128,12 +129,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     // Sign-in is optional: the beta's password gate, in the browser, is the
     // only gate on making a call. A signed-out host owns its rooms through
     // its guest cookie, so it's host only in the browser that made them.
-    const user = await currentUser(request, env);
-    const guest = user ? null : await guestIdentity(request, env);
-    const identity = user?.identity ?? guest!.identity;
-    const setCookie = guest?.setCookie
-      ? { "Set-Cookie": guest.setCookie }
-      : undefined;
+    const { identity, setCookie: newGuest } = await requester(request, env);
+    const setCookie = newGuest ? { "Set-Cookie": newGuest } : undefined;
     const allowed = await ledger(env).take(
       `create:${identity}`,
       ROOMS_PER_HOST_PER_HOUR,
@@ -193,9 +190,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       // cap don't apply here.
       const resuming = input.resuming === true;
 
-      const user = await currentUser(request, env);
-      const guest = user ? null : await guestIdentity(request, env);
-      const identity = user?.identity ?? guest!.identity;
+      const { user, identity, setCookie } = await requester(request, env);
       const role: Role = identity === info.hostIdentity ? "host" : "guest";
       const name = user?.name ?? cleanName(input.name);
       if (!name) return error("name", 400);
@@ -232,7 +227,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return json(
         { token, iceServers: ice, role, name, participantId: claims.pid },
         200,
-        guest?.setCookie ? { "Set-Cookie": guest.setCookie } : undefined,
+        setCookie ? { "Set-Cookie": setCookie } : undefined,
       );
     }
   }

@@ -123,6 +123,12 @@ export function momentAtAngle(
   return null;
 }
 
+/** Someone in the call, as the sky counts them: who, and where, if known. */
+export interface Attendee {
+  id: string;
+  place: HorizonCoordinates | null;
+}
+
 /** The sky to draw behind the call: `at` over `place`. */
 export interface CallSkyMoment {
   at: Date;
@@ -140,7 +146,7 @@ export interface CallSkyMoment {
  */
 export function meanSky(
   now: Date,
-  people: readonly { id: string; place: HorizonCoordinates | null }[],
+  people: readonly Attendee[],
   readerId: string | null,
 ): CallSkyMoment | null {
   const placed = people.flatMap(({ id, place }) => {
@@ -148,8 +154,25 @@ export function meanSky(
     return place && angle !== null ? [{ id, place, angle }] : [];
   });
   const mean = circularMean(placed.map((p) => p.angle));
-  if (mean === null) return null;
-  const { place } = placed.find((p) => p.id === readerId) ?? placed[0]!;
-  const at = momentAtAngle(mean, place, now);
-  return at && { at, place };
+  const over = placed.find((p) => p.id === readerId) ?? placed[0];
+  if (mean === null || !over) return null;
+  const at = momentAtAngle(mean, over.place, now);
+  return at && { at, place: over.place };
 }
+
+/** Whether two rosters hold the same people at the same places, in the same
+    order: all `meanSky` reads of them, so it gives the same sky for both. */
+export const sameRoster = (
+  a: readonly Attendee[],
+  b: readonly Attendee[],
+): boolean =>
+  a.length === b.length &&
+  a.every((p, i) => {
+    const q = b[i];
+    return (
+      q !== undefined &&
+      p.id === q.id &&
+      p.place?.latitude === q.place?.latitude &&
+      p.place?.longitude === q.place?.longitude
+    );
+  });

@@ -6,7 +6,9 @@ import {
   cycleAngle,
   meanSky,
   momentAtAngle,
+  sameRoster,
 } from "../src/shared/mean-sky.ts";
+import { keepWhileEqual } from "../src/client/stable.ts";
 
 const LONDON = { latitude: 51.51, longitude: -0.13 };
 const NEW_YORK = { latitude: 40.71, longitude: -74.01 };
@@ -113,4 +115,58 @@ test("a reader with no place reads the sky over the first who has one", () => {
 test("no sky where nobody is placed", () => {
   assert.equal(meanSky(NOW, [{ id: "a", place: null }], "a"), null);
   assert.equal(meanSky(NOW, [], null), null);
+});
+
+test("a roster is the same while its people and places are", () => {
+  const lagos = { latitude: 6.45, longitude: 3.4, city: "Lagos" };
+  const a: { id: string; place: typeof lagos | null }[] = [
+    { id: "a", place: lagos },
+    { id: "b", place: null },
+  ];
+  // A fresh copy, as each snapshot of the call gives.
+  assert.ok(
+    sameRoster(
+      a,
+      a.map((p) => ({ ...p })),
+    ),
+  );
+  // A place's name isn't part of the sky.
+  assert.ok(
+    sameRoster(a, [
+      {
+        id: "a",
+        place: { latitude: lagos.latitude, longitude: lagos.longitude },
+      },
+      { id: "b", place: null },
+    ]),
+  );
+  assert.ok(!sameRoster(a, a.slice(0, 1)));
+  assert.ok(!sameRoster(a, [...a].reverse()));
+  assert.ok(
+    !sameRoster(a, [
+      { id: "a", place: { ...lagos, latitude: 6.46 } },
+      { id: "b", place: null },
+    ]),
+  );
+  assert.ok(
+    !sameRoster(a, [
+      { id: "a", place: lagos },
+      { id: "b", place: lagos },
+    ]),
+  );
+});
+
+test("keepWhileEqual hands back the value it gave while it's equal", () => {
+  let source = [1, 2];
+  const read = keepWhileEqual(
+    () => [...source],
+    (x, y) => x.join() === y.join(),
+  );
+  const first = read();
+  source = [1, 2];
+  assert.equal(read(), first);
+  source = [1, 3];
+  const second = read();
+  assert.notEqual(second, first);
+  assert.deepEqual(second, [1, 3]);
 });

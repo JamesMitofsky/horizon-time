@@ -1,21 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isSlug, newSlug } from "../src/shared/ids.ts";
-import { sign, verify } from "../src/worker/tokens.ts";
+import { sign, verify, type JoinClaims } from "../src/worker/tokens.ts";
+
+const JOIN: JoinClaims = {
+  room: "r",
+  pid: "p",
+  idn: "guest:g",
+  name: "Guest",
+  role: "guest",
+};
 
 test("a token verifies for its own use and secret only", async () => {
-  const t = await sign("s3cret", "join", { room: "r" }, 60);
-  assert.equal(
-    (await verify<{ room: string }>("s3cret", "join", t))?.room,
-    "r",
-  );
+  const t = await sign("s3cret", "join", JOIN, 60);
+  assert.equal((await verify("s3cret", "join", t))?.room, "r");
   assert.equal(await verify("s3cret", "session", t), null);
   assert.equal(await verify("other", "join", t), null);
 });
 
 test("expired, tampered and malformed tokens are refused", async () => {
   const now = Date.now();
-  const t = await sign("k", "join", { room: "r" }, 60, now);
+  const t = await sign("k", "join", JOIN, 60, now);
   assert.equal(await verify("k", "join", t, now + 61_000), null);
   const [h, p, s] = t.split(".");
   const forged = Buffer.from(
