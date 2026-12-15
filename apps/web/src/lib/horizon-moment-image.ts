@@ -115,6 +115,8 @@ const CLOUD_IMAGES: Record<CloudImage, string> = {
     each of its pixels, which says how much of a star behind it shows. */
 interface CardCloud {
   src: string;
+  /** Its opacity in a clear sky, which the sky's own cloudiness scales. */
+  opacity: number;
   left: number;
   top: number;
   width: number;
@@ -140,6 +142,7 @@ const loadSkyImages = () =>
           .toBuffer({ resolveWithObject: true });
         return {
           src,
+          opacity: cloud.opacity,
           left: Math.round((cloudStart(cloud) / 100) * MOMENT_IMAGE_SIZE.width),
           top: Math.round((cloud.top / 100) * MOMENT_IMAGE_SIZE.height),
           width: info.width,
@@ -162,7 +165,9 @@ function cloudClearance(clouds: readonly CardCloud[], x: number, y: number) {
     const row = Math.floor(y - cloud.top);
     if (column < 0 || column >= cloud.width || row < 0 || row >= cloud.height)
       return clear;
-    return clear * (1 - cloud.alpha[row * cloud.width + column] / 255);
+    // In bounds, checked above.
+    const alpha = cloud.alpha[row * cloud.width + column] ?? 0;
+    return clear * (1 - alpha / 255);
   }, 1);
 }
 
@@ -310,9 +315,8 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
 
   /* Drawn after the stars, so the readings paint over them; absolutely
      placed, so the column's layout never sees them. */
-  const clouds: CardNode[] = CLOUDS.map((cloud, i) => {
-    const { src, left, top, width, height } = images.clouds[i];
-    return {
+  const clouds: CardNode[] = images.clouds.map(
+    ({ src, opacity, left, top, width, height }) => ({
       type: "img",
       props: {
         src,
@@ -322,11 +326,11 @@ async function renderReadingCard(moment: HorizonMoment, day: string | null) {
           position: "absolute",
           left,
           top,
-          opacity: cloud.opacity * sky.clouds,
+          opacity: opacity * sky.clouds,
         },
       },
-    };
-  });
+    }),
+  );
 
   /* Pinned to the corner rather than set in the column, so the readings
      stay centred as a pair, and the longest day (`Sep. 29, 2027`) can't

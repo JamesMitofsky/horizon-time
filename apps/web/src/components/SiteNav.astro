@@ -293,7 +293,11 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     if (!p || p.nav.hasAttribute("data-compact") === compact) return;
     const { nav, surface, brand, links } = p;
     const moving = [brand, links];
-    const before = [surface, ...moving].map((el) => el.getBoundingClientRect());
+    const surfaceFrom = surface.getBoundingClientRect();
+    const movingFrom = moving.map((el) => ({
+      el,
+      from: el.getBoundingClientRect(),
+    }));
 
     for (const el of [surface, ...moving]) {
       for (const running of el.getAnimations()) {
@@ -306,7 +310,6 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 
     const options = timing();
     const navBox = nav.getBoundingClientRect();
-    const [surfaceFrom, ...movingFrom] = before;
     surface.animate(
       [
         {
@@ -317,9 +320,8 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
       ],
       options,
     );
-    moving.forEach((el, i) => {
+    movingFrom.forEach(({ el, from }) => {
       const to = el.getBoundingClientRect();
-      const from = movingFrom[i];
       const dx = from.left - to.left;
       const dy = from.top + from.height / 2 - (to.top + to.height / 2);
       el.animate(

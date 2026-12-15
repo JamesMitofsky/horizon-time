@@ -58,10 +58,11 @@
   const reading = $derived(now && horizonTime(now, agenda.place));
 
   const nowMark = $derived.by(() => {
-    if (!now) return null;
-    const row = rows.findIndex(({ from, to }) => now! >= from && now! < to);
-    if (row < 0) return null;
-    return { row, at: fractionThrough(rows[row], now) };
+    const at = now;
+    if (!at) return null;
+    const row = rows.findIndex(({ from, to }) => at >= from && at < to);
+    const found = rows[row];
+    return found ? { row, at: fractionThrough(found, at) } : null;
   });
 
   /* Repaints when the now mark's reading next changes, or within a minute,

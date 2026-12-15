@@ -28,7 +28,8 @@
     "fixtures": "node scripts/sky-fixtures.ts",
     "fixtures:check": "node scripts/sky-fixtures.ts --check",
     "cities": "node scripts/cities.ts",
-    "cities:check": "node scripts/cities.ts --check"
+    "cities:check": "node scripts/cities.ts --check",
+    "typecheck": "astro check && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
@@ -56,6 +57,7 @@
     "@types/suncalc": "^1.9.2",
     "all-the-cities": "3.1.0",
     "esbuild": "0.28.1",
+    "svelte-check": "^4.8.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3"
   }

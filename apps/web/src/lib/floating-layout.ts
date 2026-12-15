@@ -28,6 +28,8 @@
  * it never changes while the page is open.
  */
 
+import { itemAt } from "./item-at";
+
 /** The largest area a sheet is given, as the side of the square it would
     make, in px: about a 224px-wide sheet of A4. */
 const SIDE_MAX = 266;
@@ -207,13 +209,11 @@ function distance(a: Sheet, p: Point, b: Sheet, q: Point): number {
 function nearest(
   sheet: Sheet,
   p: Point,
-  sheets: Sheet[],
-  placed: (Point | null)[],
+  placed: readonly { sheet: Sheet; at: Point }[],
 ): number {
   let near = Number.POSITIVE_INFINITY;
-  placed.forEach((q, j) => {
-    if (q) near = Math.min(near, distance(sheet, p, sheets[j], q));
-  });
+  for (const q of placed)
+    near = Math.min(near, distance(sheet, p, q.sheet, q.at));
   return near;
 }
 
@@ -232,24 +232,21 @@ function deal(
   room: number,
   rnd: (() => number) | null,
 ): Point[] | null {
+  const area = ({ half }: Sheet) => half.x * half.y;
   const order = sheets
-    .map((_, i) => i)
-    .sort(
-      (a, b) =>
-        sheets[b].half.x * sheets[b].half.y -
-          sheets[a].half.x * sheets[a].half.y || a - b,
-    );
-  const placed: (Point | null)[] = sheets.map(() => null);
-  for (const i of order) {
-    const sheet = sheets[i];
+    .map((sheet, i) => ({ sheet, i }))
+    .sort((a, b) => area(b.sheet) - area(a.sheet) || a.i - b.i);
+  const placed: { sheet: Sheet; i: number; at: Point }[] = [];
+  for (const { sheet, i } of order) {
     const open = freeFor(field, sheet)
-      .map((p) => ({ p, near: nearest(sheet, p, sheets, placed) }))
+      .map((p) => ({ p, near: nearest(sheet, p, placed) }))
       .filter((c) => c.near >= room);
+    const pick = () => itemAt(open, Math.floor((rnd?.() ?? 0) * open.length));
     if (open.length === 0) return null;
-    let best = rnd ? open[Math.floor(rnd() * open.length)] : open[0];
+    let best = pick();
     if (rnd) {
       for (let c = 1; c < CANDIDATES; c++) {
-        const other = open[Math.floor(rnd() * open.length)];
+        const other = pick();
         if (other.near > best.near) best = other;
       }
     } else {
@@ -262,9 +259,10 @@ function deal(
         if (further) best = c;
       }
     }
-    placed[i] = best.p;
+    placed.push({ sheet, i, at: best.p });
   }
-  return placed as Point[];
+  // Every sheet was placed, or the deal gave up above: back in their order.
+  return placed.sort((a, b) => a.i - b.i).map(({ at }) => at);
 }
 
 /** A sheet's ambient drift, as the custom properties its keyframes read. */
@@ -320,8 +318,8 @@ export function layOut(
       mode: "scatter",
       places: chosen.map((p, i) => ({
         ...p,
-        width: sheets[i].width,
-        height: sheets[i].height,
+        width: itemAt(sheets, i).width,
+        height: itemAt(sheets, i).height,
         tilt: (rnd() * 2 - 1) * TILT_DEG,
         drift: driftStyle(rnd),
       })),

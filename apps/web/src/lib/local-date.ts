@@ -5,6 +5,8 @@
  * can't drift apart on an edge like a year under 1000.
  */
 
+import { parseCalendarDate } from "@horizon-time/core";
+
 const pad = (n: number, width = 2) => String(n).padStart(width, "0");
 
 /** A date's local calendar day, as `YYYY-MM-DD`. */
@@ -12,10 +14,17 @@ export const toLocalDateValue = (d: Date) =>
   `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** Local midnight at the start of a `YYYY-MM-DD` day, or null if the value
-    isn't one. */
+    isn't one, a day its month doesn't have included (which the Date
+    constructor would roll into the next month). */
 export function parseLocalDate(value: string): Date | null {
-  const match = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(value);
-  return match ? new Date(+match[1], +match[2] - 1, +match[3]) : null;
+  const date = parseCalendarDate(value);
+  if (!date) return null;
+  // Set as fields rather than through the constructor, which reads a year
+  // under 100 as 1900 and up.
+  const local = new Date(0);
+  local.setFullYear(date.year, date.month - 1, date.day);
+  local.setHours(0, 0, 0, 0);
+  return local;
 }
 
 /** Local midnight `n` calendar days from `d`'s day. Goes through the Date

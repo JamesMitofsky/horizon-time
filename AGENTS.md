@@ -68,12 +68,21 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 - `.github/workflows/call.yml` — the call service's tests, type check and
   build, its Worker against a fake SFU, and its client in Chromium, for
   changes to it.
+- `.github/workflows/site.yml` — Horizon Time's tests and type check, the
+  fixtures, and the site's type check (`astro check` and `svelte-check`,
+  which Vercel's build doesn't run), for changes to the site, the spec or
+  the fixtures.
 - `.github/workflows/android.yml` — the Android app's port against the
   fixtures, and a build of the app, on Linux, for changes to the app, the
   site's sky images or the fixtures.
 
-Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc` and the
-lockfile. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.
+Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc`, the
+lockfile, and `tsconfig.base.json`, the strictness every TypeScript project
+extends (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
+and the rest): an index read can be `undefined`, and an optional property
+can't be handed one unless it says so. Data from outside the program (JSON,
+storage, a message, a stored event) is checked into its type where it comes
+in, not cast to it. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.
 
 Repo invariants are enforced by scripts in `scripts/`, wired into
 `.husky/pre-commit` and `pnpm build`. If one fails, fix the code — don't edit the
