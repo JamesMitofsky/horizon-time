@@ -235,6 +235,13 @@ test("a host and a guest in a call", async () => {
   assert.equal(await guest.locator("[data-tile]").count(), 1);
   await host.getByText("Waiting for others…").waitFor({ state: "detached" });
 
+  // The page takes the stage's colour, for the browser's bars and
+  // overscroll to match it (CallSky.svelte).
+  assert.deepEqual(await pageColours(host), {
+    canvas: "rgb(28, 29, 32)",
+    themeColor: "#1c1d20",
+  });
+
   // Mute shows up for everyone (F-1).
   await guest.getByRole("button", { name: "Mute" }).click();
   await gusTile.locator('[title="Muted"]').waitFor();
@@ -318,7 +325,20 @@ test("a host and a guest in a call", async () => {
     .waitFor();
   await host.getByRole("button", { name: "Leave the call" }).click();
   await host.getByText("You left the call.").waitFor();
+  // and gives it back when the call is gone.
+  assert.equal((await pageColours(host)).themeColor, null);
 });
+
+/** The page's canvas colour and its `theme-color`, if it has one. */
+function pageColours(page) {
+  return page.evaluate(() => ({
+    canvas: getComputedStyle(document.documentElement).backgroundColor,
+    themeColor:
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.getAttribute("content") ?? null,
+  }));
+}
 
 /** Stands in for the browser's screen picker, which a test can't press:
  * `getDisplayMedia` answers with a canvas's stream, or, while

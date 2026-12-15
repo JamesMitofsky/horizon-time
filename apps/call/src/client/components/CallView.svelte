@@ -24,6 +24,7 @@
   import { claimCallStage } from "../call-stage.svelte.ts";
   import { keepWhileEqual, samePlaces } from "../stable.ts";
   import { canShareScreen } from "../media.ts";
+  import { visibleViewport } from "../visual-viewport.svelte.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
   import SharedScreen from "./SharedScreen.svelte";
@@ -240,7 +241,22 @@
     document.addEventListener("visibilitychange", onVisibilityChange);
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+    /* The call is the window and nothing past it, so the page doesn't
+       scroll: not dragged, not rubber-banding at its ends, and not
+       scrolled by a phone's keyboard, which the call follows instead
+       (visual-viewport.svelte.ts). Only the panels' grid scrolls, past
+       what a phone fits, and its scroll stops at its ends rather than
+       passing to the page. */
+    const root = document.documentElement;
+    const before = {
+      overflow: root.style.overflow,
+      overscroll: root.style.overscrollBehavior,
+    };
+    root.style.overflow = "hidden";
+    root.style.overscrollBehavior = "none";
     return () => {
+      root.style.overflow = before.overflow;
+      root.style.overscrollBehavior = before.overscroll;
       document.removeEventListener("visibilitychange", onVisibilityChange);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
@@ -255,6 +271,23 @@
      held upright, and four take a quarter each. On a phone held upright,
      two across at most, and no row under 9rem: past that the stage
      scrolls. */
+  /* A phone's chat is the whole screen, the call blurred behind it
+     (below); a wider window's is a panel beside the stage. */
+  const narrow = new MediaQuery("(max-width: 639px)");
+  /* Where on the page the reader can see while a keyboard is up, so the
+     call stays where it was on the screen and the chat sits above the
+     keyboard (visual-viewport.svelte.ts). */
+  const visible = visibleViewport();
+  /* Behind a phone's open chat, the call is frosted: its stage, chips and
+     bar blurred where they are (`frosted`), under the chat's tint. Blurred
+     as elements rather than through the chat's `backdrop-filter`, which
+     reads only what lies within its own box and fills its edges from
+     themselves, leaving a strip down the screen's side sharp. A blurred
+     element spreads into the stage round it, whose colour is the gaps'
+     and the page's, so the whole screen is frosted alike. */
+  const frosted = $derived(chatOpen && narrow.current);
+  const frostable =
+    "transition-[filter] duration-300 ease-out motion-reduce:transition-none";
   const portraitPhone = new MediaQuery(
     "(max-width: 639px) and (orientation: portrait)",
   );
@@ -332,12 +365,21 @@
 <!-- The call fills the window, its panels on a neutral stage
      (call-stage.svelte.ts), and its controls too: glass buttons standing
      on the stage with no bar behind them, as the pre-join's rows stand on
-     the sky. -->
-<div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
+     the sky. Fixed to the window and moved down by as far as a phone's
+     keyboard pans the page up, so opening the keyboard leaves it where it
+     was on the screen, the keyboard covering its foot. -->
+<div
+  class="fixed inset-x-0 top-0 flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3"
+  style:translate={visible.current.top ? `0 ${visible.current.top}px` : null}
+>
   <!-- What the call needs to say, floating over its top, only while it
        applies. -->
   <div
-    class="pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-wrap justify-center gap-2 px-3 md:top-4"
+    class={[
+      "pointer-events-none absolute inset-x-0 top-3 z-20 flex flex-wrap justify-center gap-2 px-3 md:top-4",
+      frostable,
+      frosted && "frosted",
+    ]}
   >
     {#if s.locked}<span class={pill} in:fly={dropIn} out:fade={fadeOut}
         >Locked</span
@@ -373,7 +415,9 @@
     <!-- The stage: what the caller is watching, with their own picture
          over its top right while they peek at it, which stays put while a
          phone's grid scrolls under it. -->
-    <div class="relative flex min-w-0 flex-1">
+    <div
+      class={["relative flex min-w-0 flex-1", frostable, frosted && "frosted"]}
+    >
       {#if screenTrack}
         <div class="flex min-w-0 flex-1 flex-col gap-2 md:gap-3">
           <div class="flex min-h-0 flex-1 *:flex-1">
@@ -389,7 +433,7 @@
         </div>
       {:else if others.length}
         <div
-          class="grid min-w-0 flex-1 overflow-y-auto"
+          class="grid min-w-0 flex-1 overflow-y-auto overscroll-contain"
           style:gap="{gap}px"
           style:grid-template-columns="repeat({gridColumns}, minmax(0, 1fr))"
           style:grid-template-rows="repeat({rowCounts.length}, minmax({portraitPhone.current
@@ -450,11 +494,37 @@
       {/if}
     </div>
 
+    {#if frosted}
+      <!-- The chat's tint over the frosted call (`frosted` above), so its
+           words hold over a day's sky as over the stage. -->
+      <div
+        class="pointer-events-none fixed inset-0 z-30 chat-sheet"
+        transition:fade={{ duration: 220 * motion }}
+      ></div>
+    {/if}
     {#if chatOpen}
+      <!-- On a phone, the whole screen: the call blurred behind it and
+           nothing else, so the chat is open or closed and never a card
+           half over the panels. Its height is what the keyboard leaves
+           (visual-viewport.svelte.ts), so its field stays just above the
+           keyboard while the call behind keeps its place. Beside the stage
+           on anything wider. -->
       <aside
-        class="flex w-72 flex-none flex-col gap-3 overflow-y-auto rounded-3xl paper p-4 text-ink max-sm:fixed max-sm:inset-x-2 max-sm:top-2 max-sm:bottom-20 max-sm:z-10 max-sm:w-auto"
-        in:fly={{ x: 16, duration: 280 * motion, easing: cubicOut }}
-        out:fly={{ x: 16, duration: 180 * motion, easing: cubicIn }}
+        class={[
+          "flex flex-col gap-3 overflow-y-auto overscroll-contain text-ink",
+          narrow.current
+            ? "fixed inset-x-0 top-0 z-30 h-dvh px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            : "w-72 flex-none rounded-3xl paper p-4",
+        ]}
+        style:height={narrow.current && visible.current.height
+          ? `${visible.current.height}px`
+          : null}
+        in:fly={narrow.current
+          ? { y: 24, duration: 280 * motion, easing: cubicOut }
+          : { x: 16, duration: 280 * motion, easing: cubicOut }}
+        out:fly={narrow.current
+          ? { y: 24, duration: 180 * motion, easing: cubicIn }
+          : { x: 16, duration: 180 * motion, easing: cubicIn }}
       >
         <!-- Closed from its own corner as well as from the bar, sliding
              back out to the right the way it came in. -->
@@ -472,7 +542,9 @@
         <!-- Each message under its sender's name, the name a quieter
              caption on a line of its own, so the two don't read as one
              sentence. -->
-        <ol class="flex flex-1 flex-col gap-3 overflow-y-auto text-sm">
+        <ol
+          class="flex flex-1 flex-col gap-3 overflow-y-auto overscroll-contain text-sm"
+        >
           {#each s.chat as m (`${m.from}-${m.at}`)}
             <li class="flex flex-col gap-0.5">
               <span class="text-xs font-semibold text-muted">{m.name}</span>
@@ -500,7 +572,13 @@
        chat opens, the chat's own button. The toasts stack over the row's
        right end: just above it at the window's right, whatever height the
        controls wrap to. -->
-  <div class="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+  <div
+    class={[
+      "relative grid grid-cols-[1fr_auto_1fr] items-center gap-2",
+      frostable,
+      frosted && "frosted",
+    ]}
+  >
     <div
       class="pointer-events-none absolute right-0 bottom-full z-20 mb-2 flex flex-col items-end gap-2 md:mb-3"
     >
@@ -546,7 +624,7 @@
           ]}
         >
           <button
-            class="button-icon"
+            class="button-float"
             aria-pressed={peeking}
             title="Peek self"
             aria-label="Peek self"
@@ -593,7 +671,7 @@
           ]}
         >
           <button
-            class="button-icon"
+            class="button-float"
             aria-pressed={s.studio}
             title={s.studio ? "Turn studio audio off" : "Turn studio audio on"}
             aria-label="Studio audio"

@@ -94,6 +94,11 @@
     const { width, height } = track?.getSettings() ?? {};
     return width && height ? width / height : 16 / 9;
   });
+  /* The track whose first frame has played. Until then the tile keeps
+     their initial rather than a black picture: a pull's media arrives a
+     moment after its track, and only from the next keyframe. */
+  let framed = $state<MediaStreamTrack | null>(null);
+  const showing = $derived(!!track && p.cameraOn && framed === track);
   // Every snapshot brings a new participant object; the observers only
   // start over when the participant itself changes.
   const id = $derived(p.id);
@@ -102,14 +107,37 @@
     const el = tile;
     const participantId = id;
     if (!el) return;
+    // In device pixels, which is what the layer has to fill: a picture
+    // 500 CSS pixels wide on a Retina screen shows 1000 of the camera's.
     let width = el.clientWidth;
+    let height = el.clientHeight;
     let visible = true;
-    const report = () =>
-      controller.reportTile({ participantId, width, visible });
+    const report = () => {
+      const dpr = window.devicePixelRatio || 1;
+      controller.reportTile({
+        participantId,
+        width: width * dpr,
+        height: height * dpr,
+        visible,
+      });
+    };
     const resize = new ResizeObserver(([entry]) => {
-      width = entry!.contentRect.width;
+      ({ width, height } = entry!.contentRect);
       report();
     });
+    // Moving the window to a screen of another density changes the
+    // pixels without resizing anything.
+    let density: MediaQueryList | undefined;
+    const watchDensity = () => {
+      density?.removeEventListener("change", onDensity);
+      density = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      density.addEventListener("change", onDensity);
+    };
+    const onDensity = () => {
+      watchDensity();
+      report();
+    };
+    watchDensity();
     const intersect = new IntersectionObserver(([entry]) => {
       visible = entry!.isIntersecting;
       report();
@@ -120,6 +148,7 @@
     return () => {
       resize.disconnect();
       intersect.disconnect();
+      density?.removeEventListener("change", onDensity);
       controller.reportTile({ participantId, gone: true });
     };
   });
@@ -260,8 +289,15 @@
 <!-- The camera, or their initial with it off, and what's said over it. -->
 {#snippet picture()}
   {#if track && p.cameraOn}
-    <Video {track} onaspect={(a) => (measured = a)} />
-  {:else}
+    <div class={["absolute inset-0", !showing && "opacity-0"]}>
+      <Video
+        {track}
+        onaspect={(a) => (measured = a)}
+        onframe={() => (framed = track)}
+      />
+    </div>
+  {/if}
+  {#if !showing}
     <div class="absolute inset-0 grid place-items-center">
       <span
         class="grid size-16 place-items-center rounded-full bg-white/10 font-bitter text-3xl font-semibold text-white/80"

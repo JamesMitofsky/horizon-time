@@ -41,10 +41,15 @@ it.
   `activeEncodings` always keeps `q` on: it gives the SFU's fallback a
   layer to drop to, and the SFU garbage-collects a track that receives no
   packets for 30 s, so a camera with every layer paused would vanish.
-- `src/shared/layers.ts` — which RID each tile pulls (`f` for a tile at
-  least 960 px wide when it's the only one on screen, a call of two; `q`
-  under 400 px; `h` otherwise), per quality profile, and the degraded plan
-  below the minimum connection.
+- `src/shared/layers.ts` — which RID each tile pulls, per quality
+  profile, and the degraded plan below the minimum connection. In
+  Standard a tile pulls the smallest layer that fills its picture in
+  device pixels (`q` to 480 on the long side, `h` to 960, `f` beyond), so
+  a Retina screen gets the sharper layer its pixels can show; then the
+  whole plan keeps to a 4.5 Mbps downlink budget, less a screen being
+  watched, stepping the largest layers down first and, among those,
+  whoever has spoken least recently. Below that the SFU's own per-track
+  bandwidth fallback takes over.
 - `src/shared/speaker.ts` — the active speaker from receivers' audio
   levels, smoothed, with a hold time so the highlight doesn't flicker.
 - `src/shared/mosaic.ts` — how the stage is shared out in panels, one to
@@ -81,7 +86,8 @@ it.
   reconnect with it and the same identity takes back the same participant,
   publications and subscriptions. Removal force-closes the participant's
   publications and subscriptions at the SFU, so a browser that ignores the
-  close stops receiving too. One screen is shared at a time, the latest
+  close stops receiving too; everyone else is told first (roster, then
+  publications), so their tile doesn't wait on that round trip. One screen is shared at a time, the latest
   share winning: publishing a screen takes over from whoever is sharing,
   whose publication is dropped and force-closed at the SFU, and who is
   sent `screen-taken`. Waiting on the SFU or the Ledger lets other events
@@ -112,12 +118,21 @@ it.
 - `src/client/transport.ts` — the browser's connection to the SFU. Every
   negotiation runs through one queue, because the SFU requires a session's
   mutations to be serialized, each finished before the next. It publishes
-  the camera with three encodings, asks for Opus DTX by adding `usedtx=1`
+  the camera with three encodings (the camera's own size, 1080p on a
+  computer and 720p on a phone, then half and a quarter, capped at
+  2.5 Mbps, 800 kbps and 250 kbps; libwebrtc turns the top ones off when
+  the uplink can't carry them), asks for Opus DTX by adding `usedtx=1`
   to the SFU's answer (DTX is the receiver's request), pauses the
   encodings the room says nobody pulls, and reconciles subscriptions with
   what the call page wants, retrying the ones that fail: a publication is
   announced before its media reaches the SFU, which refuses pulls until
-  then. A negotiation that fails or loses its socket halfway is recovered
+  then. So the publisher says when it's live (`live`, by mid, once its
+  connection is up, and again after a reconnect), the room announces it
+  again, and subscribers drop their backoff and pull it at once. SDP goes
+  to the SFU as soon as it's set, without waiting for ICE gathering: the
+  SFU takes no candidates from the browser, as Cloudflare's own examples
+  show, and the wait only held the first publish back while slow TURN
+  servers answered. A negotiation that fails or loses its socket halfway is recovered
   by `restart`, never by rolling the offer back, after which Chromium gives
   the next sender no mid. Turning the camera off unpublishes it, which
   releases the hardware; muting the mic only disables the track, so
@@ -219,7 +234,9 @@ it.
   choice of rows matches what's drawn), and the sky fills the rest.
   Thumbnails under a shared screen (`SharedScreen.svelte`, drawn at its
   own shape) get a thin frame of that sky instead and the words on the
-  picture. One clock in `CallView` repaints them as the readings change; it reads only where the others are, kept while unchanged (`client/stable.ts`), since the snapshot is replaced on every change in the call, the speaker's several times a second.
+  picture. A tile keeps its initial until its track's first frame plays,
+  rather than showing a black picture while the pull's media and first
+  keyframe arrive. One clock in `CallView` repaints them as the readings change; it reads only where the others are, kept while unchanged (`client/stable.ts`), since the snapshot is replaced on every change in the call, the speaker's several times a second.
   Behind the call, in the gaps between panels and under the controls, is
   no sky but a neutral stage, a charcoal with the sky's paper grain: the
   reader's own sky there would hide any panel whose sky matched it, a day
@@ -227,7 +244,9 @@ it.
   is mounted it claims the stage (`call-stage.svelte.ts`), and the page's
   sky island (`CallSky.svelte`) unmounts the site's sky for it and sets
   the page in the dark scheme the stage needs, which the sky sets
-  everywhere else; the sky and its scheme come back when the call ends.
+  everywhere else, and gives the stage's colour to the root's background
+  and a `theme-color`, so Safari's bars and overscroll match it (Safari 26
+  tints its bars from the page's background and ignores `theme-color`); the sky and its scheme come back when the call ends.
   Tiles report their picture's size and visibility,
   which drive the layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
@@ -236,8 +255,25 @@ it.
   someone else's sky, shaped to the camera and mirrored, which stays
   hidden until "Peek self" shows it for 5 s, fade included, alone or
   not. Peek self is in the camera's menu, which rises over the camera from the caret
-  joined to its left, or while the pointer is over it. The mic has a menu drawn
-  the same way, holding studio audio. Host controls sit at a tile's top left, out
+  joined to its left, or while the pointer is over it; it rises over a
+  panel, whose sky can be as pale as glass, so it's backed nearly opaque
+  (`button-float`). The mic has a menu drawn the same way, holding
+  studio audio. The chat is a panel beside the stage, except on a
+  phone (under 640 px), where it's the whole screen over the call, open or
+  closed and never a card half over the panels. The call behind it is
+  blurred as elements (`frosted`) under a tint (`chat-sheet`), not through
+  a `backdrop-filter`, which fills its own edges from themselves and left
+  a strip down the screen's side sharp.
+  The call is fixed to the window, and the page doesn't scroll while it's
+  on (only the panels' grid does, past what a phone fits). A phone's
+  keyboard doesn't resize the page in Safari but pans it up to the
+  focused field, so the call reads the visual viewport
+  (`visual-viewport.svelte.ts`) and moves down by as much, staying where
+  it was on the screen, while the chat takes the height above the
+  keyboard; it ignores the visual viewport under a pinch zoom, which the
+  keyboard never makes. No field's text is under 16px on a touch screen
+  (`styles.css`), since iOS Safari zooms in on a smaller one when it's
+  focused and stays zoomed, which cut off the panels' sides. Host controls sit at a tile's top left, out
   from under it.
   Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen has no card:
@@ -285,9 +321,9 @@ it.
   People panel (mute is on each tile). H-1's lock and H-3's remove have
   no button for now, though the room and the controller still carry
   them, and a locked call still shows its Locked pill. A shared screen still gets the large view with everyone in a
-  strip under it. The `f` layer the featured tile pulled now goes to a
-  lone tile wide enough for it, so the budget's one large tile still
-  holds. You see yourself before joining, and in the call only when you
+  strip under it. The `f` layer the featured tile pulled now goes to any
+  tile large enough for it, as many as the downlink budget in
+  `layers.ts` allows. You see yourself before joining, and in the call only when you
   peek.
 - **Everyone's rough place is shown to the call**, as the sky round their
   tile and the city in its band, from Cloudflare's IP geolocation, said

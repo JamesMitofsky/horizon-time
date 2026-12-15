@@ -91,13 +91,23 @@ async function capture(
   }
 }
 
+/** The camera's size: 1080p on a computer, whose camera mostly has it and
+ * whose encoder can afford three layers from it, and 720p on a phone,
+ * where encoding 1080p simulcast in software costs battery and heat for a
+ * picture shown small. `ideal` rather than `min`, so a camera without it
+ * opens at the nearest size it has rather than failing. The layers are
+ * scaled from whatever it gives (transport.ts). */
+export const cameraSize = (): { width: number; height: number } =>
+  isMobile() ? { width: 1280, height: 720 } : { width: 1920, height: 1080 };
+
 export const getCamera = (deviceId?: string): Promise<MediaStreamTrack> =>
   capture(async (id) => {
+    const { width, height } = cameraSize();
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
         ...exact(id),
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: width },
+        height: { ideal: height },
         frameRate: { ideal: 30 },
       },
     });
