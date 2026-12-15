@@ -149,7 +149,7 @@ it.
   (MIT), in an AudioWorklet from `@sapphi-red/web-noise-suppressor`
   (MIT), on top of the browser's own processing, which stays on. It beats
   RNNoise clearly at about its cost, but works at 16 kHz, so the call
-  hears nothing above 8 kHz while it's on; hence a choice, remembered in
+  hears nothing above 8 kHz while it's on; hence it can be turned off. It starts on, and a choice is remembered in
   `localStorage`. The controller swaps the treated track in with
   `replaceTrack`, no negotiation, and swaps the capture back, with a
   notice, if the chain won't start or its context stops (iOS takes it

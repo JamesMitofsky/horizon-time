@@ -13,7 +13,7 @@
 // test sets (DNSMOS background 3.90 to RNNoise's 3.45 on DNS3; PESQ 2.87 to
 // 2.29 on VCTK-DEMAND). It works at 16 kHz, so what the call hears of the
 // speaker stops at 8 kHz while it's on: the price of the stronger
-// suppression, and why it's a choice rather than always on. The library
+// suppression, and why it can be turned off, though it starts on. The library
 // resamples from and to the 48 kHz context itself.
 //
 // Its code and its model load only when studio audio is first turned on
@@ -129,7 +129,8 @@ async function running(ctx: AudioContext): Promise<boolean> {
 const stateOf = (ctx: AudioContext): AudioContextState => ctx.state;
 
 /** Whether studio audio is wanted, kept in `localStorage` for the next
-    call. Anything unreadable there is off. */
+    call. It's on until turned off: nothing stored, or anything
+    unreadable there, is on. */
 const STORAGE_KEY = "call.studio-audio";
 const StudioChoiceSchema = z.boolean();
 
@@ -138,10 +139,10 @@ export function loadStudioChoice(): boolean {
     return (
       StudioChoiceSchema.safeParse(
         JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null"),
-      ).data ?? false
+      ).data ?? true
     );
   } catch {
-    return false;
+    return true;
   }
 }
 
