@@ -62,7 +62,6 @@
     now,
     compact = false,
     speaking,
-    isHost,
   }: {
     controller: CallController;
     participant: ParticipantView;
@@ -73,7 +72,6 @@
         the band's words on the picture, since there's no room for a band. */
     compact?: boolean;
     speaking: boolean;
-    isHost: boolean;
   } = $props();
 
   /** The picture, whose size and visibility decide the layer pulled. */
@@ -187,7 +185,7 @@
     data-tile
     style:aspect-ratio={aspect}
     class={[
-      "group relative isolate box-content h-[calc(100%-10px)] flex-none overflow-hidden rounded-2xl p-[5px] shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 transition-shadow",
+      "relative isolate box-content h-[calc(100%-10px)] flex-none overflow-hidden rounded-2xl p-[5px] shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 transition-shadow",
       speaking ? "ring-emerald-400" : "ring-black/5 dark:ring-white/10",
       !sky && "paper",
     ]}
@@ -214,7 +212,7 @@
     style:--inset={INSET}
     style:--band={BAND}
     class={[
-      "group [container-type:size] relative isolate grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-[1.4rem] ring-2 transition-shadow",
+      "[container-type:size] relative isolate grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-[1.4rem] ring-2 transition-shadow",
       speaking ? "ring-emerald-400" : "ring-black/5 dark:ring-white/10",
       !sky && "paper",
     ]}
@@ -324,23 +322,6 @@
         {/if}
       {/if}
       {#if p.reconnecting}<span class="text-white/60">reconnecting…</span>{/if}
-    </div>
-  {/if}
-
-  <!-- Top left, since the caller's own picture, when they peek at it,
-       covers the stage's top right, and with it the top right tile's
-       corner. -->
-  {#if isHost}
-    <div class="absolute top-2 left-2 hidden gap-1 group-hover:flex">
-      {#if p.micOn}
-        <button
-          class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
-          onclick={() =>
-            controller.host({ action: "mute", participantId: p.id })}
-        >
-          Mute
-        </button>
-      {/if}
     </div>
   {/if}
 {/snippet}

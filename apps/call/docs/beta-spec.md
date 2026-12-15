@@ -66,7 +66,7 @@ Four flows cover the beta: a host creates a room, a guest joins by link, everyon
 | ID  | Requirement                                                                                |
 | --- | ------------------------------------------------------------------------------------------ |
 | H-1 | Lock room so no new participants can join.                                                 |
-| H-2 | Mute a participant's mic (they can unmute themselves).                                     |
+| H-2 | Withdrawn: the host can't mute other participants.                                         |
 | H-3 | Remove a participant; the room closes their SFU tracks and blocks rejoin for that session. |
 | H-4 | End call for everyone.                                                                     |
 

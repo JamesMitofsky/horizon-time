@@ -70,7 +70,7 @@ test("refuses what the protocol doesn't define", () => {
     { type: "state", micOn: "yes" },
     { type: "chat", text: "   " },
     { type: "chat", text: "x".repeat(2001) },
-    { type: "host", command: { action: "mute" } },
+    { type: "host", command: { action: "remove" } },
     { type: "stats", samples: Array(11).fill({ at: 1 }) },
   ]) {
     assert.equal(

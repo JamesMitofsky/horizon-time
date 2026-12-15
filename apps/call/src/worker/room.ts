@@ -727,16 +727,6 @@ export class Room extends DurableObject<Env> {
         await this.#save();
         this.#broadcastRoster();
         return;
-      case "mute": {
-        const target = call.participants[cmd.participantId];
-        if (!target) return;
-        target.micOn = false;
-        for (const ws of this.ctx.getWebSockets(target.id))
-          this.#send(ws, { type: "muted-by-host" });
-        await this.#save();
-        this.#broadcastRoster();
-        return;
-      }
       case "remove": {
         const target = call.participants[cmd.participantId];
         if (!target || target.id === host.id) return;

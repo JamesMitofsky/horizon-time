@@ -225,11 +225,6 @@ export class CallController {
       case "encodings":
         this.transport.setEncodings(msg.trackName, msg.active);
         return;
-      case "muted-by-host":
-        this.#setMicEnabled(false);
-        this.#set({ micOn: false });
-        this.#sendState();
-        return;
       case "profile":
         this.#set({ profile: msg.profile });
         this.#updateWanted();

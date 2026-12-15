@@ -615,12 +615,6 @@ test("lock, mute, remove, and end", async () => {
     "locked",
   );
 
-  h.send({
-    type: "host",
-    command: { action: "mute", participantId: gw.self.id },
-  });
-  await g.next("muted-by-host");
-
   assert.equal(
     (
       await g.request({

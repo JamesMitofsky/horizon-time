@@ -91,7 +91,6 @@ export interface StatsSample {
 
 export type HostAction =
   | { action: "lock"; locked: boolean }
-  | { action: "mute"; participantId: string }
   | { action: "remove"; participantId: string }
   | { action: "end" };
 
@@ -183,7 +182,6 @@ export type ServerMessage =
   /** Encodings of one of your publications that someone is pulling. Pause
    * the rest with `RTCRtpSender.setParameters()`. */
   | { type: "encodings"; trackName: TrackName; active: Rid[] }
-  | { type: "muted-by-host" }
   /** Someone else started sharing their screen, which ends yours: the room
    * has already closed it at the SFU. `by` is the new sharer. */
   | { type: "screen-taken"; by: string }
@@ -311,7 +309,6 @@ const HostActionSchema: z.ZodMiniType<HostAction> = z.discriminatedUnion(
   "action",
   [
     z.object({ action: z.literal("lock"), locked: z.boolean() }),
-    z.object({ action: z.literal("mute"), participantId: ParticipantId }),
     z.object({ action: z.literal("remove"), participantId: ParticipantId }),
     z.object({ action: z.literal("end") }),
   ],
@@ -498,7 +495,6 @@ const ServerMessageSchema: z.ZodMiniType<ServerMessage> = z.discriminatedUnion(
       trackName: TrackNameSchema,
       active: z.array(RidSchema),
     }),
-    z.object({ type: z.literal("muted-by-host") }),
     z.object({ type: z.literal("screen-taken"), by: z.string() }),
     z.object({ type: z.literal("profile"), profile: ProfileSchema }),
     z.discriminatedUnion("ok", [

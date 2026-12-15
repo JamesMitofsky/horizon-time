@@ -365,7 +365,6 @@
     {now}
     {compact}
     speaking={p.id === s.speaker}
-    {isHost}
   />
 {/snippet}
 
