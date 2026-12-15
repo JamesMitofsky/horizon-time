@@ -369,7 +369,7 @@
      keyboard pans the page up, so opening the keyboard leaves it where it
      was on the screen, the keyboard covering its foot. -->
 <div
-  class="fixed inset-x-0 top-0 flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3"
+  class="fixed inset-x-0 top-0 flex h-dvh flex-col gap-2 p-2 call-type md:gap-3 md:p-3"
   style:translate={visible.current.top ? `0 ${visible.current.top}px` : null}
 >
   <!-- What the call needs to say, floating over its top, only while it

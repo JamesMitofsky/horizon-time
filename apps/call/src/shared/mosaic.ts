@@ -21,8 +21,10 @@ export const INSET_MIN = 12;
 export const INSET_MAX = 40;
 export const INSET_SHARE = 0.06;
 
-/** The band under the picture, in px (2.25rem). */
-export const BAND_HEIGHT = 36;
+/** The band under the picture, in px: room for its words at the call's
+    type (styles.css's `call-type`, a size up from the site's), whose
+    largest, Horizon Time, is `--text-sm` there (18 px). */
+export const BAND_HEIGHT = 42;
 
 /** A landscape camera's shape, which every picture is assumed to have when
     choosing the rows. */

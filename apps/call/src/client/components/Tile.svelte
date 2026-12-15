@@ -312,7 +312,7 @@
       class="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
     >
       {#if !p.micOn}
-        <span title="Muted"><MicOff size={12} aria-hidden="true" /></span>
+        <span title="Muted"><MicOff size="0.95em" aria-hidden="true" /></span>
       {/if}
       {#if compact}
         <span class="truncate">{p.name}</span>
@@ -354,17 +354,17 @@
         {pair}
         {now}
         ground={sky.color}
-        class="size-[1.15rem] shrink-0 text-ink"
+        class="size-[calc(var(--text-sm)*1.25)] shrink-0 text-ink"
       />
     {/if}
-    <span
-      class="truncate font-mulish text-[0.8rem] font-bold tracking-wide text-ink"
-    >
+    <span class="truncate font-mulish text-xs font-bold tracking-wide text-ink">
       {p.name}
     </span>
     <!-- The city gives way before the name does. -->
     {#if p.place?.city}
-      <span class="shrink-[8] truncate text-[0.72rem] font-semibold text-muted">
+      <span
+        class="shrink-[8] truncate text-[calc(var(--text-xs)*0.9)] font-semibold text-muted"
+      >
         {p.place.city}
       </span>
     {/if}
@@ -373,7 +373,11 @@
       <!-- The unlit bars in the band's own ink, so they show on a light
            sky and a dark one alike. -->
       <span class="shrink-0" title={q.label} data-quality={p.quality}>
-        <svg viewBox="0 0 12 12" class="size-3" aria-hidden="true">
+        <svg
+          viewBox="0 0 12 12"
+          class="size-[calc(var(--text-xs)*0.9)]"
+          aria-hidden="true"
+        >
           {#each BAR_HEIGHTS as h, i (i)}
             <rect
               x={i * 4.5}
@@ -390,7 +394,7 @@
     <span class="flex-1"></span>
     {#if pair}
       <span
-        class="shrink-0 font-bitter text-[0.95rem] font-semibold tracking-tight text-ink tabular-nums"
+        class="shrink-0 font-bitter text-sm font-semibold tracking-tight text-ink tabular-nums"
       >
         {pair.reading.display}
         <span class="text-muted">{pair.reading.label}</span>
