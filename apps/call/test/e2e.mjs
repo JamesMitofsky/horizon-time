@@ -501,6 +501,83 @@ test("a refused publish turns the control off, and it can be tried again", async
   await host.context().close();
 });
 
+test("studio audio is on from the start, and swaps in place without republishing", async () => {
+  const host = await hostInCall("Studio");
+  const sent = () =>
+    host.evaluate(() => {
+      const track = window.__pcs
+        .at(-1)
+        .getSenders()
+        .find((s) => s.track?.kind === "audio")?.track;
+      return (
+        track && {
+          id: track.id,
+          enabled: track.enabled,
+          live: track.readyState === "live",
+          // The capture has the fake device's label; the treated track,
+          // from a MediaStreamAudioDestinationNode, has none of it.
+          label: track.label,
+        }
+      );
+    });
+  const capture = await host.evaluate(
+    () =>
+      new Promise((resolve) =>
+        navigator.mediaDevices
+          .enumerateDevices()
+          .then((d) =>
+            resolve(d.find((x) => x.kind === "audioinput")?.label ?? ""),
+          ),
+      ),
+  );
+  // Its menu stays hidden until opened, so it's found hidden too.
+  const studio = host.getByRole("button", {
+    name: "Studio audio",
+    includeHidden: true,
+  });
+  // On by default: the treated track replaces the capture once it runs.
+  await until(async () => {
+    const t = await sent();
+    return t && t.live && t.label !== capture;
+  }, "the treated mic sent");
+  assert.equal(await studio.getAttribute("aria-pressed"), "true");
+  const mics = published("mic");
+  const treated = await sent();
+
+  // Muting silences what's sent, not only what goes into the treatment.
+  await host.getByRole("button", { name: "Mute" }).click();
+  assert.equal((await sent()).enabled, false);
+  await host.getByRole("button", { name: "Unmute" }).click();
+  assert.equal((await sent()).enabled, true);
+
+  // Off: the capture goes back, swapped rather than published again, and
+  // the choice is kept for the next call.
+  await host.getByRole("button", { name: "Mic options" }).click();
+  await shot(host, "studio-audio");
+  await studio.click();
+  await until(
+    async () => (await sent())?.id !== treated.id,
+    "the capture sent again",
+  );
+  assert.equal((await sent()).label, capture);
+  assert.equal(await studio.getAttribute("aria-pressed"), "false");
+  assert.equal(published("mic"), mics, "swapped, not published again");
+  assert.equal(
+    await host.evaluate(() => localStorage.getItem("call.studio-audio")),
+    "false",
+  );
+
+  // And on again.
+  await host.getByRole("button", { name: "Mic options" }).click();
+  await studio.click();
+  await until(
+    async () => (await sent())?.label !== capture,
+    "the treated mic sent again",
+  );
+  assert.equal(published("mic"), mics);
+  await host.context().close();
+});
+
 test("a signaling drop in the middle of publishing starts the media over", async () => {
   const host = await hostInCall("Dropped");
   await host.getByRole("button", { name: "Stop camera" }).click();

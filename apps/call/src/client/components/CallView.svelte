@@ -7,6 +7,7 @@
   import type { ChatMessage, ParticipantView } from "../../shared/protocol.ts";
   import type { CallController, Snapshot } from "../controller.ts";
   import {
+    AudioLines,
     ChevronUp,
     MessageSquare,
     Mic,
@@ -31,7 +32,7 @@
   import Toast from "./Toast.svelte";
   import Video from "./Video.svelte";
 
-  type Menu = "camera" | "leave" | null;
+  type Menu = "camera" | "mic" | "leave" | null;
 
   let { controller }: { controller: CallController } = $props();
 
@@ -657,15 +658,51 @@
             />{/if}
         </button>
       </div>
-      <button
-        class="button-icon"
-        data-off={!s.micOn || undefined}
-        title={s.micOn ? "Mute" : "Unmute"}
-        aria-label={s.micOn ? "Mute" : "Unmute"}
-        onclick={() => void controller.toggleMic().catch(controller.showError)}
-      >
-        {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
-      </button>
+      <!-- The mic, drawn as the camera is: its menu's caret joined to its
+         left, the menu rising over the pair. Its one item is studio audio
+         (studio-audio.ts), lit while it's on. -->
+      <div role="group" class="group/mic relative flex" data-menu>
+        <div
+          class={[
+            "absolute bottom-full left-0 pb-3 transition-[opacity,visibility] duration-150",
+            menu === "mic"
+              ? "visible opacity-100"
+              : "invisible opacity-0 group-hover/mic:visible group-hover/mic:opacity-100",
+          ]}
+        >
+          <button
+            class="button-float"
+            aria-pressed={s.studio}
+            title={s.studio ? "Turn studio audio off" : "Turn studio audio on"}
+            aria-label="Studio audio"
+            onclick={() => {
+              menu = null;
+              controller.toggleStudio();
+            }}
+          >
+            <AudioLines size={18} />
+          </button>
+        </div>
+        <button
+          class="button-caret"
+          title="Mic options"
+          aria-label="Mic options"
+          aria-expanded={menu === "mic"}
+          onclick={() => (menu = menu === "mic" ? null : "mic")}
+        >
+          <ChevronUp size={14} />
+        </button>
+        <button
+          class="button-icon-joined"
+          data-off={!s.micOn || undefined}
+          title={s.micOn ? "Mute" : "Unmute"}
+          aria-label={s.micOn ? "Mute" : "Unmute"}
+          onclick={() =>
+            void controller.toggleMic().catch(controller.showError)}
+        >
+          {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
+        </button>
+      </div>
       {#if canShareScreen()}
         {#if s.screen}
           <button

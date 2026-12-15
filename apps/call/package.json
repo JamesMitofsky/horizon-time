@@ -18,6 +18,7 @@
     "@astrojs/svelte": "^9.0.1",
     "@horizon-time/web": "workspace:*",
     "@lucide/svelte": "^1.25.0",
+    "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "astro": "^7.3.5",
     "svelte": "^5.56.7",
     "zod": "^4.6.7"
