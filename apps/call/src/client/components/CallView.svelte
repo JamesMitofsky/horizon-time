@@ -489,11 +489,11 @@
     <footer
       class="col-start-2 flex max-w-full flex-wrap items-center justify-center gap-4"
     >
-      <!-- The camera, its menu's caret joined to its left. The menu rises
-         over the pair, flush with its left edge, opened by the caret or
-         shown while the pointer is over the pair; its padding, rather than
-         the other menus' margin, bridges the gap, so the pointer keeps it
-         open on the way up. Hover only shows it where there's a pointer
+      <!-- The camera, its menu's caret joined to its left. The menu, a bare
+         button with no card round it, rises over the pair, flush with its
+         left edge, opened by the caret or shown while the pointer is over
+         the pair; its padding, rather than the other menus' margin, bridges
+         the gap, so the pointer keeps it open on the way up. Hover only shows it where there's a pointer
          that hovers (Tailwind's `hover` needs `(hover: hover)`), so a tap
          on a phone's camera doesn't open it. -->
       <div role="group" class="group/camera relative flex" data-menu>
@@ -505,20 +505,18 @@
               : "invisible opacity-0 group-hover/camera:visible group-hover/camera:opacity-100",
           ]}
         >
-          <div class="flex rounded-2xl paper p-1.5">
-            <button
-              class="button-icon"
-              aria-pressed={peeking}
-              title="Peek self"
-              aria-label="Peek self"
-              onclick={() => {
-                menu = null;
-                peekSelf();
-              }}
-            >
-              <UserRound size={18} />
-            </button>
-          </div>
+          <button
+            class="button-icon"
+            aria-pressed={peeking}
+            title="Peek self"
+            aria-label="Peek self"
+            onclick={() => {
+              menu = null;
+              peekSelf();
+            }}
+          >
+            <UserRound size={18} />
+          </button>
         </div>
         <button
           class="button-caret"
