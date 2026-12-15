@@ -18,6 +18,17 @@ export function supported(): boolean {
   );
 }
 
+/** Whether the Permissions API's "granted" for the camera or mic means
+ * getUserMedia will open it without a prompt. Gecko reports a persisted
+ * "Always Ask" as "granted" too (dom/permission/PermissionUtils.cpp,
+ * ActionToPermissionState, PROMPT_ACTION), and nothing a page can read
+ * tells the two apart: device labels there come back only after this
+ * document's own getUserMedia has succeeded, whatever was stored. Every
+ * Gecko browser (Firefox, Zen, LibreWolf, Floorp…) names Firefox in its
+ * user agent; Firefox on iOS is WebKit and doesn't. */
+export const grantIsSilent = (): boolean =>
+  !/\bFirefox\//.test(navigator.userAgent);
+
 export const canShareScreen = (): boolean =>
   !!navigator.mediaDevices?.getDisplayMedia && !isMobile();
 

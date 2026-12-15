@@ -35,6 +35,7 @@
     canPickSpeaker,
     getCamera,
     getMic,
+    grantIsSilent,
     levelMeter,
     listDevices,
     loadChoice,
@@ -119,8 +120,9 @@
   // press for what needs no asking. Only "granted" counts: "prompt" would
   // put a prompt on the page as it opens. A browser that can't say (one
   // without the camera and microphone names throws) leaves the requests as
-  // they are.
+  // they are, and so does one whose "granted" can still prompt.
   $effect(() => {
+    if (!grantIsSilent()) return;
     let current = true;
     const granted = (name: "camera" | "microphone") =>
       navigator.permissions
@@ -289,9 +291,13 @@
           ? "Camera blocked"
           : "Camera on",
   );
-  /** The preview's place opens as the camera is asked for, so the picture
-      has somewhere to arrive, and closes when it's turned off or refused. */
-  const stageOpen = $derived(cameraOn && cameraAccess !== "denied");
+  /** The preview's place opens once the browser has given the camera, so
+      no empty box waits under a prompt, and only beneath the camera's
+      row, which a camera already granted can beat to the page. It closes
+      when the camera's turned off or refused. */
+  const stageOpen = $derived(
+    step >= 1 && cameraOn && cameraAccess === "granted",
+  );
 
   /* Off, it asks for the mic; refused, it lets the refusal go, so the next
      press asks again; open, it mutes and unmutes. */
@@ -520,8 +526,8 @@
         {/if}
       </div>
 
-      <!-- The preview's place unfolds as the camera is asked for, softly
-           lit while it waits; at the first frame the picture opens from its
+      <!-- The preview's place unfolds once the camera is given, softly
+           lit until its first frame; then the picture opens from its
            middle (`iris`), and it closes the same way. -->
       {#if stageOpen}
         <!-- An inline-size container, so a portrait preview can be sized

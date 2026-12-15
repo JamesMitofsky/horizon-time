@@ -45,9 +45,10 @@ afterEach(() => {
 /** A page whose RTCPeerConnections and WebSockets the test can reach,
  * without any hook in the app itself; its browser has already granted the
  * camera and mic, unless told it hasn't. */
-async function newPage({ granted = true } = {}) {
+async function newPage({ granted = true, userAgent } = {}) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
+    ...(userAgent && { userAgent }),
   });
   if (granted)
     await context.grantPermissions(["camera", "microphone"], {
@@ -423,6 +424,37 @@ test("devices already granted open by themselves; others wait to be asked for", 
   assert.equal(await asked.evaluate(() => window.__asked), 0);
   await devicesOn(asked, { granted: false });
   await asked.context().close();
+
+  // Granted in Gecko, whose "granted" can be a remembered "Always Ask":
+  // nothing opens until asked for, and no preview waits for a camera.
+  const gecko = await newPage({
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0",
+  });
+  await gecko.addInitScript(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(
+      navigator.mediaDevices,
+    );
+    window.__asked = 0;
+    navigator.mediaDevices.getUserMedia = (c) => {
+      window.__asked++;
+      return real(c);
+    };
+  });
+  await toPreJoin(gecko, "Gecko");
+  await gecko
+    .getByRole("button", { name: "Request microphone", exact: true })
+    .waitFor();
+  assert.equal(
+    await gecko.evaluate(() =>
+      navigator.permissions.query({ name: "microphone" }).then((p) => p.state),
+    ),
+    "granted",
+  );
+  assert.equal(await gecko.evaluate(() => window.__asked), 0);
+  assert.equal(await gecko.locator("video").count(), 0);
+  await devicesOn(gecko, { granted: false });
+  await gecko.context().close();
 });
 
 test("a refused publish turns the control off, and it can be tried again", async () => {

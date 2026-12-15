@@ -214,10 +214,13 @@ it.
   row clips its contents and its backdrop blur would contain anything
   fixed inside it; while open, the menu follows the row every frame,
   because the column re-centres as rows unfold. The camera's preview unfolds beneath the
-  rows as it's asked for and opens from its middle at the first frame
-  (`iris`); the mic's level fills its toggle. Nothing asks for the camera
-  or the mic until its row is pressed, so the page opens with no
-  permission prompt. Join waits for a device asked for and not yet
+  rows once the browser has given the camera, never empty under a
+  prompt, and opens from its middle at the first frame (`iris`); the
+  mic's level fills its toggle. Nothing asks for the camera or the mic
+  until its row is pressed, so the page opens with no permission prompt,
+  except a device the Permissions API calls granted, which opens by
+  itself. Not in Gecko (`grantIsSilent`): Firefox and its forks report
+  a remembered "Always Ask" as granted, and opening it would prompt. Join waits for a device asked for and not yet
   answered, and joins without any refused or turned off since, which is
   how C-1's "join without devices" is met: both must be answered, but
   either answer will do. The call's link is shared with
