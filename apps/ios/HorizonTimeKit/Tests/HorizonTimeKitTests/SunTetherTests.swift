@@ -175,4 +175,61 @@ final class SunTetherTests: XCTestCase {
     library.remove(["a"])
     XCTAssertNil(library.event(matching: ["b"]))
   }
+
+  /// An unreadable file is moved aside rather than kept from being saved
+  /// over for good, and what was in it is still there to be looked at.
+  func testAnUnreadableLibraryIsSetAside() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let url = folder.appendingPathComponent("tethers.json")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    XCTAssertNil(try TetherLibrary.loadSettingAside(from: url).setAside)
+
+    var library = TetherLibrary()
+    library.keep(try tetheredNoon())
+    try library.save(to: url)
+    let read = try TetherLibrary.loadSettingAside(from: url)
+    XCTAssertEqual(read.library, library)
+    XCTAssertNil(read.setAside)
+
+    try Data("nonsense".utf8).write(to: url)
+    let recovered = try TetherLibrary.loadSettingAside(
+      from: url, now: Date(timeIntervalSince1970: 42))
+    XCTAssertEqual(recovered.library, TetherLibrary())
+    let aside = try XCTUnwrap(recovered.setAside)
+    XCTAssertEqual(aside.lastPathComponent, "tethers.unreadable-42.json")
+    XCTAssertEqual(try Data(contentsOf: aside), Data("nonsense".utf8))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    try recovered.library.save(to: url)
+    XCTAssertEqual(try TetherLibrary.load(from: url), TetherLibrary())
+  }
+
+  /// A one-time event is let go a while after it's past; a repeat never is,
+  /// however long ago it began.
+  func testSettledOneTimeEventsAreLetGo() throws {
+    let once = try tetheredNoon()
+    var repeating = try tetheredNoon()
+    repeating.keys = ["b"]
+    repeating.repeats = true
+    var library = TetherLibrary()
+    library.keep(once)
+    library.keep(repeating)
+
+    library.removeSettled(asOf: once.start.addingTimeInterval(TetheredEvent.settling - 60))
+    XCTAssertEqual(library.events.count, 2)
+    library.removeSettled(asOf: once.start.addingTimeInterval(TetheredEvent.settling + 60))
+    XCTAssertEqual(library.events, [repeating])
+  }
+
+  /// A file from before the calendar was kept still reads, and the calendar
+  /// is kept once known.
+  func testTheCalendarIsOptionalInTheFile() throws {
+    var noon = try tetheredNoon()
+    var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(noon)) as! [String: Any]
+    XCTAssertNil(json["calendar"])
+    noon.calendar = "work"
+    let encoded = try JSONEncoder().encode(noon)
+    XCTAssertEqual(try JSONDecoder().decode(TetheredEvent.self, from: encoded), noon)
+    json = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+    XCTAssertEqual(json["calendar"] as? String, "work")
+  }
 }
