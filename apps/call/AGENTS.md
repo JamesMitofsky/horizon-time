@@ -207,8 +207,14 @@ it.
   own shape) get a thin frame of that sky instead and the words on the
   picture. One clock in `CallView` repaints them as the readings change.
   Behind the call, in the gaps between panels and under the controls, is
-  the page's sky, the reader's own now, as on every other screen
-  (`Page.astro`). Tiles report their picture's size and visibility,
+  no sky but a neutral stage, a charcoal with the sky's paper grain: the
+  reader's own sky there would hide any panel whose sky matched it, a day
+  panel on a day page or a night one on a night page. While `CallView`
+  is mounted it claims the stage (`call-stage.svelte.ts`), and the page's
+  sky island (`CallSky.svelte`) unmounts the site's sky for it and sets
+  the page in the dark scheme the stage needs, which the sky sets
+  everywhere else; the sky and its scheme come back when the call ends.
+  Tiles report their picture's size and visibility,
   which drive the layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
   brings new participant objects. The caller's own camera is no tile but
@@ -251,8 +257,8 @@ it.
   `@source`, and adds the call's buttons, glass rounded rectangles over
   the sky (`button-main`, `button-secondary`, `button-icon`,
   `button-leave`), each moving by the site's `button-press`. The call's
-  bar has no surface behind it: its buttons stand on the sky, as the
-  pre-join's rows do. Components are written in utilities, as the site's
+  bar has no surface behind it: its buttons stand on the call's stage, as
+  the pre-join's rows stand on the sky. Components are written in utilities, as the site's
   are; Prettier sorts their classes against this file. The browser tests
   find tiles and the error banner by `data-tile` and `data-banner`, not
   by class.

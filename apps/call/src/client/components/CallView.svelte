@@ -20,6 +20,7 @@
   } from "@lucide/svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { mosaicRows } from "../../shared/mosaic.ts";
+  import { claimCallStage } from "../call-stage.svelte.ts";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
@@ -205,6 +206,11 @@
     return () => clearTimeout(timer);
   });
 
+  /* No sky behind the call but a neutral stage, so each person's panel of
+     sky stands out from it, the reader's own sky not hiding a panel that
+     matches it (call-stage.svelte.ts). */
+  claimCallStage();
+
   onMount(() => {
     /* Background timers are throttled, so a tab coming back catches up at
        once. */
@@ -310,9 +316,10 @@
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles over the reader's sky, and its
-     controls too: glass buttons standing on the sky with no bar behind
-     them, as the pre-join's rows do. -->
+<!-- The call fills the window, its panels on a neutral stage
+     (call-stage.svelte.ts), and its controls too: glass buttons standing
+     on the stage with no bar behind them, as the pre-join's rows stand on
+     the sky. -->
 <div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
   <!-- What the call needs to say, floating over its top, only while it
        applies. -->
@@ -390,7 +397,7 @@
         </div>
       {:else}
         <!-- Alone: nobody's tile to show yet, so a word in the middle of
-           the window, standing on the sky by itself. -->
+           the window, standing on the stage by itself. -->
         <div class="grid flex-1 place-items-center">
           <p class="font-bitter text-xl font-semibold tracking-tight text-ink">
             Waiting for others…

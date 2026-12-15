@@ -2,17 +2,18 @@
 /**
  * Every page: the site's document and sky (Shell.astro and PageSky.svelte,
  * from apps/web), with the call service's own head. The sky is the site's
- * default, now where the reader is (lib/page-sky), behind every page, the
- * call included, where each person's panel carries their own sky over it
- * (Tile.svelte). The site's nav, foot and music stay the site's: none of
- * them belong to a call. There's no router either, as the site has, since a
+ * default, now where the reader is (lib/page-sky), behind every page but
+ * the call, where each person's panel carries their own sky (Tile.svelte)
+ * and the page is a neutral stage under them (CallSky.svelte,
+ * call-stage.svelte.ts). The site's nav, foot and music stay the site's:
+ * none of them belong to a call. There's no router either, as the site has, since a
  * call must end with its page (`pagehide`, Room.svelte), which a navigation
  * that keeps the page wouldn't do.
  */
 import "../styles.css";
-import PageSky from "@horizon-time/web/components/PageSky.svelte";
 import Shell from "@horizon-time/web/layouts/Shell.astro";
 import favicon from "@horizon-time/web/favicon.svg?url";
+import CallSky from "../components/CallSky.svelte";
 
 interface Props {
   /** The page's title, before the service's name. */
@@ -30,7 +31,7 @@ const { title } = Astro.props;
     <title>{title ? `${title} - ${SITE_NAME}` : SITE_NAME}</title>
   </Fragment>
   <Fragment slot="sky">
-    <PageSky client:load source="now" />
+    <CallSky client:load />
   </Fragment>
   <slot />
 </Shell>
