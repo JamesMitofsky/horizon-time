@@ -40,6 +40,7 @@ import {
   findPublication,
   leave,
   linkExpired,
+  markLive,
   newCall,
   nextDeadline,
   publicationViews,
@@ -364,9 +365,10 @@ export class Room extends DurableObject<Env> {
     if (others.length) return;
     if (left) {
       await this.#remove(call, p.id);
-    } else {
-      p.disconnectedAt = Date.now();
+      await this.#save();
+      return;
     }
+    p.disconnectedAt = Date.now();
     await this.#save();
     this.#broadcastRoster();
   }
@@ -376,9 +378,8 @@ export class Room extends DurableObject<Env> {
     if (!record) return;
     const now = Date.now();
     if (call) {
-      const expired = expiredReconnects(call, now);
-      for (const pid of expired) await this.#remove(call, pid);
-      if (expired.length) this.#broadcastRoster();
+      for (const pid of expiredReconnects(call, now))
+        await this.#remove(call, pid);
       if (shouldClose(call, now)) await this.#closeCall(now);
     } else if (linkExpired(record, now)) {
       await this.ctx.storage.deleteAll();
@@ -427,6 +428,16 @@ export class Room extends DurableObject<Env> {
         if (msg.cameraOn !== undefined) me.cameraOn = msg.cameraOn;
         await this.#save();
         this.#broadcastRoster();
+        return;
+      }
+      case "live": {
+        if (markLive(call, me.id, msg.mids)) {
+          await this.#save();
+          this.#broadcast({
+            type: "publications",
+            publications: publicationViews(call),
+          });
+        }
         return;
       }
       case "chat": {
@@ -538,6 +549,7 @@ export class Room extends DurableObject<Env> {
             sessionId,
             mid: t.mid,
             sfuTrackName: t.sfuTrackName,
+            live: false,
           });
           if (t.simulcast) this.#sendEncodings(call, me.id, t.trackName);
         }
@@ -745,7 +757,6 @@ export class Room extends DurableObject<Env> {
           ws.close(CLOSE.removed, "removed");
         }
         await this.#save();
-        this.#broadcastRoster();
         return;
       }
       case "end":
@@ -764,6 +775,12 @@ export class Room extends DurableObject<Env> {
    * their publications (so nobody keeps receiving them) and their
    * subscriptions (so a removed participant whose browser ignores the
    * close stops receiving everyone else). Forced closes need no SDP.
+   *
+   * Everyone else hears first, then the SFU: the roster (their tile goes)
+   * and the publications (the transceivers close) go out before the
+   * forced close, a round trip to Cloudflare's API that the people still
+   * in the call would otherwise watch a frozen tile through. The room's
+   * state has already changed, so nothing the wait lets in sees them.
    */
   async #remove(call: Call, pid: string): Promise<void> {
     const p = call.participants[pid];
@@ -772,19 +789,23 @@ export class Room extends DurableObject<Env> {
     const subMids = (call.subscriptions[pid] ?? []).map((s) => s.mid);
     const held = call.subscriptions[pid] ?? [];
     const gone = leave(call, pid, Date.now());
+    // Not to a call that has ended: a new one may have started since, and
+    // `#broadcastRoster` only speaks for the current one.
+    if (this.#call === call) {
+      this.#broadcastRoster();
+      if (gone.length)
+        this.#broadcast({
+          type: "publications",
+          publications: publicationViews(call),
+        });
+    }
+    for (const publisher of new Set(held.map((s) => s.participantId)))
+      this.#sendEncodings(call, publisher, "camera");
     if (sessionId)
       await this.#forceClose(sessionId, [
         ...gone.map((g) => g.mid),
         ...subMids,
       ]);
-    for (const publisher of new Set(held.map((s) => s.participantId)))
-      this.#sendEncodings(call, publisher, "camera");
-    // Not from a call that has ended: a new one may have started since.
-    if (gone.length && this.#call === call)
-      this.#broadcast({
-        type: "publications",
-        publications: publicationViews(call),
-      });
   }
 
   async #closeCall(now: number): Promise<void> {

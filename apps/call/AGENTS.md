@@ -78,7 +78,8 @@ it.
   reconnect with it and the same identity takes back the same participant,
   publications and subscriptions. Removal force-closes the participant's
   publications and subscriptions at the SFU, so a browser that ignores the
-  close stops receiving too. One screen is shared at a time, the latest
+  close stops receiving too; everyone else is told first (roster, then
+  publications), so their tile doesn't wait on that round trip. One screen is shared at a time, the latest
   share winning: publishing a screen takes over from whoever is sharing,
   whose publication is dropped and force-closed at the SFU, and who is
   sent `screen-taken`. Waiting on the SFU or the Ledger lets other events
@@ -114,7 +115,13 @@ it.
   encodings the room says nobody pulls, and reconciles subscriptions with
   what the call page wants, retrying the ones that fail: a publication is
   announced before its media reaches the SFU, which refuses pulls until
-  then. A negotiation that fails or loses its socket halfway is recovered
+  then. So the publisher says when it's live (`live`, by mid, once its
+  connection is up, and again after a reconnect), the room announces it
+  again, and subscribers drop their backoff and pull it at once. SDP goes
+  to the SFU as soon as it's set, without waiting for ICE gathering: the
+  SFU takes no candidates from the browser, as Cloudflare's own examples
+  show, and the wait only held the first publish back while slow TURN
+  servers answered. A negotiation that fails or loses its socket halfway is recovered
   by `restart`, never by rolling the offer back, after which Chromium gives
   the next sender no mid. Turning the camera off unpublishes it, which
   releases the hardware; muting the mic only disables the track, so
@@ -192,7 +199,9 @@ it.
   padding, so `aspect-ratio` is the picture's), as large as its cell
   allows with the page's sky beside it; thumbnails under a
   shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
-  thin frame and the words on the picture. One clock
+  thin frame and the words on the picture. A tile keeps its initial
+  until its track's first frame plays, rather than showing a black
+  picture while the pull's media and first keyframe arrive. One clock
   in `CallView` repaints them as the readings change. Behind the call
   the page's sky is the call's, not the reader's: Horizon Time averaged
   over everyone in it (`src/shared/mean-sky.ts`), which `CallView` hands

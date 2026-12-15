@@ -59,6 +59,11 @@ export interface PublicationView {
   kind: TrackKind;
   /** Published with the `f`/`h`/`q` encodings. */
   simulcast: boolean;
+  /** Its publisher's connection to the SFU is up, so its media is reaching
+   * the SFU. A publication is announced before then, as soon as the SFU
+   * accepts it, and pulls of it may be refused until it's live; it's
+   * announced again when it goes live, so subscribers can pull it then. */
+  live: boolean;
 }
 
 /** One 30 s batch of a participant's receive and send stats (C-6). */
@@ -139,6 +144,9 @@ export type ClientMessage =
       micOn?: boolean;
       cameraOn?: boolean;
     }
+  /** These publications of the sender's (by mid) are live: its
+   * connection to the SFU is up. */
+  | { type: "live"; mids: string[] }
   | { type: "chat"; text: string }
   | { type: "stats"; samples: StatsSample[]; quality: Quality | null }
   | { type: "host"; command: HostAction }
@@ -376,6 +384,16 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         out[key] = v[key];
       }
       return out;
+    }
+    case "live": {
+      if (
+        !Array.isArray(v.mids) ||
+        v.mids.length === 0 ||
+        v.mids.length > TRACK_NAMES.length ||
+        !v.mids.every(isMid)
+      )
+        return null;
+      return { type: "live", mids: v.mids };
     }
     case "chat": {
       if (typeof v.text !== "string") return null;

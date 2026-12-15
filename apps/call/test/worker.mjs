@@ -138,13 +138,16 @@ class Signal {
   }
 }
 
-async function hostRoom() {
+/** A new room, made by a signed-in host. Hosts are told apart by name, and
+ * each may make 20 rooms an hour, so tests past the twentieth room bring
+ * their own. */
+async function hostRoom(name = "Hana Host") {
   const host = new Browser();
   assert.equal(
     (
       await host.request("/api/auth/dev", {
         method: "POST",
-        body: { name: "Hana Host" },
+        body: { name },
       })
     ).status,
     200,
@@ -317,6 +320,79 @@ test("publish, subscribe, layers and encoding pause", async () => {
   );
   h.ws.close(1000, "leave");
   g.ws.close(1000, "leave");
+});
+
+test("a publication is announced again when it goes live", async () => {
+  const { host, slug } = await hostRoom("Lena Live");
+  const h = new Signal(slug, (await host.join(slug)).token);
+  const hw = await h.next("welcome");
+  const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
+  await g.next("welcome");
+  const pub = await h.request({
+    op: "publish",
+    offer: "o",
+    tracks: [
+      { mid: "0", trackName: "mic" },
+      { mid: "1", trackName: "camera", simulcast: true },
+    ],
+  });
+  assert.equal(pub.ok, true, pub.error);
+  // Announced as soon as the SFU accepts it, before its media gets there.
+  const announced = await g.next("publications", (m) =>
+    m.publications.some((p) => p.participantId === hw.self.id),
+  );
+  assert.ok(announced.publications.every((p) => !p.live));
+  // Someone else can't vouch for it.
+  g.send({ type: "live", mids: ["0", "1"] });
+  h.send({ type: "live", mids: ["0", "1"] });
+  const live = await g.next("publications", (m) =>
+    m.publications.some((p) => p.live),
+  );
+  assert.ok(live.publications.every((p) => p.live));
+  // Said again, as after a reconnect: nothing new, so nothing sent.
+  h.send({ type: "live", mids: ["0", "1"] });
+  h.send({ type: "ping" });
+  await h.next("pong");
+  await g.request({ op: "renegotiate", answer: "a" }).catch(() => {});
+  assert.equal(
+    g.messages.filter((m) => m.type === "publications").length,
+    0,
+    "no announcement for a publication already live",
+  );
+  h.ws.close(1000, "leave");
+  g.ws.close(1000, "leave");
+});
+
+test("someone who leaves is gone before the SFU has closed their tracks", async () => {
+  const { host, slug } = await hostRoom("Lena Leave");
+  const h = new Signal(slug, (await host.join(slug)).token);
+  await h.next("welcome");
+  const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
+  const gus = (await g.next("welcome")).self.id;
+  const pub = await g.request({
+    op: "publish",
+    offer: "o",
+    tracks: [{ mid: "0", trackName: "mic" }],
+  });
+  assert.equal(pub.ok, true, pub.error);
+  await h.next("publications", (m) => m.publications.length === 1);
+  // The forced close is held: the room must not wait on it to tell the
+  // others.
+  let release, arrive;
+  const released = new Promise((r) => (release = r));
+  const closing = new Promise((r) => (arrive = r));
+  stack.sfu.hooks.intercept = async (c) => {
+    if (!c.path.endsWith("/tracks/close")) return;
+    arrive();
+    await released;
+  };
+  g.ws.close(1000, "leave");
+  await closing;
+  await h.next("roster", (m) => !m.participants.some((p) => p.id === gus));
+  await h.next("publications", (m) => m.publications.length === 0);
+  stack.sfu.hooks.intercept = null;
+  release();
+  h.ws.close(1000, "leave");
 });
 
 test("one screen share at a time: a new one takes over", async () => {
