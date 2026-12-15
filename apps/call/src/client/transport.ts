@@ -23,6 +23,7 @@ import type {
   Rid,
   TrackName,
 } from "../shared/protocol.ts";
+import { LAYER_COST, SCREEN_COST } from "../shared/layers.ts";
 import type { Failure } from "./problems.ts";
 import { ConnectionLost, RequestFailed, type Signal } from "./signal.ts";
 
@@ -42,15 +43,22 @@ export interface Wanted {
   rid?: Rid;
 }
 
-/** The camera's simulcast encodings: 720p, 360p and 180p, with the
- * planning bitrates from the bandwidth budget. Names sort best first, as
- * the SFU's `asciibetical` fallback expects. */
+/** The camera's simulcast encodings: the camera's own size (1080p where it
+ * has it, else 720p), half and a quarter. Each scale is set rather than
+ * left to the browser, since WebKit reported 1 for every layer until 2024
+ * (WebKit bug 279193). The caps are ceilings, not targets: libwebrtc holds
+ * each lower layer to its own target for its size and gives the top layer
+ * what's left (webrtc's video/config/simulcast.cc), and its rate allocator
+ * turns off the top layers, from the top down, when the uplink can't carry
+ * their minimum, so a slow uplink sends 540p or 270p rather than a
+ * starved 1080p. Names sort best first, as the SFU's `asciibetical`
+ * fallback expects. shared/layers.ts plans with the same numbers. */
 const CAMERA_ENCODINGS: RTCRtpEncodingParameters[] = [
-  { rid: "f", maxBitrate: 1_700_000 },
-  { rid: "h", scaleResolutionDownBy: 2, maxBitrate: 450_000 },
-  { rid: "q", scaleResolutionDownBy: 4, maxBitrate: 150_000 },
+  { rid: "f", scaleResolutionDownBy: 1, maxBitrate: LAYER_COST.f },
+  { rid: "h", scaleResolutionDownBy: 2, maxBitrate: LAYER_COST.h },
+  { rid: "q", scaleResolutionDownBy: 4, maxBitrate: LAYER_COST.q },
 ];
-const SCREEN_ENCODING: RTCRtpEncodingParameters = { maxBitrate: 2_500_000 };
+const SCREEN_ENCODING: RTCRtpEncodingParameters = { maxBitrate: SCREEN_COST };
 
 /** How long a `disconnected` connection gets to come back by itself before
  * it's replaced. ICE consent checks fail after about this long anyway. */
