@@ -47,8 +47,10 @@ it.
   below the minimum connection.
 - `src/shared/speaker.ts` — the active speaker from receivers' audio
   levels, smoothed, with a hold time so the highlight doesn't flicker.
-- `src/shared/mean-sky.ts` — the call's sky: Horizon Time averaged over
-  everyone in the call, as a moment over the reader's place (see
+- `src/shared/mosaic.ts` — how the stage is shared out in panels, one to
+  each person on it: rows of equal height, each split evenly between its
+  panels, the counts as even as they go and the shorter rows first, as
+  many rows as make the smallest picture largest (see
   `src/client/components/` below).
 - `src/shared/quality.ts`, `src/shared/budget.ts` — the good/fair/poor
   indicator, and the month's 900 GB budget with its 80% warning.
@@ -58,7 +60,8 @@ it.
   each WebSocket on to with the caller's place in `X-Call-Place`, set by
   the Worker alone (a copy the browser sent is replaced). The room cleans
   it (`cleanPlace`, rounding to two places) and puts it in the roster, for
-  the sky each tile is framed in; it's taken again on every reconnect.
+  the sky each person's panel is painted with; it's taken again on every
+  reconnect.
 - `src/worker/index.ts` — the routes. Every POST must carry our own
   `Origin`. The token route's lock and cap checks only spare the user a
   pointless WebSocket; the room enforces both. A participant reconnecting
@@ -174,39 +177,45 @@ it.
   pointer is over one. An error's offers "Debug message", which copies its
   debug text. A notice carries an id, so a toast on its way out can't
   dismiss a newer one. It shows the others
-  only, never the reader's own tile, in a grid whose short row comes
-  first, centred, as the site's home-base page lays out its cards; alone,
-  a card with the link to share. There's no top bar: the call's state
+  only, never the reader's own tile, each in a panel of the stage
+  (`src/shared/mosaic.ts`): two split it in halves, side by side on a
+  wide window and stacked on a phone held upright, four take a quarter
+  each. The panels are one grid with as many columns as every row's count
+  divides, so a panel moving rows as people join and leave keeps its
+  element and its video. On a phone held upright no row is under 9rem
+  and no more than two share one, past which the stage scrolls. Alone,
+  a word that the call is waiting for others. There's no top bar: the call's state
   floats over the top in chips while it applies, and the controls are
   icons in one bar at the foot (`button-icon`), each named by its title
   and label: a device turned off and Leave have their icon red and no
   more, Leave filling red only under the pointer (`button-leave`), and
   for the host Leave asks whether to end the call for everyone. Leave's icon is Tabler's
-  door-exit (`DoorExit.svelte`, with its MIT notice). Tiles
-  (`Tile.svelte`) are framed in the sky over their person now, from
-  their place in the roster (apps/web's `lib/sky.ts`: its ground, glow
-  and sun, not its stars and clouds, which barely show in a frame), with
-  a band at the foot giving their name, city and Horizon Time there, and
-  the site's sun-circuit glyph (`SunCircuit.svelte`). A tile's picture
-  takes its camera's shape, never cropped (the frame and band are its
-  padding, so `aspect-ratio` is the picture's), as large as its cell
-  allows with the page's sky beside it; thumbnails under a
-  shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
-  thin frame and the words on the picture. One clock
-  in `CallView` repaints them as the readings change. Behind the call
-  the page's sky is the call's, not the reader's: Horizon Time averaged
-  over everyone in it (`src/shared/mean-sky.ts`), which `CallView` hands
-  to the page's sky (`call-sky.svelte.ts`, `CallSky.svelte`) on that clock
-  and as people join and leave. Each person's place in their sun cycle is
-  an angle (sunrise 0, sunset π, each phase spread evenly over its own
-  length), the angles' circular mean is the call's, and it's drawn over
-  the reader's own place at the moment in their cycle that stands there,
-  so a call of one shows the sky the reader joined from. Anyone
-  unplaced, or past the polar circles, doesn't count; with nobody left,
-  or angles that cancel exactly, the sky is the reader's now, as on every
-  other screen (`Page.astro`). Tiles
-  report their size and visibility, which drive the
-  layer each pulls; hidden tiles pull no video. A tile's observers key
+  door-exit (`DoorExit.svelte`, with its MIT notice). A tile
+  (`Tile.svelte`) is its person's panel, painted with the sky over them
+  now, from their place in the roster (apps/web's `lib/sky.ts`: its
+  ground, glow, sun and stars, the stars' drawing copied from
+  `Sky.svelte`, but not its clouds, which would mostly drift behind the
+  picture), or plain paper where they couldn't be placed. Their camera
+  is inset in it with a margin of sky all round, and under the camera a
+  band on that sky gives their name, city and Horizon Time there, with
+  the site's sun-circuit glyph (`SunCircuit.svelte`). The picture takes
+  its camera's shape, never cropped, as large as the panel allows less
+  its margin and the band (the panel is a size container, and the margin
+  and band are reckoned in `mosaic.ts` as in the tile, so the layout's
+  choice of rows matches what's drawn), and the sky fills the rest.
+  Thumbnails under a shared screen (`SharedScreen.svelte`, drawn at its
+  own shape) get a thin frame of that sky instead and the words on the
+  picture. One clock in `CallView` repaints them as the readings change.
+  Behind the call, in the gaps between panels and under the controls, is
+  no sky but a neutral stage, a charcoal with the sky's paper grain: the
+  reader's own sky there would hide any panel whose sky matched it, a day
+  panel on a day page or a night one on a night page. While `CallView`
+  is mounted it claims the stage (`call-stage.svelte.ts`), and the page's
+  sky island (`CallSky.svelte`) unmounts the site's sky for it and sets
+  the page in the dark scheme the stage needs, which the sky sets
+  everywhere else; the sky and its scheme come back when the call ends.
+  Tiles report their picture's size and visibility,
+  which drive the layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
   brings new participant objects. The caller's own camera is no tile but
   a bare picture over the stage's top right, unframed since it isn't
@@ -248,8 +257,8 @@ it.
   `@source`, and adds the call's buttons, glass rounded rectangles over
   the sky (`button-main`, `button-secondary`, `button-icon`,
   `button-leave`), each moving by the site's `button-press`. The call's
-  bar has no surface behind it: its buttons stand on the sky, as the
-  pre-join's rows do. Components are written in utilities, as the site's
+  bar has no surface behind it: its buttons stand on the call's stage, as
+  the pre-join's rows stand on the sky. Components are written in utilities, as the site's
   are; Prettier sorts their classes against this file. The browser tests
   find tiles and the error banner by `data-tile` and `data-banner`, not
   by class.

@@ -38,7 +38,8 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   so a change to how the sky is drawn there (`Sky.svelte`) may want making
   here too. The glyph is `SunCircuit.svelte`, which the call service
   (apps/call) also draws, with `lib/sky.ts` and `lib/horizon-pair.ts`, in
-  the frame round each person's tile: the package exports all three, so a
+  the panel of sky each person in a call is given: the package exports
+  all three, and the panel copies `Sky.svelte`'s stars, so a
   change to them may want checking there. Under the cards, a scrubber
   (`HomeBaseScrubber.svelte`) moves every card together up to twelve hours
   either side of now, as an offset that keeps running with the clock; its
