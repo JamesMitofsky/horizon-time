@@ -41,10 +41,15 @@ it.
   `activeEncodings` always keeps `q` on: it gives the SFU's fallback a
   layer to drop to, and the SFU garbage-collects a track that receives no
   packets for 30 s, so a camera with every layer paused would vanish.
-- `src/shared/layers.ts` — which RID each tile pulls (`f` for a tile at
-  least 960 px wide when it's the only one on screen, a call of two; `q`
-  under 400 px; `h` otherwise), per quality profile, and the degraded plan
-  below the minimum connection.
+- `src/shared/layers.ts` — which RID each tile pulls, per quality
+  profile, and the degraded plan below the minimum connection. In
+  Standard a tile pulls the smallest layer that fills its picture in
+  device pixels (`q` to 480 on the long side, `h` to 960, `f` beyond), so
+  a Retina screen gets the sharper layer its pixels can show; then the
+  whole plan keeps to a 4.5 Mbps downlink budget, less a screen being
+  watched, stepping the largest layers down first and, among those,
+  whoever has spoken least recently. Below that the SFU's own per-track
+  bandwidth fallback takes over.
 - `src/shared/speaker.ts` — the active speaker from receivers' audio
   levels, smoothed, with a hold time so the highlight doesn't flicker.
 - `src/shared/mosaic.ts` — how the stage is shared out in panels, one to
@@ -112,7 +117,10 @@ it.
 - `src/client/transport.ts` — the browser's connection to the SFU. Every
   negotiation runs through one queue, because the SFU requires a session's
   mutations to be serialized, each finished before the next. It publishes
-  the camera with three encodings, asks for Opus DTX by adding `usedtx=1`
+  the camera with three encodings (the camera's own size, 1080p on a
+  computer and 720p on a phone, then half and a quarter, capped at
+  2.5 Mbps, 800 kbps and 250 kbps; libwebrtc turns the top ones off when
+  the uplink can't carry them), asks for Opus DTX by adding `usedtx=1`
   to the SFU's answer (DTX is the receiver's request), pauses the
   encodings the room says nobody pulls, and reconciles subscriptions with
   what the call page wants, retrying the ones that fail: a publication is
@@ -270,9 +278,9 @@ it.
   People panel (mute is on each tile). H-1's lock and H-3's remove have
   no button for now, though the room and the controller still carry
   them, and a locked call still shows its Locked pill. A shared screen still gets the large view with everyone in a
-  strip under it. The `f` layer the featured tile pulled now goes to a
-  lone tile wide enough for it, so the budget's one large tile still
-  holds. You see yourself before joining, and in the call only when you
+  strip under it. The `f` layer the featured tile pulled now goes to any
+  tile large enough for it, as many as the downlink budget in
+  `layers.ts` allows. You see yourself before joining, and in the call only when you
   peek.
 - **Everyone's rough place is shown to the call**, as the sky round their
   tile and the city in its band, from Cloudflare's IP geolocation, said

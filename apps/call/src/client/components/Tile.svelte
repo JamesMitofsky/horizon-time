@@ -102,14 +102,37 @@
     const el = tile;
     const participantId = id;
     if (!el) return;
+    // In device pixels, which is what the layer has to fill: a picture
+    // 500 CSS pixels wide on a Retina screen shows 1000 of the camera's.
     let width = el.clientWidth;
+    let height = el.clientHeight;
     let visible = true;
-    const report = () =>
-      controller.reportTile({ participantId, width, visible });
+    const report = () => {
+      const dpr = window.devicePixelRatio || 1;
+      controller.reportTile({
+        participantId,
+        width: width * dpr,
+        height: height * dpr,
+        visible,
+      });
+    };
     const resize = new ResizeObserver(([entry]) => {
-      width = entry!.contentRect.width;
+      ({ width, height } = entry!.contentRect);
       report();
     });
+    // Moving the window to a screen of another density changes the
+    // pixels without resizing anything.
+    let density: MediaQueryList | undefined;
+    const watchDensity = () => {
+      density?.removeEventListener("change", onDensity);
+      density = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      density.addEventListener("change", onDensity);
+    };
+    const onDensity = () => {
+      watchDensity();
+      report();
+    };
+    watchDensity();
     const intersect = new IntersectionObserver(([entry]) => {
       visible = entry!.isIntersecting;
       report();
@@ -120,6 +143,7 @@
     return () => {
       resize.disconnect();
       intersect.disconnect();
+      density?.removeEventListener("change", onDensity);
       controller.reportTile({ participantId, gone: true });
     };
   });
