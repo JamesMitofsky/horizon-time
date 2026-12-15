@@ -180,6 +180,7 @@ export class CallController {
         if (previous && previous !== msg.self.id) this.transport.restart();
         this.transport.setPublications(msg.publications);
         this.#sendState();
+        this.transport.restateLive();
         this.#updateWanted();
         return;
       }

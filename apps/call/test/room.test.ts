@@ -10,8 +10,10 @@ import {
   dropSession,
   expiredReconnects,
   leave,
+  markLive,
   newCall,
   nextDeadline,
+  publicationViews,
   removePublications,
   screenSharer,
   shouldClose,
@@ -107,6 +109,25 @@ test("unpublishing drops everyone's subscriptions to it", () => {
   assert.equal(gone.length, 1);
   assert.deepEqual(call.publications, []);
   assert.deepEqual(call.subscriptions.a, []);
+});
+
+test("a publication is live once its publisher says so, and only theirs", () => {
+  const call = callWith("pub", "a");
+  call.publications.push({ ...camera("pub"), live: false });
+  assert.equal(publicationViews(call)[0]!.live, false);
+  // Someone else can't vouch for it, and a mid it doesn't have does nothing.
+  assert.equal(markLive(call, "a", ["1"]), false);
+  assert.equal(markLive(call, "pub", ["9"]), false);
+  assert.equal(markLive(call, "pub", ["1"]), true);
+  assert.equal(publicationViews(call)[0]!.live, true);
+  // Said again, as after a reconnect: nothing new to tell anyone.
+  assert.equal(markLive(call, "pub", ["1"]), false);
+});
+
+test("a publication stored before liveness was tracked counts as live", () => {
+  const call = callWith("pub");
+  call.publications.push(camera("pub"));
+  assert.equal(publicationViews(call)[0]!.live, true);
 });
 
 test("dropping a session forgets its publications, subscriptions and ID", () => {

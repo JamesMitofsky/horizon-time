@@ -94,6 +94,11 @@
     const { width, height } = track?.getSettings() ?? {};
     return width && height ? width / height : 16 / 9;
   });
+  /* The track whose first frame has played. Until then the tile keeps
+     their initial rather than a black picture: a pull's media arrives a
+     moment after its track, and only from the next keyframe. */
+  let framed = $state<MediaStreamTrack | null>(null);
+  const showing = $derived(!!track && p.cameraOn && framed === track);
   // Every snapshot brings a new participant object; the observers only
   // start over when the participant itself changes.
   const id = $derived(p.id);
@@ -260,8 +265,15 @@
 <!-- The camera, or their initial with it off, and what's said over it. -->
 {#snippet picture()}
   {#if track && p.cameraOn}
-    <Video {track} onaspect={(a) => (measured = a)} />
-  {:else}
+    <div class={["absolute inset-0", !showing && "opacity-0"]}>
+      <Video
+        {track}
+        onaspect={(a) => (measured = a)}
+        onframe={() => (framed = track)}
+      />
+    </div>
+  {/if}
+  {#if !showing}
     <div class="absolute inset-0 grid place-items-center">
       <span
         class="grid size-16 place-items-center rounded-full bg-white/10 font-bitter text-3xl font-semibold text-white/80"
