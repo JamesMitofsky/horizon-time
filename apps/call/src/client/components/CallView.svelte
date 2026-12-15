@@ -106,7 +106,7 @@
      fades out; the chat slides in from the right and back out to it. */
   const dropIn = $derived({ y: -8, duration: 250 * motion, easing: cubicOut });
   const fadeOut = $derived({ duration: 150 * motion });
-  const PEEK_MS = 7000;
+  const PEEK_MS = 5000;
   let peeking = $state(false);
   /** Counts peeks, so a peek while the picture shows restarts its bar. */
   let peeks = $state(0);
@@ -489,15 +489,6 @@
     <footer
       class="col-start-2 flex max-w-full flex-wrap items-center justify-center gap-4"
     >
-      <button
-        class="button-icon"
-        data-off={!s.micOn || undefined}
-        title={s.micOn ? "Mute" : "Unmute"}
-        aria-label={s.micOn ? "Mute" : "Unmute"}
-        onclick={() => void controller.toggleMic().catch(controller.showError)}
-      >
-        {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
-      </button>
       <!-- The camera, its menu's caret joined to its left. The menu rises
          over the pair, flush with its left edge, opened by the caret or
          shown while the pointer is over the pair; its padding, rather than
@@ -551,6 +542,15 @@
             />{/if}
         </button>
       </div>
+      <button
+        class="button-icon"
+        data-off={!s.micOn || undefined}
+        title={s.micOn ? "Mute" : "Unmute"}
+        aria-label={s.micOn ? "Mute" : "Unmute"}
+        onclick={() => void controller.toggleMic().catch(controller.showError)}
+      >
+        {#if s.micOn}<Mic size={18} />{:else}<MicOff size={18} />{/if}
+      </button>
       {#if canShareScreen()}
         {#if s.screen}
           <button
