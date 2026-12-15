@@ -19,8 +19,8 @@
     VideoOff,
   } from "@lucide/svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
-  import { meanSky } from "../../shared/mean-sky.ts";
-  import { drawCallSky } from "../call-sky.svelte.ts";
+  import { mosaicRows } from "../../shared/mosaic.ts";
+  import { claimCallStage } from "../call-stage.svelte.ts";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
@@ -206,11 +206,10 @@
     return () => clearTimeout(timer);
   });
 
-  /* The sky behind the call: Horizon Time averaged over everyone in it,
-     the reader included (shared/mean-sky.ts), read again on the call's
-     clock and whenever the roster changes, so it moves with the sun and
-     with each person who joins or leaves. */
-  drawCallSky(() => meanSky(now, s.participants, self?.id ?? null));
+  /* No sky behind the call but a neutral stage, so each person's panel of
+     sky stands out from it, the reader's own sky not hiding a panel that
+     matches it (call-stage.svelte.ts). */
+  claimCallStage();
 
   onMount(() => {
     /* Background timers are throttled, so a tab coming back catches up at
@@ -235,29 +234,47 @@
     };
   });
 
-  /* The grid: as near square as the count allows, two across at most on a
-     phone held upright, where it scrolls instead. Every row full but the
-     first, which takes what's left over, centred, as the home-base page
-     lays out its cards: a grid of twice the columns where each tile spans
-     two, so a short row can sit offset by half a tile for each it lacks. */
+  /* The stage, shared out in panels, one to each of the others, each
+     painted with the sky over them (Tile.svelte): rows of equal height,
+     each split evenly between its panels, as many rows as make the
+     smallest picture largest (shared/mosaic.ts). So two people split the
+     stage in halves, side by side on a wide window and stacked on a phone
+     held upright, and four take a quarter each. On a phone held upright,
+     two across at most, and no row under 9rem: past that the stage
+     scrolls. */
   const portraitPhone = new MediaQuery(
     "(max-width: 639px) and (orientation: portrait)",
   );
-  const columns = $derived(
-    Math.min(
-      Math.ceil(Math.sqrt(others.length || 1)),
-      portraitPhone.current ? 2 : Infinity,
+  const wide = new MediaQuery("(min-width: 48rem)");
+  /** The space between panels, as the call's other gaps (`md:gap-3`). */
+  const gap = $derived(wide.current ? 12 : 8);
+  const MIN_ROW_REM = 9;
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
+  const rowCounts = $derived(
+    mosaicRows(others.length, stageWidth, stageHeight, {
+      gap,
+      maxColumns: portraitPhone.current ? 2 : Infinity,
+      minRowHeight: portraitPhone.current ? MIN_ROW_REM * 16 : 0,
+    }),
+  );
+  /* Drawn as one grid, so a panel moving to another row as people join
+     and leave keeps its element, and its video: as many columns as every
+     row's count divides, each panel spanning its row's share of them. */
+  const gridColumns = $derived(
+    rowCounts.reduce((a, b) => (a * b) / gcd(a, b), 1),
+  );
+  const placement = $derived(
+    rowCounts.flatMap((count, row) =>
+      Array.from({ length: count }, () => ({
+        row: row + 1,
+        span: gridColumns / count,
+      })),
     ),
   );
-  const rows = $derived(Math.ceil(others.length / columns));
-  const columnStarts = $derived.by(() => {
-    const first = others.length - (rows - 1) * columns;
-    return Array.from({ length: rows }, (_, row) =>
-      row === 0 ? first : columns,
-    ).flatMap((length) =>
-      Array.from({ length }, (_, place) => columns - length + 2 * place + 1),
-    );
-  });
+  function gcd(a: number, b: number): number {
+    return b ? gcd(b, a % b) : a;
+  }
 
   /* A call's state, said in a chip floating over the top of the call: the
      nav's pill (apps/web's SiteNav.astro), on the paper. A warning's is
@@ -299,9 +316,10 @@
   />
 {/snippet}
 
-<!-- The call fills the window, its tiles over the reader's sky, and its
-     controls too: glass buttons standing on the sky with no bar behind
-     them, as the pre-join's rows do. -->
+<!-- The call fills the window, its panels on a neutral stage
+     (call-stage.svelte.ts), and its controls too: glass buttons standing
+     on the stage with no bar behind them, as the pre-join's rows stand on
+     the sky. -->
 <div class="relative flex h-dvh flex-col gap-2 p-2 call-type md:gap-3 md:p-3">
   <!-- What the call needs to say, floating over its top, only while it
        applies. -->
@@ -358,19 +376,20 @@
         </div>
       {:else if others.length}
         <div
-          class={[
-            "grid flex-1 gap-2 md:gap-3",
-            portraitPhone.current
-              ? "auto-rows-[minmax(9rem,1fr)] overflow-y-auto"
-              : "grid-rows-[repeat(var(--rows),minmax(0,1fr))]",
-          ]}
-          style:grid-template-columns="repeat({columns * 2}, minmax(0, 1fr))"
-          style:--rows={rows}
+          class="grid min-w-0 flex-1 overflow-y-auto"
+          style:gap="{gap}px"
+          style:grid-template-columns="repeat({gridColumns}, minmax(0, 1fr))"
+          style:grid-template-rows="repeat({rowCounts.length}, minmax({portraitPhone.current
+            ? `${MIN_ROW_REM}rem`
+            : '0'}, 1fr))"
+          bind:clientWidth={stageWidth}
+          bind:clientHeight={stageHeight}
         >
           {#each others as p, i (p.id)}
             <div
-              class="col-span-2 flex min-h-0 *:flex-1"
-              style:grid-column-start={columnStarts[i]}
+              class="flex min-h-0 min-w-0 *:flex-1"
+              style:grid-row={placement[i]?.row}
+              style:grid-column="span {placement[i]?.span ?? 1}"
             >
               {@render tile(p)}
             </div>
@@ -378,7 +397,7 @@
         </div>
       {:else}
         <!-- Alone: nobody's tile to show yet, so a word in the middle of
-           the window, standing on the sky by itself. -->
+           the window, standing on the stage by itself. -->
         <div class="grid flex-1 place-items-center">
           <p class="font-bitter text-xl font-semibold tracking-tight text-ink">
             Waiting for others…
