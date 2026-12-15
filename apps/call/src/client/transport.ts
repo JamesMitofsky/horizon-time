@@ -5,6 +5,13 @@
 // every negotiation goes through one queue here. The room makes the API
 // calls; this side owns the SDP.
 //
+// Offers and answers go to the SFU as soon as they're set, without waiting
+// for ICE gathering: the SFU takes no candidates from the browser, which
+// finds its way to the SFU's own (Cloudflare's examples and its PartyTracks
+// client send the SDP straight after setLocalDescription). Waiting for
+// gathering to complete only held the first publish back, by as long as the
+// slowest TURN server took to answer.
+//
 // Reconnecting replaces the connection rather than restarting ICE on it:
 // Cloudflare documents session replacement for a connection that failed
 // (https://developers.cloudflare.com/realtime/sfu/concepts/negotiation/)
@@ -48,7 +55,6 @@ const SCREEN_ENCODING: RTCRtpEncodingParameters = { maxBitrate: 2_500_000 };
 /** How long a `disconnected` connection gets to come back by itself before
  * it's replaced. ICE consent checks fail after about this long anyway. */
 const DISCONNECTED_GRACE_MS = 5000;
-const GATHER_TIMEOUT_MS = 2500;
 /** Waits between attempts at subscriptions that failed. */
 const RETRY_MIN_MS = 500;
 const RETRY_MAX_MS = 8000;
@@ -88,24 +94,12 @@ function notReady(err: unknown): 410 | 425 | null {
   return status === 410 || status === 425 ? status : null;
 }
 
-function gathered(pc: RTCPeerConnection): Promise<void> {
-  if (pc.iceGatheringState === "complete") return Promise.resolve();
-  return new Promise((resolve) => {
-    const done = () => {
-      pc.removeEventListener("icegatheringstatechange", check);
-      clearTimeout(timer);
-      resolve();
-    };
-    const check = () => pc.iceGatheringState === "complete" && done();
-    const timer = setTimeout(done, GATHER_TIMEOUT_MS);
-    pc.addEventListener("icegatheringstatechange", check);
-  });
-}
-
 interface Local {
   track: MediaStreamTrack;
   /** Its sender on the current connection, once it has been offered. */
   transceiver: RTCRtpTransceiver | null;
+  /** The SFU has accepted it on the current connection. */
+  published: boolean;
 }
 
 export class CallTransport {
@@ -165,7 +159,7 @@ export class CallTransport {
 
   #open(): void {
     const pc = new RTCPeerConnection({
-      iceServers: this.#iceServers as RTCIceServer[],
+      iceServers: this.#iceServers,
       bundlePolicy: "max-bundle",
     });
     this.#pc = pc;
@@ -183,7 +177,8 @@ export class CallTransport {
       this.onConnection(pc.connectionState);
       if (this.#disconnectTimer) clearTimeout(this.#disconnectTimer);
       this.#disconnectTimer = null;
-      if (pc.connectionState === "failed") this.restart();
+      if (pc.connectionState === "connected") this.#announceLive();
+      else if (pc.connectionState === "failed") this.restart();
       else if (pc.connectionState === "disconnected")
         this.#disconnectTimer = setTimeout(() => {
           if (pc === this.#pc && pc.connectionState !== "connected")
@@ -305,7 +300,11 @@ export class CallTransport {
       });
     }
     if (track) {
-      this.#local.set(trackName, { track, transceiver: null });
+      this.#local.set(trackName, {
+        track,
+        transceiver: null,
+        published: false,
+      });
       return this.#enqueue(() => this.#publish([trackName]));
     }
     this.#local.delete(trackName);
@@ -325,6 +324,7 @@ export class CallTransport {
     void this.#enqueue(async () => {
       local.transceiver?.stop();
       local.transceiver = null;
+      local.published = false;
     });
   }
 
@@ -355,6 +355,7 @@ export class CallTransport {
       for (const { name, local, transceiver } of tracks) {
         transceiver.stop();
         local.transceiver = null;
+        local.published = false;
         if (this.#local.get(name) !== local) continue;
         this.#local.delete(name);
         this.onUnpublished(name);
@@ -363,7 +364,6 @@ export class CallTransport {
     let failed;
     try {
       await pc.setLocalDescription(await pc.createOffer());
-      await gathered(pc);
       const res = await this.#signal.request({
         op: "publish",
         offer: pc.localDescription!.sdp,
@@ -396,6 +396,8 @@ export class CallTransport {
       failed.some((f) => f.mid === a.transceiver.mid),
     );
     giveUp(refused);
+    for (const a of added) if (a.local.transceiver) a.local.published = true;
+    this.#announceLive();
     for (const { name } of added) {
       const active = this.#encodings.get(name);
       if (active) await this.#applyEncodings(name, active);
@@ -414,7 +416,6 @@ export class CallTransport {
     if (!mid) return;
     try {
       await pc.setLocalDescription(await pc.createOffer());
-      await gathered(pc);
       const { answer } = await this.#signal.request({
         op: "unpublish",
         offer: pc.localDescription!.sdp,
@@ -445,7 +446,7 @@ export class CallTransport {
     if (!params.encodings?.length) return;
     let changed = false;
     for (const enc of params.encodings) {
-      const on = enc.rid ? active.includes(enc.rid as Rid) : true;
+      const on = enc.rid ? active.some((rid) => rid === enc.rid) : true;
       if (enc.active !== on) {
         enc.active = on;
         changed = true;
@@ -454,11 +455,47 @@ export class CallTransport {
     if (changed) await sender.setParameters(params);
   }
 
+  /** Tell the room which of our publications are live: accepted by the SFU
+   * on a connection that's up, so their media is reaching it. The room
+   * announces a publication as soon as the SFU accepts it, while the
+   * publisher's connection is still being set up, and the SFU refuses pulls
+   * until its media arrives (Cloudflare's own example waits for the
+   * connection before others pull). Others pull again the moment it's
+   * live, rather than at their next retry. Sent each time the connection
+   * comes up and after each publish on one that's up; the room ignores a
+   * publication already live, and a reconnect restates it (`restateLive`). */
+  #announceLive(): void {
+    if (this.#closed || this.#pc.connectionState !== "connected") return;
+    const mids: string[] = [];
+    for (const local of this.#local.values()) {
+      const mid = local.published ? local.transceiver?.mid : null;
+      if (mid) mids.push(mid);
+    }
+    if (mids.length) this.#signal.send({ type: "live", mids });
+  }
+
+  /** The signaling connection came back: say again what's live, in case it
+   * was lost with the old socket. */
+  restateLive(): void {
+    this.#announceLive();
+  }
+
   // ---- Subscribing -----------------------------------------------------
 
-  /** The room's publications changed. */
+  /** The room's publications changed. One that has just gone live is
+   * pulled now: anything still backing off from refused pulls (refused
+   * because that media hadn't reached the SFU) starts over. */
   setPublications(publications: PublicationView[]): void {
+    const wasLive = new Set(
+      this.#publications.filter((p) => p.live).map((p) => p.id),
+    );
     this.#publications = publications;
+    if (
+      publications.some(
+        (p) => p.live && p.participantId !== this.#selfId && !wasLive.has(p.id),
+      )
+    )
+      this.#cancelRetry();
     this.#scheduleReconcile();
   }
 
@@ -612,7 +649,6 @@ export class CallTransport {
       try {
         await pc.setRemoteDescription({ type: "offer", sdp: offer });
         await pc.setLocalDescription(await pc.createAnswer());
-        await gathered(pc);
         await this.#signal.request({
           op: "renegotiate",
           answer: pc.localDescription!.sdp,
@@ -644,7 +680,6 @@ export class CallTransport {
     if (!mids.length) return;
     try {
       await pc.setLocalDescription(await pc.createOffer());
-      await gathered(pc);
       const { answer } = await this.#signal.request({
         op: "unsubscribe",
         offer: pc.localDescription!.sdp,
@@ -678,7 +713,10 @@ export class CallTransport {
     this.#pc.close();
     this.#remote.clear();
     this.#emit();
-    for (const local of this.#local.values()) local.transceiver = null;
+    for (const local of this.#local.values()) {
+      local.transceiver = null;
+      local.published = false;
+    }
     this.#open();
     void this.#enqueue(async () => {
       await this.#signal.request({ op: "reset" });

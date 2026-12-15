@@ -56,11 +56,25 @@
       ISO-style, 1 = Monday through 7 = Sunday. */
   const weekInfo = (() => {
     try {
-      const l = new Intl.Locale(locale) as unknown as {
-        getWeekInfo?: () => { firstDay?: number; weekend?: number[] };
-        weekInfo?: { firstDay?: number; weekend?: number[] };
+      const l = new Intl.Locale(locale);
+      const info: unknown =
+        "getWeekInfo" in l && typeof l.getWeekInfo === "function"
+          ? l.getWeekInfo()
+          : "weekInfo" in l
+            ? l.weekInfo
+            : undefined;
+      if (typeof info !== "object" || info === null) return undefined;
+      const { firstDay, weekend } = info as Partial<
+        Record<"firstDay" | "weekend", unknown>
+      >;
+      return {
+        firstDay: typeof firstDay === "number" ? firstDay : undefined,
+        weekend:
+          Array.isArray(weekend) &&
+          weekend.every((d): d is number => typeof d === "number")
+            ? weekend
+            : undefined,
       };
-      return l.getWeekInfo?.() ?? l.weekInfo;
     } catch {
       return undefined;
     }
@@ -100,9 +114,13 @@
      height and shoves the rest of the page up and down. */
   const weeks = $derived.by(() => {
     const first = addLocalDays(view, -column(view));
-    return Array.from({ length: 6 }, (_, w) =>
-      Array.from({ length: 7 }, (_, i) => addLocalDays(first, w * 7 + i)),
-    );
+    return Array.from({ length: 6 }, (_, w) => {
+      const start = addLocalDays(first, w * 7);
+      return {
+        start,
+        days: Array.from({ length: 7 }, (_, i) => addLocalDays(start, i)),
+      };
+    });
   });
 
   /** The one day Tab lands on: the selection, if it is in the month being
@@ -202,9 +220,9 @@
         </tr>
       </thead>
       <tbody>
-        {#each weeks as week (week[0].getTime())}
+        {#each weeks as { start, days } (start.getTime())}
           <tr>
-            {#each week as day (day.getTime())}
+            {#each days as day (day.getTime())}
               {@const dayValue = toLocalDateValue(day)}
               {@const isSelected = dayValue === value}
               <!-- Days outside the month shown, and days already gone, are

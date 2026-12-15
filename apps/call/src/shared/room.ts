@@ -68,6 +68,10 @@ export interface Publication {
   sessionId: string;
   mid: string;
   sfuTrackName: string;
+  /** Its publisher says its connection to the SFU is up (`markLive`).
+   * Missing on publications stored before there was such a flag, which
+   * count as live. */
+  live?: boolean;
 }
 
 export interface Subscription {
@@ -147,14 +151,33 @@ export const roster = (call: Call): ParticipantView[] =>
 
 export const publicationViews = (call: Call): PublicationView[] =>
   call.publications.map(
-    ({ sfuTrackName, participantId, trackName, kind, simulcast }) => ({
+    ({ sfuTrackName, participantId, trackName, kind, simulcast, live }) => ({
       id: sfuTrackName,
       participantId,
       trackName,
       kind,
       simulcast,
+      live: live !== false,
     }),
   );
+
+/** Mark a participant's publications live, by mid. Returns whether any
+ * wasn't already, which is when subscribers need telling. */
+export function markLive(
+  call: Call,
+  participantId: string,
+  mids: readonly string[],
+): boolean {
+  let changed = false;
+  for (const p of call.publications) {
+    if (p.participantId !== participantId || !mids.includes(p.mid)) continue;
+    if (p.live === false) {
+      p.live = true;
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 export const findPublication = (
   call: Call,

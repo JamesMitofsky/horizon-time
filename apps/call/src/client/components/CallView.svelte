@@ -21,6 +21,7 @@
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { mosaicRows } from "../../shared/mosaic.ts";
   import { claimCallStage } from "../call-stage.svelte.ts";
+  import { keepWhileEqual, samePlaces } from "../stable.ts";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
@@ -72,6 +73,17 @@
      (PreJoin.svelte), and their own sky would be the one on screen that
      isn't someone else's. */
   const others = $derived(s.participants.filter((p) => p.id !== self?.id));
+  /* Where the others are: all the call's clock reads of the roster. Kept
+     while it stays the same (stable.ts), because the snapshot is replaced
+     on every change in the call, the active speaker's as often as five
+     times a second, and each copy would otherwise read every attendee's
+     sun again and re-aim the clock. */
+  const otherPlaces = $derived.by(
+    keepWhileEqual(
+      () => others.flatMap(({ place }) => (place ? [place] : [])),
+      samePlaces,
+    ),
+  );
   const remote = (pid: string, trackName: "camera" | "screen" | "mic") =>
     s.remotes.find((r) => r.participantId === pid && r.trackName === trackName)
       ?.track ?? null;
@@ -188,8 +200,8 @@
   let now = $state(new Date());
   $effect(() => {
     const next = Math.min(
-      ...others.flatMap(({ place }) => {
-        const pair = place && horizonPair(now, place);
+      ...otherPlaces.flatMap((place) => {
+        const pair = horizonPair(now, place);
         return pair
           ? [
               pair.reading.changesAt.getTime(),

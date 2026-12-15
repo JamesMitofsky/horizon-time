@@ -77,14 +77,16 @@
       coordinates too where another match would read the same — two San
       Franciscos in the Philippines are told apart by where they are. */
   const whereabouts = $derived.by(() => {
-    const regions = matches.map((city) => cityRegion(city));
-    return matches.map((city, i) =>
-      regions.some(
-        (region, j) =>
-          j !== i && region === regions[i] && matches[j].name === city.name,
+    const listed = matches.map((city) => ({ city, region: cityRegion(city) }));
+    return listed.map(({ city, region }) =>
+      listed.some(
+        (other) =>
+          other.city !== city &&
+          other.region === region &&
+          other.city.name === city.name,
       )
-        ? `${regions[i]} · ${formatCoordinates(city.latitude, city.longitude)}`
-        : regions[i],
+        ? `${region} · ${formatCoordinates(city.latitude, city.longitude)}`
+        : region,
     );
   });
 

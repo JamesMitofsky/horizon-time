@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { LocateFixed } from "@lucide/svelte";
   import {
     daylightWithin,
@@ -72,7 +72,7 @@
   /* A moment brings its place with it: its Horizon reading is only the
      sender's if it is read under the sender's sky. */
   const here = new ViewerLocation({
-    shared: opened ?? undefined,
+    ...(opened ? { shared: opened } : {}),
     onchange: () => {
       /* A city the reader has chosen stands in for wherever they are, so
          their own place moving changes nothing on the clock. */
@@ -290,12 +290,15 @@
       !stale,
   );
 
-  if (opened) {
-    date = zonedFields(opened.at, timeZone).date;
-    setInstant(opened.at);
-  } else {
-    setNow();
-  }
+  /* Once, as the converter opens: the zone it opens in, not one followed. */
+  untrack(() => {
+    if (opened) {
+      date = zonedFields(opened.at, timeZone).date;
+      setInstant(opened.at);
+    } else {
+      setNow();
+    }
+  });
 
   /* While the converter shows the current minute, it follows the clock, so a
      page left open stays on "now" instead of going stale a minute after load.

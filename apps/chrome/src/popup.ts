@@ -5,13 +5,13 @@
  */
 import { horizonFlipside, horizonTime } from "@horizon-time/core";
 import { onSettingsChanged, readSettings, type Settings } from "./settings.ts";
+import { byId } from "./dom.ts";
 import { browserTimeZone, clockTime, isValidTimeZone } from "./zoned.ts";
 
-const $ = (id: string) => document.getElementById(id)!;
-const reading = $("reading");
-const flipside = $("flipside");
-const clock = $("clock");
-const setPlace = $("set-place") as HTMLButtonElement;
+const reading = byId("reading", HTMLElement);
+const flipside = byId("flipside", HTMLElement);
+const clock = byId("clock", HTMLElement);
+const setPlace = byId("set-place", HTMLButtonElement);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -43,6 +43,6 @@ const openOptions = () => {
   window.close();
 };
 setPlace.addEventListener("click", openOptions);
-$("settings").addEventListener("click", openOptions);
+byId("settings", HTMLElement).addEventListener("click", openOptions);
 readSettings().then(render);
 onSettingsChanged(render);

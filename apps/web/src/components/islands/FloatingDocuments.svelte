@@ -4,6 +4,7 @@
   import { Search } from "@lucide/svelte";
   import type { FloatingDocument } from "@/data/documents";
   import { searchDocuments } from "@/lib/document-search";
+  import { itemAt } from "@/lib/item-at";
   import {
     layOut,
     seedFor,
@@ -128,13 +129,23 @@
       others left. Should the deal find no room for them, which fewer sheets
       than fitted all of them rarely can, they keep their places among all
       the documents, which are clear of one another by construction. */
-  const scattered = $derived.by((): Place[] | null => {
-    if (!field || full?.mode !== "scatter") return null;
-    if (matches.length === documents.length) return full.places;
-    const layout = layOut(field, matches.map(aspectOf), seed);
-    if (layout.mode === "scatter") return layout.places;
-    return matches.map((doc) => full.places[documents.indexOf(doc)]);
-  });
+  const scattered = $derived.by(
+    (): { doc: FloatingDocument; place: Place }[] | null => {
+      if (!field || full?.mode !== "scatter") return null;
+      const all = full.places;
+      const layout =
+        matches.length === documents.length
+          ? full
+          : layOut(field, matches.map(aspectOf), seed);
+      return matches.map((doc, i) => ({
+        doc,
+        place:
+          layout.mode === "scatter"
+            ? itemAt(layout.places, i)
+            : itemAt(all, documents.indexOf(doc)),
+      }));
+    },
+  );
 
   /** How a sheet first arrives: from off the window on its own side, later
       for each sheet down the list, so they come in one after another. */
@@ -217,8 +228,7 @@
 
   {#if scattered && field}
     <div class="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-      {#each matches as doc, i (doc.id)}
-        {@const place = scattered[i]}
+      {#each scattered as { doc, place }, i (doc.id)}
         <div
           class="anchor pointer-events-auto"
           out:fade={{ duration: 200 }}

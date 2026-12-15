@@ -23,6 +23,7 @@ import {
   patchEvent,
   type CalendarEvent,
 } from "./api.ts";
+import * as z from "zod/mini";
 import { readSettings } from "./settings.ts";
 import {
   endBefore,
@@ -105,10 +106,12 @@ export const NEW_EVENTS_CALENDAR = "primary";
 const TETHERED_CALENDARS = "tetheredCalendars";
 
 async function tetheredCalendars(): Promise<string[]> {
-  const stored = (await chrome.storage.local.get(TETHERED_CALENDARS))[
-    TETHERED_CALENDARS
-  ] as string[] | undefined;
-  return stored ?? [NEW_EVENTS_CALENDAR];
+  const stored = z
+    .array(z.string())
+    .safeParse(
+      (await chrome.storage.local.get(TETHERED_CALENDARS))[TETHERED_CALENDARS],
+    ).data;
+  return stored && stored.length > 0 ? stored : [NEW_EVENTS_CALENDAR];
 }
 
 async function rememberCalendar(calendarId: string) {
@@ -119,7 +122,9 @@ async function rememberCalendar(calendarId: string) {
     });
 }
 
-const instant = (time: { dateTime?: string; date?: string } | undefined) =>
+const instant = (
+  time: Pick<CalendarEvent["start"], "dateTime" | "date"> | undefined,
+) =>
   time?.dateTime
     ? Date.parse(time.dateTime)
     : time?.date
