@@ -21,7 +21,7 @@
   } from "@lucide/svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import { mosaicRows } from "../../shared/mosaic.ts";
-  import { claimCallStage } from "../call-stage.svelte.ts";
+  import { claimCallStage, STAGE } from "../call-stage.svelte.ts";
   import { keepWhileEqual, samePlaces } from "../stable.ts";
   import { canShareScreen } from "../media.ts";
   import { visibleViewport } from "../visual-viewport.svelte.ts";
@@ -286,6 +286,13 @@
      element spreads into the stage round it, whose colour is the gaps'
      and the page's, so the whole screen is frosted alike. */
   const frosted = $derived(chatOpen && narrow.current);
+  /* Safari won't draw a fixed page under its own bars: the status bar
+     above, and below, its address bar and, with the keyboard up, the bar
+     over the keyboard. It shows the page's canvas there, the stage's flat
+     charcoal (CallSky.svelte), so the frost would stop at a hard edge
+     against it. A phone's chat fades into that charcoal at its top and its
+     foot instead, so the frost runs on into Safari's bars. */
+  const chatEnds = `linear-gradient(to bottom, ${STAGE}, transparent 4rem, transparent calc(100% - 6rem), ${STAGE})`;
   const frostable =
     "transition-[filter] duration-300 ease-out motion-reduce:transition-none";
   const portraitPhone = new MediaQuery(
@@ -519,6 +526,7 @@
         style:height={narrow.current && visible.current.height
           ? `${visible.current.height}px`
           : null}
+        style:background-image={narrow.current ? chatEnds : null}
         in:fly={narrow.current
           ? { y: 24, duration: 280 * motion, easing: cubicOut }
           : { x: 16, duration: 280 * motion, easing: cubicOut }}
@@ -531,12 +539,12 @@
         <div class="flex items-center justify-between gap-2">
           <h2 class="font-bitter text-lg font-semibold tracking-tight">Chat</h2>
           <button
-            class="-mr-1 inline-flex size-8 button-press items-center justify-center rounded-lg text-muted hover:bg-white/40 hover:text-ink dark:hover:bg-white/10"
+            class="-mr-2 inline-flex size-11 button-press items-center justify-center rounded-xl text-muted hover:bg-white/40 hover:text-ink dark:hover:bg-white/10"
             title="Close chat"
             aria-label="Close chat"
             onclick={() => (chatOpen = false)}
           >
-            <PanelRightClose size={18} />
+            <PanelRightClose size={24} />
           </button>
         </div>
         <!-- Each message under its sender's name, the name a quieter
@@ -560,6 +568,7 @@
             class="field rounded-2xl"
             bind:value={draft}
             maxlength={2000}
+            enterkeyhint="send"
             placeholder="Message everyone"
           />
         </form>

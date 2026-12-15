@@ -18,11 +18,7 @@
   // call ends, leaving the site's own canvas (apps/web's global.css).
   import paperNoise from "@horizon-time/web/assets/sky/paper-noise.webp";
   import PageSky from "@horizon-time/web/components/PageSky.svelte";
-  import { callStage } from "../call-stage.svelte.ts";
-
-  /** The stage: oklch(0.23 0.006 270), in sRGB hex since `theme-color` is
-      read by browsers that predate oklch. */
-  const STAGE = "#1c1d20";
+  import { callStage, STAGE } from "../call-stage.svelte.ts";
 
   $effect(() => {
     if (!callStage.active) return;

@@ -264,7 +264,11 @@ it.
   closed and never a card half over the panels. The call behind it is
   blurred as elements (`frosted`) under a tint (`chat-sheet`), not through
   a `backdrop-filter`, which fills its own edges from themselves and left
-  a strip down the screen's side sharp.
+  a strip down the screen's side sharp. Safari draws no fixed page under its own
+  bars (the status bar, the address bar, and the bar over the keyboard,
+  none of which a page can hide), only the page's canvas, the stage's
+  charcoal (`STAGE` in `call-stage.svelte.ts`), so the chat fades into
+  that charcoal at its top and foot rather than meeting it at an edge.
   The call is fixed to the window, and the page doesn't scroll while it's
   on (only the panels' grid does, past what a phone fits). A phone's
   keyboard doesn't resize the page in Safari but pans it up to the

@@ -15,6 +15,12 @@
 
 import { untrack } from "svelte";
 
+/** The stage: oklch(0.23 0.006 270), in sRGB hex since `theme-color` is
+    read by browsers that predate oklch. It's also the page's canvas while
+    a call is on (CallSky.svelte), which is all Safari shows where it won't
+    draw the page: under its toolbar and the bar over its keyboard. */
+export const STAGE = "#1c1d20";
+
 let claims = $state(0);
 
 export const callStage = {
