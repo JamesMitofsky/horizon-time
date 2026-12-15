@@ -159,7 +159,7 @@ export class CallTransport {
 
   #open(): void {
     const pc = new RTCPeerConnection({
-      iceServers: this.#iceServers as RTCIceServer[],
+      iceServers: this.#iceServers,
       bundlePolicy: "max-bundle",
     });
     this.#pc = pc;
@@ -446,7 +446,7 @@ export class CallTransport {
     if (!params.encodings?.length) return;
     let changed = false;
     for (const enc of params.encodings) {
-      const on = enc.rid ? active.includes(enc.rid as Rid) : true;
+      const on = enc.rid ? active.some((rid) => rid === enc.rid) : true;
       if (enc.active !== on) {
         enc.active = on;
         changed = true;

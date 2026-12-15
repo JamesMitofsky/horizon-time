@@ -34,9 +34,9 @@ describe("columnDay", () => {
   it("covers the whole day in light, cut at its own crossings", () => {
     const date = { year: 2026, month: 10, day: 15 };
     const { bands, crossings } = columnDay(date, "Europe/Paris", LYON);
-    assert.equal(bands[0].from, 0);
+    assert.equal(bands[0]?.from, 0);
     assert.equal(bands.at(-1)!.to, 24);
-    bands.slice(1).forEach((band, i) => assert.equal(band.from, bands[i].to));
+    bands.slice(1).forEach((band, i) => assert.equal(band.from, bands[i]?.to));
     const sunrise = sunCycleOn(date, LYON)!.sunrise.getTime();
     const riseHours = wallClock(sunrise, "Europe/Paris").hours;
     assert.deepEqual(crossings[0], { kind: "sunrise", hours: riseHours });
@@ -50,12 +50,13 @@ describe("columnDay", () => {
       { year: 2026, month: 3, day: 7 },
       "America/New_York",
       WASHINGTON,
-    ).crossings[0].hours;
+    ).crossings[0]?.hours;
     const after = columnDay(
       { year: 2026, month: 3, day: 8 },
       "America/New_York",
       WASHINGTON,
-    ).crossings[0].hours;
+    ).crossings[0]?.hours;
+    assert.ok(before !== undefined && after !== undefined);
     assert.ok(
       after - before > 0.9 && after - before < 1,
       `${before} → ${after}`,

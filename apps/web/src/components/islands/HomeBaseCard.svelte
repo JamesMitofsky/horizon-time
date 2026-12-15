@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { itemAt } from "@/lib/item-at";
   import type { HorizonCoordinates } from "@horizon-time/core";
   import { horizonPair } from "@/lib/horizon-pair";
   import SunCircuit from "@/components/islands/SunCircuit.svelte";
@@ -68,9 +69,8 @@
       them is spread evenly, since they are placed along a Halton sequence
       (lib/sky.ts). */
   const stars = $derived(
-    Array.from(
-      { length: CARD_STAR_COUNT },
-      (_, i) => STARS[(index * 17 + i) % STARS.length],
+    Array.from({ length: CARD_STAR_COUNT }, (_, i) =>
+      itemAt(STARS, (index * 17 + i) % STARS.length),
     ),
   );
 

@@ -3,6 +3,8 @@
 // the room runs on what browsers send. The room trusts nothing a browser
 // sends until `parseClientMessage` has accepted it.
 
+import * as z from "zod/mini";
+
 export const MAX_PARTICIPANTS = 12;
 
 /** Simulcast layers, highest first. The SFU's `asciibetical` fallback walks
@@ -230,223 +232,310 @@ const MAX_SDP_LENGTH = 64 * 1024;
 const MAX_TRACKS_PER_REQUEST = 3 * MAX_PARTICIPANTS;
 const MAX_SAMPLES = 10;
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
+const Mid = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,32}$/));
+const ParticipantId = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,64}$/));
+const Sdp = z.string().check(z.minLength(1), z.maxLength(MAX_SDP_LENGTH));
+const RidSchema = z.enum(RIDS);
+const TrackNameSchema = z.enum(TRACK_NAMES);
 
-const isString = (v: unknown, max: number): v is string =>
-  typeof v === "string" && v.length > 0 && v.length <= max;
+/* Stats are a browser's own reading, so a field it couldn't fill in, or
+   filled with junk, is kept as unknown (null) or none (0) rather than
+   throwing the whole batch away. */
+const finiteOrNull = z.catch(z.nullable(z.number()), null);
+const count = z.catch(z.number().check(z.gte(0)), 0);
 
-const isMid = (v: unknown): v is string =>
-  typeof v === "string" && /^[A-Za-z0-9_-]{1,32}$/.test(v);
+const PublishTrackSchema = z
+  .object({
+    mid: Mid,
+    trackName: TrackNameSchema,
+    simulcast: z.catch(z.boolean(), false),
+  })
+  // Only the camera is simulcast; a simulcast mic is a confused client.
+  .check(
+    z.refine(
+      ({ simulcast, trackName }) => !simulcast || trackName === "camera",
+      "Only the camera is simulcast",
+    ),
+  );
 
-const isParticipantId = (v: unknown): v is string =>
-  typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v);
+const Mids = z
+  .array(Mid)
+  .check(z.minLength(1), z.maxLength(MAX_TRACKS_PER_REQUEST));
 
-const isRid = (v: unknown): v is Rid => RIDS.includes(v as Rid);
+const SfuRequestSchema: z.ZodMiniType<SfuRequest> = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("publish"),
+    offer: Sdp,
+    tracks: z
+      .array(PublishTrackSchema)
+      .check(z.minLength(1), z.maxLength(TRACK_NAMES.length)),
+  }),
+  z.object({ op: z.literal("unpublish"), offer: Sdp, mids: Mids }),
+  z.object({ op: z.literal("unsubscribe"), offer: Sdp, mids: Mids }),
+  z.object({
+    op: z.literal("subscribe"),
+    tracks: z
+      .array(
+        z.object({
+          participantId: ParticipantId,
+          trackName: TrackNameSchema,
+          rid: z.exactOptional(RidSchema),
+        }),
+      )
+      .check(z.minLength(1), z.maxLength(MAX_TRACKS_PER_REQUEST)),
+  }),
+  z.object({ op: z.literal("renegotiate"), answer: Sdp }),
+  z.object({ op: z.literal("layer"), mid: Mid, rid: RidSchema }),
+  z.object({ op: z.literal("reset") }),
+]);
 
-const isTrackName = (v: unknown): v is TrackName =>
-  TRACK_NAMES.includes(v as TrackName);
+const StatsSampleSchema: z.ZodMiniType<StatsSample> = z.object({
+  at: z.number(),
+  rttMs: finiteOrNull,
+  jitterMs: finiteOrNull,
+  packetLoss: finiteOrNull,
+  framesDecoded: count,
+  framesDropped: count,
+  freezeCount: count,
+  concealment: finiteOrNull,
+  bytesReceived: count,
+  bytesSent: count,
+  candidateType: z.catch(
+    z.nullable(z.enum(["host", "srflx", "prflx", "relay"])),
+    null,
+  ),
+  transport: z.catch(z.nullable(z.enum(["udp", "tcp", "tls"])), null),
+});
 
-const isQuality = (v: unknown): v is Quality =>
-  v === "good" || v === "fair" || v === "poor";
+const HostActionSchema: z.ZodMiniType<HostAction> = z.discriminatedUnion(
+  "action",
+  [
+    z.object({ action: z.literal("lock"), locked: z.boolean() }),
+    z.object({ action: z.literal("mute"), participantId: ParticipantId }),
+    z.object({ action: z.literal("remove"), participantId: ParticipantId }),
+    z.object({ action: z.literal("end") }),
+  ],
+);
 
-const finiteOrNull = (v: unknown): number | null =>
-  typeof v === "number" && Number.isFinite(v) ? v : null;
+/** Every message a browser may send. The type above is the protocol's
+ * statement and this schema the room's check of it; the annotation keeps the
+ * two in step, as a schema whose output strays from the type won't compile.
+ * Unknown fields are dropped. */
+const ClientMessageSchema: z.ZodMiniType<ClientMessage> = z.discriminatedUnion(
+  "type",
+  [
+    z.object({
+      type: z.literal("request"),
+      id: z.int(),
+      request: SfuRequestSchema,
+    }),
+    z.object({
+      type: z.literal("state"),
+      micOn: z.exactOptional(z.boolean()),
+      cameraOn: z.exactOptional(z.boolean()),
+    }),
+    z.object({
+      type: z.literal("live"),
+      // One per track a participant can publish.
+      mids: z.array(Mid).check(z.minLength(1), z.maxLength(TRACK_NAMES.length)),
+    }),
+    z.object({
+      type: z.literal("chat"),
+      text: z
+        .string()
+        .check(z.trim(), z.minLength(1), z.maxLength(MAX_CHAT_LENGTH)),
+    }),
+    z.object({
+      type: z.literal("stats"),
+      samples: z.array(StatsSampleSchema).check(z.maxLength(MAX_SAMPLES)),
+      quality: z.catch(z.nullable(z.enum(["good", "fair", "poor"])), null),
+    }),
+    z.object({ type: z.literal("host"), command: HostActionSchema }),
+    z.object({ type: z.literal("ping") }),
+  ],
+);
 
-const count = (v: unknown): number =>
-  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0;
-
-function parseSfuRequest(v: unknown): SfuRequest | null {
-  if (!isRecord(v)) return null;
-  switch (v.op) {
-    case "publish": {
-      if (!isString(v.offer, MAX_SDP_LENGTH) || !Array.isArray(v.tracks))
-        return null;
-      if (v.tracks.length === 0 || v.tracks.length > TRACK_NAMES.length)
-        return null;
-      const tracks: PublishTrack[] = [];
-      for (const t of v.tracks) {
-        if (!isRecord(t) || !isMid(t.mid) || !isTrackName(t.trackName))
-          return null;
-        const simulcast = t.simulcast === true;
-        // Only the camera is simulcast; a simulcast mic is a confused client.
-        if (simulcast && t.trackName !== "camera") return null;
-        tracks.push({ mid: t.mid, trackName: t.trackName, simulcast });
-      }
-      return { op: "publish", offer: v.offer, tracks };
-    }
-    case "unpublish":
-    case "unsubscribe": {
-      if (!isString(v.offer, MAX_SDP_LENGTH) || !Array.isArray(v.mids))
-        return null;
-      if (v.mids.length === 0 || v.mids.length > MAX_TRACKS_PER_REQUEST)
-        return null;
-      if (!v.mids.every(isMid)) return null;
-      return { op: v.op, offer: v.offer, mids: v.mids as string[] };
-    }
-    case "subscribe": {
-      if (!Array.isArray(v.tracks)) return null;
-      if (v.tracks.length === 0 || v.tracks.length > MAX_TRACKS_PER_REQUEST)
-        return null;
-      const tracks: SubscribeTrack[] = [];
-      for (const t of v.tracks) {
-        if (!isRecord(t) || !isParticipantId(t.participantId)) return null;
-        if (!isTrackName(t.trackName)) return null;
-        if (t.rid !== undefined && !isRid(t.rid)) return null;
-        tracks.push({
-          participantId: t.participantId,
-          trackName: t.trackName,
-          ...(t.rid ? { rid: t.rid } : {}),
-        });
-      }
-      return { op: "subscribe", tracks };
-    }
-    case "renegotiate":
-      return isString(v.answer, MAX_SDP_LENGTH)
-        ? { op: "renegotiate", answer: v.answer }
-        : null;
-    case "layer":
-      return isMid(v.mid) && isRid(v.rid)
-        ? { op: "layer", mid: v.mid, rid: v.rid }
-        : null;
-    case "reset":
-      return { op: "reset" };
-    default:
-      return null;
+const parseJson = (raw: string): unknown => {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
   }
-}
-
-function parseSample(v: unknown): StatsSample | null {
-  if (!isRecord(v) || typeof v.at !== "number" || !Number.isFinite(v.at))
-    return null;
-  const candidateTypes = ["host", "srflx", "prflx", "relay"] as const;
-  const transports = ["udp", "tcp", "tls"] as const;
-  return {
-    at: v.at,
-    rttMs: finiteOrNull(v.rttMs),
-    jitterMs: finiteOrNull(v.jitterMs),
-    packetLoss: finiteOrNull(v.packetLoss),
-    framesDecoded: count(v.framesDecoded),
-    framesDropped: count(v.framesDropped),
-    freezeCount: count(v.freezeCount),
-    concealment: finiteOrNull(v.concealment),
-    bytesReceived: count(v.bytesReceived),
-    bytesSent: count(v.bytesSent),
-    candidateType: candidateTypes.includes(v.candidateType as never)
-      ? (v.candidateType as StatsSample["candidateType"])
-      : null,
-    transport: transports.includes(v.transport as never)
-      ? (v.transport as StatsSample["transport"])
-      : null,
-  };
-}
-
-function parseHostAction(v: unknown): HostAction | null {
-  if (!isRecord(v)) return null;
-  switch (v.action) {
-    case "lock":
-      return typeof v.locked === "boolean"
-        ? { action: "lock", locked: v.locked }
-        : null;
-    case "mute":
-    case "remove":
-      return isParticipantId(v.participantId)
-        ? { action: v.action, participantId: v.participantId }
-        : null;
-    case "end":
-      return { action: "end" };
-    default:
-      return null;
-  }
-}
+};
 
 /** The room's only way in: a message a browser sent, or null if it isn't
  * one this protocol defines. */
-export function parseClientMessage(raw: string): ClientMessage | null {
-  let v: unknown;
-  try {
-    v = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!isRecord(v)) return null;
-  switch (v.type) {
-    case "request": {
-      if (!Number.isSafeInteger(v.id)) return null;
-      const request = parseSfuRequest(v.request);
-      return request ? { type: "request", id: v.id as number, request } : null;
-    }
-    case "state": {
-      const out: ClientMessage & { type: "state" } = { type: "state" };
-      for (const key of ["micOn", "cameraOn"] as const) {
-        if (v[key] === undefined) continue;
-        if (typeof v[key] !== "boolean") return null;
-        out[key] = v[key];
-      }
-      return out;
-    }
-    case "live": {
-      if (
-        !Array.isArray(v.mids) ||
-        v.mids.length === 0 ||
-        v.mids.length > TRACK_NAMES.length ||
-        !v.mids.every(isMid)
-      )
-        return null;
-      return { type: "live", mids: v.mids };
-    }
-    case "chat": {
-      if (typeof v.text !== "string") return null;
-      const text = v.text.trim();
-      if (text.length === 0 || text.length > MAX_CHAT_LENGTH) return null;
-      return { type: "chat", text };
-    }
-    case "stats": {
-      if (!Array.isArray(v.samples) || v.samples.length > MAX_SAMPLES)
-        return null;
-      const samples: StatsSample[] = [];
-      for (const s of v.samples) {
-        const sample = parseSample(s);
-        if (!sample) return null;
-        samples.push(sample);
-      }
-      return {
-        type: "stats",
-        samples,
-        quality: isQuality(v.quality) ? v.quality : null,
-      };
-    }
-    case "host": {
-      const command = parseHostAction(v.command);
-      return command ? { type: "host", command } : null;
-    }
-    case "ping":
-      return { type: "ping" };
-    default:
-      return null;
-  }
-}
+export const parseClientMessage = (raw: string): ClientMessage | null =>
+  ClientMessageSchema.safeParse(parseJson(raw)).data ?? null;
 
-/** A display name as the room shows it: trimmed, inner whitespace
- * collapsed, control characters removed, at most `MAX_NAME_LENGTH`
- * characters. Null when nothing is left. */
+const RawPlace = z.object({
+  latitude: z.number().check(z.gte(-90), z.lte(90)),
+  longitude: z.number().check(z.gte(-180), z.lte(180)),
+  city: z.unknown(),
+});
+
 /** A place as everyone in the call may see it, or null for anything that
  * isn't one: coordinates in range, rounded, and the city cleaned as a
  * display name is. */
 export function cleanPlace(raw: unknown): Place | null {
-  if (!isRecord(raw)) return null;
-  const { latitude, longitude, city } = raw;
-  if (typeof latitude !== "number" || !Number.isFinite(latitude)) return null;
-  if (typeof longitude !== "number" || !Number.isFinite(longitude)) return null;
-  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  const place = RawPlace.safeParse(raw).data;
+  if (!place) return null;
   const round = (n: number) => +n.toFixed(PLACE_DECIMALS);
   return {
-    latitude: round(latitude),
-    longitude: round(longitude),
-    city: cleanName(city),
+    latitude: round(place.latitude),
+    longitude: round(place.longitude),
+    city: cleanName(place.city),
   };
 }
 
+/* What the room sends, checked by the browser as it arrives (`signal.ts`).
+   The page and the room ship together, but a tab can outlive a deploy and
+   reconnect to a newer room, so a message is checked rather than trusted
+   to be this build's shape. Each schema is annotated with the type it
+   checks, so the two can't drift. */
+
+const PlaceSchema: z.ZodMiniType<Place> = z.object({
+  latitude: z.number(),
+  longitude: z.number(),
+  city: z.nullable(z.string()),
+});
+
+const QualitySchema = z.enum(["good", "fair", "poor"]);
+
+const ParticipantViewSchema: z.ZodMiniType<ParticipantView> = z.object({
+  id: z.string(),
+  name: z.string(),
+  role: z.enum(["host", "guest"]),
+  place: z.nullable(PlaceSchema),
+  micOn: z.boolean(),
+  cameraOn: z.boolean(),
+  quality: z.nullable(QualitySchema),
+  reconnecting: z.boolean(),
+});
+
+const PublicationViewSchema: z.ZodMiniType<PublicationView> = z.object({
+  id: z.string(),
+  participantId: z.string(),
+  trackName: TrackNameSchema,
+  kind: z.enum(["audio", "video"]),
+  simulcast: z.boolean(),
+  // From a room deployed before there was such a flag, which announced
+  // nothing it didn't treat as pullable.
+  live: z.catch(z.boolean(), true),
+});
+
+const ChatMessageSchema: z.ZodMiniType<ChatMessage> = z.object({
+  from: z.string(),
+  name: z.string(),
+  text: z.string(),
+  at: z.number(),
+});
+
+const ProfileSchema = z.enum(["standard", "economy", "audio-first"]);
+
+const TrackFailureSchema: z.ZodMiniType<TrackFailure> = z.object({
+  mid: z.string(),
+  error: z.string(),
+});
+const Failures = z.array(TrackFailureSchema);
+
+const SfuResultSchema: z.ZodMiniType<SfuResult> = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("publish"), answer: z.string(), failed: Failures }),
+  z.object({
+    op: z.literal("unpublish"),
+    answer: z.nullable(z.string()),
+    failed: Failures,
+  }),
+  z.object({
+    op: z.literal("subscribe"),
+    offer: z.nullable(z.string()),
+    tracks: z.array(
+      z.object({
+        participantId: z.string(),
+        trackName: TrackNameSchema,
+        rid: z.exactOptional(RidSchema),
+        mid: z.nullable(z.string()),
+        error: z.exactOptional(z.string()),
+      }),
+    ),
+  }),
+  z.object({
+    op: z.literal("unsubscribe"),
+    answer: z.nullable(z.string()),
+    failed: Failures,
+  }),
+  z.object({ op: z.literal("renegotiate") }),
+  z.object({ op: z.literal("layer"), failed: Failures }),
+  z.object({ op: z.literal("reset") }),
+]);
+
+const ServerMessageSchema: z.ZodMiniType<ServerMessage> = z.discriminatedUnion(
+  "type",
+  [
+    z.object({
+      type: z.literal("welcome"),
+      self: ParticipantViewSchema,
+      resume: z.string(),
+      participants: z.array(ParticipantViewSchema),
+      publications: z.array(PublicationViewSchema),
+      locked: z.boolean(),
+      profile: ProfileSchema,
+      budgetWarning: z.boolean(),
+      chat: z.array(ChatMessageSchema),
+    }),
+    z.object({
+      type: z.literal("roster"),
+      participants: z.array(ParticipantViewSchema),
+      locked: z.boolean(),
+    }),
+    z.object({
+      type: z.literal("publications"),
+      publications: z.array(PublicationViewSchema),
+    }),
+    z.object({ type: z.literal("chat"), message: ChatMessageSchema }),
+    z.object({
+      type: z.literal("encodings"),
+      trackName: TrackNameSchema,
+      active: z.array(RidSchema),
+    }),
+    z.object({ type: z.literal("muted-by-host") }),
+    z.object({ type: z.literal("screen-taken"), by: z.string() }),
+    z.object({ type: z.literal("profile"), profile: ProfileSchema }),
+    z.discriminatedUnion("ok", [
+      z.object({
+        type: z.literal("response"),
+        id: z.number(),
+        ok: z.literal(true),
+        result: SfuResultSchema,
+      }),
+      z.object({
+        type: z.literal("response"),
+        id: z.number(),
+        ok: z.literal(false),
+        error: z.string(),
+        sfu: z.exactOptional(
+          z.object({ status: z.number(), code: z.nullable(z.string()) }),
+        ),
+      }),
+    ]),
+    z.object({ type: z.literal("error"), error: z.string() }),
+    z.object({
+      type: z.literal("end"),
+      reason: z.enum(["removed", "ended", "closed", "replaced"]),
+    }),
+    z.object({ type: z.literal("pong") }),
+  ],
+);
+
+/** A message from the room, or null for one this build can't read: text
+ * that isn't JSON, a type it doesn't know, or a known type of another
+ * shape. */
+export const parseServerMessage = (raw: string): ServerMessage | null =>
+  ServerMessageSchema.safeParse(parseJson(raw)).data ?? null;
+
+/** A display name as the room shows it: trimmed, inner whitespace
+ * collapsed, control characters removed, at most `MAX_NAME_LENGTH`
+ * characters. Null when nothing is left. */
 export function cleanName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.replace(/\p{C}/gu, "").replace(/\s+/g, " ").trim();
@@ -462,15 +551,15 @@ export interface IceServer {
   credential?: string;
 }
 
+export const IceServerSchema: z.ZodMiniType<IceServer> = z.object({
+  urls: z.union([z.string(), z.array(z.string())]),
+  username: z.exactOptional(z.string()),
+  credential: z.exactOptional(z.string()),
+});
+
 /** The ID of a request `parseClientMessage` refused, if it has one, so the
  * refusal can be sent as that request's response. */
-export function rejectedRequestId(raw: string): number | null {
-  try {
-    const v = JSON.parse(raw) as { type?: unknown; id?: unknown } | null;
-    return v?.type === "request" && Number.isSafeInteger(v.id)
-      ? (v.id as number)
-      : null;
-  } catch {
-    return null;
-  }
-}
+export const rejectedRequestId = (raw: string): number | null =>
+  z
+    .object({ type: z.literal("request"), id: z.int() })
+    .safeParse(parseJson(raw)).data?.id ?? null;

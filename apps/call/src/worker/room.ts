@@ -12,7 +12,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { profileForNewCall } from "../shared/budget.ts";
-import { newParticipantId, newResumeSecret, randomId } from "../shared/ids.ts";
+import { newResumeSecret, randomId } from "../shared/ids.ts";
 import {
   CLOSE,
   TRACK_KINDS,
@@ -23,7 +23,6 @@ import {
   type ClientMessage,
   type HostAction,
   type Place,
-  type Role,
   type ServerMessage,
   type SfuRequest,
   type SfuResult,
@@ -57,17 +56,9 @@ import { ledger, type Env } from "./env.ts";
 import { PLACE_HEADER } from "./location.ts";
 import type { TelemetryRow } from "./ledger.ts";
 import { CloudflareSfu, SfuError, type MediaTransport } from "./sfu.ts";
-import { verify } from "./tokens.ts";
+import { verify, type JoinClaims } from "./tokens.ts";
 
-export interface JoinClaims {
-  room: string;
-  /** Participant ID: fresh for every token. */
-  pid: string;
-  /** Identity: `user:<provider>:<id>` or `guest:<id>`. */
-  idn: string;
-  name: string;
-  role: Role;
-}
+export type { JoinClaims } from "./tokens.ts";
 
 export interface RoomInfo {
   exists: boolean;
@@ -189,7 +180,7 @@ export class Room extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: client });
     };
 
-    const claims = await verify<JoinClaims>(
+    const claims = await verify(
       this.env.AUTH_SECRET,
       "join",
       url.searchParams.get("token"),

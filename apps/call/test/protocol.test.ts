@@ -4,6 +4,8 @@ import {
   cleanName,
   cleanPlace,
   parseClientMessage,
+  parseServerMessage,
+  type ParticipantView,
 } from "../src/shared/protocol.ts";
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
@@ -165,4 +167,52 @@ test("anything that isn't a place is none", () => {
     { longitude: 0 },
   ])
     assert.equal(cleanPlace(bad), null, JSON.stringify(bad));
+});
+
+const ADA: ParticipantView = {
+  id: "p1",
+  name: "Ada",
+  role: "host",
+  place: { latitude: 51.5, longitude: -0.13, city: "London" },
+  micOn: true,
+  cameraOn: false,
+  quality: null,
+  reconnecting: false,
+};
+
+test("the room's messages are read as the protocol says", () => {
+  const roster = { type: "roster", participants: [ADA], locked: false };
+  assert.deepEqual(parseServerMessage(JSON.stringify(roster)), roster);
+  const failed = {
+    type: "response",
+    id: 3,
+    ok: false,
+    error: "sfu",
+    sfu: { status: 410, code: null },
+  };
+  assert.deepEqual(parseServerMessage(JSON.stringify(failed)), failed);
+  const subscribed = {
+    type: "response",
+    id: 4,
+    ok: true,
+    result: {
+      op: "subscribe",
+      offer: "v=0",
+      tracks: [
+        { participantId: "p1", trackName: "camera", rid: "h", mid: "2" },
+      ],
+    },
+  };
+  assert.deepEqual(parseServerMessage(JSON.stringify(subscribed)), subscribed);
+});
+
+test("a room message of another shape is none", () => {
+  for (const bad of [
+    "not json",
+    JSON.stringify({ type: "roster", participants: [{ id: "p1" }] }),
+    JSON.stringify({ type: "response", id: 1, ok: true, result: {} }),
+    JSON.stringify({ type: "something-newer" }),
+    JSON.stringify({ type: "end", reason: "bored" }),
+  ])
+    assert.equal(parseServerMessage(bad), null, bad);
 });

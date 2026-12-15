@@ -49,11 +49,12 @@
     }).formatToParts(new Date(2000, 0, 1, hour));
 
   /** The locale's names for the two halves of the day: `AM`, `PM`. */
-  const PERIODS = [0, 12].map(
-    (hour, i) =>
-      partsAt(hour).find((p) => p.type === "dayPeriod")?.value ??
-      ["AM", "PM"][i],
-  );
+  const periodName = (hour: number, fallback: string) =>
+    partsAt(hour).find((p) => p.type === "dayPeriod")?.value ?? fallback;
+  const PERIODS: [am: string, pm: string] = [
+    periodName(0, "AM"),
+    periodName(12, "PM"),
+  ];
   /** Whether the locale writes the half of the day first: `오후 10:42`. */
   const periodFirst = (() => {
     const parts = partsAt(12).map((p) => p.type);
@@ -141,11 +142,14 @@
   function periodAt(text: string): { pm: boolean; length: number } | null {
     const lower = text.toLowerCase();
     const whole = PERIODS.findIndex((p) => lower.startsWith(p.toLowerCase()));
-    if (whole >= 0) return { pm: whole === 1, length: PERIODS[whole].length };
-    const c = lower[0];
+    if (whole >= 0)
+      return { pm: whole === 1, length: PERIODS[whole === 1 ? 1 : 0].length };
+    const c = lower.charAt(0);
+    if (!c) return null;
     const starting = PERIODS.filter((p) => p.toLowerCase().startsWith(c));
-    if (starting.length === 1)
-      return { pm: PERIODS.indexOf(starting[0]) === 1, length: 1 };
+    const [only] = starting;
+    if (only !== undefined && starting.length === 1)
+      return { pm: PERIODS.indexOf(only) === 1, length: 1 };
     if (starting.length === 2) return { pm: !(shown?.pm ?? true), length: 1 };
     if (c === "a" || c === "p") return { pm: c === "p", length: 1 };
     return null;
@@ -167,7 +171,7 @@
     const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
     let at: Part | undefined = part;
     for (let i = 0; i < text.length && at; i++) {
-      const char = text[i];
+      const char = text.charAt(i);
       if (/\d/.test(char)) {
         if (at === "period") at = neighbour(at, 1);
         if (!at || at === "period") continue;

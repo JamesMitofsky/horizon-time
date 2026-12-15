@@ -11,7 +11,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@horizon-time/core": "workspace:*"
+    "@horizon-time/core": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.10",

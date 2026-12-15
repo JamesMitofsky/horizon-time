@@ -27,16 +27,20 @@
  * sender's and is never kept. Storage that is missing, full, or refused (a
  * private window, say) is a guess not made, and the reader asked as before.
  */
-import type { HorizonCoordinates } from "@horizon-time/core";
+import {
+  HorizonCoordinatesSchema,
+  type HorizonCoordinates,
+} from "@horizon-time/core";
+import * as z from "zod/mini";
 import { standardOffset } from "./standard-offset";
 
 const PLACE_KEY = "horizon-time:place";
 const DEVICE_PLACE_KEY = "horizon-time:device-place";
 
-interface Kept extends HorizonCoordinates {
-  /** The device's zone's standard offset when the place was kept. */
-  offset: number;
-}
+/** A place as kept, with the device's zone's standard offset when it was
+    kept (`offset`). */
+const KeptSchema = z.extend(HorizonCoordinatesSchema, { offset: z.number() });
+type Kept = z.infer<typeof KeptSchema>;
 
 /** Keeps `place` as where the reader was last located, and, where it is the
     device's own (`source`), as the place the device gave. */
@@ -92,21 +96,8 @@ export function rememberedDevicePlace(): HorizonCoordinates | null {
 function read(key: string): Kept | null {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
-    return isKept(value) ? value : null;
+    return KeptSchema.safeParse(value).data ?? null;
   } catch {
     return null;
   }
-}
-
-function isKept(value: unknown): value is Kept {
-  if (typeof value !== "object" || value === null) return false;
-  const { latitude, longitude, offset } = value as Record<string, unknown>;
-  return (
-    typeof latitude === "number" &&
-    Math.abs(latitude) <= 90 &&
-    typeof longitude === "number" &&
-    Math.abs(longitude) <= 180 &&
-    typeof offset === "number" &&
-    Number.isFinite(offset)
-  );
 }

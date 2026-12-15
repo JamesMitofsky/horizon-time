@@ -22,6 +22,18 @@
   /** Endings that rejoining can't undo. */
   const FINAL = ["removed", "ended", "not-found", "closed", "budget"];
 
+  /** What ended the call, from the signal's `kind:detail` (`refused:full`,
+      `closed:expired`, `left`): the detail where there's something to say
+      about it, else the kind. Taking the detail alone read `closed:expired`
+      as `expired`, which has no words of its own and isn't final, so an
+      expired call offered to rejoin. */
+  function overReason(ended: string): string {
+    const [kind = ended, detail] = ended.split(":");
+    return detail !== undefined && Object.hasOwn(OVER_TEXT, detail)
+      ? detail
+      : kind;
+  }
+
   const match = location.pathname.match(/^\/r\/([^/]+)$/)?.[1];
   const slug = match && isSlug(match) ? match : null;
 
@@ -34,8 +46,7 @@
       const s = c.getSnapshot().signal;
       if (s.kind === "ended") {
         c.dispose();
-        // `refused:full` and the like: the code before the colon.
-        phase = { kind: "over", reason: s.reason.split(":").pop()! };
+        phase = { kind: "over", reason: overReason(s.reason) };
       }
     });
     // Leaving the page leaves the call.
@@ -47,11 +58,11 @@
     };
   });
 
-  function join(j: Joined) {
+  function join(slug: string, j: Joined) {
     phase = {
       kind: "call",
       controller: new CallController(
-        slug!,
+        slug,
         j.guestName,
         j.grant,
         j.local,
@@ -66,7 +77,7 @@
 {:else if !slug}
   <PageColumn heading={refusalText["not-found"] ?? "There's no call here."} />
 {:else if phase.kind === "prejoin"}
-  <PreJoin {slug} onJoin={join} />
+  <PreJoin {slug} onJoin={(j) => join(slug, j)} />
 {:else if phase.kind === "call"}
   <CallView controller={phase.controller} />
 {:else}

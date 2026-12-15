@@ -22,14 +22,22 @@
  * see these properties beside, so an event tethered in one isn't known to
  * the other: each keeps only its own.
  */
-import type { CalendarDate, HorizonCoordinates } from "@horizon-time/core";
+import {
+  CalendarDateString,
+  HorizonCoordinatesSchema,
+  parseCalendarDate,
+  type CalendarDate,
+  type HorizonCoordinates,
+} from "@horizon-time/core";
 import {
   anchorInstant,
   anchorLabel,
   captureAnchor,
+  SunAnchorSchema,
   type SunAnchor,
   type SunTether,
 } from "@horizon-time/core/sun-tether";
+import * as z from "zod/mini";
 import { addDays, wallClock } from "./zoned.ts";
 
 export const TETHER_KEY = "horizonTimeTether";
@@ -43,27 +51,28 @@ export const HELD = "held";
     stretch the browser is likely to stay closed. */
 export const KEEP_AHEAD_DAYS = 90;
 
-/** What a tethered event carries: `TetheredEvent` in the iOS kit. */
-export interface TetherRecord {
-  v: 1;
-  anchor: SunAnchor;
-  /** Where the event's sun is read: where the person was when tethering it,
-      so travelling doesn't move their events. */
-  coordinates: HorizonCoordinates;
+/** What a tethered event carries: `TetheredEvent` in the iOS kit.
+
+    It's read from an event's properties, which anything holding the
+    person's token can write, and an older or newer build may have: checked
+    whole, so a malformed one is left alone rather than moving the event to
+    a NaN start. */
+const TetherRecordSchema = z.object({
+  v: z.literal(1),
+  anchor: SunAnchorSchema,
+  /** Where the event's sun is read: where the person was when tethering
+      it, so travelling doesn't move their events. */
+  coordinates: HorizonCoordinatesSchema,
   /** The date of the sun cycle holding `start`, `YYYY-MM-DD`. */
-  date: string;
-  /** The clock start the anchor stands for, in Unix milliseconds: a one-time
-      event's as last seen, a repeat's first. */
-  start: number;
-}
+  date: CalendarDateString,
+  /** The clock start the anchor stands for, in Unix milliseconds: a
+      one-time event's as last seen, a repeat's first. */
+  start: z.number(),
+});
+export type TetherRecord = z.infer<typeof TetherRecordSchema>;
 
 export const formatDate = ({ year, month, day }: CalendarDate) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-export const parseDate = (value: string): CalendarDate => {
-  const [year, month, day] = value.split("-").map(Number);
-  return { year, month, day };
-};
 
 /** A record for an event starting at `start`, or null where the sun doesn't
     cross the horizon around it. */
@@ -87,15 +96,15 @@ export function tetherAt(
 export function readRecord(
   properties: Record<string, string> | undefined,
 ): TetherRecord | null {
-  if (properties?.[TETHER_KEY] !== "1" || !properties[ANCHOR_KEY]) return null;
+  const json = properties?.[ANCHOR_KEY];
+  if (properties?.[TETHER_KEY] !== "1" || !json) return null;
+  let value: unknown;
   try {
-    const record = JSON.parse(properties[ANCHOR_KEY]) as TetherRecord;
-    return record.v === 1 && record.anchor && record.coordinates
-      ? record
-      : null;
+    value = JSON.parse(json);
   } catch {
     return null;
   }
+  return TetherRecordSchema.safeParse(value).data ?? null;
 }
 
 /** The private properties that tether an event, or that untether it, where
@@ -127,8 +136,10 @@ export function sunStart(
   clock: number,
   timeZone: string,
 ): number | null {
+  const recorded = parseCalendarDate(record.date);
+  if (!recorded) return null;
   const date = addDays(
-    parseDate(record.date),
+    recorded,
     clockDaysBetween(record.start, clock, timeZone),
   );
   return anchorInstant(record.anchor, date, record.coordinates);
@@ -160,14 +171,15 @@ export function oneTimeChange(
   const start = isAtSameTime(current, record.start, timeZone)
     ? sunStart(record, current, timeZone)
     : null;
-  if (start !== null) {
+  const recorded = parseCalendarDate(record.date);
+  if (start !== null && recorded) {
     const days = clockDaysBetween(record.start, current, timeZone);
     return {
       kind: "retime",
       start,
       record: {
         ...record,
-        date: formatDate(addDays(parseDate(record.date), days)),
+        date: formatDate(addDays(recorded, days)),
         start,
       },
     };
@@ -219,14 +231,16 @@ export type Repeat = keyof typeof REPEATS | "custom";
 /** Which of the sheet's repeats an event's recurrence is; `custom` for any
     other, which the sheet keeps as it was. */
 export function repeatOf(recurrence: string[] | undefined): Repeat {
-  const rules = (recurrence ?? []).filter((r) => r.startsWith("RRULE:"));
-  if (rules.length === 0) return "never";
-  if (rules.length > 1 || recurrence!.length !== rules.length) return "custom";
+  const lines = recurrence ?? [];
+  const rules = lines.filter((r) => r.startsWith("RRULE:"));
+  const [only] = rules;
+  if (only === undefined) return "never";
+  if (rules.length > 1 || lines.length !== rules.length) return "custom";
   // A weekly rule naming only its own weekday, as Calendar writes "Weekly
   // on Tuesday", is the plain weekly repeat.
-  const rule = rules[0].replace(/;BYDAY=(MO|TU|WE|TH|FR|SA|SU)$/, "");
+  const rule = only.replace(/;BYDAY=(MO|TU|WE|TH|FR|SA|SU)$/, "");
   for (const [name, value] of Object.entries(REPEATS))
-    if (value === rule || value === rules[0]) return name as Repeat;
+    if (value === rule || value === only) return name as Repeat;
   return "custom";
 }
 
@@ -257,7 +271,7 @@ export function tieName(anchor: SunAnchor): string {
   const { mark, seconds } = position.offset;
   if (anchor.tether === "reading") {
     const label = anchorLabel(mark, seconds);
-    return label[0].toUpperCase() + label.slice(1);
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
   const names = {
     sunrise: "sunrise",

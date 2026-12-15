@@ -93,6 +93,6 @@ test("daylight runs night, twilight, golden hour, day and back", async () => {
   );
   const cycle = sunCycleOn({ year: 2026, month: 10, day: 15 }, lyon)!;
   // Golden hour meets twilight at Horizon Time's own crossings.
-  assert.equal(zones[2].from.getTime(), cycle.sunrise.getTime());
-  assert.equal(zones[5].from.getTime(), cycle.sunset.getTime());
+  assert.equal(zones[2]?.from.getTime(), cycle.sunrise.getTime());
+  assert.equal(zones[5]?.from.getTime(), cycle.sunset.getTime());
 });
