@@ -72,6 +72,27 @@
   @apply inline-flex h-10 w-6 shrink-0 button-press items-center justify-center rounded-l-xl border border-r-0 border-white/60 bg-white/25 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_4px_14px_-8px_rgb(30_50_80/0.25)] backdrop-blur-xl hover:bg-white/45 aria-expanded:bg-white/80 aria-expanded:shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_2px_8px_-2px_rgb(30_50_80/0.25)] dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10 dark:aria-expanded:bg-white/20;
 }
 
+/* A phone's open chat (CallView.svelte): the call under it blurred to
+   no more than its colours (`frosted`), and tinted with the paper's
+   charcoal (`chat-sheet`) so the chat's words hold over a day's sky as
+   over the stage. */
+@utility frosted {
+  @apply blur-[28px] saturate-150;
+}
+
+@utility chat-sheet {
+  @apply bg-[#141821]/55;
+}
+
+/* A `button-icon` that rises over the panels rather than standing on the
+   stage, as Peek self does from the camera's menu: a panel's sky can be
+   as pale as the glass, which vanished against a day's, so its glass is
+   backed, nearly opaque, in the paper's colour (`paper`), and lifts off
+   the panel on a deeper shadow. */
+@utility button-float {
+  @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-xl border border-white/90 bg-[#fbf6ee]/90 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_8px_24px_-6px_rgb(0_0_0/0.45)] backdrop-blur-xl hover:bg-white aria-pressed:bg-white dark:border-white/20 dark:bg-[#141821]/85 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_8px_24px_-6px_rgb(0_0_0/0.6)] dark:hover:bg-[#232936]/90 dark:aria-pressed:bg-[#2c3342]/90;
+}
+
 /* Leaving: a control's glass with its icon red, filling red only when
    pointed at, so it's found at once without drawing the eye all call
    long. */
@@ -145,4 +166,18 @@
    it waits on the browser. */
 @utility device-row-button {
   @apply device-row hover:bg-white/50 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none disabled:cursor-progress disabled:opacity-70 data-off:border-red-500/50 data-off:bg-red-500/10 data-off:text-red-700 dark:hover:bg-white/10 dark:focus-visible:ring-gray-500 dark:data-off:text-red-300;
+}
+
+/* No field's text under 16px on a touch screen. iOS Safari zooms the page
+   in on any field set smaller when it's focused, and stays zoomed after,
+   which left the call wider than the screen, its panels' sides cut off
+   and its bar under Safari's toolbar. Every field the call has was 14px
+   (`text-sm`). Unlayered, so it wins over the utilities, which are in a
+   layer. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: max(1rem, 1em);
+  }
 }
