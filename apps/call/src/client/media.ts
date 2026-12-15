@@ -1,6 +1,8 @@
 // Capturing camera, mic and screen, with the settings the spec fixes
 // (Client requirements: Media settings), and what this browser can do.
 
+import * as z from "zod/mini";
+
 export const isMobile = (): boolean =>
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   // iPadOS reports itself as a Mac.
@@ -142,27 +144,33 @@ export async function listDevices(): Promise<Devices> {
   };
 }
 
-/** The devices picked on the pre-join screen. Empty means the system's
- * default, which the call follows when it changes (C-3). */
-export interface DeviceChoice {
-  camera: string;
-  mic: string;
-  speaker: string;
-}
+/** The devices picked on the pre-join screen, each a device ID. Empty means
+ * the system's default, which the call follows when it changes (C-3). Kept
+ * in `localStorage`, so read back field by field: one a former build wrote
+ * in another shape is the default. */
+const DeviceChoiceSchema = z.object({
+  camera: z.catch(z.string(), ""),
+  mic: z.catch(z.string(), ""),
+  speaker: z.catch(z.string(), ""),
+});
+export type DeviceChoice = z.infer<typeof DeviceChoiceSchema>;
 
 const STORAGE_KEY = "call.devices";
 
 export function loadChoice(): DeviceChoice {
+  let stored: unknown = null;
   try {
-    return {
+    stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+  } catch {
+    // Unreadable: the defaults.
+  }
+  return (
+    DeviceChoiceSchema.safeParse(stored).data ?? {
       camera: "",
       mic: "",
       speaker: "",
-      ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}"),
-    };
-  } catch {
-    return { camera: "", mic: "", speaker: "" };
-  }
+    }
+  );
 }
 
 export const saveChoice = (c: DeviceChoice): void =>

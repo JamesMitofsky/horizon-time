@@ -23,7 +23,8 @@
  * the other: each keeps only its own.
  */
 import {
-  isHorizonCoordinates,
+  CalendarDateString,
+  HorizonCoordinatesSchema,
   parseCalendarDate,
   type CalendarDate,
   type HorizonCoordinates,
@@ -32,10 +33,11 @@ import {
   anchorInstant,
   anchorLabel,
   captureAnchor,
-  parseSunAnchor,
+  SunAnchorSchema,
   type SunAnchor,
   type SunTether,
 } from "@horizon-time/core/sun-tether";
+import * as z from "zod/mini";
 import { addDays, wallClock } from "./zoned.ts";
 
 export const TETHER_KEY = "horizonTimeTether";
@@ -49,19 +51,25 @@ export const HELD = "held";
     stretch the browser is likely to stay closed. */
 export const KEEP_AHEAD_DAYS = 90;
 
-/** What a tethered event carries: `TetheredEvent` in the iOS kit. */
-export interface TetherRecord {
-  v: 1;
-  anchor: SunAnchor;
-  /** Where the event's sun is read: where the person was when tethering it,
-      so travelling doesn't move their events. */
-  coordinates: HorizonCoordinates;
+/** What a tethered event carries: `TetheredEvent` in the iOS kit.
+
+    It's read from an event's properties, which anything holding the
+    person's token can write, and an older or newer build may have: checked
+    whole, so a malformed one is left alone rather than moving the event to
+    a NaN start. */
+const TetherRecordSchema = z.object({
+  v: z.literal(1),
+  anchor: SunAnchorSchema,
+  /** Where the event's sun is read: where the person was when tethering
+      it, so travelling doesn't move their events. */
+  coordinates: HorizonCoordinatesSchema,
   /** The date of the sun cycle holding `start`, `YYYY-MM-DD`. */
-  date: string;
-  /** The clock start the anchor stands for, in Unix milliseconds: a one-time
-      event's as last seen, a repeat's first. */
-  start: number;
-}
+  date: CalendarDateString,
+  /** The clock start the anchor stands for, in Unix milliseconds: a
+      one-time event's as last seen, a repeat's first. */
+  start: z.number(),
+});
+export type TetherRecord = z.infer<typeof TetherRecordSchema>;
 
 export const formatDate = ({ year, month, day }: CalendarDate) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -96,39 +104,7 @@ export function readRecord(
   } catch {
     return null;
   }
-  return parseRecord(value);
-}
-
-/* A record is read from an event's properties, which anything holding the
-   person's token can write, and an older or newer build may have: checked
-   field by field, so a malformed one is left alone rather than moving the
-   event to a NaN start. */
-function parseRecord(value: unknown): TetherRecord | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { v, anchor, coordinates, date, start } = value as Partial<
-    Record<keyof TetherRecord, unknown>
-  >;
-  const parsedAnchor = parseSunAnchor(anchor);
-  if (
-    v !== 1 ||
-    !parsedAnchor ||
-    !isHorizonCoordinates(coordinates) ||
-    typeof date !== "string" ||
-    !parseCalendarDate(date) ||
-    typeof start !== "number" ||
-    !Number.isFinite(start)
-  )
-    return null;
-  return {
-    v,
-    anchor: parsedAnchor,
-    coordinates: {
-      latitude: coordinates.latitude,
-      longitude: coordinates.longitude,
-    },
-    date,
-    start,
-  };
+  return TetherRecordSchema.safeParse(value).data ?? null;
 }
 
 /** The private properties that tether an event, or that untether it, where

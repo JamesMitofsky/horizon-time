@@ -47,6 +47,9 @@ export function loadCities(): Promise<CityIndex> {
   loading ??= fetch(citiesUrl, { priority: "low" } as RequestInit)
     .then((response) => {
       if (!response.ok) throw new Error(`cities: ${response.status}`);
+      // Not checked, unlike the API's answers: the file is built with this
+      // page and named by its hash, so it's always this build's shape, and
+      // checking its 135,000 rows would hold up the page for nothing.
       return response.json() as Promise<Row[]>;
     })
     .then((rows) => ({

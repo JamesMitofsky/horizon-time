@@ -3,6 +3,7 @@
 // `verify` refuses a token minted for another use: a session cookie can't
 // be replayed as a join token, or the reverse.
 
+import * as z from "zod/mini";
 import { base64url, fromBase64url } from "../shared/ids.ts";
 import type { Role } from "../shared/protocol.ts";
 
@@ -31,6 +32,28 @@ export interface TokenClaims {
 }
 
 export type TokenUse = keyof TokenClaims;
+
+/** Each use's claims as a schema, annotated with its type so the two stay
+ * in step. A token's payload is read through its use's schema even after
+ * the MAC checks: one signed by an older build, before a claim was added,
+ * is refused rather than read with that claim undefined. */
+const CLAIMS: { [U in TokenUse]: z.ZodMiniType<TokenClaims[U]> } = {
+  join: z.object({
+    room: z.string(),
+    pid: z.string(),
+    idn: z.string(),
+    name: z.string(),
+    role: z.enum(["host", "guest"]),
+  }),
+  session: z.object({ sub: z.string(), name: z.string() }),
+  guest: z.object({ sub: z.string() }),
+  oauth: z.object({
+    state: z.string(),
+    verifier: z.string(),
+    provider: z.string(),
+    next: z.string(),
+  }),
+};
 
 export interface Claims {
   use: TokenUse;
@@ -115,11 +138,10 @@ export async function verify<U extends TokenUse>(
   } catch {
     return null;
   }
-  if (typeof claims !== "object" || claims === null) return null;
-  const c = claims as Partial<Claims>;
-  if (c.use !== use || typeof c.exp !== "number") return null;
-  if (c.exp <= Math.floor(now / 1000)) return null;
-  // Sound because the MAC checked: only `sign` writes a payload, and it
-  // writes `use`'s own claims, which `use` matching says these are.
-  return claims as TokenClaims[U] & Claims;
+  const envelope = z
+    .object({ use: z.literal(use), iat: z.number(), exp: z.number() })
+    .safeParse(claims).data;
+  if (!envelope || envelope.exp <= Math.floor(now / 1000)) return null;
+  const own = CLAIMS[use].safeParse(claims).data;
+  return own ? { ...own, ...envelope } : null;
 }

@@ -2,25 +2,24 @@
  * What the extension keeps, in `chrome.storage.local`: on this device only,
  * never synced, since one setting is where the person is.
  */
-import {
-  isHorizonCoordinates,
-  type HorizonCoordinates,
-} from "@horizon-time/core";
+import { HorizonCoordinatesSchema } from "@horizon-time/core";
+import * as z from "zod/mini";
 
-/** The device's place, as Chrome last gave it. */
-export interface Place extends HorizonCoordinates {
-  /** When it was last set, in Unix milliseconds. */
-  at: number;
-}
+/** The device's place, as Chrome last gave it, with when it was last set in
+    Unix milliseconds (`at`). */
+const PlaceSchema = z.extend(HorizonCoordinatesSchema, { at: z.number() });
+export type Place = z.infer<typeof PlaceSchema>;
 
-export interface Settings {
-  place: Place | null;
-  /**
-   * The zone Google Calendar shows its grid in, which its own settings can
-   * set apart from the computer's. Empty for the browser's zone.
-   */
-  timeZone: string;
-}
+/* Storage holds whatever an earlier build wrote, so what's read is checked
+   field by field, a field that doesn't check out falling back to its
+   default (`catch`), rather than trusted to be today's shape. */
+const SettingsSchema = z.object({
+  place: z.catch(z.nullable(PlaceSchema), null),
+  /** The zone Google Calendar shows its grid in, which its own settings can
+      set apart from the computer's. Empty for the browser's zone. */
+  timeZone: z.catch(z.string(), ""),
+});
+export type Settings = z.infer<typeof SettingsSchema>;
 
 /** How often the service worker asks for the device's place again, for
     someone travelling. The options page says so, from this. */
@@ -30,29 +29,8 @@ export const DEFAULT_SETTINGS: Settings = { place: null, timeZone: "" };
 
 const KEY = "settings";
 
-/* Storage holds whatever an earlier build wrote, so what's read is checked
-   field by field, a field that doesn't check out falling back to its
-   default, rather than trusted to be today's shape. */
-const isObject = (value: unknown): value is Partial<Record<string, unknown>> =>
-  typeof value === "object" && value !== null;
-
-function parsePlace(value: unknown): Place | null {
-  if (!isHorizonCoordinates(value) || !isObject(value)) return null;
-  const { at } = value;
-  return typeof at === "number" && Number.isFinite(at)
-    ? { latitude: value.latitude, longitude: value.longitude, at }
-    : null;
-}
-
-function parseSettings(value: unknown): Settings {
-  if (!isObject(value)) return DEFAULT_SETTINGS;
-  const { place, timeZone } = value;
-  return {
-    place: parsePlace(place),
-    timeZone:
-      typeof timeZone === "string" ? timeZone : DEFAULT_SETTINGS.timeZone,
-  };
-}
+const parseSettings = (value: unknown): Settings =>
+  SettingsSchema.safeParse(value).data ?? DEFAULT_SETTINGS;
 
 export async function readSettings(): Promise<Settings> {
   return parseSettings((await chrome.storage.local.get(KEY))[KEY]);
@@ -83,25 +61,17 @@ export const coarsen = (value: number) => Math.round(value * 100) / 100;
  * agrees with the zone set here. The options page points at the zones that
  * would agree. Null where Calendar showed no now line to read.
  */
-export interface CalendarClock {
-  offsetMinutes: number;
-  agrees: boolean;
-  at: number;
-}
+const CalendarClockSchema = z.object({
+  offsetMinutes: z.number(),
+  agrees: z.boolean(),
+  at: z.number(),
+});
+export type CalendarClock = z.infer<typeof CalendarClockSchema>;
 
 const CLOCK_KEY = "calendarClock";
 
-function parseCalendarClock(value: unknown): CalendarClock | null {
-  if (!isObject(value)) return null;
-  const { offsetMinutes, agrees, at } = value;
-  return typeof offsetMinutes === "number" &&
-    Number.isFinite(offsetMinutes) &&
-    typeof agrees === "boolean" &&
-    typeof at === "number" &&
-    Number.isFinite(at)
-    ? { offsetMinutes, agrees, at }
-    : null;
-}
+const parseCalendarClock = (value: unknown): CalendarClock | null =>
+  CalendarClockSchema.safeParse(value).data ?? null;
 
 export async function readCalendarClock(): Promise<CalendarClock | null> {
   return parseCalendarClock(

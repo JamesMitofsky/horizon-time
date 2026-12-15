@@ -1,27 +1,38 @@
 // The Worker's HTTP routes, as the pages call them.
 
-import type { IceServer, Role } from "../shared/protocol.ts";
+import * as z from "zod/mini";
+import { IceServerSchema } from "../shared/protocol.ts";
 
-export interface Me {
-  user: { identity: string; name: string } | null;
-  providers: ("github" | "google")[];
-  devLogin: boolean;
-}
+/* Each route's answer, checked as it comes in: the types are the schemas',
+   so what the pages read is what was checked. */
 
-export interface RoomStatus {
-  locked: boolean;
-  full: boolean;
-  active: boolean;
-  isHost: boolean;
-}
+const MeSchema = z.object({
+  user: z.nullable(z.object({ identity: z.string(), name: z.string() })),
+  providers: z.array(z.enum(["github", "google"])),
+  devLogin: z.boolean(),
+});
+export type Me = z.infer<typeof MeSchema>;
 
-export interface JoinGrant {
-  token: string;
-  iceServers: IceServer[];
-  role: Role;
-  name: string;
-  participantId: string;
-}
+const RoomStatusSchema = z.object({
+  locked: z.boolean(),
+  full: z.boolean(),
+  active: z.boolean(),
+  isHost: z.boolean(),
+});
+export type RoomStatus = z.infer<typeof RoomStatusSchema>;
+
+const JoinGrantSchema = z.object({
+  token: z.string(),
+  iceServers: z.array(IceServerSchema),
+  role: z.enum(["host", "guest"]),
+  name: z.string(),
+  participantId: z.string(),
+});
+export type JoinGrant = z.infer<typeof JoinGrantSchema>;
+
+const CreatedSchema = z.object({ slug: z.string() });
+
+const Refusal = z.object({ error: z.string() });
 
 /** A refusal from the API, with its code (`full`, `locked`, `budget`, …). */
 export class ApiError extends Error {
@@ -32,77 +43,17 @@ export class ApiError extends Error {
   }
 }
 
-type Fields = Partial<Record<string, unknown>>;
-
-const isObject = (v: unknown): v is Fields =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const isString = (v: unknown): v is string => typeof v === "string";
-const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
-const isRole = (v: unknown): v is Role => v === "host" || v === "guest";
-
-function isIceServer(v: unknown): v is IceServer {
-  if (!isObject(v)) return false;
-  const { urls, username, credential } = v;
-  return (
-    (isString(urls) || (Array.isArray(urls) && urls.every(isString))) &&
-    (username === undefined || isString(username)) &&
-    (credential === undefined || isString(credential))
-  );
-}
-
-const isProviderName = (v: unknown): v is "github" | "google" =>
-  v === "github" || v === "google";
-
-function asMe({ user, providers, devLogin }: Fields): Me | null {
-  const signedIn =
-    user === null
-      ? null
-      : isObject(user) && isString(user.identity) && isString(user.name)
-        ? { identity: user.identity, name: user.name }
-        : undefined;
-  return signedIn !== undefined &&
-    Array.isArray(providers) &&
-    providers.every(isProviderName) &&
-    isBoolean(devLogin)
-    ? { user: signedIn, providers, devLogin }
-    : null;
-}
-
-function asRoomStatus(v: Fields): RoomStatus | null {
-  const { locked, full, active, isHost } = v;
-  return isBoolean(locked) &&
-    isBoolean(full) &&
-    isBoolean(active) &&
-    isBoolean(isHost)
-    ? { locked, full, active, isHost }
-    : null;
-}
-
-function asJoinGrant(v: Fields): JoinGrant | null {
-  const { token, iceServers, role, name, participantId } = v;
-  return isString(token) &&
-    Array.isArray(iceServers) &&
-    iceServers.every(isIceServer) &&
-    isRole(role) &&
-    isString(name) &&
-    isString(participantId)
-    ? { token, iceServers, role, name, participantId }
-    : null;
-}
-
-const asCreated = ({ slug }: Fields) => (isString(slug) ? { slug } : null);
-
 /**
  * One of the Worker's routes. Its answer is read as `read` says it should
  * be, and anything else (a page that isn't JSON, from a proxy or a
  * misrouted request, or JSON of another shape) is a refusal like any other,
  * rather than an object whose fields are silently undefined.
  */
-async function call<T>(
+async function call<S extends z.ZodMiniType>(
   path: string,
-  read: (json: Fields) => T | null,
+  schema: S,
   init?: { method?: string; body?: object },
-): Promise<T> {
+): Promise<z.output<S>> {
   const res = await fetch(path, {
     method: init?.method ?? "GET",
     credentials: "same-origin",
@@ -110,30 +61,27 @@ async function call<T>(
     ...(init?.body ? { body: JSON.stringify(init.body) } : {}),
   });
   const json: unknown = await res.json().catch(() => null);
-  const fields = isObject(json) ? json : {};
-  if (!res.ok) {
-    const { error } = fields;
+  if (!res.ok)
     throw new ApiError(
       res.status,
-      isString(error) ? error : String(res.status),
+      Refusal.safeParse(json).data?.error ?? String(res.status),
     );
-  }
-  const value = read(fields);
-  if (value === null) throw new ApiError(res.status, "malformed");
-  return value;
+  const value = schema.safeParse(json);
+  if (!value.success) throw new ApiError(res.status, "malformed");
+  return value.data;
 }
 
-export const fetchMe = () => call("/api/me", asMe);
+export const fetchMe = () => call("/api/me", MeSchema);
 export const createRoom = () =>
-  call("/api/rooms", asCreated, { method: "POST" });
+  call("/api/rooms", CreatedSchema, { method: "POST" });
 export const roomStatus = (slug: string) =>
-  call(`/api/rooms/${slug}`, asRoomStatus);
+  call(`/api/rooms/${slug}`, RoomStatusSchema);
 export const fetchToken = (
   slug: string,
   name: string | null,
   resuming = false,
 ) =>
-  call(`/api/rooms/${slug}/token`, asJoinGrant, {
+  call(`/api/rooms/${slug}/token`, JoinGrantSchema, {
     method: "POST",
     body: { name, resuming },
   });

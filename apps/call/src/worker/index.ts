@@ -3,6 +3,7 @@
 // are served before the Worker runs (wrangler.jsonc's `run_worker_first`
 // sends only `/api/*` here), so page loads cost no Worker requests.
 
+import * as z from "zod/mini";
 import { isSlug, newParticipantId, newSlug } from "../shared/ids.ts";
 import { cleanName, type IceServer, type Role } from "../shared/protocol.ts";
 import {
@@ -57,15 +58,17 @@ const isLocalhost = (request: Request): boolean => {
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 };
 
-async function body(request: Request): Promise<Record<string, unknown>> {
-  try {
-    const v: unknown = await request.json();
-    return typeof v === "object" && v !== null
-      ? (v as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
+/* What the routes read of a JSON body: a name, cleaned where it's used
+   (`cleanName`), and whether a token is for a seat being resumed. A body
+   that isn't JSON, or isn't an object, reads as neither. */
+const RequestBody = z.object({
+  name: z.unknown(),
+  resuming: z.catch(z.boolean(), false),
+});
+
+async function body(request: Request): Promise<z.infer<typeof RequestBody>> {
+  const v: unknown = await request.json().catch(() => null);
+  return RequestBody.safeParse(v).data ?? { name: undefined, resuming: false };
 }
 
 const roomStub = (env: Env, slug: string) =>
@@ -188,7 +191,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       // A participant reconnecting late in a call needs a fresh token for a
       // seat it still holds; the room checks its resume secret, so lock and
       // cap don't apply here.
-      const resuming = input.resuming === true;
+      const { resuming } = input;
 
       const { user, identity, setCookie } = await requester(request, env);
       const role: Role = identity === info.hostIdentity ? "host" : "guest";

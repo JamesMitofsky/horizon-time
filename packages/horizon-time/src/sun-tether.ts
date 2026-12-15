@@ -16,6 +16,7 @@
  * only an anchor's resolution is rounded, to a whole second, since calendars
  * keep no finer.
  */
+import * as z from "zod/mini";
 import {
   sunCycleOn,
   type CalendarDate,
@@ -172,41 +173,29 @@ export interface SunAnchor {
   position: SunAnchorPosition;
 }
 
-const isObject = (value: unknown): value is Partial<Record<string, unknown>> =>
-  typeof value === "object" && value !== null;
+/** An anchor as JSON, written by this or another implementation (Swift's
+    `Codable` gives the same shape). Checked against `SunAnchor` so the two
+    can't drift: a field the type has and the schema lacks fails to compile. */
+export const SunAnchorSchema: z.ZodMiniType<SunAnchor> = z.object({
+  tether: z.enum(SUN_TETHERS),
+  position: z.union([
+    z.object({
+      offset: z.object({ mark: z.enum(SUN_MARKS), seconds: z.number() }),
+    }),
+    z.object({
+      fraction: z.object({
+        daytime: z.boolean(),
+        value: z.number().check(z.gte(0), z.lte(1)),
+      }),
+    }),
+  ]),
+});
 
-const isOneOf = <T extends string>(
-  options: readonly T[],
-  value: unknown,
-): value is T => options.some((option) => option === value);
-
-/** `value` as an anchor, if it is one, from anywhere untyped: an anchor as
-    JSON, stored by this or another implementation. Null for anything that
-    isn't, rather than an anchor whose instants would come out NaN. */
-export function parseSunAnchor(value: unknown): SunAnchor | null {
-  if (!isObject(value) || !isOneOf(SUN_TETHERS, value.tether)) return null;
-  const { tether, position } = value;
-  if (!isObject(position)) return null;
-  const { offset, fraction } = position;
-  if (isObject(offset)) {
-    const { mark, seconds } = offset;
-    return isOneOf(SUN_MARKS, mark) &&
-      typeof seconds === "number" &&
-      Number.isFinite(seconds)
-      ? { tether, position: { offset: { mark, seconds } } }
-      : null;
-  }
-  if (isObject(fraction)) {
-    const { daytime, value: share } = fraction;
-    return typeof daytime === "boolean" &&
-      typeof share === "number" &&
-      share >= 0 &&
-      share <= 1
-      ? { tether, position: { fraction: { daytime, value: share } } }
-      : null;
-  }
-  return null;
-}
+/** `value` as an anchor, if it is one, from anywhere untyped. Null for
+    anything that isn't, rather than an anchor whose instants would come out
+    NaN. */
+export const parseSunAnchor = (value: unknown): SunAnchor | null =>
+  SunAnchorSchema.safeParse(value).data ?? null;
 
 /**
  * Where `instant` sits in its cycle, held as `tether` says, with the date of

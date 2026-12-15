@@ -7,6 +7,7 @@
 import {
   CLOSE,
   type ClientMessage,
+  parseServerMessage,
   type ServerMessage,
   type SfuRequest,
   type SfuResult,
@@ -133,12 +134,9 @@ export class Signal {
     this.#ws = ws;
     ws.onmessage = (e: MessageEvent<unknown>) => {
       if (ws !== this.#ws || typeof e.data !== "string") return;
-      let msg: ServerMessage;
-      try {
-        // The room's own messages, from the Worker deployed with this page.
-        msg = JSON.parse(e.data) as ServerMessage;
-      } catch (err) {
-        console.warn("Unreadable message from the room:", err);
+      const msg = parseServerMessage(e.data);
+      if (!msg) {
+        console.warn("Unreadable message from the room:", e.data);
         return;
       }
       if (msg.type === "welcome") {

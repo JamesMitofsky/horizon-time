@@ -4,6 +4,7 @@
 // "remove", and a signed-out host's for owning the rooms it creates. No
 // passwords and no email, so nothing here needs an email service.
 
+import * as z from "zod/mini";
 import { base64url, randomId } from "../shared/ids.ts";
 import { cleanName } from "../shared/protocol.ts";
 import type { Env } from "./env.ts";
@@ -20,6 +21,23 @@ export interface User {
   identity: string;
   name: string;
 }
+
+/* The providers' answers, checked as they come in. Read unchecked, a
+   profile missing its ID made `user:github:undefined`, one identity shared
+   by everyone it happened to. The display name is left unknown here and
+   cleaned where it's used (`cleanName`). */
+const GitHubProfile = z.object({
+  id: z.int(),
+  login: z.string().check(z.minLength(1)),
+  name: z.unknown(),
+});
+const GoogleProfile = z.object({
+  sub: z.string().check(z.minLength(1)),
+  name: z.unknown(),
+});
+const TokenResponse = z.object({
+  access_token: z.string().check(z.minLength(1)),
+});
 
 interface ProviderConfig {
   authorize: string;
@@ -48,11 +66,7 @@ const PROVIDERS: Record<Provider, ProviderConfig> = {
         },
       });
       if (!res.ok) throw new Error(`GitHub profile ${res.status}`);
-      const u = (await res.json()) as {
-        id: number;
-        login: string;
-        name: string | null;
-      };
+      const u = GitHubProfile.parse(await res.json());
       return {
         identity: `user:github:${u.id}`,
         name: cleanName(u.name) ?? u.login,
@@ -74,7 +88,7 @@ const PROVIDERS: Record<Provider, ProviderConfig> = {
         },
       );
       if (!res.ok) throw new Error(`Google profile ${res.status}`);
-      const u = (await res.json()) as { sub: string; name?: string };
+      const u = GoogleProfile.parse(await res.json());
       return {
         identity: `user:google:${u.sub}`,
         name: cleanName(u.name) ?? "Host",
@@ -288,10 +302,10 @@ export async function finishSignIn(
       grant_type: "authorization_code",
     }),
   });
-  const token = (await tokenRes.json().catch(() => ({}))) as {
-    access_token?: string;
-  };
-  if (!tokenRes.ok || !token.access_token)
+  const token = TokenResponse.safeParse(
+    await tokenRes.json().catch(() => null),
+  ).data;
+  if (!tokenRes.ok || !token)
     return new Response("Sign-in failed at the provider.", { status: 502 });
   const user = await cfg.profile(token.access_token);
 

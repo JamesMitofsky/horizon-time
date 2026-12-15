@@ -14,25 +14,45 @@
  * few endpoints used, and `__E2E_TOKEN__` in place of Chrome's sign-in,
  * which no test can drive.
  */
+import * as z from "zod/mini";
+
 declare const __API_BASE__: string;
 declare const __E2E_TOKEN__: string;
 
 const BASE = __API_BASE__;
 
-/** An event as the API gives it, with only the fields used here. */
-export interface CalendarEvent {
-  id: string;
-  status?: "confirmed" | "tentative" | "cancelled";
-  summary?: string;
-  start: { dateTime?: string; date?: string; timeZone?: string };
-  end: { dateTime?: string; date?: string; timeZone?: string };
-  recurrence?: string[];
-  recurringEventId?: string;
-  originalStartTime?: { dateTime?: string; date?: string };
-  attendees?: unknown[];
-  extendedProperties?: { private?: Record<string, string> };
-  htmlLink?: string;
-}
+const EventTime = z.object({
+  dateTime: z.optional(z.string()),
+  date: z.optional(z.string()),
+  timeZone: z.optional(z.string()),
+});
+
+/** An event as the API gives it, with only the fields used here: checked on
+    the way in, so a field the code reads is the type it says. Unknown
+    fields are dropped. */
+const CalendarEventSchema = z.object({
+  id: z.string(),
+  status: z.optional(z.enum(["confirmed", "tentative", "cancelled"])),
+  summary: z.optional(z.string()),
+  start: EventTime,
+  end: EventTime,
+  recurrence: z.optional(z.array(z.string())),
+  recurringEventId: z.optional(z.string()),
+  originalStartTime: z.optional(z.omit(EventTime, { timeZone: true })),
+  attendees: z.optional(z.array(z.unknown())),
+  extendedProperties: z.optional(
+    z.object({ private: z.optional(z.record(z.string(), z.string())) }),
+  ),
+  htmlLink: z.optional(z.string()),
+});
+export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
+
+/** One page of a list. Its events are checked one by one (`pages`), so one
+    the schema can't read is skipped rather than failing the whole list. */
+const PageSchema = z.object({
+  items: z.optional(z.array(z.unknown())),
+  nextPageToken: z.optional(z.string()),
+});
 
 export class ApiError extends Error {
   readonly status: number;
@@ -92,11 +112,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * one. Rate limits (429, or 403 with a rate-limit reason) back off
  * exponentially, as Google asks, up to five tries.
  */
-async function request<T>(
+async function request<S extends z.ZodMiniType>(
   method: string,
   path: string,
+  schema: S,
   { body, query }: { body?: unknown; query?: Record<string, string> } = {},
-): Promise<T> {
+): Promise<z.output<S>> {
   const url = new URL(`${BASE}${path}`);
   for (const [key, value] of Object.entries(query ?? {}))
     url.searchParams.append(key, value);
@@ -111,8 +132,16 @@ async function request<T>(
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if (response.ok)
-      return (response.status === 204 ? undefined : await response.json()) as T;
+    if (response.ok) {
+      const json: unknown =
+        response.status === 204 ? undefined : await response.json();
+      const parsed = schema.safeParse(json);
+      // A 502, as a gateway answers when what's behind it replied with
+      // something it can't use.
+      if (!parsed.success)
+        throw new ApiError(502, `Unexpected response: ${parsed.error.message}`);
+      return parsed.data;
+    }
     const text = await response.text();
     if (response.status === 401 && !refreshed && !__E2E_TOKEN__) {
       refreshed = true;
@@ -134,15 +163,16 @@ const events = (calendarId: string) =>
   `/calendars/${encodeURIComponent(calendarId)}/events`;
 
 export const getEvent = (calendarId: string, eventId: string) =>
-  request<CalendarEvent>(
+  request(
     "GET",
     `${events(calendarId)}/${encodeURIComponent(eventId)}`,
+    CalendarEventSchema,
   );
 
 export const insertEvent = (
   calendarId: string,
   event: Record<string, unknown>,
-) => request<CalendarEvent>("POST", events(calendarId), { body: event });
+) => request("POST", events(calendarId), CalendarEventSchema, { body: event });
 
 /** Changes only the fields given; private properties given are merged into
     the event's, a null removing one. */
@@ -151,31 +181,39 @@ export const patchEvent = (
   eventId: string,
   change: Record<string, unknown>,
 ) =>
-  request<CalendarEvent>(
+  request(
     "PATCH",
     `${events(calendarId)}/${encodeURIComponent(eventId)}`,
+    CalendarEventSchema,
     { body: change },
   );
 
 export const deleteEvent = (calendarId: string, eventId: string) =>
-  request<void>(
+  request(
     "DELETE",
     `${events(calendarId)}/${encodeURIComponent(eventId)}`,
-  );
+    z.unknown(),
+  ).then(() => undefined);
 
-async function pages<T>(
+async function pages(
   path: string,
   query: Record<string, string>,
-): Promise<T[]> {
-  const items: T[] = [];
+): Promise<CalendarEvent[]> {
+  const items: CalendarEvent[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await request<{ items?: T[]; nextPageToken?: string }>(
-      "GET",
-      path,
-      { query: { ...query, ...(pageToken ? { pageToken } : {}) } },
-    );
-    items.push(...(page.items ?? []));
+    const page = await request("GET", path, PageSchema, {
+      query: { ...query, ...(pageToken ? { pageToken } : {}) },
+    });
+    for (const item of page.items ?? []) {
+      const event = CalendarEventSchema.safeParse(item);
+      if (event.success) items.push(event.data);
+      else
+        console.warn(
+          "Skipped an event the API gave in an unexpected shape",
+          event.error,
+        );
+    }
     pageToken = page.nextPageToken;
   } while (pageToken);
   return items;
@@ -188,14 +226,11 @@ export const instances = (
   from: number,
   to: number,
 ) =>
-  pages<CalendarEvent>(
-    `${events(calendarId)}/${encodeURIComponent(eventId)}/instances`,
-    {
-      timeMin: new Date(from).toISOString(),
-      timeMax: new Date(to).toISOString(),
-      maxResults: "250",
-    },
-  );
+  pages(`${events(calendarId)}/${encodeURIComponent(eventId)}/instances`, {
+    timeMin: new Date(from).toISOString(),
+    timeMax: new Date(to).toISOString(),
+    maxResults: "250",
+  });
 
 /** Every event carrying `key: value` among its private properties, repeats
     as one event each. */
@@ -204,7 +239,7 @@ export const eventsWithPrivate = (
   key: string,
   value: string,
 ) =>
-  pages<CalendarEvent>(events(calendarId), {
+  pages(events(calendarId), {
     privateExtendedProperty: `${key}=${value}`,
     singleEvents: "false",
     maxResults: "250",

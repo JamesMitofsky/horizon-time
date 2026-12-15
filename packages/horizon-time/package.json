@@ -14,7 +14,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "suncalc": "^2.0.2"
+    "suncalc": "^2.0.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24",

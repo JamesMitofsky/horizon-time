@@ -41,3 +41,17 @@ test("slugs carry 128 random bits", () => {
   for (const s of slugs) assert.ok(isSlug(s), s);
   assert.equal(isSlug("short"), false);
 });
+
+test("a signed token whose claims aren't its use's is refused", async () => {
+  // As a token signed by a build that wrote fewer claims would be: the MAC
+  // checks, the shape doesn't.
+  const { pid: _, ...stale } = JOIN;
+  const t = await sign("k", "join", stale as JoinClaims, 60);
+  assert.equal(await verify("k", "join", t), null);
+  const good = await verify("k", "join", await sign("k", "join", JOIN, 60));
+  assert.deepEqual(good && { room: good.room, pid: good.pid, use: good.use }, {
+    room: "r",
+    pid: "p",
+    use: "join",
+  });
+});

@@ -81,8 +81,13 @@ lockfile, and `tsconfig.base.json`, the strictness every TypeScript project
 extends (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
 and the rest): an index read can be `undefined`, and an optional property
 can't be handed one unless it says so. Data from outside the program (JSON,
-storage, a message, a stored event) is checked into its type where it comes
-in, not cast to it. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.
+storage, a message, a stored event, an API's answer) is checked into its type
+where it comes in, not cast to it, with a Zod schema. Browser and Worker code
+imports `zod/mini`, which tree-shakes to a few kilobytes where `zod` brings
+the whole library (the extension's unminified bundles grew by about 800 KB
+with it); the site's server routes and scripts use `zod`. A schema is either
+the type's source (`z.infer`) or annotated with the type it checks
+(`z.ZodMiniType<T>`), so the two can't drift. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.
 
 Repo invariants are enforced by scripts in `scripts/`, wired into
 `.husky/pre-commit` and `pnpm build`. If one fails, fix the code — don't edit the

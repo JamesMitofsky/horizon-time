@@ -29,6 +29,7 @@
  * Paragonday adopts.
  */
 import { addTime, getPosition, getTimes, times } from "suncalc";
+import * as z from "zod/mini";
 
 export type HorizonCrossing = "sunrise" | "sunset";
 export type HorizonDirection = "elapsed" | "countdown";
@@ -41,28 +42,22 @@ export const HORIZON_LABELS = [
 ] as const;
 export type HorizonLabel = (typeof HORIZON_LABELS)[number];
 
-export interface HorizonCoordinates {
-  latitude: number;
-  longitude: number;
-}
+/** A place on Earth: finite degrees, latitude within ±90 and longitude
+    within ±180. The schema is the type's source, so what's checked at a
+    boundary (JSON, storage, a message) and what the code assumes can't drift
+    apart. */
+export const HorizonCoordinatesSchema = z.object({
+  latitude: z.number().check(z.gte(-90), z.lte(90)),
+  longitude: z.number().check(z.gte(-180), z.lte(180)),
+});
+export type HorizonCoordinates = z.infer<typeof HorizonCoordinatesSchema>;
 
-/** Whether `value`, from anywhere untyped (JSON, storage, a message), is a
-    place on Earth: finite degrees, latitude within ±90 and longitude within
-    ±180. */
-export function isHorizonCoordinates(
+/** Whether `value`, from anywhere untyped, is a place on Earth
+    (`HorizonCoordinatesSchema`). */
+export const isHorizonCoordinates = (
   value: unknown,
-): value is HorizonCoordinates {
-  if (typeof value !== "object" || value === null) return false;
-  const { latitude, longitude } = value as Partial<
-    Record<keyof HorizonCoordinates, unknown>
-  >;
-  return (
-    typeof latitude === "number" &&
-    Math.abs(latitude) <= 90 &&
-    typeof longitude === "number" &&
-    Math.abs(longitude) <= 180
-  );
-}
+): value is HorizonCoordinates =>
+  HorizonCoordinatesSchema.safeParse(value).success;
 
 export interface HorizonTime {
   /** Paragonday's label for this duration. */
@@ -346,6 +341,17 @@ export function parseCalendarDate(value: string): CalendarDate | null {
     ? { year, month, day }
     : null;
 }
+
+/** A `YYYY-MM-DD` string that `parseCalendarDate` reads, kept as the
+    string: for records that store a date as text. */
+export const CalendarDateString = z
+  .string()
+  .check(
+    z.refine(
+      (value) => parseCalendarDate(value) !== null,
+      "Not a calendar date",
+    ),
+  );
 
 /** One sunrise-to-sunrise cycle: its daytime runs `sunrise` → `sunset`, its
     nighttime `sunset` → `nextSunrise`. */

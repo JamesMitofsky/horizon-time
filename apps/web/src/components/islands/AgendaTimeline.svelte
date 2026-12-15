@@ -19,6 +19,7 @@
     type Forecast,
     type StretchForecast,
   } from "@/lib/forecast";
+  import { ForecastReply } from "@/lib/api-replies";
   import { readingText } from "@/lib/horizon-pair";
 
   /**
@@ -94,7 +95,8 @@
     forecastAsked = Date.now();
     try {
       const response = await fetch(forecastPath);
-      if (response.ok) forecast = await response.json();
+      if (response.ok)
+        forecast = ForecastReply.safeParse(await response.json()).data ?? null;
     } catch {
       // Offline, or the service is down: the cards go on without it.
     }
