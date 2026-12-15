@@ -213,7 +213,9 @@ it.
   is mounted it claims the stage (`call-stage.svelte.ts`), and the page's
   sky island (`CallSky.svelte`) unmounts the site's sky for it and sets
   the page in the dark scheme the stage needs, which the sky sets
-  everywhere else; the sky and its scheme come back when the call ends.
+  everywhere else, and gives the stage's colour to the root's background
+  and a `theme-color`, so Safari's bars and overscroll match it (Safari 26
+  tints its bars from the page's background and ignores `theme-color`); the sky and its scheme come back when the call ends.
   Tiles report their picture's size and visibility,
   which drive the layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
