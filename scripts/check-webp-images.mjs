@@ -37,6 +37,11 @@ const EXEMPT = [
   // Google Play: Play Console requires PNG or JPEG for the store icon,
   // feature graphic, and screenshots (marketing/play-store/ writes them).
   /^marketing\/play-store\/metadata\/[^/]+\/images\/(?:[^/]+\/)?[^/]+\.png$/,
+  // App Store: App Store Connect takes screenshots and previews' poster
+  // frames as PNG or JPEG only, never WebP. The App Store artwork's renders
+  // (apps/app-store/assets/, and the drafts in
+  // still-unfinished-marketing-assets/) are uploaded as they are.
+  /^apps\/app-store\/(assets|still-unfinished-marketing-assets)\/.+\.png$/,
 ];
 
 const staged = process.argv.includes("--staged");

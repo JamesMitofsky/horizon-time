@@ -42,6 +42,13 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   site's source (`@horizon-time/web`), so its CI runs on the site's changes
   too. Its specification is in `apps/call/docs/`. The site skips deploying
   for commits that only touch it.
+- `apps/app-store/` — the App Store artwork for both listings: screenshots
+  for iPhone, iPad and Apple Watch, the App Preview film, and the store
+  copy (`metadata.md`). HTML drawn from the spec and the site's sky, rendered
+  by Playwright (`pnpm app-store`) into `apps/app-store/assets/`, committed
+  as PNGs since App Store Connect takes no WebP. The App Preview is a draft,
+  kept apart in `apps/app-store/still-unfinished-marketing-assets/`, and not
+  to be used. The site skips deploying for commits that only touch it.
 - `packages/horizon-time/` — Horizon Time itself (`@horizon-time/core`), the
   specification every implementation follows. The site imports it as source.
 - `fixtures/horizon-time.json` — golden cases generated from that package
