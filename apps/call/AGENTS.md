@@ -224,7 +224,21 @@ it.
   someone else's sky, shaped to the camera and mirrored, which stays
   hidden until "Peek self" shows it for 5 s, fade included, alone or
   not. Peek self is in the camera's menu, which rises over the camera from the caret
-  joined to its left, or while the pointer is over it. Host controls sit at a tile's top left, out
+  joined to its left, or while the pointer is over it; it rises over a
+  panel, whose sky can be as pale as glass, so it's backed nearly opaque
+  (`button-float`). The chat is a panel beside the stage, except on a
+  phone (under 640 px), where it's the whole screen, frosted over the call
+  (`chat-sheet`), open or closed and never a card half over the panels.
+  The call is fixed to the window, and the page doesn't scroll while it's
+  on (only the panels' grid does, past what a phone fits). A phone's
+  keyboard doesn't resize the page in Safari but pans it up to the
+  focused field, so the call reads the visual viewport
+  (`visual-viewport.svelte.ts`) and moves down by as much, staying where
+  it was on the screen, while the chat takes the height above the
+  keyboard; it ignores the visual viewport under a pinch zoom, which the
+  keyboard never makes. No field's text is under 16px on a touch screen
+  (`styles.css`), since iOS Safari zooms in on a smaller one when it's
+  focused and stays zoomed, which cut off the panels' sides. Host controls sit at a tile's top left, out
   from under it.
   Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen has no card:
