@@ -205,8 +205,8 @@ it.
   brings new participant objects. The caller's own camera is no tile but
   a bare picture over the stage's top right, unframed since it isn't
   someone else's sky, shaped to the camera and mirrored, which stays
-  hidden until "Peek self" fades it in for 5 s, alone or not. Peek self
-  is in the camera's menu, which rises over the camera from the caret
+  hidden until "Peek self" shows it for 5 s, fade included, alone or
+  not. Peek self is in the camera's menu, which rises over the camera from the caret
   joined to its left, or while the pointer is over it. Host controls sit at a tile's top left, out
   from under it.
   Pages are set in `PageColumn.svelte`,
