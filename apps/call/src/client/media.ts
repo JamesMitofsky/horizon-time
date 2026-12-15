@@ -2,6 +2,7 @@
 // (Client requirements: Media settings), and what this browser can do.
 
 import * as z from "zod/mini";
+import { isNarrowScreen, portraitCrop } from "../shared/portrait-crop.ts";
 
 export const isMobile = (): boolean =>
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -111,8 +112,111 @@ export const getCamera = (deviceId?: string): Promise<MediaStreamTrack> =>
         frameRate: { ideal: 30 },
       },
     });
-    return onlyTrack(stream.getVideoTracks());
+    return cropTallPortrait(onlyTrack(stream.getVideoTracks()));
   }, deviceId);
+
+/** A narrow phone's camera, held upright, as everyone sees it: a 9:16
+ * frame from a 19.5:9 phone is taller than a tile has room for, so the
+ * top of it is dropped (`portraitCrop`). It's cropped here, where it's
+ * captured, rather than by each receiver, so the pixels dropped are never
+ * encoded or sent, every layer and every receiver has the same picture,
+ * and the preview and the peek show what's sent.
+ *
+ * Drawn through a canvas from a `<video>`, because that's where the
+ * browser has already turned the frame upright. iOS hands
+ * MediaStreamTrackProcessor (worker-only in WebKit) the sensor's
+ * sideways buffer with no `rotation` on the VideoFrame, and the camera
+ * can't be asked for the shape: WebKit has no `resizeMode`, and
+ * `aspectRatio` in portrait is refused or cropped from the middle only
+ * after repeated `applyConstraints` (WebKit bug 214689). One draw per
+ * camera frame (`requestVideoFrameCallback`), at the frame's own size, and
+ * the whole frame once the phone is turned on its side. Where any of it is
+ * missing the camera is sent as it is.
+ *
+ * The track handed back is the canvas's, so stopping it must stop the
+ * camera behind it too: `stop` is replaced to do both, and `getSettings`
+ * answers with the camera's settings at the size sent, which the preview
+ * and the peek shape themselves by before the first frame. */
+export function cropTallPortrait(camera: MediaStreamTrack): MediaStreamTrack {
+  if (
+    !isMobile() ||
+    !isNarrowScreen(screen.width, screen.height) ||
+    typeof HTMLCanvasElement.prototype.captureStream !== "function" ||
+    typeof HTMLVideoElement.prototype.requestVideoFrameCallback !== "function"
+  )
+    return camera;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const sent = canvas.captureStream().getVideoTracks()[0];
+  if (!ctx || !sent) return camera;
+
+  const size = (width: number, height: number) => {
+    const crop = portraitCrop(width, height);
+    if (canvas.width !== crop.width) canvas.width = crop.width;
+    if (canvas.height !== crop.height) canvas.height = crop.height;
+    return crop;
+  };
+  const { width, height } = camera.getSettings();
+  if (width && height) size(width, height);
+
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = new MediaStream([camera]);
+  // In the document, though not to be seen: WebKit is surest to play, and
+  // to call back with frames, for a video that's in it.
+  video.style.cssText =
+    "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+  document.body.append(video);
+  let callback = 0;
+  let stopped = false;
+  const draw = () => {
+    if (stopped) return;
+    const { videoWidth: w, videoHeight: h } = video;
+    if (w && h) {
+      const c = size(w, h);
+      ctx.drawImage(
+        video,
+        c.x,
+        c.y,
+        c.width,
+        c.height,
+        0,
+        0,
+        c.width,
+        c.height,
+      );
+    }
+    callback = video.requestVideoFrameCallback(draw);
+  };
+  callback = video.requestVideoFrameCallback(draw);
+
+  const stopSent = sent.stop.bind(sent);
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    video.cancelVideoFrameCallback(callback);
+    video.srcObject = null;
+    video.remove();
+    camera.stop();
+    stopSent();
+  };
+  sent.stop = stop;
+  camera.addEventListener("ended", stop);
+  const sentSettings = sent.getSettings.bind(sent);
+  sent.getSettings = () => ({
+    ...sentSettings(),
+    ...camera.getSettings(),
+    width: canvas.width,
+    height: canvas.height,
+    aspectRatio: canvas.width / canvas.height,
+  });
+  video.play().catch(() => {
+    // A muted capture plays without a gesture; one that won't sends nothing
+    // new, so the canvas's last frame stands until the camera is stopped.
+  });
+  return sent;
+}
 
 export const getMic = (deviceId?: string): Promise<MediaStreamTrack> =>
   capture(async (id) => {
