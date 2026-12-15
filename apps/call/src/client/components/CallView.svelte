@@ -302,7 +302,7 @@
 <!-- The call fills the window, its tiles over the reader's sky, and its
      controls too: glass buttons standing on the sky with no bar behind
      them, as the pre-join's rows do. -->
-<div class="relative flex h-dvh flex-col gap-2 p-2 md:gap-3 md:p-3">
+<div class="relative flex h-dvh flex-col gap-2 p-2 call-type md:gap-3 md:p-3">
   <!-- What the call needs to say, floating over its top, only while it
        applies. -->
   <div
