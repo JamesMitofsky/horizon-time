@@ -44,20 +44,14 @@
 </script>
 
 <svg viewBox="-12 -12 24 24" class={className} aria-hidden="true">
-  <path
-    d="M8 0A8 8 0 0 0-8 0"
+  <!-- The whole circuit drawn alike, day and night: the horizon line and
+       the sun's fill already say which half it's in. -->
+  <circle
+    r="8"
     fill="none"
     stroke="currentColor"
     stroke-opacity="0.35"
     stroke-width="1.25"
-  />
-  <path
-    d="M-8 0A8 8 0 0 0 8 0"
-    fill="none"
-    stroke="currentColor"
-    stroke-opacity="0.15"
-    stroke-width="1.25"
-    stroke-dasharray="1.5 2"
   />
   <line
     x1="-11.5"

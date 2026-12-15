@@ -15,6 +15,65 @@
 @source "../../../web/src/components/islands/ShareButton.svelte";
 @source "../../../web/src/components/islands/SunCircuit.svelte";
 
+/* The call's type, a size up from the site's: its words sit over moving
+   pictures and are read from further back than a page's, so each step of
+   the site's scale (`--text-xs` and on) is multiplied by
+   `--call-text-scale` inside `call-type`, the call's own screen. The
+   scaled steps are taken here, on the root, where the site's own are
+   still in force; set on the call's screen from these, every `text-*`
+   under it, its tiles, chips, menus, chat and toasts, grows by the same
+   factor, while the site's pages and the pre-join keep the site's. A
+   custom property can't be set from its own inherited value on the same
+   element, hence the second name. */
+:root {
+  --call-text-scale: 1.2;
+  --call-text-xs: calc(var(--text-xs) * var(--call-text-scale));
+  --call-text-xs--line-height: calc(
+    var(--text-xs--line-height) * var(--call-text-scale)
+  );
+  --call-text-sm: calc(var(--text-sm) * var(--call-text-scale));
+  --call-text-sm--line-height: calc(
+    var(--text-sm--line-height) * var(--call-text-scale)
+  );
+  --call-text-base: calc(var(--text-base) * var(--call-text-scale));
+  --call-text-base--line-height: calc(
+    var(--text-base--line-height) * var(--call-text-scale)
+  );
+  --call-text-lg: calc(var(--text-lg) * var(--call-text-scale));
+  --call-text-lg--line-height: calc(
+    var(--text-lg--line-height) * var(--call-text-scale)
+  );
+  --call-text-xl: calc(var(--text-xl) * var(--call-text-scale));
+  --call-text-xl--line-height: calc(
+    var(--text-xl--line-height) * var(--call-text-scale)
+  );
+  --call-text-2xl: calc(var(--text-2xl) * var(--call-text-scale));
+  --call-text-2xl--line-height: calc(
+    var(--text-2xl--line-height) * var(--call-text-scale)
+  );
+  --call-text-3xl: calc(var(--text-3xl) * var(--call-text-scale));
+  --call-text-3xl--line-height: calc(
+    var(--text-3xl--line-height) * var(--call-text-scale)
+  );
+}
+
+@utility call-type {
+  --text-xs: var(--call-text-xs);
+  --text-xs--line-height: var(--call-text-xs--line-height);
+  --text-sm: var(--call-text-sm);
+  --text-sm--line-height: var(--call-text-sm--line-height);
+  --text-base: var(--call-text-base);
+  --text-base--line-height: var(--call-text-base--line-height);
+  --text-lg: var(--call-text-lg);
+  --text-lg--line-height: var(--call-text-lg--line-height);
+  --text-xl: var(--call-text-xl);
+  --text-xl--line-height: var(--call-text-xl--line-height);
+  --text-2xl: var(--call-text-2xl);
+  --text-2xl--line-height: var(--call-text-2xl--line-height);
+  --text-3xl: var(--call-text-3xl);
+  --text-3xl--line-height: var(--call-text-3xl--line-height);
+}
+
 /* The service's buttons: glass, as the pre-join's rows are (`device-row`)
    and the site's buttons are. A thin white wash frosts what's behind,
    rimmed in white and brightest along the top edge, with a soft low
