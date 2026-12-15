@@ -173,6 +173,16 @@ it.
   on or off) runs through one queue in the controller, each finding the
   mic the one before left. Muting disables both tracks. The library and
   its model load only when it's first turned on.
+- `src/client/media.ts`, `src/shared/portrait-crop.ts` — capture. A
+  phone whose screen is 19.5:9 or narrower (the iPhone 17's 2622 × 1206,
+  and every iPhone since the X) sends its camera, while held upright,
+  with the top of the frame dropped, to a 9:16 frame less its top third
+  (`TALLEST`, about 5:6), since the whole of it stood oddly tall in a
+  tile. It's cropped where it's captured (`cropTallPortrait`), so what's
+  dropped is never encoded or sent, and the preview and the peek show
+  what's sent: through a canvas drawn from a `<video>`, the one place
+  iOS hands over the frame already upright. Turned on its side, or on
+  any other device, the camera goes as it is.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
 - `src/client/gate.ts`, `components/Home.svelte` — the beta's password
   gate on the home page: its field sits over the one button there, which
