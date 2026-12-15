@@ -131,7 +131,13 @@ it.
 - `src/client/problems.ts` — the plain words for what goes wrong, and only
   those. Devices are told apart by their errors' standard names, and a
   capture the operating system refused by Chromium's "Permission denied by
-  system"; a closed screen picker says nothing. The transport says what
+  system"; a closed screen picker says nothing. WebKit also says
+  NotAllowedError for a mic it has lost track of (on iOS, one that isn't
+  the audio route's input), told apart by its message (`deviceLost` in
+  `media.ts`), so it isn't called blocked; `getMic` and `getCamera` fall
+  back to the default for it, and for a picked device that's gone. On iOS
+  a real block points at Settings, since Safari has no icon in its
+  address bar for it. The transport says what
   failed (a publish, pulls that keep failing, anything else) and recovers
   from the rest without a word: the session not being up, and
   negotiations that fail halfway, which replace the connection.
@@ -208,8 +214,8 @@ it.
   brings new participant objects. The caller's own camera is no tile but
   a bare picture over the stage's top right, unframed since it isn't
   someone else's sky, shaped to the camera and mirrored, which stays
-  hidden until "Peek self" fades it in for 5 s, alone or not. Peek self
-  is in the camera's menu, which rises over the camera from the caret
+  hidden until "Peek self" shows it for 5 s, fade included, alone or
+  not. Peek self is in the camera's menu, which rises over the camera from the caret
   joined to its left, or while the pointer is over it. Host controls sit at a tile's top left, out
   from under it.
   Pages are set in `PageColumn.svelte`,

@@ -114,9 +114,9 @@
      camera's, so a phone's portrait camera isn't cropped to a landscape
      box; until it plays, a landscape one's. */
   let pipAspect = $state(16 / 9);
-  // A peek shows the picture for PEEK_MS once it has faded in; another
-  // peek while it shows starts the time over, and the bar along its
-  // bottom with it.
+  // A peek shows the picture for 5 s in all: FADE_MS fading in, then
+  // PEEK_MS while the bar along its bottom runs down. Another peek while
+  // it shows starts the time over, and the bar with it.
   const FADE_MS = 350;
   /** 0 where the reader asks for less motion, which makes every
       transition below instant. */
@@ -125,7 +125,7 @@
      fades out; the chat slides in from the right and back out to it. */
   const dropIn = $derived({ y: -8, duration: 250 * motion, easing: cubicOut });
   const fadeOut = $derived({ duration: 150 * motion });
-  const PEEK_MS = 5000;
+  const PEEK_MS = 5000 - FADE_MS;
   let peeking = $state(false);
   /** Counts peeks, so a peek while the picture shows restarts its bar. */
   let peeks = $state(0);
