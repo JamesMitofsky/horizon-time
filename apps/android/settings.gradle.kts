@@ -1,6 +1,8 @@
-// The Android app (`app`) and Horizon Time in Kotlin (`horizontimekit`), a
-// plain JVM library so its tests run without an emulator, as HorizonTimeKit's
-// run under `swift test` on Linux.
+// Two Android apps, Horizon Time & Calendar (`app`) and Horizon Clock
+// (`clock`), installed and released separately, and Horizon Time in Kotlin
+// (`horizontimekit`), which both build on: a plain JVM library so its tests
+// run without an emulator, as HorizonTimeKit's run under `swift test` on
+// Linux.
 pluginManagement {
   repositories {
     google()
@@ -19,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "HorizonCalendar"
 
-include(":app", ":horizontimekit")
+include(":app", ":clock", ":horizontimekit")
