@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@astrojs/svelte": "^9.0.1",
+    "@horizon-time/core": "workspace:*",
     "@horizon-time/web": "workspace:*",
     "@lucide/svelte": "^1.25.0",
     "astro": "^7.3.5",
