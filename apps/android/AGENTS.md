@@ -1,10 +1,11 @@
 # AGENTS.md — the Android app
 
 Horizon Time & Calendar for Android: the iOS app (`apps/ios`) ported to
-Kotlin and Jetpack Compose, with its two widgets in Jetpack Glance. Package
-and application ID `com.ordinaryshapes.horizoncalendar`, the iOS bundle ID.
-compileSdk and targetSdk 37, the newest platform; minSdk 29 (Android 10),
-which the README's Which devices explains. Paths below are relative to
+Kotlin and Jetpack Compose, with its widget in Jetpack Glance. Package and
+application ID `com.ordinaryshapes.horizoncalendar`, the iOS bundle ID.
+compileSdk 37.1, the minor release Compose 1.13 requires at least, set with
+`release(37) { minorApiLevel = 1 }`; targetSdk 37; minSdk 29 (Android 10), which the README's Which devices
+explains. Paths below are relative to
 `apps/android/`.
 
 It follows the iOS app screen for screen and rule for rule, so read
@@ -13,9 +14,9 @@ Android differs and why.
 
 - Gradle, Kotlin DSL, versions in `gradle/libs.versions.toml`. AGP 9 builds
   Kotlin into Android modules, so `org.jetbrains.kotlin.android` is never
-  applied; the Compose compiler plugin's version sets Kotlin's. There's no
-  `gradlew` committed yet: generate it once with `gradle wrapper` (it reads
-  `gradle/wrapper/gradle-wrapper.properties`) and commit what it writes.
+  applied; the Compose compiler plugin's version sets Kotlin's. Build with
+  the committed wrapper (`./gradlew`), whose Gradle version is in
+  `gradle/wrapper/gradle-wrapper.properties`.
 - `horizontimekit/` — Horizon Time in Kotlin, a plain JVM library with
   nothing beyond the JDK, so `gradle :horizontimekit:test` runs anywhere with
   a JDK. It ports the iOS app's `HorizonTimeKit` file for file, and through
@@ -75,16 +76,16 @@ Android differs and why.
   - Tapping an event opens it in the person's calendar app (`openEvent`), as
     iOS shows Calendar's event view; a sheet of the app's own stands in only
     where no calendar app answers.
-- `app/.../widget/` — the widgets, in Glance:
+- `app/.../widget/` — the widget, in Glance:
   - `HorizonTimeWidget` is the iOS Home Screen widget: the reading and its
     flipside over the site's sky, sized to the widget (`Family`).
     `SkyPainter` paints the sky into a bitmap with Android's canvas, as
     `SkyBackground.swift` draws it, from the site's own images: the build
     adds `apps/web/src/assets/sky` as the app's assets, so renaming one
     there breaks this build.
-  - `HorizonWaveWidget` is the iOS wave widget, on black, painted as a bitmap.
-  - There are no Lock Screen families: Android phones have no lock-screen
-    widgets for third parties. Both widgets read the app's saved place:
+  - The iOS app's wave widget has no Android counterpart, and there are no
+    Lock Screen families: Android phones have no lock-screen widgets for
+    third parties. The widget reads the app's saved place:
     Android gives a widget no fresh fix without background location, which a
     calendar doesn't need.
   - `WidgetTicks` stands in for WidgetKit's timeline: an alarm at the next
