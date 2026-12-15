@@ -258,7 +258,8 @@ it.
   joined to its left, or while the pointer is over it; it rises over a
   panel, whose sky can be as pale as glass, so it's backed nearly opaque
   (`button-float`). The mic has a menu drawn the same way, holding
-  studio audio. The chat is a panel beside the stage, except on a
+  studio audio as a named switch (`button-float-switch`) that says On or
+  Off, green or hollow, whenever the menu is open. The chat is a panel beside the stage, except on a
   phone (under 640 px), where it's the whole screen over the call, open or
   closed and never a card half over the panels. The call behind it is
   blurred as elements (`frosted`) under a tint (`chat-sheet`), not through

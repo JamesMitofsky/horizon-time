@@ -531,7 +531,7 @@ test("studio audio is on from the start, and swaps in place without republishing
       ),
   );
   // Its menu stays hidden until opened, so it's found hidden too.
-  const studio = host.getByRole("button", {
+  const studio = host.getByRole("switch", {
     name: "Studio audio",
     includeHidden: true,
   });
@@ -540,7 +540,7 @@ test("studio audio is on from the start, and swaps in place without republishing
     const t = await sent();
     return t && t.live && t.label !== capture;
   }, "the treated mic sent");
-  assert.equal(await studio.getAttribute("aria-pressed"), "true");
+  assert.equal(await studio.getAttribute("aria-checked"), "true");
   const mics = published("mic");
   const treated = await sent();
 
@@ -560,7 +560,10 @@ test("studio audio is on from the start, and swaps in place without republishing
     "the capture sent again",
   );
   assert.equal((await sent()).label, capture);
-  assert.equal(await studio.getAttribute("aria-pressed"), "false");
+  assert.equal(await studio.getAttribute("aria-checked"), "false");
+  await host.getByRole("button", { name: "Mic options" }).click();
+  await shot(host, "studio-audio-off");
+  await host.keyboard.press("Escape");
   assert.equal(published("mic"), mics, "swapped, not published again");
   assert.equal(
     await host.evaluate(() => localStorage.getItem("call.studio-audio")),

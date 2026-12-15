@@ -93,6 +93,15 @@
   @apply inline-flex size-10 shrink-0 button-press items-center justify-center rounded-xl border border-white/90 bg-[#fbf6ee]/90 text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_8px_24px_-6px_rgb(0_0_0/0.45)] backdrop-blur-xl hover:bg-white aria-pressed:bg-white dark:border-white/20 dark:bg-[#141821]/85 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_8px_24px_-6px_rgb(0_0_0/0.6)] dark:hover:bg-[#232936]/90 dark:aria-pressed:bg-[#2c3342]/90;
 }
 
+/* A setting that floats over the panels as `button-float` does, with its
+   name and a switch beside it, for a state that must read at a glance
+   whenever its menu is open: the switch's track filled green with its knob
+   to the right when on, hollow grey with the knob to the left and the name
+   quieter when off. `role="switch"`'s `aria-checked` drives all of it. */
+@utility button-float-switch {
+  @apply inline-flex h-10 shrink-0 button-press items-center gap-2.5 rounded-xl border border-white/90 bg-[#fbf6ee]/90 pr-2.5 pl-3 text-sm font-semibold whitespace-nowrap text-muted shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_8px_24px_-6px_rgb(0_0_0/0.45)] backdrop-blur-xl hover:bg-white aria-checked:text-ink dark:border-white/20 dark:bg-[#141821]/85 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_8px_24px_-6px_rgb(0_0_0/0.6)] dark:hover:bg-[#232936]/90;
+}
+
 /* Leaving: a control's glass with its icon red, filling red only when
    pointed at, so it's found at once without drawing the eye all call
    long. */

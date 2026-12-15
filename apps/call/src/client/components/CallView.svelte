@@ -660,7 +660,7 @@
       </div>
       <!-- The mic, drawn as the camera is: its menu's caret joined to its
          left, the menu rising over the pair. Its one item is studio audio
-         (studio-audio.ts), lit while it's on. -->
+         (studio-audio.ts), a switch that says whether it's on. -->
       <div role="group" class="group/mic relative flex" data-menu>
         <div
           class={[
@@ -671,16 +671,41 @@
           ]}
         >
           <button
-            class="button-float"
-            aria-pressed={s.studio}
-            title={s.studio ? "Turn studio audio off" : "Turn studio audio on"}
+            class="button-float-switch"
+            role="switch"
+            aria-checked={s.studio}
             aria-label="Studio audio"
+            title={s.studio ? "Turn studio audio off" : "Turn studio audio on"}
             onclick={() => {
               menu = null;
               controller.toggleStudio();
             }}
           >
             <AudioLines size={18} />
+            Studio audio
+            <!-- The switch: its state in colour and in where the knob is,
+                 and in a word beside it. -->
+            <span
+              class={[
+                "ml-1 w-6 text-right text-xs",
+                s.studio ? "text-emerald-700 dark:text-emerald-400" : "",
+              ]}>{s.studio ? "On" : "Off"}</span
+            >
+            <span
+              class={[
+                "relative h-5 w-9 rounded-full transition-colors duration-200",
+                s.studio
+                  ? "bg-emerald-600 dark:bg-emerald-500"
+                  : "bg-ink/15 ring-1 ring-ink/25 ring-inset dark:bg-white/10 dark:ring-white/25",
+              ]}
+            >
+              <span
+                class={[
+                  "absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-200",
+                  s.studio && "translate-x-4",
+                ]}
+              ></span>
+            </span>
           </button>
         </div>
         <button
