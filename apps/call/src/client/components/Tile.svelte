@@ -1,20 +1,32 @@
 <script lang="ts">
-  // One participant's tile: their camera, framed in the sky over them now,
-  // with a band along its foot giving their name, their city and Horizon
-  // Time where they are, on that sky, as the site's home-base cards give
-  // them (apps/web's HomeBaseCard.svelte). Tiles report their size and
-  // whether they're on screen, which decides the layer they pull (C-5).
+  // One participant's tile: a panel of the stage painted with the sky over
+  // them now (shared/mosaic.ts lays the panels out), their camera inset in
+  // it with the sky all round, and under the camera a band giving their
+  // name, their city and Horizon Time where they are, on that sky, as the
+  // site's home-base cards give them (apps/web's HomeBaseCard.svelte).
+  // Under a shared screen it's a thumbnail instead, in a thin frame of that
+  // sky. Tiles report their picture's size and whether it's on screen,
+  // which decides the layer it pulls (C-5).
   import type { ParticipantView } from "../../shared/protocol.ts";
   import type { CallController } from "../controller.ts";
   import { MicOff } from "@lucide/svelte";
   import SunCircuit from "@horizon-time/web/components/SunCircuit.svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
   import {
+    SPARKLE_PATH,
+    STARS,
     glowGradient,
     glowPercents,
     skyAt,
+    starCount,
   } from "@horizon-time/web/lib/sky.ts";
   import paperNoise from "@horizon-time/web/assets/sky/paper-noise.webp";
+  import {
+    BAND_HEIGHT,
+    INSET_MAX,
+    INSET_MIN,
+    INSET_SHARE,
+  } from "../../shared/mosaic.ts";
   import Video from "./Video.svelte";
 
   // A struggling connection shows as reception bars, of three: two for
@@ -27,13 +39,17 @@
   // Each bar's height, in a 12 × 12 box, shortest first.
   const BAR_HEIGHTS = [4, 8, 12];
 
-  /** Where the band's words sit on the frame's sky, so its scheme is read
-      from the sky behind them, as the home-base card reads its own. */
-  const BAND_FOCUS = { x: 0.3, y: 0.95 };
+  /** Where the band's words sit on the panel's sky, so its scheme is read
+      from the sky behind them, as the home-base card reads its own: under
+      the picture, which is centred. */
+  const BAND_FOCUS = { x: 0.5, y: 0.85 };
 
-  /** The frame's width round the picture, and the band's height under it. */
-  const FRAME = "7px";
-  const BAND = "2.25rem";
+  /** The panel's margin of sky round the picture and the band's height
+      under it, as shared/mosaic.ts reckons them when laying out the
+      panels. Read inside the panel, which is the size container `cqmin`
+      measures. */
+  const INSET = `clamp(${INSET_MIN}px, ${INSET_SHARE * 100}cqmin, ${INSET_MAX}px)`;
+  const BAND = `${BAND_HEIGHT}px`;
 
   /** The sun's disc and halo, as the home-base card draws it. */
   const SUN =
@@ -60,7 +76,12 @@
     isHost: boolean;
   } = $props();
 
+  /** The picture, whose size and visibility decide the layer pulled. */
   let tile = $state<HTMLDivElement>();
+  /** The panel's size, for how many stars its sky holds. */
+  let panelWidth = $state(0);
+  let panelHeight = $state(0);
+  const stars = $derived(STARS.slice(0, starCount(panelWidth, panelHeight)));
 
   /* The picture takes its camera's shape, so it's neither cropped to the
      space the tile is given nor padded out to it: where the shapes differ,
@@ -109,7 +130,7 @@
   });
 
   /* Their sky and their reading, or none where Cloudflare couldn't place
-     them: a frame on the plain paper then, rather than a sky that would
+     them: a panel on the plain paper then, rather than a sky that would
      look like theirs and be someone else's. */
   const sky = $derived(p.place && skyAt(now, p.place, BAND_FOCUS));
   const pair = $derived(p.place && horizonPair(now, p.place));
@@ -131,174 +152,329 @@
 </script>
 
 {#if compact}
-  {@render card()}
-{:else}
-  <!-- A size container filling the space given, so the tile can be sized
-       against its width and its height (`cqw`, `cqh`): as wide as the
-       space, unless that would make it taller, then as tall. -->
-  <div class="[container-type:size] grid min-h-0 min-w-0 place-items-center">
-    {@render card()}
-  </div>
-{/if}
-
-<!-- The frame is the tile's padding and the picture its content box
-     (`box-content`), so the camera's shape (`aspect-ratio`) is the
-     picture's, whatever the frame and the band add round it. In the strip
-     under a shared screen the tile takes the row's height and its camera's
-     width for it. `data-tile` is what the browser tests find it by. -->
-{#snippet card()}
+  <!-- A thumbnail under a shared screen: the row's height and its camera's
+       width for it, in a thin frame of their sky, with their name and
+       reading on the picture, since there's no room for a band. The frame
+       is the thumbnail's padding and the picture its content box
+       (`box-content`), so the camera's shape (`aspect-ratio`) is the
+       picture's. `data-tile` is what the browser tests find it by. -->
   <div
     bind:this={tile}
     data-tile
     style:aspect-ratio={aspect}
-    style:width={compact
-      ? undefined
-      : `min(100cqw - 2 * ${FRAME}, ${aspect} * (100cqh - ${FRAME} - ${BAND}))`}
-    style:--frame={FRAME}
-    style:--band={BAND}
     class={[
-      "group relative isolate box-content flex-none overflow-hidden shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 transition-shadow",
-      compact
-        ? "h-[calc(100%-10px)] rounded-2xl p-[5px]"
-        : "rounded-[1.4rem] px-(--frame) pt-(--frame) pb-(--band)",
+      "group relative isolate box-content h-[calc(100%-10px)] flex-none overflow-hidden rounded-2xl p-[5px] shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)] ring-2 transition-shadow",
       speaking ? "ring-emerald-400" : "ring-black/5 dark:ring-white/10",
       !sky && "paper",
     ]}
   >
-    {#if sky}
-      <!-- The sky: its ground and glow, and the sun where the glow is
-         centred, which only shows past the picture's edge. -->
-      <div
-        class="absolute inset-0 -z-10 [background-repeat:repeat,no-repeat] transition-[background-color] duration-700 ease-out"
-        style={ground}
-      >
-        <div
-          class="absolute size-[2.6rem] -translate-1/2 rounded-full transition-[left,top] duration-700 ease-out"
-          style:left="{sky.glowCentre.x * 100}%"
-          style:top="{sky.glowCentre.y * 100}%"
-          style={SUN}
-        ></div>
-      </div>
-    {/if}
-
+    {@render skyLayer("size-[2.6rem]")}
     <div
-      class={[
-        "relative size-full overflow-hidden bg-gray-900",
-        compact ? "rounded-[0.7rem]" : "rounded-[0.95rem]",
-      ]}
+      class="relative size-full overflow-hidden rounded-[0.7rem] bg-gray-900"
     >
-      {#if track && p.cameraOn}
-        <div class={["absolute inset-0", !showing && "opacity-0"]}>
-          <Video
-            {track}
-            onaspect={(a) => (measured = a)}
-            onframe={() => (framed = track)}
-          />
-        </div>
-      {/if}
-      {#if !showing}
-        <div class="absolute inset-0 grid place-items-center">
-          <span
-            class="grid size-16 place-items-center rounded-full bg-white/10 font-bitter text-3xl font-semibold text-white/80"
-          >
-            {p.name.slice(0, 1).toUpperCase()}
-          </span>
-        </div>
-      {/if}
+      {@render picture()}
+    </div>
+  </div>
+{:else}
+  <!-- The panel: their sky filling the space the stage gives them, and a
+       size container, so the picture can be sized against its width and
+       its height (`cqw`, `cqh`): as wide as the panel less its margin of
+       sky, unless that would make it and the band under it too tall, then
+       as tall. The picture takes its camera's shape, never cropped, and the
+       sky fills the rest. `data-tile` is what the browser tests find it
+       by. -->
+  <div
+    data-tile
+    bind:clientWidth={panelWidth}
+    bind:clientHeight={panelHeight}
+    style:--inset={INSET}
+    style:--band={BAND}
+    class={[
+      "group [container-type:size] relative isolate grid min-h-0 min-w-0 place-items-center overflow-hidden rounded-[1.4rem] ring-2 transition-shadow",
+      speaking ? "ring-emerald-400" : "ring-black/5 dark:ring-white/10",
+      !sky && "paper",
+    ]}
+  >
+    {@render skyLayer("size-[clamp(2.6rem,9cqmin,5rem)]", true)}
+    <div
+      class="flex flex-col"
+      style:width="min(100cqw - 2 * var(--inset), {aspect} * (100cqh - 2 * var(--inset)
+      - var(--band)))"
+    >
+      <div
+        bind:this={tile}
+        style:aspect-ratio={aspect}
+        class="relative w-full overflow-hidden rounded-[0.95rem] bg-gray-900 shadow-[0_18px_50px_-18px_rgb(30_20_10/0.45),0_2px_6px_rgb(30_20_10/0.08)]"
+      >
+        {@render picture()}
+      </div>
+      {@render band()}
+    </div>
+  </div>
+{/if}
 
-      {#if compact || !p.micOn || p.reconnecting}
-        <div
-          class="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
-        >
-          {#if !p.micOn}
-            <span title="Muted"><MicOff size={12} aria-hidden="true" /></span>
-          {/if}
-          {#if compact}
-            <span class="truncate">{p.name}</span>
-            {#if pair}
-              <span class="shrink-0 text-white/65 tabular-nums">
-                {pair.reading.display}
-                {pair.reading.label}
-              </span>
-            {/if}
-          {/if}
-          {#if p.reconnecting}<span class="text-white/60">reconnecting…</span
-            >{/if}
-        </div>
-      {/if}
-
-      <!-- Top left, since the caller's own picture, when they peek at it,
-         covers the stage's top right, and with it the top right tile's
-         corner. -->
-      {#if isHost}
-        <div class="absolute top-2 left-2 hidden gap-1 group-hover:flex">
-          {#if p.micOn}
-            <button
-              class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
-              onclick={() =>
-                controller.host({ action: "mute", participantId: p.id })}
+<!-- Their sky: its ground and glow, the sun where the glow is centred, and
+     in a panel, which is large enough for them to show, the stars, which
+     come out as it darkens (apps/web's Sky.svelte, without the clouds,
+     which would mostly drift behind the picture). -->
+{#snippet skyLayer(sunSize: string, withStars = false)}
+  {#if sky}
+    <div
+      class="absolute inset-0 -z-10 [background-repeat:repeat,no-repeat] transition-[background-color] duration-700 ease-out"
+      style={ground}
+    >
+      {#if withStars}
+        <div class="absolute inset-0" style:--stars={sky.stars}>
+          {#each stars as star, i (i)}
+            <div
+              class="star"
+              class:sparkle={star.sparkle}
+              style:left="{star.left}%"
+              style:top="{star.top}%"
+              style:color={star.tint}
+              style:--size="{star.size}px"
+              style:--brightness={star.brightness}
             >
-              Mute
-            </button>
-          {/if}
+              <div
+                class="twinkle"
+                class:still={!sky.stars}
+                style:--duration="{star.twinkle}s"
+                style:--delay="{-star.twinkle * star.phase}s"
+              >
+                {#if star.sparkle}
+                  <svg viewBox="-1 -1 2 2"><path d={SPARKLE_PATH} /></svg>
+                {/if}
+              </div>
+            </div>
+          {/each}
         </div>
+      {/if}
+      <div
+        class={[
+          "absolute -translate-1/2 rounded-full transition-[left,top] duration-700 ease-out",
+          sunSize,
+        ]}
+        style:left="{sky.glowCentre.x * 100}%"
+        style:top="{sky.glowCentre.y * 100}%"
+        style={SUN}
+      ></div>
+    </div>
+  {/if}
+{/snippet}
+
+<!-- The camera, or their initial with it off, and what's said over it. -->
+{#snippet picture()}
+  {#if track && p.cameraOn}
+    <div class={["absolute inset-0", !showing && "opacity-0"]}>
+      <Video
+        {track}
+        onaspect={(a) => (measured = a)}
+        onframe={() => (framed = track)}
+      />
+    </div>
+  {/if}
+  {#if !showing}
+    <div class="absolute inset-0 grid place-items-center">
+      <span
+        class="grid size-16 place-items-center rounded-full bg-white/10 font-bitter text-3xl font-semibold text-white/80"
+      >
+        {p.name.slice(0, 1).toUpperCase()}
+      </span>
+    </div>
+  {/if}
+
+  {#if compact || !p.micOn || p.reconnecting}
+    <div
+      class="absolute bottom-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 text-xs font-semibold text-white backdrop-blur-md"
+    >
+      {#if !p.micOn}
+        <span title="Muted"><MicOff size={12} aria-hidden="true" /></span>
+      {/if}
+      {#if compact}
+        <span class="truncate">{p.name}</span>
+        {#if pair}
+          <span class="shrink-0 text-white/65 tabular-nums">
+            {pair.reading.display}
+            {pair.reading.label}
+          </span>
+        {/if}
+      {/if}
+      {#if p.reconnecting}<span class="text-white/60">reconnecting…</span>{/if}
+    </div>
+  {/if}
+
+  <!-- Top left, since the caller's own picture, when they peek at it,
+       covers the stage's top right, and with it the top right tile's
+       corner. -->
+  {#if isHost}
+    <div class="absolute top-2 left-2 hidden gap-1 group-hover:flex">
+      {#if p.micOn}
+        <button
+          class="rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/80"
+          onclick={() =>
+            controller.host({ action: "mute", participantId: p.id })}
+        >
+          Mute
+        </button>
       {/if}
     </div>
+  {/if}
+{/snippet}
 
-    {#if !compact}
-      <!-- The band: where the sun is in their day, who they are, where, and
-         Horizon Time there now, on their sky. -->
-      <div
-        class="absolute inset-x-0 bottom-0 flex h-(--band) items-center gap-2 px-[calc(var(--frame)+0.5rem)]"
-        style={scheme}
+<!-- The band under the picture: where the sun is in their day, who they
+     are, where, and Horizon Time there now, on their sky. -->
+{#snippet band()}
+  <div class="flex h-(--band) items-center gap-2 px-1" style={scheme}>
+    {#if pair && sky}
+      <SunCircuit
+        {pair}
+        {now}
+        ground={sky.color}
+        class="size-[1.15rem] shrink-0 text-ink"
+      />
+    {/if}
+    <span
+      class="truncate font-mulish text-[0.8rem] font-bold tracking-wide text-ink"
+    >
+      {p.name}
+    </span>
+    <!-- The city gives way before the name does. -->
+    {#if p.place?.city}
+      <span class="shrink-[8] truncate text-[0.72rem] font-semibold text-muted">
+        {p.place.city}
+      </span>
+    {/if}
+    {#if p.quality && p.quality !== "good"}
+      {@const q = QUALITY[p.quality]}
+      <!-- The unlit bars in the band's own ink, so they show on a light
+           sky and a dark one alike. -->
+      <span class="shrink-0" title={q.label} data-quality={p.quality}>
+        <svg viewBox="0 0 12 12" class="size-3" aria-hidden="true">
+          {#each BAR_HEIGHTS as h, i (i)}
+            <rect
+              x={i * 4.5}
+              y={12 - h}
+              width="3"
+              height={h}
+              rx="0.75"
+              class={i < q.bars ? q.colour : "fill-ink/25"}
+            />
+          {/each}
+        </svg>
+      </span>
+    {/if}
+    <span class="flex-1"></span>
+    {#if pair}
+      <span
+        class="shrink-0 font-bitter text-[0.95rem] font-semibold tracking-tight text-ink tabular-nums"
       >
-        {#if pair && sky}
-          <SunCircuit
-            {pair}
-            {now}
-            ground={sky.color}
-            class="size-[1.15rem] shrink-0 text-ink"
-          />
-        {/if}
-        <span
-          class="truncate font-mulish text-[0.8rem] font-bold tracking-wide text-ink"
-        >
-          {p.name}
-        </span>
-        {#if p.place?.city}
-          <span class="truncate text-[0.72rem] font-semibold text-muted">
-            {p.place.city}
-          </span>
-        {/if}
-        {#if p.quality && p.quality !== "good"}
-          {@const q = QUALITY[p.quality]}
-          <!-- The unlit bars in the band's own ink, so they show on a light
-             sky and a dark one alike. -->
-          <span class="shrink-0" title={q.label} data-quality={p.quality}>
-            <svg viewBox="0 0 12 12" class="size-3" aria-hidden="true">
-              {#each BAR_HEIGHTS as h, i (i)}
-                <rect
-                  x={i * 4.5}
-                  y={12 - h}
-                  width="3"
-                  height={h}
-                  rx="0.75"
-                  class={i < q.bars ? q.colour : "fill-ink/25"}
-                />
-              {/each}
-            </svg>
-          </span>
-        {/if}
-        <span class="flex-1"></span>
-        {#if pair}
-          <span
-            class="shrink-0 font-bitter text-[0.95rem] font-semibold tracking-tight text-ink tabular-nums"
-          >
-            {pair.reading.display}
-            <span class="text-muted">{pair.reading.label}</span>
-          </span>
-        {/if}
-      </div>
+        {pair.reading.display}
+        <span class="text-muted">{pair.reading.label}</span>
+      </span>
     {/if}
   </div>
 {/snippet}
+
+<style>
+  /* The stars, as the site's sky draws them (apps/web's Sky.svelte): each
+     centred on its place and dimmed with the sky; the inner element
+     twinkles, so the two opacities don't override each other. */
+  .star {
+    position: absolute;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+    opacity: calc(var(--brightness) * var(--stars));
+    transition: opacity 700ms ease-out;
+  }
+
+  @starting-style {
+    .star {
+      opacity: 0;
+    }
+  }
+
+  .twinkle {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 var(--size)
+      color-mix(in srgb, currentColor 60%, transparent);
+    animation: twinkle var(--duration) ease-in-out var(--delay) infinite;
+  }
+
+  .sparkle .twinkle {
+    background: radial-gradient(
+      circle closest-side,
+      color-mix(in srgb, currentColor 40%, transparent),
+      transparent
+    );
+    box-shadow: none;
+    animation-name: sparkle;
+  }
+
+  .twinkle svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+    filter: drop-shadow(0 0 1px currentColor);
+  }
+
+  /* By day the twinkling stops. */
+  .twinkle.still {
+    animation-play-state: paused;
+  }
+
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    18% {
+      opacity: 0.5;
+    }
+    30% {
+      opacity: 0.9;
+    }
+    52% {
+      opacity: 0.65;
+    }
+    70% {
+      opacity: 1;
+    }
+    84% {
+      opacity: 0.4;
+    }
+  }
+
+  @keyframes sparkle {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+    25% {
+      opacity: 0.55;
+      transform: scale(0.55) rotate(12deg);
+    }
+    45% {
+      opacity: 0.95;
+      transform: scale(1.1) rotate(-4deg);
+    }
+    70% {
+      opacity: 0.7;
+      transform: scale(0.75) rotate(6deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .star {
+      transition: none;
+    }
+    .twinkle {
+      animation-play-state: paused;
+    }
+  }
+</style>
