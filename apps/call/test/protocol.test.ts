@@ -115,6 +115,17 @@ test("stats keep only known fields and clamp junk to null or zero", () => {
   });
 });
 
+test("live names one to three mids", () => {
+  assert.deepEqual(parse({ type: "live", mids: ["0", "1"] }), {
+    type: "live",
+    mids: ["0", "1"],
+  });
+  assert.equal(parse({ type: "live", mids: [] }), null);
+  assert.equal(parse({ type: "live", mids: ["0", "1", "2", "3"] }), null);
+  assert.equal(parse({ type: "live", mids: [1] }), null);
+  assert.equal(parse({ type: "live", mids: "0" }), null);
+});
+
 test("chat is trimmed", () => {
   assert.deepEqual(parse({ type: "chat", text: "  hi  " }), {
     type: "chat",

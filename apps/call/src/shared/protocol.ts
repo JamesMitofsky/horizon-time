@@ -61,6 +61,11 @@ export interface PublicationView {
   kind: TrackKind;
   /** Published with the `f`/`h`/`q` encodings. */
   simulcast: boolean;
+  /** Its publisher's connection to the SFU is up, so its media is reaching
+   * the SFU. A publication is announced before then, as soon as the SFU
+   * accepts it, and pulls of it may be refused until it's live; it's
+   * announced again when it goes live, so subscribers can pull it then. */
+  live: boolean;
 }
 
 /** One 30 s batch of a participant's receive and send stats (C-6). */
@@ -141,6 +146,9 @@ export type ClientMessage =
       micOn?: boolean;
       cameraOn?: boolean;
     }
+  /** These publications of the sender's (by mid) are live: its
+   * connection to the SFU is up. */
+  | { type: "live"; mids: string[] }
   | { type: "chat"; text: string }
   | { type: "stats"; samples: StatsSample[]; quality: Quality | null }
   | { type: "host"; command: HostAction }
@@ -327,6 +335,11 @@ const ClientMessageSchema: z.ZodMiniType<ClientMessage> = z.discriminatedUnion(
       cameraOn: z.exactOptional(z.boolean()),
     }),
     z.object({
+      type: z.literal("live"),
+      // One per track a participant can publish.
+      mids: z.array(Mid).check(z.minLength(1), z.maxLength(TRACK_NAMES.length)),
+    }),
+    z.object({
       type: z.literal("chat"),
       text: z
         .string()
@@ -406,6 +419,9 @@ const PublicationViewSchema: z.ZodMiniType<PublicationView> = z.object({
   trackName: TrackNameSchema,
   kind: z.enum(["audio", "video"]),
   simulcast: z.boolean(),
+  // From a room deployed before there was such a flag, which announced
+  // nothing it didn't treat as pullable.
+  live: z.catch(z.boolean(), true),
 });
 
 const ChatMessageSchema: z.ZodMiniType<ChatMessage> = z.object({
