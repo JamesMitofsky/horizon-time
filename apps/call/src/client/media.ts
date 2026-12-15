@@ -2,7 +2,7 @@
 // (Client requirements: Media settings), and what this browser can do.
 
 import * as z from "zod/mini";
-import { isNarrowScreen, portraitCrop } from "../shared/portrait-crop.ts";
+import { cameraCrop } from "../shared/camera-shape.ts";
 
 export const isMobile = (): boolean =>
   /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -112,15 +112,15 @@ export const getCamera = (deviceId?: string): Promise<MediaStreamTrack> =>
         frameRate: { ideal: 30 },
       },
     });
-    return cropTallPortrait(onlyTrack(stream.getVideoTracks()));
+    return cropToShape(onlyTrack(stream.getVideoTracks()));
   }, deviceId);
 
-/** A narrow phone's camera, held upright, as everyone sees it: a 9:16
- * frame from a 19.5:9 phone is taller than a tile has room for, so the
- * top of it is dropped (`portraitCrop`). It's cropped here, where it's
- * captured, rather than by each receiver, so the pixels dropped are never
- * encoded or sent, every layer and every receiver has the same picture,
- * and the preview and the peek show what's sent.
+/** A camera as everyone sees it: cut to the call's one shape
+ * (`cameraCrop`), 27:32 held upright and 32:27 on its side, on every
+ * device, so no tile is taller or wider than the rest. It's cropped here,
+ * where it's captured, rather than by each receiver, so the pixels dropped
+ * are never encoded or sent, every layer and every receiver has the same
+ * picture, and the preview and the peek show what's sent.
  *
  * Drawn through a canvas from a `<video>`, because that's where the
  * browser has already turned the frame upright. iOS hands
@@ -128,19 +128,18 @@ export const getCamera = (deviceId?: string): Promise<MediaStreamTrack> =>
  * sideways buffer with no `rotation` on the VideoFrame, and the camera
  * can't be asked for the shape: WebKit has no `resizeMode`, and
  * `aspectRatio` in portrait is refused or cropped from the middle only
- * after repeated `applyConstraints` (WebKit bug 214689). One draw per
- * camera frame (`requestVideoFrameCallback`), at the frame's own size, and
- * the whole frame once the phone is turned on its side. Where any of it is
- * missing the camera is sent as it is.
+ * after repeated `applyConstraints` (WebKit bug 214689), while the top of
+ * an upright frame is what's dropped here. One draw per camera frame
+ * (`requestVideoFrameCallback`), at the frame's own size, so a phone
+ * turned on its side changes shape with it. Where any of it is missing the
+ * camera is sent as it is.
  *
  * The track handed back is the canvas's, so stopping it must stop the
  * camera behind it too: `stop` is replaced to do both, and `getSettings`
  * answers with the camera's settings at the size sent, which the preview
  * and the peek shape themselves by before the first frame. */
-export function cropTallPortrait(camera: MediaStreamTrack): MediaStreamTrack {
+export function cropToShape(camera: MediaStreamTrack): MediaStreamTrack {
   if (
-    !isMobile() ||
-    !isNarrowScreen(screen.width, screen.height) ||
     typeof HTMLCanvasElement.prototype.captureStream !== "function" ||
     typeof HTMLVideoElement.prototype.requestVideoFrameCallback !== "function"
   )
@@ -151,7 +150,7 @@ export function cropTallPortrait(camera: MediaStreamTrack): MediaStreamTrack {
   if (!ctx || !sent) return camera;
 
   const size = (width: number, height: number) => {
-    const crop = portraitCrop(width, height);
+    const crop = cameraCrop(width, height);
     if (canvas.width !== crop.width) canvas.width = crop.width;
     if (canvas.height !== crop.height) canvas.height = crop.height;
     return crop;
