@@ -47,7 +47,10 @@ export const SUN_TETHERS = [
 export type SunTether = (typeof SUN_TETHERS)[number];
 
 /** The marks a reading counts from: Horizon Time names only crossings. */
-const CROSSING_MARKS: readonly SunMark[] = ["sunrise", "sunset", "nextSunrise"];
+/** A non-empty list of marks, so there is always one to be nearest. */
+export type Marks = readonly [SunMark, ...SunMark[]];
+
+const CROSSING_MARKS: Marks = ["sunrise", "sunset", "nextSunrise"];
 
 /** The halfway point of the daytime. Not the sun's transit, which suncalc
     knows: the middle of the daylight Horizon Time measures, so a tether to it
@@ -78,10 +81,11 @@ export function markInstant(mark: SunMark, cycle: SunCycle): number {
 export function nearestMark(
   instant: number,
   cycle: SunCycle,
-  marks: readonly SunMark[] = SUN_MARKS,
+  marks: Marks = SUN_MARKS,
 ): SunMark {
-  let best = marks[0];
-  for (const mark of marks.slice(1))
+  const [first, ...rest] = marks;
+  let best = first;
+  for (const mark of rest)
     if (
       Math.abs(markInstant(mark, cycle) - instant) <
       Math.abs(markInstant(best, cycle) - instant)
@@ -168,6 +172,42 @@ export interface SunAnchor {
   position: SunAnchorPosition;
 }
 
+const isObject = (value: unknown): value is Partial<Record<string, unknown>> =>
+  typeof value === "object" && value !== null;
+
+const isOneOf = <T extends string>(
+  options: readonly T[],
+  value: unknown,
+): value is T => options.some((option) => option === value);
+
+/** `value` as an anchor, if it is one, from anywhere untyped: an anchor as
+    JSON, stored by this or another implementation. Null for anything that
+    isn't, rather than an anchor whose instants would come out NaN. */
+export function parseSunAnchor(value: unknown): SunAnchor | null {
+  if (!isObject(value) || !isOneOf(SUN_TETHERS, value.tether)) return null;
+  const { tether, position } = value;
+  if (!isObject(position)) return null;
+  const { offset, fraction } = position;
+  if (isObject(offset)) {
+    const { mark, seconds } = offset;
+    return isOneOf(SUN_MARKS, mark) &&
+      typeof seconds === "number" &&
+      Number.isFinite(seconds)
+      ? { tether, position: { offset: { mark, seconds } } }
+      : null;
+  }
+  if (isObject(fraction)) {
+    const { daytime, value: share } = fraction;
+    return typeof daytime === "boolean" &&
+      typeof share === "number" &&
+      share >= 0 &&
+      share <= 1
+      ? { tether, position: { fraction: { daytime, value: share } } }
+      : null;
+  }
+  return null;
+}
+
 /**
  * Where `instant` sits in its cycle, held as `tether` says, with the date of
  * that cycle. Null where the sun doesn't cross the horizon around it.
@@ -184,7 +224,7 @@ export function captureAnchor(
 ): { anchor: SunAnchor; date: CalendarDate } | null {
   const cycle = sunCycleContaining(instant, coordinates);
   if (!cycle) return null;
-  const offset = (marks: readonly SunMark[]): SunAnchorPosition => {
+  const offset = (marks: Marks): SunAnchorPosition => {
     const mark = nearestMark(instant, cycle, marks);
     return {
       offset: {
