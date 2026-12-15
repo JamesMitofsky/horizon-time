@@ -19,6 +19,8 @@
     VideoOff,
   } from "@lucide/svelte";
   import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
+  import { meanSky } from "../../shared/mean-sky.ts";
+  import { drawCallSky } from "../call-sky.svelte.ts";
   import { canShareScreen } from "../media.ts";
   import AudioSink from "./AudioSink.svelte";
   import DoorExit from "./DoorExit.svelte";
@@ -203,6 +205,12 @@
     );
     return () => clearTimeout(timer);
   });
+
+  /* The sky behind the call: Horizon Time averaged over everyone in it,
+     the reader included (shared/mean-sky.ts), read again on the call's
+     clock and whenever the roster changes, so it moves with the sun and
+     with each person who joins or leaves. */
+  drawCallSky(() => meanSky(now, s.participants, self?.id ?? null));
 
   onMount(() => {
     /* Background timers are throttled, so a tab coming back catches up at

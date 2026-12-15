@@ -47,6 +47,9 @@ it.
   below the minimum connection.
 - `src/shared/speaker.ts` — the active speaker from receivers' audio
   levels, smoothed, with a hold time so the highlight doesn't flicker.
+- `src/shared/mean-sky.ts` — the call's sky: Horizon Time averaged over
+  everyone in the call, as a moment over the reader's place (see
+  `src/client/components/` below).
 - `src/shared/quality.ts`, `src/shared/budget.ts` — the good/fair/poor
   indicator, and the month's 900 GB budget with its 80% warning.
 - `src/worker/location.ts` — where a request roughly is, from
@@ -184,9 +187,18 @@ it.
   allows with the page's sky beside it; thumbnails under a
   shared screen (`SharedScreen.svelte`, drawn at its own shape) get a
   thin frame and the words on the picture. One clock
-  in `CallView` repaints them as the readings change. The page's own
-  sky, the reader's now, stays behind the call as behind every other
-  screen (`Page.astro`). Tiles
+  in `CallView` repaints them as the readings change. Behind the call
+  the page's sky is the call's, not the reader's: Horizon Time averaged
+  over everyone in it (`src/shared/mean-sky.ts`), which `CallView` hands
+  to the page's sky (`call-sky.svelte.ts`, `CallSky.svelte`) on that clock
+  and as people join and leave. Each person's place in their sun cycle is
+  an angle (sunrise 0, sunset π, each phase spread evenly over its own
+  length), the angles' circular mean is the call's, and it's drawn over
+  the reader's own place at the moment in their cycle that stands there,
+  so a call of one shows the sky the reader joined from. Anyone
+  unplaced, or past the polar circles, doesn't count; with nobody left,
+  or angles that cancel exactly, the sky is the reader's now, as on every
+  other screen (`Page.astro`). Tiles
   report their size and visibility, which drive the
   layer each pulls; hidden tiles pull no video. A tile's observers key
   on the participant's id, not the participant, since every snapshot
