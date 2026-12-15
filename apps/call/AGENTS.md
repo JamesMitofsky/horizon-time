@@ -144,6 +144,20 @@ it.
   failed (a publish, pulls that keep failing, anything else) and recovers
   from the rest without a word: the session not being up, and
   negotiations that fail halfway, which replace the connection.
+- `src/client/studio-audio.ts` — studio audio, the mic's menu's one
+  item: the captured mic through GTCRN, a small speech-enhancement model
+  (MIT), in an AudioWorklet from `@sapphi-red/web-noise-suppressor`
+  (MIT), on top of the browser's own processing, which stays on. It beats
+  RNNoise clearly at about its cost, but works at 16 kHz, so the call
+  hears nothing above 8 kHz while it's on; hence a choice, remembered in
+  `localStorage`. The controller swaps the treated track in with
+  `replaceTrack`, no negotiation, and swaps the capture back, with a
+  notice, if the chain won't start or its context stops (iOS takes it
+  for a phone call), so a failure never sends silence. Every change to
+  what the mic sends (a device switch, the default followed, studio audio
+  on or off) runs through one queue in the controller, each finding the
+  mic the one before left. Muting disables both tracks. The library and
+  its model load only when it's first turned on.
 - `src/client/stats.ts` — C-6's numbers from `getStats()`, as deltas.
 - `src/client/gate.ts`, `components/Home.svelte` — the beta's password
   gate on the home page: its field sits over the one button there, which
@@ -222,7 +236,8 @@ it.
   someone else's sky, shaped to the camera and mirrored, which stays
   hidden until "Peek self" shows it for 5 s, fade included, alone or
   not. Peek self is in the camera's menu, which rises over the camera from the caret
-  joined to its left, or while the pointer is over it. Host controls sit at a tile's top left, out
+  joined to its left, or while the pointer is over it. The mic has a menu drawn
+  the same way, holding studio audio. Host controls sit at a tile's top left, out
   from under it.
   Pages are set in `PageColumn.svelte`,
   after the site's `SitePage.astro`; the pre-join screen has no card:

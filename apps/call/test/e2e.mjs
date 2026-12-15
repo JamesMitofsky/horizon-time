@@ -481,6 +481,65 @@ test("a refused publish turns the control off, and it can be tried again", async
   await host.context().close();
 });
 
+test("studio audio treats the mic in place, without republishing it", async () => {
+  const host = await hostInCall("Studio");
+  const sent = () =>
+    host.evaluate(() => {
+      const track = window.__pcs
+        .at(-1)
+        .getSenders()
+        .find((s) => s.track?.kind === "audio")?.track;
+      return track && { id: track.id, enabled: track.enabled };
+    });
+  const capture = await sent();
+  assert.ok(capture, "the mic is sent");
+  const mics = published("mic");
+
+  // Its control is in the mic's menu, opened by the caret.
+  await host.getByRole("button", { name: "Mic options" }).click();
+  const studio = host.getByRole("button", { name: "Studio audio" });
+  await studio.click();
+  await until(
+    async () => (await sent())?.id !== capture.id,
+    "the treated mic sent in place of the capture",
+  );
+  assert.equal(await studio.getAttribute("aria-pressed"), "true");
+  await host.getByRole("button", { name: "Mic options" }).click();
+  await shot(host, "studio-audio");
+  await host.getByRole("button", { name: "Mic options" }).click();
+  assert.equal(published("mic"), mics, "swapped, not published again");
+  assert.equal(
+    await host.evaluate(() => localStorage.getItem("call.studio-audio")),
+    "true",
+  );
+  const state = await host.evaluate(async () => {
+    // The treated track runs from a context of its own; it must be running,
+    // or it sends silence.
+    await new Promise((r) => setTimeout(r, 300));
+    return window.__pcs
+      .at(-1)
+      .getSenders()
+      .find((s) => s.track?.kind === "audio").track.readyState;
+  });
+  assert.equal(state, "live");
+
+  // Muting silences what's sent, not only what goes into the treatment.
+  await host.getByRole("button", { name: "Mute" }).click();
+  assert.equal((await sent()).enabled, false);
+  await host.getByRole("button", { name: "Unmute" }).click();
+  assert.equal((await sent()).enabled, true);
+
+  await host.getByRole("button", { name: "Mic options" }).click();
+  await studio.click();
+  await until(
+    async () => (await sent())?.id === capture.id,
+    "the capture sent again",
+  );
+  assert.equal(await studio.getAttribute("aria-pressed"), "false");
+  assert.equal(published("mic"), mics);
+  await host.context().close();
+});
+
 test("a signaling drop in the middle of publishing starts the media over", async () => {
   const host = await hostInCall("Dropped");
   await host.getByRole("button", { name: "Stop camera" }).click();

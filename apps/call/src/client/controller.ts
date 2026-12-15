@@ -18,6 +18,12 @@ import { SpeakerTracker } from "../shared/speaker.ts";
 import type { JoinGrant } from "./api.ts";
 import { getCamera, getMic, getScreen, type DeviceChoice } from "./media.ts";
 import {
+  loadStudioChoice,
+  saveStudioChoice,
+  startStudioAudio,
+  type StudioAudio,
+} from "./studio-audio.ts";
+import {
   callProblem,
   deviceProblem,
   GENERIC,
@@ -49,6 +55,9 @@ export interface Snapshot {
   screen: MediaStreamTrack | null;
   micOn: boolean;
   cameraOn: boolean;
+  /** Whether studio audio is wanted: the mic treated before it's sent
+      (studio-audio.ts), once there's a mic and the treatment runs. */
+  studio: boolean;
   /** The latest notice, until its toast is dismissed. */
   notice: Notice | null;
 }
@@ -77,7 +86,14 @@ export class CallController {
   readonly #stats: StatsCollector;
   readonly #speakers = new SpeakerTracker();
   #choice: DeviceChoice;
+  /** The mic as captured. What's sent is `#studio`'s track while studio
+      audio runs, this otherwise. */
   #mic: MediaStreamTrack | null;
+  #studio: StudioAudio | null = null;
+  /** Every change to what the mic sends, one after another: a device
+      switch and studio audio turning on can't interleave, each finding
+      the mic the one before it left. */
+  #micQueue: Promise<void> = Promise.resolve();
   #tiles = new Map<string, Tile>();
   #wantTimer: ReturnType<typeof setTimeout> | null = null;
   #timers: ReturnType<typeof setInterval>[] = [];
@@ -115,6 +131,7 @@ export class CallController {
       screen: null,
       micOn: !!local.mic?.enabled,
       cameraOn: !!local.camera,
+      studio: loadStudioChoice(),
       notice: null,
     };
 
@@ -130,7 +147,11 @@ export class CallController {
 
     // Publish what the pre-join screen captured. These queue behind the
     // signaling connection, which the transport waits for.
-    if (local.mic) void this.transport.setLocal("mic", local.mic);
+    if (local.mic) {
+      void this.transport.setLocal("mic", local.mic);
+      // Swapped in once it runs, rather than holding the publish for it.
+      if (this.#snap.studio) this.#treatMic();
+    }
     if (local.camera) void this.transport.setLocal("camera", local.camera);
     this.signal.connect(grant);
 
@@ -204,7 +225,7 @@ export class CallController {
         this.transport.setEncodings(msg.trackName, msg.active);
         return;
       case "muted-by-host":
-        if (this.#mic) this.#mic.enabled = false;
+        this.#setMicEnabled(false);
         this.#set({ micOn: false });
         this.#sendState();
         return;
@@ -413,6 +434,8 @@ export class CallController {
    * than as on with nobody receiving it. Turning it on tries again. */
   #unpublished(name: TrackName): void {
     if (name === "mic") {
+      this.#studio?.close();
+      this.#studio = null;
       this.#mic?.stop();
       this.#mic = null;
       this.#set({ micOn: false });
@@ -432,15 +455,124 @@ export class CallController {
         getMic(this.#choice.mic || undefined),
       );
       if (!mic) return;
-      this.#mic = mic;
       this.#set({ micOn: true });
       this.#sendState();
-      await this.transport.setLocal("mic", mic);
+      await this.#putMic(mic);
     } else {
-      this.#mic.enabled = !this.#mic.enabled;
-      this.#set({ micOn: this.#mic.enabled });
+      const on = !this.#mic.enabled;
+      this.#setMicEnabled(on);
+      this.#set({ micOn: on });
       this.#sendState();
     }
+  }
+
+  /** Mutes or unmutes: the capture, and the treated track when studio
+   * audio runs, so the treatment's output is silenced at the sender and
+   * not only by the silence going into it. */
+  #setMicEnabled(on: boolean): void {
+    if (this.#mic) this.#mic.enabled = on;
+    if (this.#studio) this.#studio.track.enabled = on;
+  }
+
+  /** Puts a newly captured mic on the call, treated if studio audio is
+   * wanted, in place of the one before, which is then released. */
+  #putMic(next: MediaStreamTrack): Promise<void> {
+    return this.#queueMic(async () => {
+      if (this.#disposed) return next.stop();
+      const studio = this.#snap.studio ? await this.#startStudio(next) : null;
+      if (this.#disposed) {
+        studio?.close();
+        return next.stop();
+      }
+      const [oldMic, oldStudio] = [this.#mic, this.#studio];
+      this.#mic = next;
+      this.#studio = studio;
+      this.#setMicEnabled(this.#snap.micOn);
+      await this.transport.setLocal("mic", studio?.track ?? next);
+      oldStudio?.close();
+      if (oldMic !== next) oldMic?.stop();
+    });
+  }
+
+  /** Brings what the mic sends in line with whether studio audio is
+   * wanted, on the mic there is. */
+  #treatMic(): void {
+    void this.#queueMic(async () => {
+      const mic = this.#mic;
+      if (!mic || this.#disposed || this.#snap.studio === !!this.#studio)
+        return;
+      if (this.#studio) {
+        const old = this.#studio;
+        this.#studio = null;
+        await this.transport.setLocal("mic", mic);
+        old.close();
+        return;
+      }
+      const studio = await this.#startStudio(mic);
+      // Turned off, or the mic replaced or released, while it started.
+      if (!studio) return;
+      if (this.#disposed || mic !== this.#mic || !this.#snap.studio)
+        return studio.close();
+      this.#studio = studio;
+      this.#setMicEnabled(this.#snap.micOn);
+      await this.transport.setLocal("mic", studio.track);
+    });
+  }
+
+  #queueMic(run: () => Promise<void>): Promise<void> {
+    const next = this.#micQueue.then(run);
+    this.#micQueue = next.catch(() => undefined);
+    return next;
+  }
+
+  /** Studio audio for a mic, or null, having said so, where it won't run:
+   * the call goes on with the mic untreated rather than without it. */
+  async #startStudio(mic: MediaStreamTrack): Promise<StudioAudio | null> {
+    try {
+      const studio: StudioAudio = await startStudioAudio(mic, (reason) =>
+        this.#studioStopped(studio, reason),
+      );
+      return studio;
+    } catch (err) {
+      this.#studioFailed(
+        "Studio audio couldn't start in this browser, so your mic is on without it.",
+        err,
+        "starting studio audio",
+      );
+      return null;
+    }
+  }
+
+  /** A running treatment stopped (the system took the audio, on iOS a
+   * phone call): the untreated mic goes back on the call. */
+  #studioStopped(studio: StudioAudio, reason: string): void {
+    void this.#queueMic(async () => {
+      if (this.#studio !== studio) return;
+      this.#studio = null;
+      if (this.#mic) await this.transport.setLocal("mic", this.#mic);
+      studio.close();
+      this.#studioFailed(
+        "Studio audio stopped, so your mic is on without it.",
+        new Error(reason),
+        "running studio audio",
+      );
+    });
+  }
+
+  /** Studio audio is off for this call, not for the next: what stopped it
+   * may not be there then. */
+  #studioFailed(message: string, err: unknown, what: string): void {
+    console.error(err);
+    this.#set({ studio: false });
+    this.#notify("info", message, this.#debug(err, what));
+  }
+
+  /** Studio audio on or off, here and for the calls after. */
+  toggleStudio(): void {
+    const on = !this.#snap.studio;
+    saveStudioChoice(on);
+    this.#set({ studio: on });
+    this.#treatMic();
   }
 
   /** Off releases the camera and unpublishes it, so the light goes out and
@@ -483,13 +615,7 @@ export class CallController {
   async switchDevice(kind: "camera" | "mic", deviceId: string): Promise<void> {
     this.#choice = { ...this.#choice, [kind]: deviceId };
     if (kind === "mic" && this.#mic) {
-      const enabled = this.#mic.enabled;
-      const next = await getMic(deviceId || undefined);
-      next.enabled = enabled;
-      const old = this.#mic;
-      this.#mic = next;
-      await this.transport.setLocal("mic", next);
-      old.stop();
+      await this.#putMic(await getMic(deviceId || undefined));
     }
     if (kind === "camera" && this.#snap.camera) {
       const old = this.#snap.camera;
@@ -519,11 +645,7 @@ export class CallController {
       next.stop();
       return;
     }
-    next.enabled = this.#mic.enabled;
-    const old = this.#mic;
-    this.#mic = next;
-    await this.transport.setLocal("mic", next);
-    old.stop();
+    await this.#putMic(next);
   };
 
   sendChat(text: string): void {
@@ -550,6 +672,7 @@ export class CallController {
     document.removeEventListener("visibilitychange", this.#updateWanted);
     this.#snap.screen?.stop();
     this.#snap.camera?.stop();
+    this.#studio?.close();
     this.#mic?.stop();
     this.transport.close();
   }

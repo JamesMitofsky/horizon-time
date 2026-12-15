@@ -41,6 +41,9 @@ importers:
       '@lucide/svelte':
         specifier: ^1.25.0
         version: 1.25.0(svelte@5.56.7(@typescript-eslint/types@8.58.1))
+      '@sapphi-red/web-noise-suppressor':
+        specifier: ^0.4.2
+        version: 0.4.2
       astro:
         specifier: ^7.3.5
         version: 7.3.5(@types/node@24.13.2)(@vercel/functions@3.9.11(ws@8.23.1))(jiti@2.7.0)(yaml@2.8.4)
@@ -1374,6 +1377,9 @@ packages:
     peerDependenciesMeta:
       rollup:
         optional: true
+
+  '@sapphi-red/web-noise-suppressor@0.4.2':
+    resolution: {integrity: sha512-1JXsxjW3nJpLo4Kndk2IupmSlEFNOC2qvUPKt/U4F65UFoERoBAMJF3RKinmTC2jyCfeHQWkVBO3VZDTfPWDPg==}
 
   '@shikijs/core@4.3.1':
     resolution: {integrity: sha512-ANMDxuaPsNMdDC1m4vfvhlDmJweMwkE5XitTwrq2rWHx5jM+dlm4MmHt2PP6t0uejfR77SuhrhJ0zEijIF/uhA==}
@@ -4334,6 +4340,8 @@ snapshots:
       '@types/estree': 1.0.8
       estree-walker: 2.0.2
       picomatch: 4.0.5
+
+  '@sapphi-red/web-noise-suppressor@0.4.2': {}
 
   '@shikijs/core@4.3.1':
     dependencies:
