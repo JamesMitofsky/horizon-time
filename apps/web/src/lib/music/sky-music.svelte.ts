@@ -4,11 +4,11 @@
  * a quarter of an hour either side of sunset, when it thins to its drone and
  * fills back in (sunset-song.ts).
  *
- * On unless the reader has turned it off, which is remembered on the device.
+ * Off until the reader turns it on, which is remembered on the device.
  * Browsers start audio only from a gesture, so a page with the music's
- * switch arms it (`arm`), and it starts at the reader's first press, tap or
- * key there — or at once, where the browser already allows audio. Safari,
- * on an iPhone or iPad, never allows it sooner.
+ * switch arms it (`arm`), and once turned on it starts at the reader's
+ * first press, tap or key there — or at once, where the browser already
+ * allows audio. Safari, on an iPhone or iPad, never allows it sooner.
  *
  * The switch shows whether the song can be heard (`playing`), not whether
  * it is meant to play: until a gesture lets it start, it is silent, and the
@@ -40,8 +40,13 @@ import { afterPageLoad } from "../after-page-load";
 import { songPresence } from "./sunset-song";
 import { arrange, SPEED } from "./arrangement";
 
-/** Where turning the music off is remembered. */
-const OFF_KEY = "music-off";
+/** Where turning the music on is remembered. */
+const ON_KEY = "music-on";
+
+/** Where the music used to remember being turned off, when it played unless
+    turned off. Its absence can't tell a reader who turned the music back
+    on from one who never touched it, so it is only cleared away. */
+const LEGACY_OFF_KEY = "music-off";
 
 /** Marks the music's own switch, whose press is never taken as the gesture
     that starts it. */
@@ -63,7 +68,7 @@ const SUSPEND_AFTER_MS = 3000;
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown", "click"];
 
 /** Whether the song is meant to play: the reader's choice. */
-let enabled = $state(true);
+let enabled = $state(false);
 /** Whether it can be heard: started, and the browser letting it play. */
 let playing = $state(false);
 let armed = false;
@@ -83,13 +88,13 @@ export const skyMusic = {
     return playing;
   },
 
-  /** Reads the reader's choice and, unless it is off, starts the music at
-      the first chance the browser gives. Once per visit; later calls do
+  /** Reads the reader's choice and, if they have turned the music on,
+      starts it at the first chance the browser gives. Once per visit; later calls do
       nothing. */
   arm() {
     if (armed) return;
     armed = true;
-    enabled = !readOff();
+    enabled = readOn();
     for (const type of GESTURES) {
       window.addEventListener(type, onGesture, { capture: true });
     }
@@ -108,7 +113,7 @@ export const skyMusic = {
       song may be waiting on. */
   toggle() {
     enabled = !playing;
-    writeOff(!enabled);
+    writeOn(enabled);
     if (enabled) play();
     else stop();
   },
@@ -246,20 +251,21 @@ function stop() {
 }
 
 /* Storage can be unavailable (a private window, blocked site data); the
-   music then plays, and an off lasts the visit. */
-function readOff() {
+   music then stays off, and an on lasts the visit. */
+function readOn() {
   try {
-    return localStorage.getItem(OFF_KEY) === "1";
+    localStorage.removeItem(LEGACY_OFF_KEY);
+    return localStorage.getItem(ON_KEY) === "1";
   } catch {
     return false;
   }
 }
 
-function writeOff(off: boolean) {
+function writeOn(on: boolean) {
   try {
-    if (off) localStorage.setItem(OFF_KEY, "1");
-    else localStorage.removeItem(OFF_KEY);
+    if (on) localStorage.setItem(ON_KEY, "1");
+    else localStorage.removeItem(ON_KEY);
   } catch {
-    /* See readOff. */
+    /* See readOn. */
   }
 }
