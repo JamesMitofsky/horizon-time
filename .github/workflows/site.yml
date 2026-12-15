@@ -1,0 +1,46 @@
+name: Site
+
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/horizon-time/**"
+      - "fixtures/**"
+      - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
+      - ".github/workflows/site.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/horizon-time/**"
+      - "fixtures/**"
+      - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
+      - ".github/workflows/site.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  # Horizon Time's own tests and type check, and the site's type check,
+  # which Vercel's build doesn't run: it builds with esbuild, which strips
+  # types without reading them. The fixtures are checked by the build.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # pnpm at the version package.json's packageManager names.
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Test Horizon Time
+        run: pnpm --filter @horizon-time/core test
+      - name: Type-check Horizon Time
+        run: pnpm --filter @horizon-time/core typecheck
+      - name: Check the fixtures and the site's data
+        run: pnpm check
+      - name: Type-check the site
+        run: pnpm --filter @horizon-time/web typecheck

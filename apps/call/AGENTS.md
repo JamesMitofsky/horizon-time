@@ -205,7 +205,7 @@ it.
   choice of rows matches what's drawn), and the sky fills the rest.
   Thumbnails under a shared screen (`SharedScreen.svelte`, drawn at its
   own shape) get a thin frame of that sky instead and the words on the
-  picture. One clock in `CallView` repaints them as the readings change.
+  picture. One clock in `CallView` repaints them as the readings change; it reads only where the others are, kept while unchanged (`client/stable.ts`), since the snapshot is replaced on every change in the call, the speaker's several times a second.
   Behind the call, in the gaps between panels and under the controls, is
   no sky but a neutral stage, a charcoal with the sky's paper grain: the
   reader's own sky there would hide any panel whose sky matched it, a day

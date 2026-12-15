@@ -10,7 +10,7 @@ interface Props {
   scheme: "light" | "dark";
   image: string;
   title: string;
-  description?: string;
+  description?: string | undefined;
   /** Host and path the link names, as the app prints it under the title. */
   host: string;
   /** The link itself, which WhatsApp also shows as the message text. */

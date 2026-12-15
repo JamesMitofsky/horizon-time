@@ -16,6 +16,7 @@
  * only an anchor's resolution is rounded, to a whole second, since calendars
  * keep no finer.
  */
+import * as z from "zod/mini";
 import {
   sunCycleOn,
   type CalendarDate,
@@ -47,7 +48,10 @@ export const SUN_TETHERS = [
 export type SunTether = (typeof SUN_TETHERS)[number];
 
 /** The marks a reading counts from: Horizon Time names only crossings. */
-const CROSSING_MARKS: readonly SunMark[] = ["sunrise", "sunset", "nextSunrise"];
+/** A non-empty list of marks, so there is always one to be nearest. */
+export type Marks = readonly [SunMark, ...SunMark[]];
+
+const CROSSING_MARKS: Marks = ["sunrise", "sunset", "nextSunrise"];
 
 /** The halfway point of the daytime. Not the sun's transit, which suncalc
     knows: the middle of the daylight Horizon Time measures, so a tether to it
@@ -78,10 +82,11 @@ export function markInstant(mark: SunMark, cycle: SunCycle): number {
 export function nearestMark(
   instant: number,
   cycle: SunCycle,
-  marks: readonly SunMark[] = SUN_MARKS,
+  marks: Marks = SUN_MARKS,
 ): SunMark {
-  let best = marks[0];
-  for (const mark of marks.slice(1))
+  const [first, ...rest] = marks;
+  let best = first;
+  for (const mark of rest)
     if (
       Math.abs(markInstant(mark, cycle) - instant) <
       Math.abs(markInstant(best, cycle) - instant)
@@ -168,6 +173,30 @@ export interface SunAnchor {
   position: SunAnchorPosition;
 }
 
+/** An anchor as JSON, written by this or another implementation (Swift's
+    `Codable` gives the same shape). Checked against `SunAnchor` so the two
+    can't drift: a field the type has and the schema lacks fails to compile. */
+export const SunAnchorSchema: z.ZodMiniType<SunAnchor> = z.object({
+  tether: z.enum(SUN_TETHERS),
+  position: z.union([
+    z.object({
+      offset: z.object({ mark: z.enum(SUN_MARKS), seconds: z.number() }),
+    }),
+    z.object({
+      fraction: z.object({
+        daytime: z.boolean(),
+        value: z.number().check(z.gte(0), z.lte(1)),
+      }),
+    }),
+  ]),
+});
+
+/** `value` as an anchor, if it is one, from anywhere untyped. Null for
+    anything that isn't, rather than an anchor whose instants would come out
+    NaN. */
+export const parseSunAnchor = (value: unknown): SunAnchor | null =>
+  SunAnchorSchema.safeParse(value).data ?? null;
+
 /**
  * Where `instant` sits in its cycle, held as `tether` says, with the date of
  * that cycle. Null where the sun doesn't cross the horizon around it.
@@ -184,7 +213,7 @@ export function captureAnchor(
 ): { anchor: SunAnchor; date: CalendarDate } | null {
   const cycle = sunCycleContaining(instant, coordinates);
   if (!cycle) return null;
-  const offset = (marks: readonly SunMark[]): SunAnchorPosition => {
+  const offset = (marks: Marks): SunAnchorPosition => {
     const mark = nearestMark(instant, cycle, marks);
     return {
       offset: {

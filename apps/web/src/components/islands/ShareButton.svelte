@@ -64,7 +64,7 @@
     if (!url) return;
     if (navigator.share) {
       try {
-        await navigator.share({ url, title });
+        await navigator.share(title === undefined ? { url } : { url, title });
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError")

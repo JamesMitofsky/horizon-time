@@ -19,6 +19,7 @@
     type Forecast,
     type StretchForecast,
   } from "@/lib/forecast";
+  import { ForecastReply } from "@/lib/api-replies";
   import { readingText } from "@/lib/horizon-pair";
 
   /**
@@ -58,10 +59,11 @@
   const reading = $derived(now && horizonTime(now, agenda.place));
 
   const nowMark = $derived.by(() => {
-    if (!now) return null;
-    const row = rows.findIndex(({ from, to }) => now! >= from && now! < to);
-    if (row < 0) return null;
-    return { row, at: fractionThrough(rows[row], now) };
+    const at = now;
+    if (!at) return null;
+    const row = rows.findIndex(({ from, to }) => at >= from && at < to);
+    const found = rows[row];
+    return found ? { row, at: fractionThrough(found, at) } : null;
   });
 
   /* Repaints when the now mark's reading next changes, or within a minute,
@@ -93,7 +95,8 @@
     forecastAsked = Date.now();
     try {
       const response = await fetch(forecastPath);
-      if (response.ok) forecast = await response.json();
+      if (response.ok)
+        forecast = ForecastReply.safeParse(await response.json()).data ?? null;
     } catch {
       // Offline, or the service is down: the cards go on without it.
     }

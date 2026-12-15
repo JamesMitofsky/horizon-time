@@ -14,7 +14,8 @@
  * Calendar's styles reach in and Calendar's rendering never removes it. No
  * copy beyond the fields' names and the controls (see AGENTS.md).
  */
-import type { HorizonCoordinates, HorizonLabel } from "@horizon-time/core";
+import { parseCalendarDate, type HorizonCoordinates } from "@horizon-time/core";
+import { SUN_TETHERS } from "@horizon-time/core/sun-tether";
 import type {
   CalendarReply,
   CalendarRequest,
@@ -32,6 +33,7 @@ import {
   ties,
   type End,
 } from "./sheet-model.ts";
+import { selected } from "./dom.ts";
 import { REPEATS, type Repeat } from "./tethers.ts";
 import SHEET_CSS from "./sheet.css";
 
@@ -84,10 +86,8 @@ const dateValue = ({
 }) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-const parseDateValue = (value: string) => {
-  const [year, month, day] = value.split("-").map(Number);
-  return year && month && day ? { year, month, day } : null;
-};
+/* A date input's value: `YYYY-MM-DD`, or empty while it's cleared. */
+const parseDateValue = parseCalendarDate;
 
 /** How a clock time reads beneath a reading: `Tue, Dec 8, 9:15 AM`. */
 function clockLine(instant: number, timeZone: string) {
@@ -205,7 +205,7 @@ class EndRow {
       ? {
           kind: "horizon",
           date,
-          label: this.label.value as HorizonLabel,
+          label: selected(this.label, LABEL_ORDER),
           hours,
           minutes,
         }
@@ -286,13 +286,15 @@ export function openSheet(init: SheetInit, context: SheetContext) {
   refreshTies();
 
   const repeat = el("select", { className: "repeat" });
-  for (const [value, name] of [
+  const repeats: [Repeat, string][] = [
     ["never", "Never"],
     ["daily", "Daily"],
     ["weekdays", "Weekdays"],
     ["weekly", "Weekly"],
-    ...(event?.repeat === "custom" ? [["custom", "Custom"]] : []),
-  ])
+  ];
+  if (event?.repeat === "custom") repeats.push(["custom", "Custom"]);
+  const REPEAT_CHOICES = repeats.map(([value]) => value);
+  for (const [value, name] of repeats)
     repeat.append(el("option", { value, textContent: name }));
   repeat.value = event?.repeat ?? "never";
 
@@ -386,8 +388,8 @@ export function openSheet(init: SheetInit, context: SheetContext) {
     start: startRow.instant,
     end: endRow.instant,
     timeZone: context.timeZone,
-    repeat: repeat.value as Repeat,
-    tether: tie.value === "clock" ? null : (tie.value as EventFields["tether"]),
+    repeat: selected(repeat, REPEAT_CHOICES),
+    tether: tie.value === "clock" ? null : selected(tie, SUN_TETHERS),
   });
   const target: Target = event
     ? { kind: "event", calendarId: event.calendarId, eventId: event.id }

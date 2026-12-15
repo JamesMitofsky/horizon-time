@@ -29,6 +29,7 @@
  * Paragonday adopts.
  */
 import { addTime, getPosition, getTimes, times } from "suncalc";
+import * as z from "zod/mini";
 
 export type HorizonCrossing = "sunrise" | "sunset";
 export type HorizonDirection = "elapsed" | "countdown";
@@ -41,10 +42,22 @@ export const HORIZON_LABELS = [
 ] as const;
 export type HorizonLabel = (typeof HORIZON_LABELS)[number];
 
-export interface HorizonCoordinates {
-  latitude: number;
-  longitude: number;
-}
+/** A place on Earth: finite degrees, latitude within ±90 and longitude
+    within ±180. The schema is the type's source, so what's checked at a
+    boundary (JSON, storage, a message) and what the code assumes can't drift
+    apart. */
+export const HorizonCoordinatesSchema = z.object({
+  latitude: z.number().check(z.gte(-90), z.lte(90)),
+  longitude: z.number().check(z.gte(-180), z.lte(180)),
+});
+export type HorizonCoordinates = z.infer<typeof HorizonCoordinatesSchema>;
+
+/** Whether `value`, from anywhere untyped, is a place on Earth
+    (`HorizonCoordinatesSchema`). */
+export const isHorizonCoordinates = (
+  value: unknown,
+): value is HorizonCoordinates =>
+  HorizonCoordinatesSchema.safeParse(value).success;
 
 export interface HorizonTime {
   /** Paragonday's label for this duration. */
@@ -306,6 +319,40 @@ export interface CalendarDate {
   day: number;
 }
 
+/**
+ * A `YYYY-MM-DD` date (four or more digits of year), or null for anything
+ * else, a day its month doesn't have included: `2026-02-30` is null rather
+ * than quietly becoming March 2nd. The one reading of the form, for every
+ * caller that holds dates as strings (a date input's value, a stored record).
+ */
+export function parseCalendarDate(value: string): CalendarDate | null {
+  const match = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  // Set as fields rather than through `Date.UTC`, which reads a year under
+  // 100 as 1900 and up.
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
+  return check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
+    ? { year, month, day }
+    : null;
+}
+
+/** A `YYYY-MM-DD` string that `parseCalendarDate` reads, kept as the
+    string: for records that store a date as text. */
+export const CalendarDateString = z
+  .string()
+  .check(
+    z.refine(
+      (value) => parseCalendarDate(value) !== null,
+      "Not a calendar date",
+    ),
+  );
+
 /** One sunrise-to-sunrise cycle: its daytime runs `sunrise` → `sunset`, its
     nighttime `sunset` → `nextSunrise`. */
 export interface SunCycle {
@@ -525,7 +572,13 @@ export function instantFromHorizonTimeWithin(
     end,
     near,
     resolutionSeconds = 1,
-  }: { start: Date; end: Date; near?: Date; resolutionSeconds?: number },
+  }: {
+    start: Date;
+    end: Date;
+    /** Absent or undefined for no preference. */
+    near?: Date | undefined;
+    resolutionSeconds?: number;
+  },
 ): { instant: Date } | { miss: HorizonMiss } {
   let anyValid = false;
   const matches: Date[] = [];
@@ -661,7 +714,7 @@ export function daylightZones(
       new Date(day),
       coordinates.latitude,
       coordinates.longitude,
-    ) as unknown as Record<string, unknown>;
+    );
     for (const { rise, set } of DAYLIGHT_FLOORS)
       for (const cut of [result[rise], result[set]])
         if (cut instanceof Date && !Number.isNaN(cut.getTime())) {

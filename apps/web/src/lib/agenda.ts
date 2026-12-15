@@ -17,9 +17,11 @@
  * however tall the row grows.
  */
 import {
+  HORIZON_LABELS,
   horizonCounterpart,
   horizonTime,
   instantFromHorizonTime,
+  parseCalendarDate,
   sunCycleOn,
   type CalendarDate,
   type SunCycle,
@@ -27,6 +29,7 @@ import {
   type HorizonLabel,
 } from "@horizon-time/core";
 import { getTimes } from "suncalc";
+import { itemAt } from "./item-at";
 import { skyAt } from "./sky";
 import { zonedFields, zonedNextMidnight } from "./zoned-time";
 
@@ -130,9 +133,13 @@ const HOUR_MS = 60 * MINUTE_MS;
 const READING = /^(\d{1,2}):(\d{2}) (pastrise|tilset|pastset|tilrise)$/;
 
 const parseDate = (date: string): CalendarDate => {
-  const [year, month, day] = date.split("-").map(Number);
-  return { year, month, day };
+  const parsed = parseCalendarDate(date);
+  if (!parsed) throw new Error(`"${date}" is no YYYY-MM-DD date.`);
+  return parsed;
 };
+
+const isLabel = (text: string | undefined): text is HorizonLabel =>
+  HORIZON_LABELS.some((label) => label === text);
 
 const shiftDay = (
   { year, month, day }: CalendarDate,
@@ -172,8 +179,8 @@ export function resolveMoment(
 
   const match = READING.exec(text);
   if (!match) throw new Error(`"${text}" names no moment.`);
-  const [, hours, minutes, labelText] = match;
-  const label = labelText as HorizonLabel;
+  const [, hours, minutes, label] = match;
+  if (!isLabel(label)) throw new Error(`"${text}" names no moment.`);
   const seconds = (Number(hours) * 60 + Number(minutes)) * 60;
   /* A count to sunrise belongs to the cycle that started the morning
      before: its night ends in this day's sunrise. */
@@ -187,8 +194,8 @@ export function resolveMoment(
 
 /** `instant` as a reading on the same crossing as `moment`. */
 function readingLike(moment: ResolvedMoment, instant: Date) {
-  const label = READING.exec(moment.text)?.[3] as HorizonLabel | undefined;
-  if (!label) return clockless(instant, moment.instant);
+  const label = READING.exec(moment.text)?.[3];
+  if (!isLabel(label)) return clockless(instant, moment.instant);
   const crossing =
     label === "pastrise" || label === "pastset"
       ? moment.instant.getTime() - seconds(moment) * 1000
@@ -262,6 +269,12 @@ export interface MarginLabel {
   nudge: number;
 }
 
+/** A point of a row's map from time to height: milliseconds, and the
+    fraction of the row's height they're drawn at. */
+type Knot = [ms: number, at: number];
+/** A row's knots: its two ends at least. */
+type Knots = [Knot, Knot, ...Knot[]];
+
 export interface TimelineRow {
   from: Date;
   to: Date;
@@ -271,9 +284,10 @@ export interface TimelineRow {
   /** Where through the row each instant is, as knots of a piecewise-linear
       map from milliseconds to the fraction of the row's height: its ends
       alone, unless hours are skipped in it. */
-  knots: [ms: number, at: number][];
-  /** The hours cut from a night, as the stretch of the row the cut fills. */
-  skip: { from: number; to: number } | null;
+  knots: Knots;
+  /** The hours cut from a night, as the stretch of the row the cut fills,
+      and how many milliseconds it stands for. */
+  skip: { from: number; to: number; ms: number } | null;
   /** A night's sleep on the agenda, its card at the row's top. */
   rest: boolean;
   /** The sky down the row, as a CSS gradient's stops. */
@@ -292,14 +306,21 @@ export interface TimelineRow {
 }
 
 /** The segment of a row's knots that holds `value` in the `axis`th place
-    of each knot, the last segment holding its own end. */
-const segment = (knots: [number, number][], axis: 0 | 1, value: number) => {
-  const next = knots.findIndex((knot) => knot[axis] > value);
-  const i =
-    next === -1
-      ? knots.length - 2
-      : Math.max(0, Math.min(knots.length - 2, next - 1));
-  return [knots[i], knots[i + 1]] as const;
+    of each knot: the first whose end lies past it, else the last, the
+    first and last segments reaching on past the row's ends. */
+const segment = (
+  [first, second, ...rest]: Knots,
+  axis: 0 | 1,
+  value: number,
+): [Knot, Knot] => {
+  let from = first;
+  let to = second;
+  for (const next of rest) {
+    if (to[axis] > value) break;
+    from = to;
+    to = next;
+  }
+  return [from, to];
 };
 
 /** How far down its row `instant` is drawn, from 0 at its top to 1. */
@@ -481,7 +502,7 @@ export function buildTimeline(agenda: Agenda): Timeline {
      and clip what it holds, as the agenda's open last row does. */
   const rowOfMark = (instant: Date) => {
     const row = rowOf(instant);
-    return row > 0 && instant.getTime() === bounds[row].from.getTime()
+    return row > 0 && instant.getTime() === itemAt(bounds, row).from.getTime()
       ? row - 1
       : row;
   };
@@ -514,11 +535,18 @@ export function buildTimeline(agenda: Agenda): Timeline {
     const minHeight = cut
       ? px(QUIET_EDGE_MS) + SKIP_PX + px(t1 - cutTo)
       : px(length);
-    const knots: [number, number][] = cut
+    const skip = cut
+      ? {
+          from: px(QUIET_EDGE_MS) / minHeight,
+          to: (px(QUIET_EDGE_MS) + SKIP_PX) / minHeight,
+          ms: cutTo - cutFrom,
+        }
+      : null;
+    const knots: Knots = skip
       ? [
           [t0, 0],
-          [cutFrom, px(QUIET_EDGE_MS) / minHeight],
-          [cutTo, (px(QUIET_EDGE_MS) + SKIP_PX) / minHeight],
+          [cutFrom, skip.from],
+          [cutTo, skip.to],
           [t1, 1],
         ]
       : [
@@ -536,7 +564,7 @@ export function buildTimeline(agenda: Agenda): Timeline {
       minHeight,
       span,
       knots,
-      skip: cut ? { from: knots[1][1], to: knots[2][1] } : null,
+      skip,
       rest,
       sky: samples
         .map(({ at, sky }) => `${sky.color} ${+at.toFixed(2)}%`)
@@ -555,20 +583,19 @@ export function buildTimeline(agenda: Agenda): Timeline {
     };
   });
   const through = (i: number, instant: Date) =>
-    fractionThrough(rows[i], instant);
+    fractionThrough(itemAt(rows, i), instant);
   /** Whether a fraction of a row falls in the hours cut from it. */
   const skipped = (i: number, at: number) => {
-    const skip = rows[i].skip;
+    const { skip } = itemAt(rows, i);
     return skip !== null && at > skip.from && at < skip.to;
   };
 
   /* Each row's top, before cards stretch any, for keeping the margin's
      labels apart: a row only ever grows, which only moves them further. */
-  const tops = rows.reduce<number[]>(
-    (acc, row, i) => [...acc, acc[i] + row.minHeight],
-    [0],
-  );
-  const pixelAt = (i: number, at: number) => tops[i] + at * rows[i].minHeight;
+  const tops = [0];
+  for (const row of rows) tops.push((tops.at(-1) ?? 0) + row.minHeight);
+  const pixelAt = (i: number, at: number) =>
+    itemAt(tops, i) + at * itemAt(rows, i).minHeight;
 
   type Placed = Omit<MarginLabel, "at" | "nudge"> & {
     row: number;
@@ -582,7 +609,7 @@ export function buildTimeline(agenda: Agenda): Timeline {
     const at = through(row, instant);
     if (label.kind === "hour") {
       if (skipped(row, at)) continue;
-      rows[row].ticks.push(at);
+      itemAt(rows, row).ticks.push(at);
     }
     candidates.push({
       ...label,
@@ -591,11 +618,11 @@ export function buildTimeline(agenda: Agenda): Timeline {
       priority: label.kind !== "hour" || label.title === LAST_HOUR,
     });
   }
-  rows.forEach(({ skip, knots }, row) => {
+  rows.forEach(({ skip }, row) => {
     if (skip)
       candidates.push({
         kind: "skip",
-        title: `${hoursMinutes(knots[2][0] - knots[1][0])} skipped`,
+        title: `${hoursMinutes(skip.ms)} skipped`,
         detail: [],
         row,
         at: (skip.from + skip.to) / 2,
@@ -647,7 +674,7 @@ export function buildTimeline(agenda: Agenda): Timeline {
     placed.push({ ...c, nudge: 0 });
   }
   for (const { row, kind, title, detail, at, nudge } of placed)
-    rows[row].labels.push({ kind, title, detail, at, nudge });
+    itemAt(rows, row).labels.push({ kind, title, detail, at, nudge });
 
   for (
     let midnight = zonedNextMidnight(start, timeZone);
@@ -658,8 +685,8 @@ export function buildTimeline(agenda: Agenda): Timeline {
     /* The day a cut night turns to is named across the cut, clear of the
        cards either side of it and of a sleep's own card above it. */
     if (row >= 0) {
-      const skip = rows[row].skip;
-      rows[row].midnights.push({
+      const { skip, midnights } = itemAt(rows, row);
+      midnights.push({
         at: skip ? (skip.from + skip.to) / 2 : through(row, midnight),
         day: dayName(midnight, timeZone),
       });
