@@ -37,16 +37,27 @@ const partsFormatter = (timeZone: string) => {
 
 /** The date and clock time `instant` reads in `timeZone`. */
 export function wallClock(instant: number, timeZone: string): WallClock {
-  const parts: Record<string, number> = {};
-  for (const { type, value } of partsFormatter(timeZone).formatToParts(instant))
-    if (type !== "literal") parts[type] = Number(value);
+  const parts = partsFormatter(timeZone).formatToParts(instant);
+  /* Every part the formatter was asked for is there for any valid instant;
+     a missing one (an invalid instant, which formatToParts throws on first)
+     would otherwise read as NaN far from here. */
+  const part = (
+    type: "year" | "month" | "day" | "hour" | "minute" | "second",
+  ) => {
+    const value = parts.find((p) => p.type === type)?.value;
+    if (value === undefined) throw new RangeError(`no ${type} in ${instant}`);
+    return Number(value);
+  };
   // Intl has no milliseconds part here, so they're taken from the instant:
   // no zone in use is offset by a fraction of a second.
   const ms = ((instant % 1000) + 1000) % 1000;
   return {
-    date: { year: parts.year, month: parts.month, day: parts.day },
+    date: { year: part("year"), month: part("month"), day: part("day") },
     hours:
-      parts.hour + parts.minute / 60 + parts.second / 3600 + ms / 3_600_000,
+      part("hour") +
+      part("minute") / 60 +
+      part("second") / 3600 +
+      ms / 3_600_000,
   };
 }
 

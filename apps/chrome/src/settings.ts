@@ -2,7 +2,10 @@
  * What the extension keeps, in `chrome.storage.local`: on this device only,
  * never synced, since one setting is where the person is.
  */
-import type { HorizonCoordinates } from "@horizon-time/core";
+import {
+  isHorizonCoordinates,
+  type HorizonCoordinates,
+} from "@horizon-time/core";
 
 /** The device's place, as Chrome last gave it. */
 export interface Place extends HorizonCoordinates {
@@ -27,10 +30,32 @@ export const DEFAULT_SETTINGS: Settings = { place: null, timeZone: "" };
 
 const KEY = "settings";
 
+/* Storage holds whatever an earlier build wrote, so what's read is checked
+   field by field, a field that doesn't check out falling back to its
+   default, rather than trusted to be today's shape. */
+const isObject = (value: unknown): value is Partial<Record<string, unknown>> =>
+  typeof value === "object" && value !== null;
+
+function parsePlace(value: unknown): Place | null {
+  if (!isHorizonCoordinates(value) || !isObject(value)) return null;
+  const { at } = value;
+  return typeof at === "number" && Number.isFinite(at)
+    ? { latitude: value.latitude, longitude: value.longitude, at }
+    : null;
+}
+
+function parseSettings(value: unknown): Settings {
+  if (!isObject(value)) return DEFAULT_SETTINGS;
+  const { place, timeZone } = value;
+  return {
+    place: parsePlace(place),
+    timeZone:
+      typeof timeZone === "string" ? timeZone : DEFAULT_SETTINGS.timeZone,
+  };
+}
+
 export async function readSettings(): Promise<Settings> {
-  const stored = (await chrome.storage.local.get(KEY))[KEY] as
-    Partial<Settings> | undefined;
-  return { ...DEFAULT_SETTINGS, ...stored };
+  return parseSettings((await chrome.storage.local.get(KEY))[KEY]);
 }
 
 export async function writeSettings(change: Partial<Settings>): Promise<void> {
@@ -42,10 +67,7 @@ export async function writeSettings(change: Partial<Settings>): Promise<void> {
 export function onSettingsChanged(listener: (settings: Settings) => void) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && KEY in changes)
-      listener({
-        ...DEFAULT_SETTINGS,
-        ...(changes[KEY].newValue as Partial<Settings> | undefined),
-      });
+      listener(parseSettings(changes[KEY]?.newValue));
   });
 }
 
@@ -69,9 +91,22 @@ export interface CalendarClock {
 
 const CLOCK_KEY = "calendarClock";
 
+function parseCalendarClock(value: unknown): CalendarClock | null {
+  if (!isObject(value)) return null;
+  const { offsetMinutes, agrees, at } = value;
+  return typeof offsetMinutes === "number" &&
+    Number.isFinite(offsetMinutes) &&
+    typeof agrees === "boolean" &&
+    typeof at === "number" &&
+    Number.isFinite(at)
+    ? { offsetMinutes, agrees, at }
+    : null;
+}
+
 export async function readCalendarClock(): Promise<CalendarClock | null> {
-  return ((await chrome.storage.local.get(CLOCK_KEY))[CLOCK_KEY] ??
-    null) as CalendarClock | null;
+  return parseCalendarClock(
+    (await chrome.storage.local.get(CLOCK_KEY))[CLOCK_KEY],
+  );
 }
 
 export const writeCalendarClock = (clock: CalendarClock) =>
@@ -82,7 +117,7 @@ export function onCalendarClockChanged(
 ) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && CLOCK_KEY in changes)
-      listener((changes[CLOCK_KEY].newValue ?? null) as CalendarClock | null);
+      listener(parseCalendarClock(changes[CLOCK_KEY]?.newValue));
   });
 }
 

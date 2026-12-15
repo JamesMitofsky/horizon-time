@@ -104,11 +104,16 @@ export const NEW_EVENTS_CALENDAR = "primary";
 /** The calendars holding events the keeper looks after. */
 const TETHERED_CALENDARS = "tetheredCalendars";
 
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
 async function tetheredCalendars(): Promise<string[]> {
-  const stored = (await chrome.storage.local.get(TETHERED_CALENDARS))[
+  const stored: unknown = (await chrome.storage.local.get(TETHERED_CALENDARS))[
     TETHERED_CALENDARS
-  ] as string[] | undefined;
-  return stored ?? [NEW_EVENTS_CALENDAR];
+  ];
+  return isStringArray(stored) && stored.length > 0
+    ? stored
+    : [NEW_EVENTS_CALENDAR];
 }
 
 async function rememberCalendar(calendarId: string) {

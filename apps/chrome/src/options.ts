@@ -24,16 +24,14 @@ import {
   type CalendarClock,
   type Settings,
 } from "./settings.ts";
+import { byId } from "./dom.ts";
 import { browserTimeZone, offsetMinutes } from "./zoned.ts";
 
-const $ = <T extends HTMLElement>(id: string) =>
-  document.getElementById(id) as T;
-
-const reading = $<HTMLParagraphElement>("reading");
-const useDevice = $<HTMLButtonElement>("use-device");
-const deviceError = $<HTMLParagraphElement>("device-error");
-const refreshInterval = $<HTMLParagraphElement>("refresh-interval");
-const timeZone = $<HTMLSelectElement>("time-zone");
+const reading = byId("reading", HTMLParagraphElement);
+const useDevice = byId("use-device", HTMLButtonElement);
+const deviceError = byId("device-error", HTMLParagraphElement);
+const refreshInterval = byId("refresh-interval", HTMLParagraphElement);
+const timeZone = byId("time-zone", HTMLSelectElement);
 
 function render({ place, timeZone: zone }: Settings) {
   reading.hidden = !place;

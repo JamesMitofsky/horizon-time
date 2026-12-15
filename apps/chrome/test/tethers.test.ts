@@ -204,9 +204,9 @@ describe("ties", () => {
       offered.map((t) => t.value),
       ["reading", "nearestMark", "daylightFraction", "clock"],
     );
-    assert.equal(offered[0].name, "Pastrise");
-    assert.equal(offered[1].name, "Distance to solar noon");
-    assert.equal(offered[2].name, "Percent through the daytime");
+    assert.equal(offered[0]?.name, "Pastrise");
+    assert.equal(offered[1]?.name, "Distance to solar noon");
+    assert.equal(offered[2]?.name, "Percent through the daytime");
     assert.deepEqual(ties(start, null), [{ value: "clock", name: "Clock" }]);
   });
 });

@@ -22,11 +22,17 @@
  * see these properties beside, so an event tethered in one isn't known to
  * the other: each keeps only its own.
  */
-import type { CalendarDate, HorizonCoordinates } from "@horizon-time/core";
+import {
+  isHorizonCoordinates,
+  parseCalendarDate,
+  type CalendarDate,
+  type HorizonCoordinates,
+} from "@horizon-time/core";
 import {
   anchorInstant,
   anchorLabel,
   captureAnchor,
+  parseSunAnchor,
   type SunAnchor,
   type SunTether,
 } from "@horizon-time/core/sun-tether";
@@ -60,11 +66,6 @@ export interface TetherRecord {
 export const formatDate = ({ year, month, day }: CalendarDate) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-export const parseDate = (value: string): CalendarDate => {
-  const [year, month, day] = value.split("-").map(Number);
-  return { year, month, day };
-};
-
 /** A record for an event starting at `start`, or null where the sun doesn't
     cross the horizon around it. */
 export function tetherAt(
@@ -87,15 +88,47 @@ export function tetherAt(
 export function readRecord(
   properties: Record<string, string> | undefined,
 ): TetherRecord | null {
-  if (properties?.[TETHER_KEY] !== "1" || !properties[ANCHOR_KEY]) return null;
+  const json = properties?.[ANCHOR_KEY];
+  if (properties?.[TETHER_KEY] !== "1" || !json) return null;
+  let value: unknown;
   try {
-    const record = JSON.parse(properties[ANCHOR_KEY]) as TetherRecord;
-    return record.v === 1 && record.anchor && record.coordinates
-      ? record
-      : null;
+    value = JSON.parse(json);
   } catch {
     return null;
   }
+  return parseRecord(value);
+}
+
+/* A record is read from an event's properties, which anything holding the
+   person's token can write, and an older or newer build may have: checked
+   field by field, so a malformed one is left alone rather than moving the
+   event to a NaN start. */
+function parseRecord(value: unknown): TetherRecord | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { v, anchor, coordinates, date, start } = value as Partial<
+    Record<keyof TetherRecord, unknown>
+  >;
+  const parsedAnchor = parseSunAnchor(anchor);
+  if (
+    v !== 1 ||
+    !parsedAnchor ||
+    !isHorizonCoordinates(coordinates) ||
+    typeof date !== "string" ||
+    !parseCalendarDate(date) ||
+    typeof start !== "number" ||
+    !Number.isFinite(start)
+  )
+    return null;
+  return {
+    v,
+    anchor: parsedAnchor,
+    coordinates: {
+      latitude: coordinates.latitude,
+      longitude: coordinates.longitude,
+    },
+    date,
+    start,
+  };
 }
 
 /** The private properties that tether an event, or that untether it, where
@@ -127,8 +160,10 @@ export function sunStart(
   clock: number,
   timeZone: string,
 ): number | null {
+  const recorded = parseCalendarDate(record.date);
+  if (!recorded) return null;
   const date = addDays(
-    parseDate(record.date),
+    recorded,
     clockDaysBetween(record.start, clock, timeZone),
   );
   return anchorInstant(record.anchor, date, record.coordinates);
@@ -160,14 +195,15 @@ export function oneTimeChange(
   const start = isAtSameTime(current, record.start, timeZone)
     ? sunStart(record, current, timeZone)
     : null;
-  if (start !== null) {
+  const recorded = parseCalendarDate(record.date);
+  if (start !== null && recorded) {
     const days = clockDaysBetween(record.start, current, timeZone);
     return {
       kind: "retime",
       start,
       record: {
         ...record,
-        date: formatDate(addDays(parseDate(record.date), days)),
+        date: formatDate(addDays(recorded, days)),
         start,
       },
     };
@@ -219,14 +255,16 @@ export type Repeat = keyof typeof REPEATS | "custom";
 /** Which of the sheet's repeats an event's recurrence is; `custom` for any
     other, which the sheet keeps as it was. */
 export function repeatOf(recurrence: string[] | undefined): Repeat {
-  const rules = (recurrence ?? []).filter((r) => r.startsWith("RRULE:"));
-  if (rules.length === 0) return "never";
-  if (rules.length > 1 || recurrence!.length !== rules.length) return "custom";
+  const lines = recurrence ?? [];
+  const rules = lines.filter((r) => r.startsWith("RRULE:"));
+  const [only] = rules;
+  if (only === undefined) return "never";
+  if (rules.length > 1 || lines.length !== rules.length) return "custom";
   // A weekly rule naming only its own weekday, as Calendar writes "Weekly
   // on Tuesday", is the plain weekly repeat.
-  const rule = rules[0].replace(/;BYDAY=(MO|TU|WE|TH|FR|SA|SU)$/, "");
+  const rule = only.replace(/;BYDAY=(MO|TU|WE|TH|FR|SA|SU)$/, "");
   for (const [name, value] of Object.entries(REPEATS))
-    if (value === rule || value === rules[0]) return name as Repeat;
+    if (value === rule || value === only) return name as Repeat;
   return "custom";
 }
 
@@ -257,7 +295,7 @@ export function tieName(anchor: SunAnchor): string {
   const { mark, seconds } = position.offset;
   if (anchor.tether === "reading") {
     const label = anchorLabel(mark, seconds);
-    return label[0].toUpperCase() + label.slice(1);
+    return label.charAt(0).toUpperCase() + label.slice(1);
   }
   const names = {
     sunrise: "sunrise",

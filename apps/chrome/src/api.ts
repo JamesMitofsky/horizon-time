@@ -109,7 +109,7 @@ async function request<T>(
         Authorization: `Bearer ${bearer}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (response.ok)
       return (response.status === 204 ? undefined : await response.json()) as T;
