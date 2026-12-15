@@ -9,6 +9,7 @@ import {
   pictureInset,
   pictureWidth,
 } from "../src/shared/mosaic.ts";
+import { H_UP_TO } from "../src/shared/layers.ts";
 
 // The stage of a 1280 × 800 window, as the browser tests open it, and of a
 // phone held upright.
@@ -82,7 +83,8 @@ test("the picture keeps a margin of sky, within its bounds", () => {
   assert.equal(pictureWidth(20, 20), 0);
 });
 
-test("a lone tile on the browser tests' window is wide enough for 720p", () => {
-  // shared/layers.ts pulls `f` for a lone tile at least 960 px wide.
-  assert.ok(pictureWidth(DESKTOP.width, DESKTOP.height) >= 960);
+test("a lone tile on the browser tests' window is wide enough for f", () => {
+  // shared/layers.ts pulls `f` for a picture over H_UP_TO device pixels,
+  // and the browser tests run at a device pixel ratio of 1.
+  assert.ok(pictureWidth(DESKTOP.width, DESKTOP.height) > H_UP_TO);
 });

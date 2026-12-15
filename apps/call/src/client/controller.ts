@@ -3,7 +3,7 @@
 // view reads by subscribing. Pages report what they render (tile
 // sizes and visibility); the controller decides what to pull.
 
-import { videoPlan, type Tile } from "../shared/layers.ts";
+import { SCREEN_COST, videoPlan, type Tile } from "../shared/layers.ts";
 import type {
   ChatMessage,
   HostAction,
@@ -248,12 +248,16 @@ export class CallController {
       ...t,
       visible: t.visible && !hidden,
     }));
-    const plan = videoPlan(
-      tiles,
-      this.#snap.profile,
-      this.#speakers.speakers,
-      this.#snap.degraded,
-    );
+    const watchingScreen =
+      !hidden &&
+      this.#snap.publications.some(
+        (p) =>
+          p.trackName === "screen" && p.participantId !== this.#snap.self?.id,
+      );
+    const plan = videoPlan(tiles, this.#snap.profile, this.#speakers.speakers, {
+      degraded: this.#snap.degraded,
+      reserved: watchingScreen ? SCREEN_COST : 0,
+    });
     const wanted: Wanted[] = [];
     for (const p of this.#snap.publications) {
       if (p.participantId === this.#snap.self?.id) continue;

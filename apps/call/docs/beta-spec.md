@@ -88,15 +88,15 @@ On mesh limits, Tsahi Levent-Levi notes that many laptops can run only about 3 t
 
 ### How the SFU keeps 12 streams affordable
 
-- **Simulcast.** Each camera publishes three encodings through `sendEncodings`: `f` (720p), `h` (360p) and `q` (180p). The SFU forwards the RID each subscriber asks for and drops to a lower one when that subscriber's bandwidth falls ([Cloudflare simulcast docs](https://developers.cloudflare.com/realtime/sfu/simulcast/)).
-- **Layer selection (built by us).** The client picks a RID per tile from its rendered size: tiles under 400 px wide get `q`, the large speaker tile gets `f`, everything else `h`.
+- **Simulcast.** Each camera publishes three encodings through `sendEncodings`: `f` (the camera's own size, 1080p on computers and 720p on phones), `h` (half) and `q` (a quarter). The SFU forwards the RID each subscriber asks for and drops to a lower one when that subscriber's bandwidth falls ([Cloudflare simulcast docs](https://developers.cloudflare.com/realtime/sfu/simulcast/)).
+- **Layer selection (built by us).** The client picks a RID per tile from its rendered size: measured in device pixels, a picture up to 480 px on its long side gets `q`, up to 960 px `h`, and anything larger `f`, within a 4.5 Mbps downlink budget that steps the largest layers down first.
 - **Encoding pause (built by us).** The room Durable Object tracks which RIDs anyone is pulling and tells each publisher to deactivate unused encodings, which saves the sender's CPU and uplink.
 - **Visibility.** Hidden or off-screen tiles stop pulling video; audio continues.
 - **Audio.** Opus with DTX (no packets during silence).
 
 ### Bandwidth budget per participant
 
-These are planning assumptions, to be replaced with measured numbers from the load test (see Testing). Assumed layer bitrates: 720p 1.7 Mbps, 360p 450 kbps, 180p 150 kbps, audio 32 kbps.
+These are planning assumptions, to be replaced with measured numbers from the load test (see Testing). Assumed layer bitrates (the publisher's caps): `f` 2.5 Mbps, `h` 800 kbps, `q` 250 kbps, audio 32 kbps. The tables below still show the earlier 720p plan (1.7 Mbps, 450 kbps, 150 kbps) and need remeasuring; the client's 4.5 Mbps downlink budget bounds the grid either way.
 
 | View                | Upload                              | Download             | Notes                                                   |
 | ------------------- | ----------------------------------- | -------------------- | ------------------------------------------------------- |
@@ -195,7 +195,7 @@ The client is a static Astro site in TypeScript with Svelte for the UI, calling 
 
 ### Media settings
 
-- Camera captured at 720p, 30 fps, published as three simulcast encodings (`f`, `h`, `q`); encodings nobody pulls are paused.
+- Camera captured at 1080p (720p on phones), 30 fps, published as three simulcast encodings (`f`, `h`, `q`); encodings nobody pulls are paused.
 - Video codec VP8 by default for the widest simulcast support; confirm it against Realtime's supported-codec list. Evaluate H.264 for battery life on iOS during the beta.
 - Opus audio with echo cancellation, noise suppression and auto gain on; DTX on.
 - Screen share captured at native resolution and 5 fps, hinted as detail so congestion drops frames rather than resolution.
