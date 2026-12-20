@@ -29,17 +29,20 @@ const GAP = 8;
 
 const CSS = `
 :host { all: initial; position: fixed; z-index: 2147482000;
-  font-family: system-ui, -apple-system, sans-serif; color-scheme: light dark; }
+  font-family: "Plantin MT Pro", plantin, Palatino, "Palatino Linotype", serif;
+  font-weight: 300; color-scheme: light dark; }
 .card { display: grid; grid-template-columns: auto auto; gap: 0.25rem 1.25rem;
   align-items: start; padding: 0.75rem 1rem; border-radius: 10px;
   background: Canvas; color: CanvasText; font-size: 13px; line-height: 1.35;
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); font-variant-numeric: tabular-nums; }
-.reading { font-weight: 600; color: #6778aa; }
+.reading { font-weight: 400; color: #118080; }
 .flipside { font-size: 12px; opacity: 0.7; }
 button { grid-column: 1 / -1; justify-self: start; font: inherit; cursor: pointer;
   margin-top: 0.375rem; padding: 0.25rem 0.75rem; border-radius: 6px;
-  border: 1px solid #6778aa; background: #6778aa; color: white; }
-@media (prefers-color-scheme: dark) { .reading { color: #8497ca; } }
+  border: 1px solid #118080; background: #118080; color: #ffffff;
+  font-family: "Gitan Latin", gitan-latin, system-ui, -apple-system, sans-serif;
+  font-weight: 500; }
+@media (prefers-color-scheme: dark) { .reading { color: #5fb3b3; } }
 [hidden] { display: none !important; }
 `;
 

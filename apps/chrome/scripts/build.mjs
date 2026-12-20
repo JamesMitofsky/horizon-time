@@ -3,15 +3,15 @@
  * Chrome Web Store:
  *
  *   node scripts/build.mjs              # dist/
- *   node scripts/build.mjs --zip        # and build/horizon-time-chrome-<version>.zip
+ *   node scripts/build.mjs --zip        # and build/paragonday-chrome-<version>.zip
  *   node scripts/build.mjs --out <dir>  # <dir> instead of dist/
  *
  * Each script is bundled whole with `@horizon-time/core`, the specification
  * itself rather than a port, since an extension runs the same JavaScript the
  * site does. Content scripts can't be modules, so every bundle is an IIFE.
  *
- * The icons are the site's favicon (`apps/web/public/favicon.svg`), rendered
- * to PNG here because Chrome reads no other format for them and the
+ * The icons are Paragonday's mark on a tile of its teal (`src/icon.svg`),
+ * rendered to PNG here because Chrome reads no other format for them and the
  * repository keeps no PNG it doesn't have to. The manifest's version is
  * this package's.
  *
@@ -58,7 +58,7 @@ if (outAt !== -1 && !process.argv[outAt + 1])
   throw new Error("--out needs a directory");
 if (process.env.HORIZON_E2E_API && process.argv.includes("--zip"))
   throw new Error("A build for the end-to-end test is never packaged");
-const FAVICON = path.join(ROOT, "../web/public/favicon.svg");
+const ICON = path.join(SRC, "icon.svg");
 const ICON_SIZES = [16, 32, 48, 128];
 
 const { version } = JSON.parse(
@@ -101,6 +101,7 @@ for (const file of [
   "content.css",
   "options.html",
   "options.css",
+  "paragonday-systems-lockup.svg",
   "offscreen.html",
   "popup.html",
   "popup.css",
@@ -125,10 +126,10 @@ writeFileSync(
   `${JSON.stringify({ ...manifest, ...calendarAccess, version }, null, 2)}\n`,
 );
 
-const svg = readFileSync(FAVICON);
+const svg = readFileSync(ICON);
 await Promise.all(
   ICON_SIZES.map((size) =>
-    sharp(svg, { density: Math.ceil((72 * size) / 32) * 2 })
+    sharp(svg, { density: Math.ceil((72 * size) / 128) * 2 })
       .resize(size, size)
       .png()
       .toFile(path.join(DIST, "icons", `icon-${size}.png`)),
@@ -136,7 +137,7 @@ await Promise.all(
 );
 
 if (process.argv.includes("--zip")) {
-  const out = path.join(ROOT, "build", `horizon-time-chrome-${version}.zip`);
+  const out = path.join(ROOT, "build", `paragonday-chrome-${version}.zip`);
   mkdirSync(path.dirname(out), { recursive: true });
   rmSync(out, { force: true });
   execFileSync("zip", ["-qr", out, "."], { cwd: DIST, stdio: "inherit" });
@@ -144,5 +145,5 @@ if (process.argv.includes("--zip")) {
 }
 const shown = path.relative(process.cwd(), DIST);
 console.log(
-  `Built Horizon Time for Google Calendar ${version} into ${shown.startsWith("..") ? DIST : shown || "."}/`,
+  `Built Paragonday ${version} into ${shown.startsWith("..") ? DIST : shown || "."}/`,
 );

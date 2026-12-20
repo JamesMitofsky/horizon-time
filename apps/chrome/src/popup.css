@@ -1,18 +1,37 @@
 :root {
   color-scheme: light dark;
-  --text: #1f2328;
-  --accent: #6778aa;
-  font-family:
-    system-ui,
-    -apple-system,
-    sans-serif;
+  --text: #111111;
+  --surface: #f9fafb;
+  --line: #b7cad2;
+  --accent: #118080;
+  --fill: #118080;
+  --error: #b3261e;
+  /* Paragonday's type, where the person has it: Plantin MT Pro Light for
+     the body, Gitan Latin Medium for headings and controls, GLC Plantin for
+     the reading. None is bundled, as the brand's are licensed for its site
+     alone; each falls back to the nearest face with lining figures, since
+     every reading is numbers. */
+  --font-body:
+    "Plantin MT Pro", plantin, Palatino, "Palatino Linotype", "Book Antiqua",
+    serif;
+  --font-header:
+    "Gitan Latin", gitan-latin, system-ui, -apple-system, sans-serif;
+  --font-display:
+    "GLC Plantin", "Plantin MT Pro", plantin, Palatino, "Palatino Linotype",
+    serif;
+  font-family: var(--font-body);
+  font-weight: 300;
   color: var(--text);
+  background: var(--surface);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #e6e8eb;
-    --accent: #8497ca;
+    --text: #f9fafb;
+    --surface: #111111;
+    --line: color-mix(in srgb, #b7cad2 35%, #111111);
+    --accent: #5fb3b3;
+    --error: #f2b8b5;
   }
 }
 
@@ -38,13 +57,15 @@ p:empty {
 }
 
 .reading {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 400;
   color: var(--accent);
 }
 
 .flipside {
   font-size: 1rem;
+  font-style: italic;
   opacity: 0.75;
 }
 
@@ -55,17 +76,20 @@ p:empty {
 
 button {
   font: inherit;
+  font-family: var(--font-header);
   font-size: 0.875rem;
+  font-weight: 500;
   cursor: pointer;
   margin-top: 0.5rem;
   padding: 0.25rem 0.75rem;
   border-radius: 6px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: white;
+  border: 1px solid var(--fill);
+  background: var(--fill);
+  color: #ffffff;
 }
 
 button.quiet {
+  border-color: var(--accent);
   background: transparent;
   color: var(--accent);
 }
