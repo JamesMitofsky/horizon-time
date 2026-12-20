@@ -1,9 +1,9 @@
 # How the iOS app calculates the sun
 
 The technical notes that used to be on the site's iOS app page (`/ios-app`,
-later part of `/apps`), kept here as reference once the site kept only its
-bands of day, golden hour, twilight and night, which are now on `/info`
-(`apps/web/src/pages/info.astro`). They describe
+later part of `/apps`), kept here as reference, with the bands of day, golden hour, twilight and
+night that the site's `/info` page explained until its copy was taken down.
+They describe
 the code as it was written: `packages/horizon-time` (the specification),
 suncalc 2.0.2 beneath it, and the iOS app's `HorizonTimeKit`
 (`SunCalc.swift`, `Daylight.swift`, `Day.swift`). Nothing checks this prose
@@ -118,7 +118,41 @@ closes in the middle of a night.
 
 ## Day, golden hour, twilight and night
 
-On the site's `/info` page, which is where to read it.
+The timeline is shaded in four bands by the sun's geometric altitude *h*,
+the raw angle of its centre above the horizon before atmospheric refraction.
+They are `Daylight.swift`'s golden-hour and nautical angles either side of
+Horizon Time's crossing.
+
+| Band        | Sun's centre      | In standard terms                                        |
+| ----------- | ----------------- | -------------------------------------------------------- |
+| Day         | h > 6°            | —                                                        |
+| Golden hour | −50′ < h ≤ 6°     | No astronomical standard; 6° is suncalc's value          |
+| Twilight    | −12° < h ≤ −50′   | Civil (to −6°) and nautical (−6° to −12°)                |
+| Night       | h ≤ −12°          | Astronomical twilight (−12° to −18°) and night below it  |
+
+The U.S. Naval Observatory defines civil, nautical and astronomical twilight
+by the sun's centre reaching 6°, 12° and 18° below the horizon,
+geometrically, so each begins or ends at sunrise or sunset, when the sun's
+centre is 50′ below the horizon. The app's twilight band is civil and
+nautical twilight together, from sunset to the end of nautical dusk and from
+the start of nautical dawn to sunrise. It draws no line at −6°, and it
+shades astronomical twilight as night.
+
+To cut a stretch of time into bands, the app:
+
+1. solves the rise and set at 6°, −50′ and −12° around every instant at
+   24-hour steps from a day before the stretch to a day after it, so every
+   crossing of every boundary near the stretch is found;
+2. keeps those strictly inside the stretch, in order;
+3. takes the altitude at the midpoint between each pair of consecutive cuts,
+   since nothing crosses a boundary between two cuts, and assigns that
+   interval the band the altitude falls in;
+4. merges neighbouring intervals in the same band.
+
+The time the sun takes to cross a band grows with latitude, because the sun
+meets the horizon at a shallower angle: near the horizon, the sun's altitude
+changes at 15°/hour · |cos φ cos δ sin H|, where φ is the latitude, δ the
+sun's declination and H its hour angle.
 
 ## Where the sun misses a boundary
 

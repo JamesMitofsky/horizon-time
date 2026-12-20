@@ -435,8 +435,10 @@ async function renderNameCard() {
         backgroundRepeat: "repeat",
         fontFamily: "Bitter",
         fontWeight: 600,
-        /* Smaller than a reading, so the name holds one line. */
-        fontSize: 144,
+        /* Smaller than a reading, so the name holds one line between the
+           insets: "Sunful Timekeeping" in Bitter at this size is about
+           930px of the 1008 left. */
+        fontSize: 100,
         lineHeight: 1,
         letterSpacing: "-0.02em",
         whiteSpace: "nowrap",
