@@ -161,7 +161,7 @@ private struct SkyReading: View {
       Text("Horizon Time")
         .font(.reading(size: 24))
         .foregroundStyle(colors.primary)
-      Text("Open Sunful Timekeeping to find your sunrise.")
+      Text("Open Sun Time to find your sunrise.")
         .font(.caption.weight(.bold))
         .foregroundStyle(colors.secondary)
         .padding(.top, 4)

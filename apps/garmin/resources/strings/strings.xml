@@ -1,5 +1,5 @@
 <strings>
-    <string id="AppName">Sunful Timekeeping</string>
+    <string id="AppName">Sun Time</string>
 
     <!-- Settings, in the Connect IQ app on the phone. -->
     <string id="UseManualLocationTitle">Use the coordinates below</string>

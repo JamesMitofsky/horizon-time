@@ -144,5 +144,5 @@ if (process.argv.includes("--zip")) {
 }
 const shown = path.relative(process.cwd(), DIST);
 console.log(
-  `Built Sunful Timekeeping for Google Calendar ${version} into ${shown.startsWith("..") ? DIST : shown || "."}/`,
+  `Built Sun Time for Google Calendar ${version} into ${shown.startsWith("..") ? DIST : shown || "."}/`,
 );

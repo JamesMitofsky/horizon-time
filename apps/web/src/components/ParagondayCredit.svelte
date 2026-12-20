@@ -2,6 +2,7 @@
   /* Rendered on the server only, with no client directive: a line of text and
      a link, with nothing to hydrate. A Svelte component rather than an Astro
      one for its icon, which is the Svelte build of Lucide the islands use.
+     Set large and in the text colour, since it is all the info page holds.
      The iOS app repeats this line at the foot of its Settings
      (`apps/ios/HorizonCalendar/ParagondayCredit.swift`): keep the two in step. */
   import { ArrowUpRight } from "@lucide/svelte";
@@ -9,15 +10,15 @@
   const HORIZON_TIME_HREF = "https://paragonday.systems/";
 </script>
 
-<p class="text-sm text-muted">
+<p class="text-2xl leading-snug text-ink sm:text-3xl">
   An artifact in dialogue with <a
     href={HORIZON_TIME_HREF}
     target="_blank"
     rel="noreferrer noopener"
-    class="paragonday-name whitespace-nowrap text-gray-700 italic underline decoration-gray-300 underline-offset-2 transition-colors hover:text-gray-900 hover:decoration-gray-500 dark:text-gray-300 dark:decoration-gray-600 dark:hover:text-gray-100 dark:hover:decoration-gray-400"
+    class="paragonday-name whitespace-nowrap text-ink italic underline decoration-current/30 decoration-1 underline-offset-4 transition-colors hover:decoration-current/70"
     >Paragonday Systems<ArrowUpRight
-      size={13}
-      class="mb-0.5 ml-0.5 inline opacity-50"
+      size={22}
+      class="mb-1 ml-1 inline opacity-50"
       aria-hidden="true"
     /></a
   >

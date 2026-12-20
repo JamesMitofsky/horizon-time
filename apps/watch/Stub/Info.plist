@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Sunful Timekeeping</string>
+	<string>Sun Time</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

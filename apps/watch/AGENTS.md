@@ -1,6 +1,6 @@
 # AGENTS.md — the Apple Watch app
 
-Sunful Timekeeping for Apple Watch: a watch-only SwiftUI app, watchOS 10+, built
+Sun Time for Apple Watch: a watch-only SwiftUI app, watchOS 10+, built
 from an XcodeGen spec, with WidgetKit complications. Paths below are relative
 to `apps/watch/`; the repository's layout and checks are in the root
 `AGENTS.md`.

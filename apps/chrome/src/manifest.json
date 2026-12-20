@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Sunful Timekeeping for Google Calendar",
+  "name": "Sun Time for Google Calendar",
   "description": "Horizon Time in Google Calendar.",
   "minimum_chrome_version": "116",
   "icons": {

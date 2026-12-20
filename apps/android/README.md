@@ -1,4 +1,4 @@
-# Sunful Timekeeping for Android
+# Sun Time for Android
 
 Your calendar, one day or one week at a time, where a day runs from the
 middle of one night to the middle of the next and its hours are read against
