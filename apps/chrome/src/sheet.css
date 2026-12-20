@@ -7,9 +7,8 @@
   inset: 0;
   z-index: 2147483000;
   color-scheme: light dark;
-  /* Paragonday's colours and type, as on the options page and popup. The
-     type is the person's own copy of the brand's faces where they have one,
-     and otherwise the nearest face with lining figures. */
+  /* Paragonday's colours, as on the options page and popup, and its
+     header face, Gitan Latin, where the person has it. */
   --text: #111111;
   --surface: #f9fafb;
   --line: #b7cad2;
@@ -17,16 +16,12 @@
   --fill: #118080;
   --focus: #6f3fcf;
   --error: #b3261e;
-  --font-body:
-    "Plantin MT Pro", plantin, Palatino, "Palatino Linotype", "Book Antiqua",
-    serif;
   --font-header:
     "Gitan Latin", gitan-latin, system-ui, -apple-system, sans-serif;
-  --font-display:
-    "GLC Plantin", "Plantin MT Pro", plantin, Palatino, "Palatino Linotype",
-    serif;
-  font-family: var(--font-body);
-  font-weight: 300;
+  /* The sheet is a form, all fields and controls, so it reads in the
+     controls' sans throughout; the brand's serif is for prose. */
+  font-family: var(--font-header);
+  font-weight: 400;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -75,16 +70,16 @@ button {
   color: inherit;
 }
 
-/* Fields read in the controls' sans, as the buttons do: the body's serif
-   suits prose, and in a field of numbers and dates it reads as a
-   different kind of control from the buttons beside it. */
+/* A fixed height with no vertical padding, so Chrome centres the text
+   itself: padding over the font's line box leaves a select's text sitting
+   high. */
 input,
 select {
-  font-family: var(--font-header);
-  font-weight: 400;
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;
-  padding: 0.3rem 0.45rem;
+  height: 2rem;
+  padding: 0 0.45rem;
+  line-height: normal;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: transparent;
@@ -95,8 +90,8 @@ select option {
 }
 
 .title {
-  font-family: var(--font-display);
-  font-weight: 400;
+  height: auto;
+  font-weight: 500;
   font-size: 1.375rem;
   border: none;
   border-bottom: 1px solid var(--line);

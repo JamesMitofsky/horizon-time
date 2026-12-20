@@ -190,7 +190,8 @@ here means the same instant there, and each day's light
   slate `#b7cad2` lines, and purple `#6f3fcf` for the sheet's focus; the
   options page heads with the lockup (`src/paragonday-systems-lockup.svg`,
   the brand file unchanged). The type is Plantin MT Pro Light, Gitan Latin
-  Medium for headings and controls, and GLC Plantin for readings, named
+  Medium for headings and controls (and the whole sheet, which is all
+  fields), and GLC Plantin for readings, named
   first in each stack but not bundled, since the brand's licences cover its
   site only; each stack falls back to faces with lining figures. What's
   drawn into Calendar's grid (the column, chips, tag) keeps Calendar's type
