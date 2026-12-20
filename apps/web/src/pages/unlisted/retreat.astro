@@ -5,11 +5,13 @@
  * nav, no footer, no page sky (the agenda carries its own). Unlisted
  * (routes.ts's `UNLISTED_PATHS`), and noindex. The schedule itself is
  * data/retreat.ts; its forecast is fetched once the page is in the browser.
+ * Under the timeline, the weekend's notes (`RETREAT_NOTES`), each a list
+ * that opens on a tap.
  */
 import "@/styles/global.css";
 import fontFaces from "@/styles/fonts.css?inline";
 import AgendaTimeline from "@/components/islands/AgendaTimeline.svelte";
-import { RETREAT } from "@/data/retreat";
+import { RETREAT, RETREAT_NOTES } from "@/data/retreat";
 import { RETREAT_FORECAST_PATH } from "@/lib/routes";
 import paperNoise from "@/assets/sky/paper-noise.webp";
 ---
@@ -33,7 +35,25 @@ import paperNoise from "@/assets/sky/paper-noise.webp";
       agenda={RETREAT}
       forecastPath={RETREAT_FORECAST_PATH}
       title="Retreat weekend"
-      subtitle="Friday to Sunday, December 11–13, in Washington, DC."
+      subtitle="Friday to Sunday, December 11–13, in Washington, DC. Sunday is still being planned."
     />
+    <section
+      class="mx-auto w-full max-w-3xl px-4 pb-16 text-ink sm:px-8 sm:pb-24"
+    >
+      {
+        RETREAT_NOTES.map(({ heading, rows }) => (
+          <details class="border-t border-black/10 py-3 dark:border-white/10">
+            <summary class="cursor-pointer font-bitter text-lg font-semibold">
+              {heading}
+            </summary>
+            <ul class="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm leading-5">
+              {rows.map((row) => (
+                <li>{row}</li>
+              ))}
+            </ul>
+          </details>
+        ))
+      }
+    </section>
   </body>
 </html>
