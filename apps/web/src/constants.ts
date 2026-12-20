@@ -1,5 +1,5 @@
 /** The site's name, and the whole `<title>` of a page that has none of its own. */
-export const siteName = "Horizon Time";
+export const siteName = "Sun Time";
 
 /** Site-wide fallback for `<meta name="description">` and `og:description`.
  *

@@ -1,6 +1,6 @@
 # AGENTS.md — the Android app
 
-Horizon Time & Calendar for Android: the iOS app (`apps/ios`) ported to
+Sun Time for Android: the iOS app (`apps/ios`) ported to
 Kotlin and Jetpack Compose, with its two widgets in Jetpack Glance. Package
 and application ID `com.ordinaryshapes.horizoncalendar`, the iOS bundle ID.
 compileSdk and targetSdk 37, the newest platform; minSdk 29 (Android 10),

@@ -1,6 +1,6 @@
 import java.util.Properties
 
-// Horizon Time & Calendar for Android: the iOS app's calendar, a day or a
+// Sun Time for Android: the iOS app's calendar, a day or a
 // week at a time from the middle of one night to the middle of the next, and
 // its two widgets. Kotlin is built into AGP 9, so only the Compose compiler is
 // applied beside it.

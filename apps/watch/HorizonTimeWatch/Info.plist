@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Horizon Time</string>
+	<string>Sun Time</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKWatchOnly</key>

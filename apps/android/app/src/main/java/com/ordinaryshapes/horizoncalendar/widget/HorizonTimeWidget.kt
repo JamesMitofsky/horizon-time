@@ -199,7 +199,7 @@ private fun HorizonTimeContent(context: Context, now: Instant, place: HorizonCoo
       }
       else -> Column {
         Text("Horizon Time", style = readingStyle(24f, colors.primary), maxLines = 1)
-        Text("Open Horizon Time & Calendar to find your sunrise.", style = note(colors.secondary))
+        Text("Open Sun Time to find your sunrise.", style = note(colors.secondary))
       }
     }
   }

@@ -5,29 +5,29 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 
 - `apps/web/` — the site: Astro with Svelte 5 islands, deployed to Vercel with
   `apps/web` as the project's Root Directory.
-- `apps/ios/` — Horizon Time & Calendar, the iOS app: SwiftUI, built from
+- `apps/ios/` — Sun Time, the iOS app: SwiftUI, built from
   an XcodeGen spec. Its Horizon Time is a Swift port tested against the
   fixtures below; the site skips deploying for commits that only touch it.
-- `apps/watch/` — Horizon Time for Apple Watch, a watch-only app with
+- `apps/watch/` — Sun Time for Apple Watch, a watch-only app with
   complications: SwiftUI and WidgetKit, built from an XcodeGen spec, for
   watchOS 10 and later. Apple allows no third-party watch faces, so the
   app is the face full-screen and the complications carry it onto Apple's.
   It reads Horizon Time from the iOS app's HorizonTimeKit and draws the iOS
   widget's sky, so it has no port of its own. The site skips deploying for
   commits that only touch it.
-- `apps/android/` — Horizon Time & Calendar for Android, the iOS app ported
+- `apps/android/` — Sun Time for Android, the iOS app ported
   to Kotlin, Jetpack Compose and Glance widgets, built with Gradle. Its
   Horizon Time (`horizontimekit`, a plain JVM library) is another port
   tested against the fixtures below, and its widget draws the site's sky,
   from the site's own images. The site skips deploying for commits that only
   touch it.
-- `apps/garmin/` — Horizon Time for Garmin, a Connect IQ watch face in
+- `apps/garmin/` — Sun Time for Garmin, a Connect IQ watch face in
   Monkey C for Garmin's round AMOLED watches, first made for the
   Forerunner 965. Its Horizon Time is another
   port tested against the fixtures below: under Node in CI, since Garmin's
   SDK can't run there, and in Garmin's simulator by hand. The site skips
   deploying for commits that only touch it, too.
-- `apps/chrome/` — Horizon Time for Google Calendar, a Chrome extension
+- `apps/chrome/` — Sun Time for Google Calendar, a Chrome extension
   (Manifest V3) that draws Horizon Time down the left of Calendar's day and
   week views in place of its hours, and enters, reads and keeps events to
   the sun in it through Calendar's API. It bundles `@horizon-time/core`
