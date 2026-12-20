@@ -78,7 +78,7 @@ fun RootScreen() {
       PermissionNeeded(
         title = "Calendar Access Is Off",
         icon = Icons.Filled.DateRange,
-        message = "Horizon Time & Calendar needs to read your calendars. It never changes them.",
+        message = "Sunful Timekeeping needs to read your calendars. It never changes them.",
         permission = Manifest.permission.READ_CALENDAR,
       )
     Access.GRANTED -> {
@@ -90,7 +90,7 @@ fun RootScreen() {
             title = "Location Is Off",
             icon = Icons.Filled.LocationOn,
             message =
-              "Your days start at sunrise where you are, so Horizon Time & Calendar needs your approximate location.",
+              "Your days start at sunrise where you are, so Sunful Timekeeping needs your approximate location.",
             permission = Manifest.permission.ACCESS_COARSE_LOCATION,
           )
         else -> FindingSunrise()
@@ -154,7 +154,7 @@ private fun Welcome() {
     Spacer(Modifier.weight(1f))
     SunriseGlyph(Modifier.size(72.dp))
     Text(
-      "Horizon Time & Calendar",
+      "Sunful Timekeeping",
       fontSize = 34.sp,
       fontWeight = FontWeight.Bold,
       textAlign = TextAlign.Center,

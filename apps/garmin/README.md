@@ -1,4 +1,4 @@
-# Horizon Time for Garmin
+# Sunful Timekeeping for Garmin
 
 A watch face for Garmin's watches with round AMOLED screens, first made for
 the Forerunner 965, that tells Horizon Time: `5:18`

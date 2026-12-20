@@ -334,7 +334,7 @@ enum LockScreenWallpaper {
 
     var errorDescription: String? {
       switch self {
-      case .denied: "Horizon Time & Calendar isn't allowed to add to your photos."
+      case .denied: "Sunful Timekeeping isn't allowed to add to your photos."
       case .unrenderable: "The wallpaper couldn't be made."
       }
     }
@@ -575,7 +575,7 @@ struct LockScreenWallpaperView: View {
       Text("Saved to Photos.")
     case .denied:
       VStack(alignment: .leading, spacing: 4) {
-        Text("Horizon Time & Calendar isn't allowed to add to your photos.")
+        Text("Sunful Timekeeping isn't allowed to add to your photos.")
         Button("Open Settings") {
           if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)

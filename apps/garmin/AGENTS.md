@@ -1,6 +1,6 @@
 # AGENTS.md — the Garmin watch face
 
-Horizon Time for Garmin, a Connect IQ watch face in Monkey C for Garmin's
+Sunful Timekeeping for Garmin, a Connect IQ watch face in Monkey C for Garmin's
 watches with round AMOLED screens, first made for the Forerunner 965 and
 laid out in proportion on the rest. Paths below are relative to
 `apps/garmin/`; the repository's layout and checks are in the root

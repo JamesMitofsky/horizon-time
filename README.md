@@ -3,15 +3,15 @@
 [Horizon Time](https://paragonday.systems/) — how long since or until the sun
 crosses the horizon where you are.
 
-| Project                                          | What it is                                                                                 |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| [`apps/web`](apps/web)                           | The site: Horizon Time now, and a planner for sharing a moment in it.                      |
-| [`apps/ios`](apps/ios)                           | Horizon Time & Calendar, an iOS app: your Apple Calendar with each day sunrise to sunrise. |
-| [`apps/watch`](apps/watch)                       | Horizon Time for Apple Watch: the reading over the sky, and complications for any face.    |
-| [`apps/android`](apps/android)                   | Horizon Time & Calendar for Android: the iOS app's calendar and widgets, in Kotlin.        |
-| [`apps/chrome`](apps/chrome)                     | Horizon Time for Google Calendar: a Chrome extension reading Calendar's hours in it.       |
-| [`apps/call`](apps/call)                         | Browser video calls for up to 12 people, on Cloudflare's free tiers.                       |
-| [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.           |
+| Project                                          | What it is                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| [`apps/web`](apps/web)                           | The site: Horizon Time now, and a planner for sharing a moment in it.                         |
+| [`apps/ios`](apps/ios)                           | Sunful Timekeeping, an iOS app: your Apple Calendar with each day sunrise to sunrise.         |
+| [`apps/watch`](apps/watch)                       | Sunful Timekeeping for Apple Watch: the reading over the sky, and complications for any face. |
+| [`apps/android`](apps/android)                   | Sunful Timekeeping for Android: the iOS app's calendar and widgets, in Kotlin.                |
+| [`apps/chrome`](apps/chrome)                     | Sunful Timekeeping for Google Calendar: a Chrome extension reading Calendar's hours in it.    |
+| [`apps/call`](apps/call)                         | Browser video calls for up to 12 people, on Cloudflare's free tiers.                          |
+| [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.              |
 
 ## Development
 

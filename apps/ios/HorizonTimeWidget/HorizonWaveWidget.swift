@@ -160,7 +160,7 @@ private struct HorizonWaveView: View {
         Text("Horizon Time")
           .font(.reading(size: 24))
           .foregroundStyle(colors.horizon)
-        Text("Open Horizon Time & Calendar to find your sunrise.")
+        Text("Open Sunful Timekeeping to find your sunrise.")
           .font(.caption.weight(.bold))
           .foregroundStyle(colors.line)
       } else {

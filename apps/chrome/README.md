@@ -1,8 +1,8 @@
-# Horizon Time for Google Calendar
+# Sunful Timekeeping for Google Calendar
 
 A Chrome extension that shows Horizon Time down the left of Google
 Calendar's day and week views in place of Calendar's own hours, with the
-clock time in small type beneath each line, as the Horizon Time & Calendar
+clock time in small type beneath each line, as the Sunful Timekeeping
 apps' gutter reads. Each sunrise and sunset is named, and between them the
 whole hours since or until the nearer one (`3:00 PR` is three hours
 pastrise). The grid is ruled the same way: Calendar's lines on the clock's

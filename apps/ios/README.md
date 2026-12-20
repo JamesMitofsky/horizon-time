@@ -1,4 +1,4 @@
-# Horizon Time & Calendar
+# Sunful Timekeeping
 
 Your Apple Calendar, one day or one week at a time, where a day runs from one
 sunrise to the next instead of midnight to midnight. The gutter reads Horizon
