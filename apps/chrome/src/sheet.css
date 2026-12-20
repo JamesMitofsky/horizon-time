@@ -75,8 +75,14 @@ button {
   color: inherit;
 }
 
+/* Fields read in the controls' sans, as the buttons do: the body's serif
+   suits prose, and in a field of numbers and dates it reads as a
+   different kind of control from the buttons beside it. */
 input,
 select {
+  font-family: var(--font-header);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   box-sizing: border-box;
   padding: 0.3rem 0.45rem;
   border: 1px solid var(--line);
