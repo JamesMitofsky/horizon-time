@@ -85,6 +85,14 @@ struct NewEventSheet: View {
           TextField("Location", text: $event.location)
         }
         Section {
+          // First, since it says what the times below are kept to: a
+          // reading set under `Distance to solar noon` won't read the same
+          // on another date.
+          if !tetherChoices.isEmpty {
+            ChoiceLink(
+              title: "Tied to", choices: tetherChoices, selection: $event.tether,
+              isSearchable: false)
+          }
           EventTimeRows(
             title: "Starts", instant: start, coordinates: coordinates,
             isOpen: openWheel == .start, onToggle: { toggle(.start) })
@@ -92,11 +100,6 @@ struct NewEventSheet: View {
             title: "Ends", instant: $event.end, coordinates: coordinates,
             isOpen: openWheel == .finish, onToggle: { toggle(.finish) },
             isInvalid: endsBeforeStart)
-          if !tetherChoices.isEmpty {
-            ChoiceLink(
-              title: "Tied to", choices: tetherChoices, selection: $event.tether,
-              isSearchable: false)
-          }
         }
         Section {
           ChoiceLink(
