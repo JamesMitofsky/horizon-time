@@ -531,6 +531,10 @@ struct TimelinePages<Page: View>: View {
   /// go back there, and on every frame of a pinch.
   @State private var vertical = ScrollPosition()
   @State private var scrollMetrics = ScrollMetrics()
+  /// Whether the pages have been scrolled to where they open. They're
+  /// placed there once: `onAppear` comes again each time a screen pushed
+  /// over them, such as Settings, goes, and the person's place stays.
+  @State private var hasOpened = false
 
   /// A few points a minute: the most an hour spreads to. Computed, since a
   /// generic type can't store a static.
@@ -632,6 +636,8 @@ struct TimelinePages<Page: View>: View {
         Rectangle().fill(DayTimeline.tint(.day))
       }
       .onAppear {
+        guard !hasOpened else { return }
+        hasOpened = true
         vertical.scrollTo(y: opening(viewportHeight: viewport.size.height, hourHeight: hourHeight))
       }
       .onChange(of: openingRequests) {
@@ -878,6 +884,9 @@ final class TimelineModelCache {
     let extent: DateInterval
     let coordinates: HorizonCoordinates
     let revision: Int
+    /// Clock labels and times are formatted into the model, so a change
+    /// of time zone or locale builds it again, gutter and all.
+    let clockRevision: Int
     let hidden: HiddenCalendars
     let readsEvents: Bool
   }
@@ -895,6 +904,7 @@ final class TimelineModelCache {
     // Without events, nothing the store changes reaches the model.
     let key = Key(
       day: day, extent: extent, coordinates: coordinates, revision: readsEvents ? store.revision : 0,
+      clockRevision: store.clockRevision,
       hidden: readsEvents ? store.hidden : HiddenCalendars(), readsEvents: readsEvents)
     if let model, self.key == key { return model }
     let built = DayTimeline.Model(
