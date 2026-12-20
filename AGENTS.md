@@ -19,8 +19,11 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   to Kotlin, Jetpack Compose and Glance widgets, built with Gradle. Its
   Horizon Time (`horizontimekit`, a plain JVM library) is another port
   tested against the fixtures below, and its widget draws the site's sky,
-  from the site's own images. The site skips deploying for commits that only
-  touch it.
+  from the site's own images. Beside it in the same Gradle build is a second
+  app, Horizon Clock (`clock/`), installed on its own: Horizon Time for a
+  tablet left on in a room, as a screen saver or full screen, drawn in greys
+  for reflective monochrome screens such as the Daylight DC-1's. The site
+  skips deploying for commits that only touch either.
 - `apps/garmin/` — Horizon Time for Garmin, a Connect IQ watch face in
   Monkey C for Garmin's round AMOLED watches, first made for the
   Forerunner 965. Its Horizon Time is another

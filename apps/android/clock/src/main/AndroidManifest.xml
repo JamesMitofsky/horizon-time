@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <!-- Approximate location is all sunrise needs: it moves about four minutes
+       a degree of longitude, and a coarse fix is within a few kilometres.
+       Where the tablet can't find itself, the place is typed in instead. -->
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+  <uses-feature android:name="android.hardware.location" android:required="false" />
+
+  <application
+    android:allowBackup="true"
+    android:enableOnBackInvokedCallback="true"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.HorizonClock">
+
+    <!-- The launcher opens the settings, where the place is found and the
+         clock opened; a long press on the icon opens the clock itself. -->
+    <activity
+      android:name=".SettingsActivity"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <meta-data
+        android:name="android.app.shortcuts"
+        android:resource="@xml/shortcuts" />
+    </activity>
+
+    <!-- The clock full screen, kept on while it's in front. Exported so the
+         launcher's shortcut and adb can open it. -->
+    <activity
+      android:name=".ClockActivity"
+      android:exported="true"
+      android:label="@string/app_name"
+      android:launchMode="singleTop"
+      android:theme="@style/Theme.HorizonClock.Clock" />
+
+    <!-- The same clock as the system's screen saver, while charging or docked. -->
+    <service
+      android:name=".ClockDreamService"
+      android:exported="true"
+      android:label="@string/dream"
+      android:permission="android.permission.BIND_DREAM_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.dreams.DreamService" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <meta-data
+        android:name="android.service.dream"
+        android:resource="@xml/clock_dream" />
+    </service>
+  </application>
+</manifest>

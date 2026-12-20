@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Horizon Clock</string>
+  <string name="dream">Horizon Time</string>
+  <string name="open_clock">Open the Clock</string>
+  <string name="open_clock_short">Clock</string>
+</resources>
