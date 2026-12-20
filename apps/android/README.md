@@ -30,19 +30,51 @@ fused location provider (Android 12) and `getCurrentLocation` (Android 11) do.
 ## Building
 
 Needs a JDK (17 or later), and the Android SDK with platform 37, which
-Android Studio installs. Open `apps/android` in Android Studio, or from the
-command line generate the Gradle wrapper once and commit it:
+Android Studio installs. Open `apps/android` in Android Studio, or build and
+install onto the device `adb devices` lists:
 
 ```bash
 cd apps/android
-gradle wrapper
-```
-
-Then:
-
-```bash
 ./gradlew installDebug
 ```
+
+## Installing on a TCL Flip 2
+
+The TCL Flip 2 (T408DL, and the 4058 models) runs Android 11, above the
+app's floor, but TCL's firmware refuses every APK install, `adb install`
+included, unless the read-only property `ro.vendor.tct.endurance` is `true`.
+Only a rooted boot image can set it, so the phone needs its bootloader
+unlocked and Magisk installed first, which formats it.
+
+1. Root it with the patched boot image from
+   [neutronscott/flip2](https://github.com/neutronscott/flip2/wiki), whose
+   wiki has the current steps: put the phone in fastboot (`mtk-bootseq.py`
+   on a Mac or Linux), then
+
+   ```bash
+   fastboot flashing unlock
+   fastboot flash boot neutron.img
+   fastboot reboot
+   ```
+
+   then dial `*#*#217703#*#*`, open Magisk, let it install fully and reboot.
+   If installs fail later, Magisk hasn't started yet: reboot again.
+
+2. Dial `*#*#DEBUG#*#*` to turn on ADB, plug it in, and accept the prompt.
+3. Install the app:
+
+   ```bash
+   ./gradlew installDebug
+   ```
+
+4. The outer screen draws over other apps, so allow that from the computer:
+
+   ```bash
+   adb shell appops set com.ordinaryshapes.horizoncalendar SYSTEM_ALERT_WINDOW allow
+   ```
+
+5. Open the app, allow calendars and location, and turn on Settings → Outer
+   Cover Screen.
 
 ## Testing
 
