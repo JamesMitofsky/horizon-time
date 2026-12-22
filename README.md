@@ -9,7 +9,7 @@ crosses the horizon where you are.
 | [`apps/ios`](apps/ios)                           | Horizon Time & Calendar, an iOS app: your Apple Calendar with each day sunrise to sunrise. |
 | [`apps/watch`](apps/watch)                       | Horizon Time for Apple Watch: the reading over the sky, and complications for any face.    |
 | [`apps/android`](apps/android)                   | Horizon Time & Calendar for Android: the iOS app's calendar and widgets, in Kotlin.        |
-| [`apps/chrome`](apps/chrome)                     | Horizon Time for Google Calendar: a Chrome extension reading Calendar's hours in it.       |
+| [`apps/chrome`](apps/chrome)                     | Paragonday: a Chrome extension reading Google Calendar's hours in Horizon Time.            |
 | [`apps/call`](apps/call)                         | Browser video calls for up to 12 people, on Cloudflare's free tiers.                       |
 | [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.           |
 

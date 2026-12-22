@@ -27,12 +27,12 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   port tested against the fixtures below: under Node in CI, since Garmin's
   SDK can't run there, and in Garmin's simulator by hand. The site skips
   deploying for commits that only touch it, too.
-- `apps/chrome/` — Horizon Time for Google Calendar, a Chrome extension
+- `apps/chrome/` — Paragonday, a Chrome extension
   (Manifest V3) that draws Horizon Time down the left of Calendar's day and
   week views in place of its hours, and enters, reads and keeps events to
   the sun in it through Calendar's API. It bundles `@horizon-time/core`
   itself with esbuild, so it has no port, and its icons are rendered from
-  the site's favicon at build time. The site skips deploying for commits
+  Paragonday's mark (`apps/chrome/src/icon.svg`) at build time. The site skips deploying for commits
   that only touch it.
 - `apps/call/` — a browser video call for up to 12 people, separate from
   Horizon Time: a Cloudflare Worker with Durable Objects for sign-in,
@@ -63,8 +63,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
 - `.github/workflows/garmin.yml` — the watch face's port against the
   fixtures, for changes to the face or the fixtures.
 - `.github/workflows/chrome.yml` — the extension's tests, type check and
-  build, and its end-to-end test in Chromium, for changes to it, the spec
-  or the favicon its icons come from.
+  build, and its end-to-end test in Chromium, for changes to it or the
+  spec.
 - `.github/workflows/call.yml` — the call service's tests, type check and
   build, its Worker against a fake SFU, and its client in Chromium, for
   changes to it.
