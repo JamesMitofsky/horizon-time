@@ -9,6 +9,7 @@ crosses the horizon where you are.
 | [`apps/ios`](apps/ios)                           | Sun Time, an iOS app: your Apple Calendar with each day sunrise to sunrise.         |
 | [`apps/watch`](apps/watch)                       | Sun Time for Apple Watch: the reading over the sky, and complications for any face. |
 | [`apps/android`](apps/android)                   | Sun Time for Android: the iOS app's calendar and widgets, in Kotlin.                |
+| [`apps/watchy`](apps/watchy)                     | Sun Time for Watchy, an e-paper watch: a watch face, as ESP32 firmware.             |
 | [`apps/chrome`](apps/chrome)                     | Sun Time for Google Calendar: a Chrome extension reading Calendar's hours in it.    |
 | [`apps/call`](apps/call)                         | Browser video calls for up to 12 people, on Cloudflare's free tiers.                |
 | [`packages/horizon-time`](packages/horizon-time) | Horizon Time itself, and the golden fixtures other implementations test against.    |

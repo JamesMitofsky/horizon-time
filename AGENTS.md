@@ -27,6 +27,10 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   port tested against the fixtures below: under Node in CI, since Garmin's
   SDK can't run there, and in Garmin's simulator by hand. The site skips
   deploying for commits that only touch it, too.
+- `apps/watchy/` — Sun Time for Watchy, the open-source e-paper watch:
+  ESP32 firmware in C++, built with PlatformIO. Its Horizon Time is another
+  port tested against the fixtures below, on a computer rather than the
+  watch. The site skips deploying for commits that only touch it.
 - `apps/chrome/` — Sun Time for Google Calendar, a Chrome extension
   (Manifest V3) that draws Horizon Time down the left of Calendar's day and
   week views in place of its hours, and enters, reads and keeps events to
@@ -62,6 +66,9 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   started by hand.
 - `.github/workflows/garmin.yml` — the watch face's port against the
   fixtures, for changes to the face or the fixtures.
+- `.github/workflows/watchy.yml` — the Watchy firmware's port against the
+  fixtures, and a build for each hardware revision, for changes to the
+  firmware or the fixtures.
 - `.github/workflows/chrome.yml` — the extension's tests, type check and
   build, and its end-to-end test in Chromium, for changes to it, the spec
   or the favicon its icons come from.
