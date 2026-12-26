@@ -24,6 +24,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Check the port against the fixtures
         run: node apps/watchy/scripts/check-port.mjs
+      - name: Check the tilset alerts
+        run: apps/watchy/scripts/check-alert.sh
 
   firmware:
     runs-on: ubuntu-latest

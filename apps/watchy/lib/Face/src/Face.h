@@ -5,13 +5,17 @@
 #include <Adafruit_GFX.h>
 #include <HorizonTime.h>
 
+#include <cstdint>
+#include <ctime>
 #include <optional>
 
 struct FaceContent {
+  // Unix milliseconds.
+  int64_t now;
+  // The same instant on the place's clock.
+  tm local;
   // Empty with no place, or on a day the sun doesn't both rise and set.
-  std::optional<horizon::Reading> reading;
-  int hour;
-  int minute;
+  std::optional<horizon::Pair> horizon;
 };
 
 // Black on white by day and white on black by night, so the ground itself
