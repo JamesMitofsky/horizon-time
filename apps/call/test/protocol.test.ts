@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanName, parseClientMessage } from "../src/shared/protocol.ts";
+import {
+  cleanName,
+  cleanPlace,
+  parseClientMessage,
+  parseServerMessage,
+  type ParticipantView,
+} from "../src/shared/protocol.ts";
 
 const parse = (v: unknown) => parseClientMessage(JSON.stringify(v));
 
@@ -64,7 +70,7 @@ test("refuses what the protocol doesn't define", () => {
     { type: "state", micOn: "yes" },
     { type: "chat", text: "   " },
     { type: "chat", text: "x".repeat(2001) },
-    { type: "host", command: { action: "mute" } },
+    { type: "host", command: { action: "remove" } },
     { type: "stats", samples: Array(11).fill({ at: 1 }) },
   ]) {
     assert.equal(
@@ -109,6 +115,17 @@ test("stats keep only known fields and clamp junk to null or zero", () => {
   });
 });
 
+test("live names one to three mids", () => {
+  assert.deepEqual(parse({ type: "live", mids: ["0", "1"] }), {
+    type: "live",
+    mids: ["0", "1"],
+  });
+  assert.equal(parse({ type: "live", mids: [] }), null);
+  assert.equal(parse({ type: "live", mids: ["0", "1", "2", "3"] }), null);
+  assert.equal(parse({ type: "live", mids: [1] }), null);
+  assert.equal(parse({ type: "live", mids: "0" }), null);
+});
+
 test("chat is trimmed", () => {
   assert.deepEqual(parse({ type: "chat", text: "  hi  " }), {
     type: "chat",
@@ -121,4 +138,81 @@ test("names are cleaned and capped", () => {
   assert.equal(cleanName("\u0000​"), null);
   assert.equal(cleanName(42), null);
   assert.equal([...cleanName("é".repeat(60))!].length, 40);
+});
+
+test("a place is rounded to two places and its city cleaned", () => {
+  assert.deepEqual(
+    cleanPlace({
+      latitude: 38.906557,
+      longitude: -77.007642,
+      city: " Wash\u0000ington ",
+    }),
+    { latitude: 38.91, longitude: -77.01, city: "Washington" },
+  );
+  assert.deepEqual(cleanPlace({ latitude: 0, longitude: 0, city: "" }), {
+    latitude: 0,
+    longitude: 0,
+    city: null,
+  });
+});
+
+test("anything that isn't a place is none", () => {
+  for (const bad of [
+    null,
+    "38,-77",
+    { latitude: 91, longitude: 0 },
+    { latitude: 0, longitude: -180.5 },
+    { latitude: "38", longitude: -77 },
+    { latitude: Number.NaN, longitude: 0 },
+    { longitude: 0 },
+  ])
+    assert.equal(cleanPlace(bad), null, JSON.stringify(bad));
+});
+
+const ADA: ParticipantView = {
+  id: "p1",
+  name: "Ada",
+  role: "host",
+  place: { latitude: 51.5, longitude: -0.13, city: "London" },
+  micOn: true,
+  cameraOn: false,
+  quality: null,
+  reconnecting: false,
+};
+
+test("the room's messages are read as the protocol says", () => {
+  const roster = { type: "roster", participants: [ADA], locked: false };
+  assert.deepEqual(parseServerMessage(JSON.stringify(roster)), roster);
+  const failed = {
+    type: "response",
+    id: 3,
+    ok: false,
+    error: "sfu",
+    sfu: { status: 410, code: null },
+  };
+  assert.deepEqual(parseServerMessage(JSON.stringify(failed)), failed);
+  const subscribed = {
+    type: "response",
+    id: 4,
+    ok: true,
+    result: {
+      op: "subscribe",
+      offer: "v=0",
+      tracks: [
+        { participantId: "p1", trackName: "camera", rid: "h", mid: "2" },
+      ],
+    },
+  };
+  assert.deepEqual(parseServerMessage(JSON.stringify(subscribed)), subscribed);
+});
+
+test("a room message of another shape is none", () => {
+  for (const bad of [
+    "not json",
+    JSON.stringify({ type: "roster", participants: [{ id: "p1" }] }),
+    JSON.stringify({ type: "response", id: 1, ok: true, result: {} }),
+    JSON.stringify({ type: "something-newer" }),
+    JSON.stringify({ type: "end", reason: "bored" }),
+  ])
+    assert.equal(parseServerMessage(bad), null, bad);
 });

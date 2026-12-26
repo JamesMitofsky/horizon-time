@@ -16,7 +16,7 @@ export interface ClockText {
   index: number;
   length: number;
   /** The start, and the end where the chip shows one. */
-  times: ClockReading[];
+  times: [start: ClockReading] | [start: ClockReading, end: ClockReading];
 }
 
 export interface ClockReading {
@@ -32,10 +32,11 @@ const RANGE = new RegExp(`${BEFORE}${TIME}\\s*[–—-]\\s*${TIME}${AFTER}`, "gi
 const SINGLE = new RegExp(`${BEFORE}${TIME}${AFTER}`, "giu");
 
 function reading(
-  hour: string,
+  hour: string | undefined,
   minute: string | undefined,
   meridiem: string | undefined,
 ): ClockReading | null {
+  if (hour === undefined) return null;
   const h = Number(hour);
   const m = minute === undefined ? 0 : Number(minute);
   const half = meridiem ? (meridiem.toLowerCase() as "a" | "p") : null;

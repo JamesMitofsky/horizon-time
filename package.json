@@ -35,6 +35,11 @@
     "garmin-build": "apps/garmin/scripts/build.sh",
     "garmin-clouds": "node apps/garmin/scripts/cloud-shapes.mjs",
     "garmin-fonts": "node apps/garmin/scripts/fonts.mjs",
+    "watchy-check": "node apps/watchy/scripts/check-port.mjs",
+    "watchy-build": "apps/watchy/scripts/pio.sh run",
+    "watchy-preview": "apps/watchy/scripts/preview.sh",
+    "watchy-backup": "apps/watchy/scripts/backup.sh",
+    "watchy-flash": "apps/watchy/scripts/flash.sh",
     "app-store": "pnpm --filter @horizon-time/app-store render",
     "prepare": "husky",
     "check:cities": "pnpm --filter @horizon-time/web cities:check"

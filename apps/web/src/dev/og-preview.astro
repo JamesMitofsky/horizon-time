@@ -19,7 +19,14 @@ import { SHARED_IMAGE_PATH, SHARED_PATH } from "@/lib/routes";
 import { zonedFields, zonedInstant } from "@/lib/zoned-time";
 import ChatPreview from "./ChatPreview.astro";
 
-const PLACES = [
+interface Place {
+  name: string;
+  latitude: number;
+  longitude: number;
+  timeZone: string;
+}
+
+const PLACES: [Place, ...Place[]] = [
   {
     name: "DC",
     latitude: 38.91,
@@ -64,10 +71,9 @@ const isTimeZone = (value: string) => {
 };
 
 const params = Astro.url.searchParams;
+const askedZone = params.get("tz");
 const timeZone =
-  params.get("tz") && isTimeZone(params.get("tz")!)
-    ? params.get("tz")!
-    : PLACES[0].timeZone;
+  askedZone && isTimeZone(askedZone) ? askedZone : PLACES[0].timeZone;
 const now = zonedFields(new Date(), timeZone);
 const date = params.get("date") || now.date;
 const time = params.get("time") || now.time;
@@ -126,24 +132,25 @@ if (moment) {
       ...html.matchAll(
         /<meta\s+(?:property|name)="((?:og|twitter):[^"]+)"\s+content="([^"]*)"/g,
       ),
-    ].map(([, key, value]) => [key, decode(value)]);
+    ].map(([, key = "", value = ""]) => [key, decode(value)]);
   } catch (error) {
     fetchError = String(error);
   }
 }
 const tag = (key: string) => tags.find(([k]) => k === key)?.[1];
 const ogUrl = tag("og:url");
-const preview = ogUrl
-  ? {
-      title: tag("og:title") ?? "",
-      description: tag("og:description"),
-      host: new URL(ogUrl).host,
-      url: ogUrl,
-      // Shown from this server, cache-busted, rather than the tag's own URL,
-      // so an edit to the card shows on reload.
-      image: imageFor(moment!),
-    }
-  : null;
+const preview =
+  ogUrl && moment
+    ? {
+        title: tag("og:title") ?? "",
+        description: tag("og:description"),
+        host: new URL(ogUrl).host,
+        url: ogUrl,
+        // Shown from this server, cache-busted, rather than the tag's own URL,
+        // so an edit to the card shows on reload.
+        image: imageFor(moment),
+      }
+    : null;
 
 /* Eight readings across the chosen day, every three hours — enough that all
    four labels turn up wherever the sun rises and sets. */

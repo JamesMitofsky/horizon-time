@@ -25,12 +25,16 @@ export function decodeEventId(raw: string): EventRef {
     const base64 = raw.replace(/-/g, "+").replace(/_/g, "/");
     const text = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
     const [eventId, calendar, ...rest] = text.split(" ");
+    const at = calendar?.indexOf("@") ?? -1;
     if (
+      calendar !== undefined &&
+      eventId !== undefined &&
       rest.length === 0 &&
       /^[\w-]+$/.test(eventId) &&
-      calendar?.includes("@")
+      at > 0
     ) {
-      const [user, domain] = calendar.split("@");
+      const user = calendar.slice(0, at);
+      const domain = calendar.slice(at + 1);
       return { eventId, calendarId: `${user}@${DOMAINS[domain] ?? domain}` };
     }
   } catch {

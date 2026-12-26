@@ -10,6 +10,7 @@ on:
       - "apps/web/**"
       - "packages/horizon-time/**"
       - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
       - ".github/workflows/call.yml"
   push:
     branches: [main]
@@ -21,6 +22,7 @@ on:
       - "apps/web/**"
       - "packages/horizon-time/**"
       - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
       - ".github/workflows/call.yml"
 
 permissions:

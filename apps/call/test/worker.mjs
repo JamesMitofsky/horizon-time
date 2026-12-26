@@ -69,11 +69,11 @@ class Signal {
   messages = [];
   waiters = [];
   nextId = 1;
-  constructor(slug, token, resume) {
+  constructor(slug, token, resume, headers) {
     const q = new URLSearchParams({ token, ...(resume ? { resume } : {}) });
-    this.ws = new WebSocket(
-      `${base.replace("http", "ws")}/api/rooms/${slug}/ws?${q}`,
-    );
+    const url = `${base.replace("http", "ws")}/api/rooms/${slug}/ws?${q}`;
+    // Node's WebSocket (undici's) takes headers, which browsers' doesn't.
+    this.ws = headers ? new WebSocket(url, { headers }) : new WebSocket(url);
     const closed = new Promise((resolve) =>
       this.ws.addEventListener("close", (e) =>
         resolve({ code: e.code, reason: e.reason }),
@@ -138,13 +138,16 @@ class Signal {
   }
 }
 
-async function hostRoom() {
+/** A new room, made by a signed-in host. Hosts are told apart by name, and
+ * each may make 20 rooms an hour, so tests past the twentieth room bring
+ * their own. */
+async function hostRoom(name = "Hana Host") {
   const host = new Browser();
   assert.equal(
     (
       await host.request("/api/auth/dev", {
         method: "POST",
-        body: { name: "Hana Host" },
+        body: { name },
       })
     ).status,
     200,
@@ -197,6 +200,30 @@ test("the reader's rough place, for the sky, kept by no one", async () => {
   assert.equal(typeof place.longitude, "number");
   assert.ok(Math.abs(place.latitude) <= 90 && Math.abs(place.longitude) <= 180);
   assert.ok(place.city === null || typeof place.city === "string");
+});
+
+test("everyone's place is the Worker's to give, never the browser's", async () => {
+  // The room hears where a caller is from the Worker alone: a place header
+  // sent with the WebSocket is replaced by the one Cloudflare's
+  // geolocation gives, or dropped where it gives none (offline, here).
+  const res = await fetch(`${base}/api/approximate-location`);
+  const found = res.status === 200 ? await res.json() : null;
+  const { host, slug } = await hostRoom();
+  const { token } = await host.join(slug, "Hana");
+  const forged = JSON.stringify({ latitude: 1, longitude: 2, city: "Forged" });
+  const signal = new Signal(slug, token, null, { "X-Call-Place": forged });
+  const { self, participants } = await signal.next("welcome");
+  assert.deepEqual(
+    participants.find((p) => p.id === self.id).place,
+    self.place,
+  );
+  if (!found) assert.equal(self.place, null);
+  else {
+    assert.notEqual(self.place?.city, "Forged");
+    assert.equal(self.place.latitude, +found.latitude.toFixed(2));
+    assert.equal(self.place.longitude, +found.longitude.toFixed(2));
+  }
+  signal.ws.close();
 });
 
 test("guests need a name; tokens carry TURN servers", async () => {
@@ -295,43 +322,119 @@ test("publish, subscribe, layers and encoding pause", async () => {
   g.ws.close(1000, "leave");
 });
 
-test("one screen share at a time", async () => {
+test("a publication is announced again when it goes live", async () => {
+  const { host, slug } = await hostRoom("Lena Live");
+  const h = new Signal(slug, (await host.join(slug)).token);
+  const hw = await h.next("welcome");
+  const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
+  await g.next("welcome");
+  const pub = await h.request({
+    op: "publish",
+    offer: "o",
+    tracks: [
+      { mid: "0", trackName: "mic" },
+      { mid: "1", trackName: "camera", simulcast: true },
+    ],
+  });
+  assert.equal(pub.ok, true, pub.error);
+  // Announced as soon as the SFU accepts it, before its media gets there.
+  const announced = await g.next("publications", (m) =>
+    m.publications.some((p) => p.participantId === hw.self.id),
+  );
+  assert.ok(announced.publications.every((p) => !p.live));
+  // Someone else can't vouch for it.
+  g.send({ type: "live", mids: ["0", "1"] });
+  h.send({ type: "live", mids: ["0", "1"] });
+  const live = await g.next("publications", (m) =>
+    m.publications.some((p) => p.live),
+  );
+  assert.ok(live.publications.every((p) => p.live));
+  // Said again, as after a reconnect: nothing new, so nothing sent.
+  h.send({ type: "live", mids: ["0", "1"] });
+  h.send({ type: "ping" });
+  await h.next("pong");
+  await g.request({ op: "renegotiate", answer: "a" }).catch(() => {});
+  assert.equal(
+    g.messages.filter((m) => m.type === "publications").length,
+    0,
+    "no announcement for a publication already live",
+  );
+  h.ws.close(1000, "leave");
+  g.ws.close(1000, "leave");
+});
+
+test("someone who leaves is gone before the SFU has closed their tracks", async () => {
+  const { host, slug } = await hostRoom("Lena Leave");
+  const h = new Signal(slug, (await host.join(slug)).token);
+  await h.next("welcome");
+  const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
+  const gus = (await g.next("welcome")).self.id;
+  const pub = await g.request({
+    op: "publish",
+    offer: "o",
+    tracks: [{ mid: "0", trackName: "mic" }],
+  });
+  assert.equal(pub.ok, true, pub.error);
+  await h.next("publications", (m) => m.publications.length === 1);
+  // The forced close is held: the room must not wait on it to tell the
+  // others.
+  let release, arrive;
+  const released = new Promise((r) => (release = r));
+  const closing = new Promise((r) => (arrive = r));
+  stack.sfu.hooks.intercept = async (c) => {
+    if (!c.path.endsWith("/tracks/close")) return;
+    arrive();
+    await released;
+  };
+  g.ws.close(1000, "leave");
+  await closing;
+  await h.next("roster", (m) => !m.participants.some((p) => p.id === gus));
+  await h.next("publications", (m) => m.publications.length === 0);
+  stack.sfu.hooks.intercept = null;
+  release();
+  h.ws.close(1000, "leave");
+});
+
+test("one screen share at a time: a new one takes over", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
   await h.next("welcome");
   const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
-  await g.next("welcome");
-  assert.equal(
-    (
-      await h.request({
-        op: "publish",
-        offer: "o",
-        tracks: [{ mid: "2", trackName: "screen" }],
-      })
-    ).ok,
-    true,
-  );
-  const second = await g.request({
+  const gus = (await g.next("welcome")).self.id;
+  const share = {
     op: "publish",
     offer: "o",
     tracks: [{ mid: "2", trackName: "screen" }],
-  });
-  assert.equal(second.ok, false);
-  assert.match(second.error, /sharing/);
-  const stop = await h.request({ op: "unpublish", offer: "o", mids: ["2"] });
-  assert.equal(stop.result.answer, "fake-close-answer");
-  assert.equal(
-    (
-      await g.request({
-        op: "publish",
-        offer: "o",
-        tracks: [{ mid: "2", trackName: "screen" }],
-      })
-    ).ok,
-    true,
+  };
+  assert.equal((await h.request(share)).ok, true);
+  stack.sfu.calls.length = 0;
+  const second = await g.request(share);
+  assert.equal(second.ok, true);
+  assert.deepEqual(second.result.failed, []);
+  // The host is told, and its share is stopped at the SFU whatever its
+  // browser does.
+  assert.equal((await h.next("screen-taken")).by, gus);
+  assert.ok(
+    stack.sfu.calls.some(
+      (c) =>
+        c.path.endsWith("/tracks/close") &&
+        c.body.force === true &&
+        c.body.tracks.some((t) => t.mid === "2"),
+    ),
+    "the host's share force-closed",
   );
-  h.ws.close(1000, "leave");
-  g.ws.close(1000, "leave");
+  const late = new Signal(slug, (await new Browser().join(slug, "Late")).token);
+  const { publications } = await late.next("welcome");
+  assert.deepEqual(
+    publications.map((p) => [p.participantId, p.trackName]),
+    [[gus, "screen"]],
+  );
+  // It's no longer the host's to close.
+  assert.equal(
+    (await h.request({ op: "unpublish", offer: "o", mids: ["2"] })).ok,
+    false,
+  );
+  for (const s of [h, g, late]) s.ws.close(1000, "leave");
 });
 
 test("twelve seats, even when two people race for the last one", async () => {
@@ -422,12 +525,12 @@ function holdPublishes(count) {
   };
 }
 
-test("two screen shares at the same moment: one wins", async () => {
+test("two screen shares at the same moment: one stays", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
-  await h.next("welcome");
+  const hostId = (await h.next("welcome")).self.id;
   const g = new Signal(slug, (await new Browser().join(slug, "Gus")).token);
-  await g.next("welcome");
+  const gusId = (await g.next("welcome")).self.id;
   const held = holdPublishes(2);
   const share = {
     op: "publish",
@@ -438,14 +541,18 @@ test("two screen shares at the same moment: one wins", async () => {
   await held.arrived;
   held.release();
   const results = await both;
-  // The loser's offer was answered, so it gets the answer to apply and the
-  // failure, rather than an error that would leave its SDP behind the SFU's.
-  assert.ok(results.every((r) => r.ok && r.result.answer));
-  const failures = results.flatMap((r) => r.result.failed);
-  assert.equal(failures.length, 1);
-  assert.match(failures[0].error, /sharing/);
+  // Both are published, the later taking over from the earlier.
+  assert.ok(results.every((r) => r.ok && !r.result.failed.length));
+  const taken = await Promise.any(
+    [h, g].map((s) => s.next("screen-taken").then(() => s)),
+  );
   const late = new Signal(slug, (await new Browser().join(slug, "Late")).token);
-  assert.equal((await late.next("welcome")).publications.length, 1);
+  const { publications } = await late.next("welcome");
+  // The one left is the one that took over.
+  assert.deepEqual(
+    publications.map((p) => p.participantId),
+    [taken === h ? gusId : hostId],
+  );
   for (const s of [h, g, late]) s.ws.close(1000, "leave");
 });
 
@@ -507,12 +614,6 @@ test("lock, mute, remove, and end", async () => {
     ).body.error,
     "locked",
   );
-
-  h.send({
-    type: "host",
-    command: { action: "mute", participantId: gw.self.id },
-  });
-  await g.next("muted-by-host");
 
   assert.equal(
     (
@@ -606,16 +707,16 @@ test("a dropped connection resumes its seat with a fresh token", async () => {
   h.ws.close(1000, "leave");
 });
 
-test("chat, raised hands and bad messages", async () => {
+test("chat, state and bad messages", async () => {
   const { host, slug } = await hostRoom();
   const h = new Signal(slug, (await host.join(slug)).token);
   const hw = await h.next("welcome");
   h.send({ type: "chat", text: "  hello  " });
   assert.equal((await h.next("chat")).message.text, "hello");
-  h.send({ type: "state", handRaised: true });
+  h.send({ type: "state", micOn: true });
   await h.next(
     "roster",
-    (m) => m.participants.find((p) => p.id === hw.self.id)?.handRaised,
+    (m) => m.participants.find((p) => p.id === hw.self.id)?.micOn,
   );
   h.send({ type: "request", id: 9, request: { op: "teleport" } });
   assert.equal((await h.next("error")).error, "bad message");

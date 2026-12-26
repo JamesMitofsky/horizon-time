@@ -80,10 +80,17 @@ const EDGE_GAP = 8;
     time and reading it walks every element in the columns. */
 const CLOCK_CHECK_MS = 30_000;
 
+/** A day column of the timed grid, with the date Calendar keys it by. */
+interface DayColumn {
+  el: HTMLElement;
+  date: CalendarDate;
+}
+
 interface Grid {
   main: HTMLElement;
-  /** The timed grid's day columns, left to right. */
-  columns: HTMLElement[];
+  /** The timed grid's day columns, left to right: never none, since a grid
+      is only found by its columns. */
+  columns: [DayColumn, ...DayColumn[]];
   /** The part of the grid that scrolls, or the view where nothing does. */
   scroller: HTMLElement;
   hourHeight: number;
@@ -94,28 +101,32 @@ function findGrid(): Grid | null {
   if (!main) return null;
   const cells = [
     ...main.querySelectorAll<HTMLElement>('[role="gridcell"][data-datekey]'),
-  ].filter((cell) => decodeDateKey(cell.getAttribute("data-datekey")));
-  if (cells.length === 0) return null;
-
-  const rects = new Map(cells.map((c) => [c, c.getBoundingClientRect()]));
-  const tallest = cells.reduce((a, b) =>
-    rects.get(b)!.height > rects.get(a)!.height ? b : a,
+  ].flatMap((el) => {
+    const date = decodeDateKey(el.getAttribute("data-datekey"));
+    return date ? [{ el, date, rect: el.getBoundingClientRect() }] : [];
+  });
+  const tallest = cells.reduce<(typeof cells)[number] | null>(
+    (a, b) => (a && a.rect.height >= b.rect.height ? a : b),
+    null,
   );
-  const { height, top } = rects.get(tallest)!;
+  if (!tallest) return null;
+  const { height, top } = tallest.rect;
   if (height < 24 * LEAST_HOUR_HEIGHT) return null;
-  const columns = cells
-    .filter((c) => {
-      const r = rects.get(c)!;
-      return (
-        Math.abs(r.height - height) <= SLACK && Math.abs(r.top - top) <= SLACK
-      );
-    })
-    .sort((a, b) => rects.get(a)!.left - rects.get(b)!.left);
+  const [first, ...rest] = cells
+    .filter(
+      ({ rect }) =>
+        Math.abs(rect.height - height) <= SLACK &&
+        Math.abs(rect.top - top) <= SLACK,
+    )
+    .sort((a, b) => a.rect.left - b.rect.left)
+    .map(({ el, date }) => ({ el, date }));
+  // The tallest cell passes its own filter, so there's always a first.
+  if (!first) return null;
 
   return {
     main,
-    columns,
-    scroller: scrollingAncestor(tallest, main) ?? main,
+    columns: [first, ...rest],
+    scroller: scrollingAncestor(tallest.el, main) ?? main,
     hourHeight: height / 24,
   };
 }
@@ -132,7 +143,7 @@ function scrollingAncestor(from: HTMLElement, stop: HTMLElement) {
 function hoursWidth(grid: Grid) {
   const scroller = grid.scroller.getBoundingClientRect();
   return (
-    grid.columns[0].getBoundingClientRect().left -
+    grid.columns[0].el.getBoundingClientRect().left -
     (scroller.left + grid.scroller.clientLeft)
   );
 }
@@ -196,7 +207,7 @@ function givePaddingBack() {
 const paddingHolds = (grid: Grid) =>
   padding !== null &&
   padding.holder.isConnected &&
-  padding.holder.contains(grid.columns[0]) &&
+  padding.holder.contains(grid.columns[0].el) &&
   Math.abs(
     parseFloat(getComputedStyle(padding.holder).paddingLeft) -
       (padding.before + padding.extra),
@@ -216,8 +227,8 @@ function makeRoom(grid: Grid): boolean {
   const extra = Math.ceil(WIDTH - hoursWidth(grid));
   if (extra <= 0) return true;
 
-  const first = grid.columns[0];
-  const last = grid.columns.at(-1)!;
+  const first = grid.columns[0].el;
+  const last = (grid.columns.at(-1) ?? grid.columns[0]).el;
   const header = grid.main.querySelector<HTMLElement>('[role="columnheader"]');
   const chain: HTMLElement[] = [];
   for (let el = first.parentElement; el; el = el.parentElement) {
@@ -450,14 +461,13 @@ function sync() {
   // day: the iOS calendar's week does the same.
   const zone = timeZone();
   const today = wallClock(Date.now(), zone).date;
-  dated = grid.columns.map((el) => ({
-    el,
-    date: decodeDateKey(el.getAttribute("data-datekey"))!,
-  }));
-  column = dated.find((d) => sameDate(d.date, today))?.el ?? grid.columns[0];
-  const date = decodeDateKey(column.getAttribute("data-datekey"))!;
+  dated = grid.columns;
+  const shownDay =
+    grid.columns.find((d) => sameDate(d.date, today)) ?? grid.columns[0];
+  column = shownDay.el;
+  const { date } = shownDay;
   checkClock(grid, zone);
-  dark = isDark(backgroundBehind(grid.columns[0]));
+  dark = isDark(backgroundBehind(grid.columns[0].el));
 
   const { place } = settings;
   const disagrees = clockAgrees === false;
@@ -506,7 +516,7 @@ function sync() {
  */
 function checkClock(grid: Grid, zone: string) {
   const key = JSON.stringify([
-    grid.columns.map((c) => c.getAttribute("data-datekey")),
+    grid.columns.map((c) => c.date),
     zone,
     grid.hourHeight,
   ]);
@@ -514,12 +524,12 @@ function checkClock(grid: Grid, zone: string) {
   if (key === clockCheckedKey && now - clockCheckedAt < CLOCK_CHECK_MS) return;
   clockCheckedKey = key;
   clockCheckedAt = now;
-  const line = findNowLine(grid.columns);
-  if (!line) {
+  const line = findNowLine(grid.columns.map((c) => c.el));
+  const date = line && grid.columns.find((c) => c.el === line.column)?.date;
+  if (!line || !date) {
     clockAgrees = null;
     return;
   }
-  const date = decodeDateKey(line.column.getAttribute("data-datekey"))!;
   const hours = line.y / grid.hourHeight;
   const agrees = lineAgrees(date, hours, zone, now);
   const offsetMinutes = calendarOffsetMinutes(date, hours, now);
@@ -537,7 +547,9 @@ function isDark(colour: string) {
     colour,
   );
   if (!match) return false;
-  const [r, g, b] = match.slice(1).map(Number);
+  const r = Number(match[1]);
+  const g = Number(match[2]);
+  const b = Number(match[3]);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
 }
 
@@ -727,7 +739,7 @@ function readChipTimes(
   const labels: ChipLabel[] = [];
   if (grid && place) {
     const g = grid;
-    const first = g.columns[0].getBoundingClientRect();
+    const first = g.columns[0].el.getBoundingClientRect();
     const dialogs = [
       ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
     ]
@@ -757,11 +769,14 @@ function readChipTimes(
       )
         continue;
       const top = (box.top - first.top) / g.hourHeight;
-      const near = [top, top + box.height / g.hourHeight];
+      // The start's hour is resolved nearest the chip's top, the end's
+      // nearest its bottom.
+      const near = (i: number) =>
+        i === 0 ? top : top + box.height / g.hourHeight;
       const readings = at.times.map(
         (time, i) =>
           readout(
-            instantAt(date, resolveHours(time, near[i]), zone),
+            instantAt(date, resolveHours(time, near(i)), zone),
             place,
             zone,
           )?.reading,
@@ -807,15 +822,17 @@ function readChipTimes(
     so a sync or a scroll lays the page out once, not once a day column. */
 function readPosition(v: View): () => void {
   if (!grid || !column) return () => {};
-  const first = grid.columns[0].getBoundingClientRect();
-  const last = grid.columns.at(-1)!.getBoundingClientRect();
+  const first = grid.columns[0].el.getBoundingClientRect();
+  const last = (
+    grid.columns.at(-1) ?? grid.columns[0]
+  ).el.getBoundingClientRect();
   const visible = grid.scroller.getBoundingClientRect();
   const day = column.getBoundingClientRect();
   const width = Math.max(hoursWidth(grid), WIDTH);
   const mainStyle = getComputedStyle(grid.main);
   const fontFamily = mainStyle.fontFamily;
   const color = mainStyle.color;
-  const backgroundColor = backgroundBehind(grid.columns[0]);
+  const backgroundColor = backgroundBehind(grid.columns[0].el);
   const boxes = dated.map(({ el }) => el.getBoundingClientRect());
   // The grid in view, clipped to the viewport: where the lines are seen.
   const top = Math.max(visible.top, 0);
@@ -894,11 +911,11 @@ function showPointer(x: number, y: number, dragging: boolean) {
     v.pointer.hidden = true;
     return;
   }
-  const lines = [
+  const lines: [className: string, text: string][] = [
     ["htz-primary", read.reading],
-    ...(read.flipside ? [["htz-flipside", read.flipside]] : []),
-    ...(dragging ? [] : [["htz-clock", read.clock]]),
   ];
+  if (read.flipside) lines.push(["htz-flipside", read.flipside]);
+  if (!dragging) lines.push(["htz-clock", read.clock]);
   // Rebuilt only when the reading changes, which is once a minute's worth of
   // movement rather than every pixel.
   const key = JSON.stringify(lines);
@@ -1001,7 +1018,8 @@ function drawDraft() {
   const index = dated.findIndex((d) => d.el === draft!.column);
   const day = view.skyDays.children[index] as HTMLElement | undefined;
   if (!day) return;
-  const [a, b] = [draft.from, draft.to].sort((x, y) => x - y);
+  const a = Math.min(draft.from, draft.to);
+  const b = Math.max(draft.from, draft.to);
   const top = wallClock(a, zone).hours * grid.hourHeight;
   const bottom = wallClock(b, zone).hours * grid.hourHeight;
   if (!draft.el.isConnected) day.append(draft.el);

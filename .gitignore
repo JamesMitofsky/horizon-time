@@ -65,3 +65,9 @@ apps/app-store/out/
 *.der
 .build/
 .swiftpm/
+# the Watchy firmware's builds, the place compiled into it, and copies of a
+# watch's own flash, which can hold its Wi-Fi password
+apps/watchy/.pio/
+apps/watchy/build/
+apps/watchy/backup/
+apps/watchy/include/Place.h

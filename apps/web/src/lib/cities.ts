@@ -25,9 +25,9 @@ export interface CityMatch extends City {
 type Row = [string, string, string, number, number];
 
 export interface CityIndex {
-  rows: Row[];
-  /** Each row's name as searches compare it (`normalized`). */
-  names: string[];
+  /** Each row, largest city first, with its name as searches compare it
+      (`normalized`). */
+  cities: { row: Row; name: string }[];
 }
 
 /** Text as a search compares it: case, accents and punctuation dropped, so
@@ -47,9 +47,14 @@ export function loadCities(): Promise<CityIndex> {
   loading ??= fetch(citiesUrl, { priority: "low" } as RequestInit)
     .then((response) => {
       if (!response.ok) throw new Error(`cities: ${response.status}`);
+      // Not checked, unlike the API's answers: the file is built with this
+      // page and named by its hash, so it's always this build's shape, and
+      // checking its 135,000 rows would hold up the page for nothing.
       return response.json() as Promise<Row[]>;
     })
-    .then((rows) => ({ rows, names: rows.map(([name]) => normalized(name)) }))
+    .then((rows) => ({
+      cities: rows.map((row) => ({ row, name: normalized(row[0]) })),
+    }))
     .catch((error: unknown) => {
       loading = null;
       throw error;
@@ -183,34 +188,35 @@ export function searchCities(
   query: string,
   limit = 8,
 ): CityMatch[] {
-  const [namePart, ...placeParts] = query.split(",");
+  const [namePart = "", ...placeParts] = query.split(",");
   const name = normalized(namePart);
   if (!name) return [];
   const place = normalized(placeParts.join(" ")).split(" ").filter(Boolean);
 
-  const tiers: number[][] = [[], [], []];
+  const exact: Row[] = [];
+  const starting: Row[] = [];
+  const containing: Row[] = [];
   const word = ` ${name}`;
-  for (let i = 0; i < index.names.length; i++) {
-    const candidate = index.names[i];
+  for (const { row, name: candidate } of index.cities) {
     const tier =
       candidate === name
-        ? 0
+        ? exact
         : candidate.startsWith(name)
-          ? 1
+          ? starting
           : candidate.includes(word)
-            ? 2
-            : -1;
-    if (tier < 0 || tiers[tier].length >= limit) continue;
-    if (place.length && !inPlace(index.rows[i], place)) continue;
-    tiers[tier].push(i);
+            ? containing
+            : null;
+    if (!tier || tier.length >= limit) continue;
+    if (place.length && !inPlace(row, place)) continue;
+    tier.push(row);
     // The rows run largest first, so once the best tier is full nothing
     // later can displace it.
-    if (tiers[0].length >= limit) break;
+    if (exact.length >= limit) break;
   }
 
   const matches: CityMatch[] = [];
-  for (const i of tiers.flat()) {
-    const match = withZone(cityOf(index.rows[i]));
+  for (const row of [...exact, ...starting, ...containing]) {
+    const match = withZone(cityOf(row));
     if (match) matches.push(match);
     if (matches.length >= limit) break;
   }
@@ -237,7 +243,7 @@ export function cityNear(
 ): City | null {
   let nearest: Row | null = null;
   let nearestBy = NEAR_DEGREES;
-  for (const row of index.rows) {
+  for (const { row } of index.cities) {
     const by = separation(place, { latitude: row[3], longitude: row[4] });
     // Rows run largest first, so the first within a few kilometres is the
     // city the place belongs to, not a suburb beside it.

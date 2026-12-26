@@ -36,7 +36,11 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   left over, centered, so seven across three go 1, 3, 3. That sky is
   `src/lib/sky.ts`'s, painted into the card rather than behind the page,
   so a change to how the sky is drawn there (`Sky.svelte`) may want making
-  here too. Under the cards, a scrubber
+  here too. The glyph is `SunCircuit.svelte`, which the call service
+  (apps/call) also draws, with `lib/sky.ts` and `lib/horizon-pair.ts`, in
+  the panel of sky each person in a call is given: the package exports
+  all three, and the panel copies `Sky.svelte`'s stars, so a
+  change to them may want checking there. Under the cards, a scrubber
   (`HomeBaseScrubber.svelte`) moves every card together up to twelve hours
   either side of now, as an offset that keeps running with the clock; its
   glyph, Escape or a double-click bring it back to now. The people and
@@ -87,7 +91,12 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   into fields drawn as segments (`LocalTimeField.svelte`,
   `HorizonTimeField.svelte`, sharing `src/lib/time-segments.ts`), not
   native time inputs, into which Firefox draws a clock button no CSS
-  reaches. The converter owns the moment and which side set it last. The clock is the reader's own place
+  reaches. The converter owns the moment and which side set it last. Its
+  shape before it mounts is `HorizonTimeConverterPending.svelte`, the clock
+  drawn by `ZoneClock` itself with `pending`, its words that only the
+  browser knows as bars (`TextPending.svelte`); a change to the converter's
+  or the clock's layout wants making there too, or the page moves when the
+  converter mounts. The clock is the reader's own place
   until they choose a city to plan in instead, for that visit only; where
   its place came from (the device, the IP's guess, a shared moment) is said
   in the clock's heading, never as coordinates under it. Cities
@@ -116,7 +125,15 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   the page's own sky eases in over it once the place is known. The swap
   that keeps the sky in place is `src/lib/page-swap.ts`. It also waits
   briefly for the new page's eagerly loaded pictures, so none comes in as
-  its alt text. Each page's stylesheet is inlined and differs with its
+  its alt text, and for its islands' modules, so a `client:only` island
+  mounts as the page comes in rather than leaving a hole a round trip or two
+  long. Those modules are evaluated on the page being left, so an island's
+  modules must do nothing at their top level that belongs to their own page.
+  The pages the nav lists are loaded ahead, islands' modules and all, once
+  the first page is in (`src/lib/page-warm.ts`, from `SiteNav.astro`), so
+  following one has nothing left to wait on. A link to a file rather than a
+  page says `data-astro-prefetch="false"`, or the router prefetches it on
+  hover like a page. Each page's stylesheet is inlined and differs with its
   components, so the swap replaces it; a face declared there would be
   declared again, unloaded, on every such navigation, and every line of
   text, the nav's included, would blink. So every `@font-face` lives in
@@ -206,7 +223,9 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   carries no music, `SitePageSky.svelte` adding it for the site;
   `ShareButton.svelte`; `src/styles/global.css`, whose `paper` utility is
   the frosted surface of the nav, the music's switch and the call's
-  controls; the favicon; and `src/integrations/` (the inline-script plugin
+  panels, and whose `button-press` is how every button, the call's
+  included, moves: colours easing, a little give under a press, a thin
+  icon growing in as it's swapped; the favicon; and `src/integrations/` (the inline-script plugin
   and the browser floor). Those files, and everything they import, use
   relative imports rather than `@/`, which is this tsconfig's alias and
   doesn't resolve in a file built there. A change to any of them changes

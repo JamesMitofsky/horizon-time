@@ -74,10 +74,12 @@ describe("gutterDay", () => {
       ["Sunrise", "Sunset"],
     );
     const cycle = sunCycleOn(date, LYON)!;
-    assert.equal(crossings[0].instant, cycle.sunrise.getTime());
-    assert.equal(crossings[1].instant, cycle.sunset.getTime());
+    const [rise, set] = crossings;
+    assert.ok(rise && set);
+    assert.equal(rise.instant, cycle.sunrise.getTime());
+    assert.equal(set.instant, cycle.sunset.getTime());
     // A December morning in Lyon: sunrise after eight on the clock.
-    assert.ok(crossings[0].hours > 8 && crossings[0].hours < 8.5);
+    assert.ok(rise.hours > 8 && rise.hours < 8.5);
   });
 
   it("labels every mark as a reading at its instant would", () => {

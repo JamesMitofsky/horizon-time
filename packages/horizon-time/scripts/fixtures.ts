@@ -30,6 +30,7 @@ import {
   horizonFlipside,
   horizonTime,
   sunCrossings,
+  parseCalendarDate,
   sunCycleOn,
   type CalendarDate,
   type HorizonCoordinates,
@@ -43,8 +44,8 @@ import {
   snapToSun,
   SUN_MARKS,
   SUN_TETHERS,
+  type Marks,
   sunCycleContaining,
-  type SunMark,
   type SunTether,
 } from "../src/sun-tether.ts";
 
@@ -97,9 +98,13 @@ const DATES = [
 ];
 
 const parseDate = (value: string): CalendarDate => {
-  const [year, month, day] = value.split("-").map(Number);
-  return { year, month, day };
+  const date = parseCalendarDate(value);
+  if (!date) throw new Error(`not a YYYY-MM-DD date: ${value}`);
+  return date;
 };
+
+const utcMidnight = ({ year, month, day }: CalendarDate) =>
+  Date.UTC(year, month - 1, day);
 
 const SECOND_MS = 1000;
 const HALF_SECOND_MS = 500;
@@ -179,11 +184,9 @@ function build() {
       });
       if (!cycle) continue;
 
-      const [rise, set, next] = [
-        cycle.sunrise,
-        cycle.sunset,
-        cycle.nextSunrise,
-      ].map((d) => d.getTime());
+      const rise = cycle.sunrise.getTime();
+      const set = cycle.sunset.getTime();
+      const next = cycle.nextSunrise.getTime();
       for (const at of [
         ...phaseInstants(rise, set),
         ...phaseInstants(set, next),
@@ -234,7 +237,7 @@ const TETHER_DATES = ["2026-03-29", "2026-06-21", "2026-12-21"];
 const RESOLVE_DATES = ["2026-01-15", "2026-09-23", "2027-03-14"];
 
 /** The marks a tether counts from, for placing instants clear of rounding. */
-const countedFrom = (tether: SunTether): readonly SunMark[] | null =>
+const countedFrom = (tether: SunTether): Marks | null =>
   tether === "nearestMark"
     ? SUN_MARKS
     : tether === "reading"
@@ -251,9 +254,7 @@ function buildTethers() {
       // Polar dates are covered by a capture that finds no cycle.
       const start = cycle
         ? cycle.sunrise.getTime()
-        : Date.UTC(
-            ...(value.split("-").map(Number) as [number, number, number]),
-          );
+        : utcMidnight(parseDate(value));
       const length = cycle
         ? cycle.nextSunrise.getTime() - cycle.sunrise.getTime()
         : 24 * 3_600_000;

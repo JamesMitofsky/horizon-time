@@ -7,6 +7,7 @@ on:
       - "packages/horizon-time/**"
       - "apps/web/public/favicon.svg"
       - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
       - ".github/workflows/chrome.yml"
   push:
     branches: [main]
@@ -15,6 +16,7 @@ on:
       - "packages/horizon-time/**"
       - "apps/web/public/favicon.svg"
       - "pnpm-lock.yaml"
+      - "tsconfig.base.json"
       - ".github/workflows/chrome.yml"
 
 permissions:

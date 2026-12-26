@@ -2,22 +2,24 @@
  * What the extension keeps, in `chrome.storage.local`: on this device only,
  * never synced, since one setting is where the person is.
  */
-import type { HorizonCoordinates } from "@horizon-time/core";
+import { HorizonCoordinatesSchema } from "@horizon-time/core";
+import * as z from "zod/mini";
 
-/** The device's place, as Chrome last gave it. */
-export interface Place extends HorizonCoordinates {
-  /** When it was last set, in Unix milliseconds. */
-  at: number;
-}
+/** The device's place, as Chrome last gave it, with when it was last set in
+    Unix milliseconds (`at`). */
+const PlaceSchema = z.extend(HorizonCoordinatesSchema, { at: z.number() });
+export type Place = z.infer<typeof PlaceSchema>;
 
-export interface Settings {
-  place: Place | null;
-  /**
-   * The zone Google Calendar shows its grid in, which its own settings can
-   * set apart from the computer's. Empty for the browser's zone.
-   */
-  timeZone: string;
-}
+/* Storage holds whatever an earlier build wrote, so what's read is checked
+   field by field, a field that doesn't check out falling back to its
+   default (`catch`), rather than trusted to be today's shape. */
+const SettingsSchema = z.object({
+  place: z.catch(z.nullable(PlaceSchema), null),
+  /** The zone Google Calendar shows its grid in, which its own settings can
+      set apart from the computer's. Empty for the browser's zone. */
+  timeZone: z.catch(z.string(), ""),
+});
+export type Settings = z.infer<typeof SettingsSchema>;
 
 /** How often the service worker asks for the device's place again, for
     someone travelling. The options page says so, from this. */
@@ -27,10 +29,11 @@ export const DEFAULT_SETTINGS: Settings = { place: null, timeZone: "" };
 
 const KEY = "settings";
 
+const parseSettings = (value: unknown): Settings =>
+  SettingsSchema.safeParse(value).data ?? DEFAULT_SETTINGS;
+
 export async function readSettings(): Promise<Settings> {
-  const stored = (await chrome.storage.local.get(KEY))[KEY] as
-    Partial<Settings> | undefined;
-  return { ...DEFAULT_SETTINGS, ...stored };
+  return parseSettings((await chrome.storage.local.get(KEY))[KEY]);
 }
 
 export async function writeSettings(change: Partial<Settings>): Promise<void> {
@@ -42,10 +45,7 @@ export async function writeSettings(change: Partial<Settings>): Promise<void> {
 export function onSettingsChanged(listener: (settings: Settings) => void) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && KEY in changes)
-      listener({
-        ...DEFAULT_SETTINGS,
-        ...(changes[KEY].newValue as Partial<Settings> | undefined),
-      });
+      listener(parseSettings(changes[KEY]?.newValue));
   });
 }
 
@@ -61,17 +61,22 @@ export const coarsen = (value: number) => Math.round(value * 100) / 100;
  * agrees with the zone set here. The options page points at the zones that
  * would agree. Null where Calendar showed no now line to read.
  */
-export interface CalendarClock {
-  offsetMinutes: number;
-  agrees: boolean;
-  at: number;
-}
+const CalendarClockSchema = z.object({
+  offsetMinutes: z.number(),
+  agrees: z.boolean(),
+  at: z.number(),
+});
+export type CalendarClock = z.infer<typeof CalendarClockSchema>;
 
 const CLOCK_KEY = "calendarClock";
 
+const parseCalendarClock = (value: unknown): CalendarClock | null =>
+  CalendarClockSchema.safeParse(value).data ?? null;
+
 export async function readCalendarClock(): Promise<CalendarClock | null> {
-  return ((await chrome.storage.local.get(CLOCK_KEY))[CLOCK_KEY] ??
-    null) as CalendarClock | null;
+  return parseCalendarClock(
+    (await chrome.storage.local.get(CLOCK_KEY))[CLOCK_KEY],
+  );
 }
 
 export const writeCalendarClock = (clock: CalendarClock) =>
@@ -82,7 +87,7 @@ export function onCalendarClockChanged(
 ) {
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && CLOCK_KEY in changes)
-      listener((changes[CLOCK_KEY].newValue ?? null) as CalendarClock | null);
+      listener(parseCalendarClock(changes[CLOCK_KEY]?.newValue));
   });
 }
 

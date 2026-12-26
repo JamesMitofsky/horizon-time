@@ -18,17 +18,17 @@ Non-goal for the beta: rooms larger than 12. The design keeps a path open to lar
 
 The beta ships the core call loop (create, join, talk, share screen, leave) and nothing that depends on storing media. Recording, transcription and dial-in all need extra server components, so they wait until the core loop is proven.
 
-| Area          | In beta                                                            | Deferred                                            |
-| ------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
-| Room size     | Up to 12 participants with camera and mic on                       | Larger rooms, webinar or broadcast mode             |
-| Media         | Audio, camera video, one screen share at a time                    | Multiple simultaneous screen shares                 |
-| Join          | Shareable link, optional guest name, pre-join device check         | Calendar integration, scheduled meetings            |
-| Accounts      | Host sign-in (GitHub or Google OAuth)                              | Teams, orgs, admin console                          |
-| In-call       | Mute, camera toggle, grid and speaker views, text chat, raise hand | Reactions, breakout rooms, whiteboard               |
-| Host controls | Lock room, mute or remove a participant, end call for all          | Waiting room with per-person admit, co-hosts        |
-| Platforms     | Desktop Chrome, Edge, Firefox, Safari; iOS Safari; Android Chrome  | Native mobile and desktop apps                      |
-| Storage       | None (no media is written to disk)                                 | Cloud recording, transcripts                        |
-| Privacy       | Transport encryption (DTLS-SRTP)                                   | End-to-end encryption, behind a flag (see Security) |
+| Area          | In beta                                                           | Deferred                                            |
+| ------------- | ----------------------------------------------------------------- | --------------------------------------------------- |
+| Room size     | Up to 12 participants with camera and mic on                      | Larger rooms, webinar or broadcast mode             |
+| Media         | Audio, camera video, one screen share at a time                   | Multiple simultaneous screen shares                 |
+| Join          | Shareable link, optional guest name, pre-join device check        | Calendar integration, scheduled meetings            |
+| Accounts      | Host sign-in (GitHub or Google OAuth)                             | Teams, orgs, admin console                          |
+| In-call       | Mute, camera toggle, grid and speaker views, text chat            | Reactions, breakout rooms, whiteboard               |
+| Host controls | Lock room, mute or remove a participant, end call for all         | Waiting room with per-person admit, co-hosts        |
+| Platforms     | Desktop Chrome, Edge, Firefox, Safari; iOS Safari; Android Chrome | Native mobile and desktop apps                      |
+| Storage       | None (no media is written to disk)                                | Cloud recording, transcripts                        |
+| Privacy       | Transport encryption (DTLS-SRTP)                                  | End-to-end encryption, behind a flag (see Security) |
 
 ## User flows and functional requirements
 
@@ -56,7 +56,7 @@ Four flows cover the beta: a host creates a room, a guest joins by link, everyon
 | F-3 | Active-speaker indicator on the speaking tile, driven by the audio levels each browser reads from the tracks it receives. |
 | F-4 | Screen share: one sharer at a time, shown as the main tile for all participants.                                          |
 | F-5 | Text chat with messages for the session only (not persisted after the call ends).                                         |
-| F-6 | Raise hand, shown on the tile and in the participant list.                                                                |
+| F-6 | Withdrawn: raise hand was cut from the beta.                                                                              |
 | F-7 | Switch camera, mic or speaker mid-call without rejoining.                                                                 |
 | F-8 | Network quality indicator per participant (good, fair, poor).                                                             |
 | F-9 | Automatic reconnect after a network change (Wi-Fi to cellular) without user action, for gaps up to 30 s.                  |
@@ -66,7 +66,7 @@ Four flows cover the beta: a host creates a room, a guest joins by link, everyon
 | ID  | Requirement                                                                                |
 | --- | ------------------------------------------------------------------------------------------ |
 | H-1 | Lock room so no new participants can join.                                                 |
-| H-2 | Mute a participant's mic (they can unmute themselves).                                     |
+| H-2 | Withdrawn: the host can't mute other participants.                                         |
 | H-3 | Remove a participant; the room closes their SFU tracks and blocks rejoin for that session. |
 | H-4 | End call for everyone.                                                                     |
 
@@ -88,21 +88,21 @@ On mesh limits, Tsahi Levent-Levi notes that many laptops can run only about 3 t
 
 ### How the SFU keeps 12 streams affordable
 
-- **Simulcast.** Each camera publishes three encodings through `sendEncodings`: `f` (720p), `h` (360p) and `q` (180p). The SFU forwards the RID each subscriber asks for and drops to a lower one when that subscriber's bandwidth falls ([Cloudflare simulcast docs](https://developers.cloudflare.com/realtime/sfu/simulcast/)).
-- **Layer selection (built by us).** The client picks a RID per tile from its rendered size: tiles under 400 px wide get `q`, the large speaker tile gets `f`, everything else `h`.
+- **Simulcast.** Each camera publishes three encodings through `sendEncodings`: `f` (the camera's own size, 1080p on computers and 720p on phones), `h` (half) and `q` (a quarter). The SFU forwards the RID each subscriber asks for and drops to a lower one when that subscriber's bandwidth falls ([Cloudflare simulcast docs](https://developers.cloudflare.com/realtime/sfu/simulcast/)).
+- **Layer selection (built by us).** The client picks a RID per tile from its rendered size: measured in device pixels, a picture up to 480 px on its long side gets `q`, up to 960 px `h`, and anything larger `f`, within a 4.5 Mbps downlink budget that steps the largest layers down first.
 - **Encoding pause (built by us).** The room Durable Object tracks which RIDs anyone is pulling and tells each publisher to deactivate unused encodings, which saves the sender's CPU and uplink.
 - **Visibility.** Hidden or off-screen tiles stop pulling video; audio continues.
 - **Audio.** Opus with DTX (no packets during silence).
 
 ### Bandwidth budget per participant
 
-These are planning assumptions, to be replaced with measured numbers from the load test (see Testing). Assumed layer bitrates: 720p 1.7 Mbps, 360p 450 kbps, 180p 150 kbps, audio 32 kbps.
+These are planning assumptions, to be replaced with measured numbers from the load test (see Testing). Assumed layer bitrates (the publisher's caps): `f` 2.5 Mbps, `h` 800 kbps, `q` 250 kbps, audio 32 kbps. The tables below still show the earlier 720p plan (1.7 Mbps, 450 kbps, 150 kbps) and need remeasuring; the client's 4.5 Mbps downlink budget bounds the grid either way.
 
-| View                | Upload                              | Download             | Notes                                                         |
-| ------------------- | ----------------------------------- | -------------------- | ------------------------------------------------------------- |
-| Grid, 12 tiles      | about 0.65 Mbps                     | about 3.7 Mbps       | 11 tiles at mid or low layer; dynacast pauses 720p            |
-| Speaker view        | about 2.3 Mbps                      | about 3.6 Mbps       | 1 large tile at 720p, 10 thumbnails at 180p                   |
-| Screen share active | plus 1.5 to 2.5 Mbps for the sharer | plus 1.5 to 2.5 Mbps | Share sent at native resolution, low frame rate (5 to 15 fps) |
+| View                | Upload                              | Download             | Notes                                                   |
+| ------------------- | ----------------------------------- | -------------------- | ------------------------------------------------------- |
+| Grid, 12 tiles      | about 0.65 Mbps                     | about 3.7 Mbps       | 11 tiles at mid or low layer; dynacast pauses 720p      |
+| Speaker view        | about 2.3 Mbps                      | about 3.6 Mbps       | 1 large tile at 720p, 10 thumbnails at 180p             |
+| Screen share active | plus 1.5 to 2.5 Mbps for the sharer | plus 1.5 to 2.5 Mbps | Share sent at native resolution, low frame rate (5 fps) |
 
 The minimum supported connection is therefore 5 Mbps down and 1.5 Mbps up, matching the beta goal. Below that, the client drops to audio plus low-layer video for the active speaker only.
 
@@ -195,10 +195,10 @@ The client is a static Astro site in TypeScript with Svelte for the UI, calling 
 
 ### Media settings
 
-- Camera captured at 720p, 30 fps, published as three simulcast encodings (`f`, `h`, `q`); encodings nobody pulls are paused.
+- Camera captured at 1080p (720p on phones), 30 fps, published as three simulcast encodings (`f`, `h`, `q`); encodings nobody pulls are paused.
 - Video codec VP8 by default for the widest simulcast support; confirm it against Realtime's supported-codec list. Evaluate H.264 for battery life on iOS during the beta.
 - Opus audio with echo cancellation, noise suppression and auto gain on; DTX on.
-- Screen share captured at native resolution, 5 fps for documents and up to 15 fps when the sharer picks a "motion" option.
+- Screen share captured at native resolution and 5 fps, hinted as detail so congestion drops frames rather than resolution.
 - Quality profile (Standard, Economy, Audio-first; see Deployment and cost) set by the room and applied to every tile request.
 
 ### Behavior requirements

@@ -25,6 +25,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { getPosition, getTimes } from "suncalc";
+import { parseCalendarDate } from "@horizon-time/core";
 import {
   CLOUDS,
   DRIFT_FROM,
@@ -61,8 +62,9 @@ const HOUR_MS = 60 * 60 * 1000;
 const QUARTER_HOUR_MS = HOUR_MS / 4;
 
 function instants(place: (typeof PLACES)[number], value: string): number[] {
-  const [year, month, day] = value.split("-").map(Number);
-  const midnight = Date.UTC(year, month - 1, day);
+  const date = parseCalendarDate(value);
+  if (!date) throw new Error(`not a YYYY-MM-DD date: ${value}`);
+  const midnight = Date.UTC(date.year, date.month - 1, date.day);
   const found = new Set<number>();
   for (let hour = 0; hour < 24; hour++) found.add(midnight + hour * HOUR_MS);
   const { sunrise, sunset } = getTimes(

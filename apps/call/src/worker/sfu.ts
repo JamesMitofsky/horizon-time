@@ -4,7 +4,8 @@
 // self-hosted fallback is a new implementation of `MediaTransport`, not a
 // change to the room.
 
-import type { IceServer } from "../shared/protocol.ts";
+import * as z from "zod/mini";
+import { IceServerSchema, type IceServer } from "../shared/protocol.ts";
 
 export interface TrackResult {
   mid: string | null;
@@ -65,22 +66,36 @@ export class SfuError extends Error {
   }
 }
 
-interface ApiTrack {
-  mid?: string;
-  trackName?: string;
-  sessionId?: string;
-  errorCode?: string;
-  errorDescription?: string;
-}
+/* Cloudflare's answers, checked as they come in. Every field may be
+   missing or null, as the API leaves out what doesn't apply; what's checked
+   is that a field present is the type the code reads it as. */
+const maybe = <T extends z.ZodMiniType>(schema: T) =>
+  z.optional(z.nullable(schema));
 
-interface ApiResponse {
-  errorCode?: string;
-  errorDescription?: string;
-  sessionId?: string;
-  requiresImmediateRenegotiation?: boolean;
-  sessionDescription?: { type: "offer" | "answer"; sdp: string };
-  tracks?: ApiTrack[];
-}
+const ApiTrackSchema = z.object({
+  mid: maybe(z.string()),
+  trackName: maybe(z.string()),
+  sessionId: maybe(z.string()),
+  errorCode: maybe(z.string()),
+  errorDescription: maybe(z.string()),
+});
+type ApiTrack = z.infer<typeof ApiTrackSchema>;
+
+const ApiResponseSchema = z.object({
+  errorCode: maybe(z.string()),
+  errorDescription: maybe(z.string()),
+  sessionId: maybe(z.string()),
+  requiresImmediateRenegotiation: maybe(z.boolean()),
+  sessionDescription: maybe(
+    z.object({ type: z.enum(["offer", "answer"]), sdp: z.string() }),
+  ),
+  tracks: maybe(z.array(ApiTrackSchema)),
+});
+type ApiResponse = z.infer<typeof ApiResponseSchema>;
+
+const IceServersSchema = z.object({
+  iceServers: z.array(IceServerSchema),
+});
 
 const result = (t: ApiTrack): TrackResult => ({
   mid: t.mid ?? null,
@@ -114,23 +129,26 @@ export class CloudflareSfu implements MediaTransport {
       // `sessions/new` takes no body at all, not an empty object.
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    let json: ApiResponse = {};
+    let json: unknown = {};
     const text = await res.text();
     if (text) {
       try {
-        json = JSON.parse(text) as ApiResponse;
+        json = JSON.parse(text);
       } catch {
         throw new SfuError(res.status, null, text.slice(0, 200));
       }
     }
-    if (!res.ok || json.errorCode) {
+    const parsed = ApiResponseSchema.safeParse(json);
+    if (!res.ok || parsed.data?.errorCode) {
       throw new SfuError(
         res.status,
-        json.errorCode ?? null,
-        json.errorDescription ?? res.statusText,
+        parsed.data?.errorCode ?? null,
+        parsed.data?.errorDescription ?? res.statusText,
       );
     }
-    return json;
+    if (!parsed.success)
+      throw new SfuError(res.status, null, "unexpected response");
+    return parsed.data;
   }
 
   async newSession(): Promise<string> {
@@ -256,6 +274,7 @@ export async function iceServers(
     },
   );
   if (!res.ok) throw new SfuError(res.status, null, "TURN credentials");
-  const { iceServers } = (await res.json()) as { iceServers: IceServer[] };
-  return iceServers;
+  const parsed = IceServersSchema.safeParse(await res.json().catch(() => null));
+  if (!parsed.success) throw new SfuError(res.status, null, "TURN credentials");
+  return parsed.data.iceServers;
 }

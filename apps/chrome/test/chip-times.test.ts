@@ -30,7 +30,13 @@ describe("findClockText", () => {
 });
 
 describe("resolveHours", () => {
-  const [start, end] = findClockText("1:15 – 3:15pm")!.times;
+  /** The start and end of a range of times in `text`. */
+  const range = (text: string) => {
+    const times = findClockText(text)?.times;
+    assert.ok(times?.length === 2, `no range in ${text}`);
+    return times;
+  };
+  const [start, end] = range("1:15 – 3:15pm");
 
   it("takes the hour nearest where the chip is drawn", () => {
     assert.equal(resolveHours(start, 13.2), 13.25);
@@ -43,7 +49,7 @@ describe("resolveHours", () => {
   });
 
   it("reads an end at midnight, and a start the day before", () => {
-    const [late, midnight] = findClockText("10pm – 12am")!.times;
+    const [late, midnight] = range("10pm – 12am");
     assert.equal(resolveHours(midnight, 23.98), 24);
     assert.equal(resolveHours(late, 0), -2);
   });

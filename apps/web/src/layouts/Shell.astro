@@ -38,7 +38,7 @@ interface Props {
   /** The scheme of the sky the page is drawn under, where that is known on
       the server, so the page is in it before any script runs. A page whose
       sky is found in the browser opens in the stand-in sky's (lib/page-sky). */
-  scheme?: SkyScheme;
+  scheme?: SkyScheme | undefined;
 }
 
 const { sky } = Astro.props;

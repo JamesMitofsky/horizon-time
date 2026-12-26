@@ -27,6 +27,10 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   port tested against the fixtures below: under Node in CI, since Garmin's
   SDK can't run there, and in Garmin's simulator by hand. The site skips
   deploying for commits that only touch it, too.
+- `apps/watchy/` — Horizon Time for Watchy, the open-source e-paper watch:
+  ESP32 firmware in C++, built with PlatformIO. Its Horizon Time is another
+  port tested against the fixtures below, on a computer rather than the
+  watch. The site skips deploying for commits that only touch it.
 - `apps/chrome/` — Horizon Time for Google Calendar, a Chrome extension
   (Manifest V3) that draws Horizon Time down the left of Calendar's day and
   week views in place of its hours, and enters, reads and keeps events to
@@ -69,18 +73,35 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   started by hand.
 - `.github/workflows/garmin.yml` — the watch face's port against the
   fixtures, for changes to the face or the fixtures.
+- `.github/workflows/watchy.yml` — the Watchy firmware's port against the
+  fixtures, and a build for each hardware revision, for changes to the
+  firmware or the fixtures.
 - `.github/workflows/chrome.yml` — the extension's tests, type check and
   build, and its end-to-end test in Chromium, for changes to it, the spec
   or the favicon its icons come from.
 - `.github/workflows/call.yml` — the call service's tests, type check and
   build, its Worker against a fake SFU, and its client in Chromium, for
   changes to it.
+- `.github/workflows/site.yml` — Horizon Time's tests and type check, the
+  fixtures, and the site's type check (`astro check` and `svelte-check`,
+  which Vercel's build doesn't run), for changes to the site, the spec or
+  the fixtures.
 - `.github/workflows/android.yml` — the Android app's port against the
   fixtures, and a build of the app, on Linux, for changes to the app, the
   site's sky images or the fixtures.
 
-Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc` and the
-lockfile. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.
+Tooling that spans projects lives at the root: Prettier, Husky, `.nvmrc`, the
+lockfile, and `tsconfig.base.json`, the strictness every TypeScript project
+extends (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
+and the rest): an index read can be `undefined`, and an optional property
+can't be handed one unless it says so. Data from outside the program (JSON,
+storage, a message, a stored event, an API's answer) is checked into its type
+where it comes in, not cast to it, with a Zod schema. Browser and Worker code
+imports `zod/mini`, which tree-shakes to a few kilobytes where `zod` brings
+the whole library (the extension's unminified bundles grew by about 800 KB
+with it); the site's server routes and scripts use `zod`. A schema is either
+the type's source (`z.infer`) or annotated with the type it checks
+(`z.ZodMiniType<T>`), so the two can't drift. Root scripts (`pnpm dev`, `pnpm build`, …) forward to the site.
 
 Repo invariants are enforced by scripts in `scripts/`, wired into
 `.husky/pre-commit` and `pnpm build`. If one fails, fix the code — don't edit the

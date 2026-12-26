@@ -1,7 +1,7 @@
 # Call
 
-Browser video calls for up to 12 people: a link opens the call, nobody needs
-an account, and a host can sign in with GitHub or Google. Media goes through
+Browser video calls for up to 12 people: a link opens the call, and nobody needs
+an account. Media goes through
 Cloudflare Realtime's SFU; signaling runs on Workers and Durable Objects,
 all on free tiers. The specification is in
 [`docs/beta-spec.md`](docs/beta-spec.md), and how it's built is in
@@ -9,8 +9,8 @@ all on free tiers. The specification is in
 
 During the beta, starting a call needs a password checked in the browser
 (`src/client/gate.ts`); joining by a call's link doesn't. It keeps the app
-out of casual view and doesn't protect the API. Signing in isn't needed to
-start a call, so no OAuth provider has to be configured.
+out of casual view and doesn't protect the API. The home page offers no
+sign-in, so no OAuth provider has to be configured.
 
 ## Local development
 
@@ -23,8 +23,7 @@ pnpm dev                         # http://localhost:5173
 
 `.dev.vars` needs `AUTH_SECRET` and a Realtime SFU app's `REALTIME_APP_ID`
 and `REALTIME_APP_SECRET` (dashboard: **Realtime** > **Serverless SFU**;
-make a separate app for development). With `DEV_LOGIN=1`, the home page
-offers a local sign-in without OAuth. A TURN key is optional locally.
+make a separate app for development). A TURN key is optional locally.
 
 | Command               | What it does                                               |
 | --------------------- | ---------------------------------------------------------- |

@@ -46,7 +46,8 @@ export function zonedFields(instant: Date, timeZone: string) {
     })
       .formatToParts(instant)
       .map((p) => [p.type, p.value]),
-  );
+    /* Every field asked for above is in the parts. */
+  ) as Record<"year" | "month" | "day" | "hour" | "minute" | "second", string>;
   return {
     date: `${parts.year}-${parts.month}-${parts.day}`,
     time: `${parts.hour}:${parts.minute}`,

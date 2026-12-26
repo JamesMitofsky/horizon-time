@@ -227,8 +227,8 @@ function tintAt(elevation: number) {
     upper === -1
       ? [KEYFRAMES.at(-1)!, KEYFRAMES.at(-1)!]
       : upper === 0
-        ? [KEYFRAMES[0], KEYFRAMES[0]]
-        : [KEYFRAMES[upper - 1], KEYFRAMES[upper]];
+        ? [KEYFRAMES[0]!, KEYFRAMES[0]!]
+        : [KEYFRAMES[upper - 1]!, KEYFRAMES[upper]!];
   const t =
     from === to
       ? 0
@@ -236,7 +236,7 @@ function tintAt(elevation: number) {
   const a = oklab(from.color);
   const b = oklab(to.color);
   return {
-    color: a.map((v, i) => lerp(v, b[i], t)) as Lab,
+    color: a.map((v, i) => lerp(v, b[i]!, t)) as Lab,
     clouds: lerp(from.clouds, to.clouds, t),
     stars: lerp(from.stars, to.stars, t),
   };

@@ -10,6 +10,7 @@
  * clock beside a reading is the one on the wall where the sky is — not
  * wherever the reader's device happens to be set to.
  */
+import { ApproximateLocationReply } from "./api-replies";
 import { formatCoordinates, roundForSharing } from "./coordinates";
 import {
   forgetPlace,
@@ -210,12 +211,13 @@ export class ViewerLocation {
       }
     }
     if (this.source !== "unknown") return;
-    const guess: {
-      latitude: number;
-      longitude: number;
-      city: string | null;
-    } | null = await fetch(APPROXIMATE_LOCATION_PATH, { signal })
-      .then((response) => (response.status === 200 ? response.json() : null))
+    const guess = await fetch(APPROXIMATE_LOCATION_PATH, { signal })
+      .then(async (response) =>
+        response.status === 200
+          ? (ApproximateLocationReply.safeParse(await response.json()).data ??
+            null)
+          : null,
+      )
       .catch(() => null);
     /* The reader may have used `locate` while the guess was out. */
     if (!guess || this.source !== "unknown") return;

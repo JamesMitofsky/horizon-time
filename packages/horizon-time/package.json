@@ -10,10 +10,12 @@
   "scripts": {
     "fixtures": "node scripts/fixtures.ts",
     "fixtures:check": "node scripts/fixtures.ts --check",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "suncalc": "^2.0.2"
+    "suncalc": "^2.0.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24",
