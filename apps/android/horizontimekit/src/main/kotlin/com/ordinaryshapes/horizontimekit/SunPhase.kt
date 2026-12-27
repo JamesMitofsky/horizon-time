@@ -4,7 +4,7 @@ import java.time.Instant
 
 /**
  * One half of a sun cycle: daytime, sunrise to sunset, or nighttime, sunset to
- * the next sunrise. The widgets' wave is drawn through it.
+ * the next sunrise. The iOS widgets' ring and wave are drawn through it.
  */
 data class SunPhase(
   val start: Instant,
