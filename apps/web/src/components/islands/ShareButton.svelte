@@ -6,6 +6,8 @@
 
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { prefersReducedMotion } from "svelte/motion";
+  import { fade, fly } from "svelte/transition";
   import { Check, Share, X } from "@lucide/svelte";
 
   let {
@@ -25,7 +27,7 @@
     name?: string;
     /** Only the glyph, with no label or button behind it, for a corner of a
         card rather than a place of its own. The label is still its name on
-        hover. */
+        hover, and what came of a press is said in a note over it. */
     iconOnly?: boolean;
     /** The button's look: the site's main button (or, icon only, a bare
         glyph), unless the page drawing it has its own (the call service's,
@@ -33,11 +35,11 @@
     class?: string;
   } = $props();
 
-  /** How long the copied (or failed) mark stays up before the button reads as
+  /** How long the copied (or shared, or failed) mark stays up before the button reads as
       itself again. */
   const CONFIRM_MS = 2000;
 
-  type Status = "idle" | "copied" | "failed";
+  type Status = "idle" | "copied" | "shared" | "failed";
 
   let status = $state<Status>("idle");
   /** The face that was up before this one, which is still on its way out. */
@@ -59,12 +61,14 @@
   /* The system share sheet where there is one, since it reaches the apps a
      link is actually sent through; the clipboard everywhere else. Dismissing
      the sheet is the reader changing their mind, not a failure, so it falls
-     back to nothing. */
+     back to nothing. The sheet never says where the link went, its own Copy
+     included, so all that can be said after it is that it was shared. */
   async function share() {
     if (!url) return;
     if (navigator.share) {
       try {
         await navigator.share(title === undefined ? { url } : { url, title });
+        show("shared");
         return;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError")
@@ -84,6 +88,7 @@
   const faces = [
     { status: "idle", label: "Share", Icon: Share },
     { status: "copied", label: "Link copied", Icon: Check },
+    { status: "shared", label: "Shared", Icon: Check },
     { status: "failed", label: "Couldn't copy", Icon: X },
   ] as const;
 
@@ -103,7 +108,7 @@
   disabled={!url}
   title={name}
 >
-  <span class="grid">
+  <span class="relative grid">
     {#each faces as face (face.status)}
       <span
         class="face"
@@ -116,6 +121,19 @@
         {#if !iconOnly}{face.label}{/if}
       </span>
     {/each}
+    {#if iconOnly && status !== "idle"}
+      <!-- Over the glyph, out of the layout, and lined up with the button's
+           right edge, since it sits in a card's right corner: a glyph this
+           small changing is easily missed. -->
+      <span
+        class="pointer-events-none absolute -right-1.5 bottom-full z-10 mb-2 rounded-full bg-gray-900 px-3 py-1.5 text-xs leading-none font-semibold whitespace-nowrap text-white shadow-lg dark:bg-white dark:text-gray-900"
+        aria-hidden="true"
+        in:fly={{ y: prefersReducedMotion.current ? 0 : 6, duration: 220 }}
+        out:fade={{ duration: 160 }}
+      >
+        {label}
+      </span>
+    {/if}
   </span>
   <span class="sr-only" aria-live="polite">{label}</span>
 </button>
