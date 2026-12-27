@@ -10,14 +10,14 @@
   const HORIZON_TIME_HREF = "https://paragonday.systems/";
 </script>
 
-<p class="text-2xl leading-snug text-ink sm:text-3xl">
+<p class="text-xl leading-snug text-ink sm:text-2xl">
   An artifact in dialogue with <a
     href={HORIZON_TIME_HREF}
     target="_blank"
     rel="noreferrer noopener"
     class="paragonday-name whitespace-nowrap text-ink italic underline decoration-current/30 decoration-1 underline-offset-4 transition-colors hover:decoration-current/70"
     >Paragonday Systems<ArrowUpRight
-      size={22}
+      size={18}
       class="mb-1 ml-1 inline opacity-50"
       aria-hidden="true"
     /></a
