@@ -25,10 +25,32 @@ struct HorizonEntry: TimelineEntry {
     phase = place.flatMap { SunCycle.containing(date, $0) }.map { SunPhase($0, at: date) }
   }
 
-  /// When either reading's text next changes: each ticks on its own minute,
-  /// counted from or to its own crossing. Nil without a reading.
-  var changesAt: Date? {
-    [reading, flipside].compactMap { $0?.changesAt }.min()
+  /// When the readings next count from or to other crossings, or either's text
+  /// changes in length. Nil without a reading. In between, the system runs
+  /// them.
+  var turnsAt: Date? {
+    guard let reading, let flipside else { return nil }
+    return ([handover(reading, flipside)] + [reading, flipside].flatMap(lengthMarks))
+      .filter { $0 > date }.min()
+  }
+
+  /// Just past the phase's midpoint, where the two trade places, and at its
+  /// end, where both start over.
+  private func handover(_ reading: HorizonTime, _ flipside: HorizonTime) -> Date {
+    guard reading.direction == .elapsed else { return reading.crossing }
+    let half =
+      (reading.crossing.timeIntervalSince1970 + flipside.crossing.timeIntervalSince1970) / 2
+    return Date(timeIntervalSince1970: ((half * 1000).rounded(.down) + 1) / 1000)
+  }
+
+  /// Ten minutes, an hour and ten hours after the crossing, or just inside
+  /// them before it: a second inside ten minutes, since the system's timer
+  /// rounds a count down up.
+  private func lengthMarks(_ time: HorizonTime) -> [Date] {
+    switch time.direction {
+    case .elapsed: [600, 3600, 36000].map { time.crossing.addingTimeInterval($0) }
+    case .countdown: [599, 3599.999, 35999.999].map { time.crossing.addingTimeInterval(-$0) }
+    }
   }
 
   /// Both readings for VoiceOver, e.g. `5 hours, 18 minutes past sunset,
@@ -44,14 +66,18 @@ struct HorizonProvider: TimelineProvider {
   /// own place is known.
   static let samplePlace = HorizonCoordinates(latitude: 45.76, longitude: 4.84)
 
-  /// How far ahead each timeline runs. Its entries cost nothing to keep, but
-  /// each new timeline counts against the widget's daily budget, and is the
-  /// widget's chance to notice the person has moved.
-  private static let span: TimeInterval = 2 * 60 * 60
+  /// How far ahead each timeline runs: well past when the next is asked for,
+  /// since the system brings that when it suits it, hours late if need be, and
+  /// until then the widget has only these entries.
+  private static let span: TimeInterval = 12 * 60 * 60
 
-  /// How often the sky is redrawn where the reading holds still, because
-  /// the sun doesn't cross the horizon there.
-  private static let skyStep: TimeInterval = 5 * 60
+  /// How soon the next timeline is asked for. Each counts against the
+  /// widget's daily budget, and is its chance to notice the person has moved.
+  private static let renewal: TimeInterval = 2 * 60 * 60
+
+  /// How often the sky is redrawn. Apple asks for entries at least five
+  /// minutes apart, and every one is drawn ahead of time, in little memory.
+  private static let skyStep: TimeInterval = 10 * 60
 
   /// How soon a widget with no place looks again. The app also reloads it
   /// as soon as it finds one.
@@ -75,21 +101,27 @@ struct HorizonProvider: TimelineProvider {
     }
   }
 
-  /// An entry at every instant either reading changes, which is its own
-  /// minute tick, not the clock's: counted from or to the crossing it names,
-  /// and the flipside's from or to the other one.
+  /// An entry at each step of the sky and each turn of the readings. None is
+  /// there for the time itself, which the system runs (`HorizonTime.count`),
+  /// so it goes on being right however late the next timeline is.
   static func timeline(from start: Date, place: HorizonCoordinates?) -> Timeline<HorizonEntry> {
-    // Without a place nothing moves but the clock, until the widget looks
-    // for a place again.
-    let end = start.addingTimeInterval(place == nil ? placeRetry : span)
+    guard let place else {
+      return Timeline(
+        entries: [HorizonEntry(date: start, place: nil)],
+        policy: .after(start.addingTimeInterval(placeRetry)))
+    }
+    let end = start.addingTimeInterval(span)
     var entries: [HorizonEntry] = []
     var date = start
     while date < end {
       let entry = HorizonEntry(date: date, place: place)
       entries.append(entry)
-      date = place == nil ? end : (entry.changesAt ?? date.addingTimeInterval(skyStep))
+      let step = date.addingTimeInterval(skyStep)
+      // Always onward, whatever the rounding of an instant to milliseconds.
+      let turn = entry.turnsAt ?? step
+      date = turn > date ? min(turn, step) : step
     }
-    return Timeline(entries: entries, policy: place == nil ? .after(end) : .atEnd)
+    return Timeline(entries: entries, policy: .after(start.addingTimeInterval(renewal)))
   }
 }
 

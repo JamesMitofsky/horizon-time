@@ -161,9 +161,18 @@ relative to `apps/ios/`.
   since StandBy scales the tile up but lays it out at the family's own
   width. The Lock Screen's rectangular family, about as wide, does the
   same. Each widget shows the reading with its flipside beneath in smaller
-  type, where a line fits beneath. Its timeline has an entry at each change
-  of either
-  reading, since the flipside's minutes tick from the other crossing. It
+  type, where a line fits beneath. The system runs the counts, not the
+  timeline (`HorizonTime.count`, a live `Text`), since iOS brings a new
+  timeline when it suits it and a widget waiting for one would otherwise be a
+  stopped clock. Only the system's formats work there: one of the app's own
+  leaves the whole widget as grey boxes. A count down is a duration below zero,
+  so `CountLine` hides its minus sign. Within an hour of a crossing a count is
+  the system's timer, in minutes and seconds, since most formats with seconds
+  lose every figure on a dimmed Always-On display: check any change there. The timeline's entries are for the sky, every ten
+  minutes, and for where the readings turn to other crossings or change length;
+  it runs twelve hours and asks for the next after two. On the simulator's Home
+  Screen live text, Apple's included, stands still once the screen is idle;
+  the Lock Screen's runs. It
   takes its own location fix where the person allows widgets their location
   (`NSWidgetWantsLocation`), and otherwise the app's saved place; the app
   reloads it when the place moves. The sky's images are the site's, copied
