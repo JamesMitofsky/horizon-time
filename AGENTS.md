@@ -16,7 +16,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   widget's sky, so it has no port of its own. The site skips deploying for
   commits that only touch it.
 - `apps/android/` — Sun Time for Android, the iOS app ported
-  to Kotlin, Jetpack Compose and Glance widgets, built with Gradle. Its
+  to Kotlin and Jetpack Compose, with a Home Screen widget whose time the
+  launcher runs itself, built with Gradle. Its
   Horizon Time (`horizontimekit`, a plain JVM library) is another port
   tested against the fixtures below, and its widget draws the site's sky,
   from the site's own images. The site skips deploying for commits that only

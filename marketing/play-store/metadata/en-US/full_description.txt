@@ -14,7 +14,7 @@ HOME SCREEN WIDGET
 PRIVATE BY DESIGN
 • No accounts, no ads, no analytics, and no tracking.
 • Zero network requests—everything runs entirely on your device.
-• Read-only calendar access: Horizon Time & Calendar only reads your calendars and never modifies them.
+• Read-only calendar access: Sun Time only reads your calendars and never modifies them.
 • Approximate location only: sunrise shifts by about four minutes per degree of longitude, so a rough location is all the app ever asks for.
 
 An artifact in dialogue with Paragonday Systems (https://paragonday.systems/).

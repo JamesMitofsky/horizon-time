@@ -1,4 +1,4 @@
-# Google Play Console Declarations — Horizon Time & Calendar
+# Google Play Console Declarations — Sun Time
 
 Ready-to-use answers for every one-time declaration required in **Google Play Console → App content** and **Store settings** for `com.ordinaryshapes.horizoncalendar`.
 
@@ -6,7 +6,7 @@ Ready-to-use answers for every one-time declaration required in **Google Play Co
 
 ## 1. Create App (initial setup)
 
-- **App name:** `Horizon Time & Calendar`
+- **App name:** `Sun Time`
 - **Default language:** English (United States) — `en-US`
 - **App or game:** App
 - **Free or paid:** Free
@@ -63,7 +63,7 @@ Ready-to-use answers for every one-time declaration required in **Google Play Co
 
 ## 8. Data Safety
 
-Horizon Time & Calendar makes **zero network requests** (`INTERNET` is not even declared in the manifest), has no analytics/crash SDKs, no accounts, and keeps everything strictly on-device.
+Sun Time makes **zero network requests** (`INTERNET` is not even declared in the manifest), has no analytics/crash SDKs, no accounts, and keeps everything strictly on-device.
 
 - **Does your app collect or share any of the required user data types?** **No**
   - _(Under Google Play's Data Safety definitions, "collect" means transmitting data off the user's device. Reading calendars and approximate location strictly on-device without transmitting them off the device is NOT data collection under Play policy.)_
@@ -79,7 +79,7 @@ Permissions in the release manifest (`app/src/main/AndroidManifest.xml`):
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `READ_CALENDAR`          | Read-only access to display the user's calendar events on the sunrise-to-sunrise timeline. Never writes or modifies events.                                                                                          | Standard runtime permission — no special form.                                                                                                                                                                                                                                |
 | `ACCESS_COARSE_LOCATION` | Foreground approximate location only, used on-device to calculate local sunrise/sunset times.                                                                                                                        | Standard runtime permission — no background location form required.                                                                                                                                                                                                           |
-| `SCHEDULE_EXACT_ALARM`   | Optional user-granted setting (_Settings → Widgets on the minute_) so the Home Screen widget updates on the exact minute Horizon Time changes. Guarded by `canScheduleExactAlarms()` with graceful inexact fallback. | Not restricted like `USE_EXACT_ALARM`; if Play Console asks for a justification, explain: _"Optional user-enabled exact alarms update the Horizon Time home screen widget on the exact solar-relative minute crossing; the app falls back to inexact alarms if not granted."_ |
+| `SCHEDULE_EXACT_ALARM`   | Optional user-granted setting (_Settings → Widget on the dot_) so the Home Screen widget turns over at the exact moment of sunrise or sunset. Guarded by `canScheduleExactAlarms()` with graceful inexact fallback. | Not restricted like `USE_EXACT_ALARM`; if Play Console asks for a justification, explain: _"Optional user-enabled exact alarms turn the Horizon Time home screen widget over at the exact moment of sunrise or sunset; the app falls back to inexact alarms if not granted."_ |
 | `RECEIVE_BOOT_COMPLETED` | Re-schedules the next widget update alarm after device reboot.                                                                                                                                                       | Standard normal permission — no special form.                                                                                                                                                                                                                                 |
 
 ---

@@ -12,9 +12,8 @@ It's the iOS app (`apps/ios`) for Android. It only reads your calendars, and
 only uses your approximate location, to know where the sun rises.
 
 Its widget shows Horizon Time now, with its flipside beneath in smaller type,
-over the site's sky as it stands where you are. A second widget, Horizon
-Wave, draws the day and night as a wave through the horizon on black, with a
-mark where the sun crosses it and a dot for now.
+over the site's sky as it stands where you are. In the hour either side of a
+sunrise or sunset it shows minutes and seconds.
 
 ## Which devices
 
@@ -57,11 +56,21 @@ against `fixtures/horizon-time.json` and `fixtures/sky.json`, as the Swift's
 do. It needs only a JDK. CI runs it, and builds the app, on Linux for every
 pull request that touches the app or the fixtures.
 
-## Widgets on the minute
+## How the widget keeps time
 
-A widget's reading changes on its own minute, counted from or to a crossing
-rather than the clock's. Android redraws widgets only when an app asks, so the
-app sets an alarm for each change. Android 12 and later deliver an inexact
-alarm when it suits the system, up to most of a minute late; if you allow the
-app exact alarms (Settings → Widgets on the minute), the widgets change on
+The launcher runs the widget's time, not the app. Each count is a
+`Chronometer`, a view Android lets a widget hold and ticks by itself, so it
+stays right while the app is asleep, or not allowed to run at all. The app
+only redraws what the launcher can't work out: the sky, every ten minutes, and
+which sunrise or sunset to count from, when one passes or the nearer changes.
+
+Android may deliver those redraws some minutes late. The time is still true
+meanwhile: it goes on counting from the last sunset after the coming sunrise
+is the nearer, or counts below zero (`−02:10 TS`) just after a sunset. If you
+allow the app exact alarms (Settings → Widget on the dot), it turns over on
 the dot.
+
+Near a whole hour, or ten, where the figures change in number, and in the
+hour either side of a crossing, the count shows its seconds. A `Chronometer`
+can be cut short to hours and minutes only where that cut is sure to land in
+the same place however late the next redraw is.

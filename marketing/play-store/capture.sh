@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Capture Google Play Store phone screenshots of Horizon Time & Calendar into
+# Capture Google Play Store phone screenshots of Sun Time into
 # marketing/play-store/metadata/en-US/images/phoneScreenshots/.
 #
 # Uses the Debug-only DemoMode (Tuesday 12 May 2026 in San Francisco, identical

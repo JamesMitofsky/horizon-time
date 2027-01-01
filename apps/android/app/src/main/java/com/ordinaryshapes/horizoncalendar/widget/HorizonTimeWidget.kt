@@ -1,46 +1,34 @@
 package com.ordinaryshapes.horizoncalendar.widget
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.Build
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.ImageProvider
-import androidx.glance.LocalSize
-import androidx.glance.action.actionStartActivity
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.provideContent
-import androidx.glance.background
-import androidx.glance.color.ColorProvider
-import androidx.glance.currentState
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Column
-import androidx.glance.layout.Row
-import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.padding
-import androidx.glance.text.FontFamily
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.util.SizeF
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
 import com.ordinaryshapes.horizoncalendar.MainActivity
 import com.ordinaryshapes.horizoncalendar.PlaceStore
+import com.ordinaryshapes.horizoncalendar.R
 import com.ordinaryshapes.horizoncalendar.abbreviation
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
-import com.ordinaryshapes.horizontimekit.HorizonTime
+import com.ordinaryshapes.horizontimekit.HorizonDirection
+import com.ordinaryshapes.horizontimekit.LiveCount
+import com.ordinaryshapes.horizontimekit.LiveReading
 import com.ordinaryshapes.horizontimekit.Sky
 import com.ordinaryshapes.horizontimekit.SkyPoint
 import com.ordinaryshapes.horizontimekit.SkyScheme
 import java.time.Instant
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Horizon Time now, where the person is, over the site's sky: large, in the
@@ -48,37 +36,31 @@ import kotlin.math.min
  * The crossings' clock times are the app's; here the sky says what the day is
  * doing, and the two readings are all the widget shows.
  *
+ * The launcher keeps the time, not the app: each count is a `Chronometer`,
+ * which ticks in the launcher's own process whether or not Android lets the app
+ * run. The app is left the sky, the labels and which crossings to count from,
+ * which `WidgetTicks` has it redraw.
+ *
  * It reads the app's saved place. On iOS the widget can take a fix of its own,
  * but Android gives a widget's process no location while the app isn't in the
  * foreground without asking for location all the time, which a calendar
  * doesn't need; the app saves the place each time it runs, and redraws the
  * widgets when it moves.
+ *
+ * Its class name is what a widget on a Home Screen is bound to: renaming it
+ * removes every one.
  */
-class HorizonTimeWidget : GlanceAppWidget() {
-  /** Drawn at each size it's shown at, since its sky is a picture of that size. */
-  override val sizeMode = SizeMode.Exact
+class HorizonTimeWidgetReceiver : AppWidgetProvider() {
+  override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redraw(context)
 
-  override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val places = PlaceStore(context)
-    provideContent {
-      // Read so that each tick recomposes, and then the clock is read afresh.
-      currentState(WidgetTicks.TICK)
-      HorizonTimeContent(context, Instant.now(), places.saved())
-    }
-  }
-}
+  override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
+    redraw(context)
 
-class HorizonTimeWidgetReceiver : GlanceAppWidgetReceiver() {
-  override val glanceAppWidget: GlanceAppWidget = HorizonTimeWidget()
+  override fun onDisabled(context: Context) = WidgetTicks.schedule(context)
 
-  override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-    super.onUpdate(context, appWidgetManager, appWidgetIds)
-    WidgetTicks.schedule(context)
-  }
-
-  override fun onDisabled(context: Context) {
-    super.onDisabled(context)
-    WidgetTicks.schedule(context)
+  private fun redraw(context: Context) {
+    val pending = goAsync()
+    WidgetTicks.refreshSoon(context) { pending.finish() }
   }
 }
 
@@ -97,10 +79,10 @@ private enum class Family(
   LARGE(FrameArea(0f, 0.6f, 0.85f, 0.4f), 60f);
 
   companion object {
-    fun of(widthDp: Float, heightDp: Float): Family =
+    fun of(size: SizeF): Family =
       when {
-        widthDp < 250 -> SMALL
-        heightDp < 250 -> MEDIUM
+        size.width < 250 -> SMALL
+        size.height < 250 -> MEDIUM
         else -> LARGE
       }
   }
@@ -111,107 +93,188 @@ private enum class Family(
  * foreground for the reading, the site's thinned ink for the label beside it,
  * and a grey for a note in the reading's place.
  */
-private class TextColors(scheme: SkyScheme) {
-  val primary: Color
-  val label: Color
-  val secondary: Color
+private enum class TextColors(val primary: Int, val label: Int, val secondary: Int) {
+  LIGHT(0xFF121212.toInt(), 0x8C121212.toInt(), 0xFF3F3F46.toInt()),
+  DARK(0xFFFAFAFA.toInt(), 0x9EFAFAFA.toInt(), 0xFFC9C9CF.toInt());
 
-  init {
-    when (scheme) {
-      SkyScheme.LIGHT -> {
-        primary = Color(0xFF121212)
-        label = primary.copy(alpha = 0.55f)
-        secondary = Color(0xFF3F3F46)
+  companion object {
+    fun of(scheme: SkyScheme): TextColors =
+      when (scheme) {
+        SkyScheme.LIGHT -> LIGHT
+        SkyScheme.DARK -> DARK
       }
-      SkyScheme.DARK -> {
-        primary = Color(0xFFFAFAFA)
-        label = primary.copy(alpha = 0.62f)
-        secondary = Color(0xFFC9C9CF)
-      }
-    }
   }
 }
 
-/**
- * The reading's face. The site sets it in Bitter, a slab serif; the system's
- * serif is the nearest a widget has without bundling a font.
- */
-private fun readingStyle(size: Float, color: Color): TextStyle =
-  TextStyle(color = fixed(color), fontSize = size.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif)
+/** Draws the widgets: everything about them but the time passing, which the launcher sees to. */
+object HorizonTimeWidget {
+  private const val TAG = "HorizonTimeWidget"
 
-/** One colour in both appearances: the sky, not the device, decides the text's. */
-internal fun fixed(color: Color) = ColorProvider(day = color, night = color)
+  /** The label beside a small widget's figures, against their size. */
+  private const val SMALL_LABEL_SCALE = 0.55f
 
-/**
- * A size that fits `characters` of the reading's face across `widthDp`, at
- * most `largest`. A widget's text can't shrink to fit, so it's sized to: the
- * serif's figures and letters average a little over half an em.
- */
-private fun fitted(largest: Float, characters: Int, widthDp: Float): Float =
-  min(largest, widthDp / (characters * 0.58f))
+  /** The flipside's size, against the reading's. */
+  private const val FLIPSIDE_SCALE = 0.4f
 
-@Composable
-private fun HorizonTimeContent(context: Context, now: Instant, place: HorizonCoordinates?) {
-  val size = LocalSize.current
-  val family = Family.of(size.width.value, size.height.value)
-  // The sky's colour behind the reading, which runs from the leading edge,
-  // sets the text's scheme, as the site's preview image reads it.
-  val sky = place?.let { Sky.at(now, it, SkyPoint(0.3, family.textArea.centerY.toDouble())) }
-  val colors = TextColors(sky?.scheme ?: SkyScheme.LIGHT)
-  val background = SkyPainter.paint(context, sky, size.width.value, size.height.value, family.textArea)
-  val padding = if (size.height.value < 100f) 10.dp else 16.dp
-  val textWidth = size.width.value - 2 * padding.value
-  val maxReading =
-    if (size.height.value < 100f) min(family.readingSize, (size.height.value - 2 * padding.value) * 0.55f)
-    else family.readingSize
+  /** Draws every widget in `ids` as it stands at `now`. One that can't be drawn doesn't stop the rest. */
+  fun draw(context: Context, manager: AppWidgetManager, ids: IntArray, now: Instant) {
+    val place = PlaceStore(context).saved()
+    val live = place?.let { LiveReading.at(now, it, WidgetTicks.margin(context)) }
+    for (id in ids) {
+      try {
+        manager.updateAppWidget(id, views(context, manager.getAppWidgetOptions(id), now, place, live))
+      } catch (e: RuntimeException) {
+        Log.w(TAG, "Couldn't draw widget $id", e)
+      }
+    }
+  }
 
-  Box(
-    GlanceModifier.fillMaxSize()
-      .background(ImageProvider(background))
-      .then(rounded())
-      .clickable(actionStartActivity<MainActivity>())
-      .padding(padding),
-    contentAlignment = Alignment.BottomStart,
+  /**
+   * The widget at each size the launcher may show it at, since its sky is a
+   * picture of that size: from Android 12 the launcher names them, and before
+   * it they're the widget upright and on its side.
+   */
+  private fun views(
+    context: Context,
+    options: Bundle,
+    now: Instant,
+    place: HorizonCoordinates?,
+    live: LiveReading?,
+  ): RemoteViews {
+    fun at(size: SizeF) = views(context, size, now, place, live)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      @Suppress("DEPRECATION")
+      val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().distinct()
+      // A RemoteViews takes at most 16.
+      if (sizes.isNotEmpty()) return RemoteViews(sizes.take(16).associateWith(::at))
+    }
+    fun dp(key: String, otherwise: Int) = (options.getInt(key).takeIf { it > 0 } ?: otherwise).toFloat()
+    val narrow = dp(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 180)
+    val short = dp(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+    val portrait = at(SizeF(narrow, dp(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, short.roundToInt())))
+    val landscape = at(SizeF(dp(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, narrow.roundToInt()), short))
+    return RemoteViews(landscape, portrait)
+  }
+
+  private fun views(
+    context: Context,
+    size: SizeF,
+    now: Instant,
+    place: HorizonCoordinates?,
+    live: LiveReading?,
+  ): RemoteViews {
+    val family = Family.of(size)
+    // The sky's colour behind the reading, which runs from the leading edge,
+    // sets the text's scheme, as the site's preview image reads it.
+    val sky = place?.let { Sky.at(now, it, SkyPoint(0.3, family.textArea.centerY.toDouble())) }
+    val colors = TextColors.of(sky?.scheme ?: SkyScheme.LIGHT)
+    val views = RemoteViews(context.packageName, R.layout.widget_horizon_time)
+
+    views.setImageViewBitmap(R.id.sky, SkyPainter.paint(context, sky, size.width, size.height, family.textArea))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      // The launcher's own corner radius.
+      views.setViewOutlinePreferredRadiusDimen(
+        android.R.id.background,
+        android.R.dimen.system_app_widget_background_radius,
+      )
+      views.setBoolean(android.R.id.background, "setClipToOutline", true)
+    }
+    views.setOnClickPendingIntent(android.R.id.background, openApp(context))
+
+    val paddingDp = if (size.height < 100f) 10f else 16f
+    val padding = (paddingDp * context.resources.displayMetrics.density).roundToInt()
+    views.setViewPadding(R.id.content, padding, padding, padding, padding)
+    val textWidth = size.width - 2 * paddingDp
+
+    if (live != null) {
+      val small = family == Family.SMALL
+      // Small widths use the two-letter abbreviation (`PR`, `TS`, …) beside
+      // the time so the reading stays on one line.
+      val label = live.reading.time.label.let { if (small) it.abbreviation else it.rawValue }
+      val labelScale = if (small) SMALL_LABEL_SCALE else 1f
+      // Both lines fit the height, shrinking together where it's short.
+      val largest = min(family.readingSize, (size.height - 2 * paddingDp) / (lineHeight * (1 + FLIPSIDE_SCALE)))
+      val reading = Line(R.id.reading_count, R.id.reading_label, live.reading, label, labelScale)
+      reading.draw(views, now, largest, textWidth, colors.primary, colors.label)
+      // Small against the reading, still read at a glance.
+      val flipside = Line(R.id.flipside_count, R.id.flipside_label, live.flipside, live.flipside.time.label.rawValue, 1f)
+      flipside.draw(views, now, largest * FLIPSIDE_SCALE, textWidth, colors.label, colors.label)
+      return views
+    }
+
+    views.setViewVisibility(R.id.reading, View.GONE)
+    views.setViewVisibility(R.id.flipside, View.GONE)
+    views.setViewVisibility(R.id.headline, View.VISIBLE)
+    views.setViewVisibility(R.id.note, View.VISIBLE)
+    views.setTextColor(R.id.headline, colors.primary)
+    views.setTextColor(R.id.note, colors.secondary)
+    if (place != null) {
+      views.setTextViewText(R.id.headline, "—")
+      views.setTextViewTextSize(R.id.headline, TypedValue.COMPLEX_UNIT_DIP, family.readingSize)
+      views.setTextViewText(R.id.note, "The sun doesn’t cross the horizon here now.")
+    } else {
+      views.setTextViewText(R.id.headline, "Horizon Time")
+      views.setTextViewTextSize(R.id.headline, TypedValue.COMPLEX_UNIT_DIP, 24f)
+      views.setTextViewText(R.id.note, "Open Sun Time to find your sunrise.")
+    }
+    return views
+  }
+
+  /** A count and its label, on one line. */
+  private class Line(
+    val countId: Int,
+    val labelId: Int,
+    val count: LiveCount,
+    label: String,
+    val labelScale: Float,
   ) {
-    val reading = place?.let { HorizonTime.at(now, it) }
-    val flipside = place?.let { HorizonTime.flipside(now, it) }
-    when {
-      reading != null -> Column {
-        // Small widths use the two-letter abbreviation (`PR`, `TS`, …) beside
-        // the time so the reading stays on one line without wrapping.
-        val label = if (family == Family.SMALL) reading.label.abbreviation else reading.label.rawValue
-        val labelScale = if (family == Family.SMALL) 0.55f else 1f
-        val effectiveChars = reading.display.length + 1 + (label.length * labelScale).toInt().coerceAtLeast(1)
-        val digits = fitted(maxReading, effectiveChars, textWidth)
-        Row(verticalAlignment = Alignment.Vertical.Bottom) {
-          Text(reading.display + " ", style = readingStyle(digits, colors.primary), maxLines = 1)
-          Text(label, style = readingStyle(digits * labelScale, colors.label), maxLines = 1)
-        }
-        if (flipside != null) {
-          // Small against the reading, still read at a glance.
-          val small = fitted(family.readingSize * 0.4f, flipside.text.length, textWidth)
-          Text(flipside.text, style = readingStyle(small, colors.label), maxLines = 1)
-        }
-      }
-      place != null -> Column {
-        Text("—", style = readingStyle(family.readingSize, colors.primary))
-        Text("The sun doesn’t cross the horizon here now.", style = note(colors.secondary))
-      }
-      else -> Column {
-        Text("Horizon Time", style = readingStyle(24f, colors.primary), maxLines = 1)
-        Text("Open Sun Time to find your sunrise.", style = note(colors.secondary))
-      }
+    // A space that a view's edge doesn't trim.
+    private val label = "\u00A0$label"
+
+    fun draw(views: RemoteViews, now: Instant, largest: Float, width: Float, countColor: Int, labelColor: Int) {
+      val size = fitted(largest, width)
+      // A Chronometer counts on the clock that runs from when the device
+      // started, which setting the time of day doesn't move; WidgetTickReceiver
+      // redraws when that happens.
+      val base = SystemClock.elapsedRealtime() + (count.time.crossing.toEpochMilli() - now.toEpochMilli())
+      views.setChronometerCountDown(countId, count.time.direction == HorizonDirection.COUNTDOWN)
+      views.setChronometer(countId, base, count.format, true)
+      views.setTextViewText(labelId, label)
+      views.setTextViewTextSize(countId, TypedValue.COMPLEX_UNIT_DIP, size)
+      views.setTextViewTextSize(labelId, TypedValue.COMPLEX_UNIT_DIP, size * labelScale)
+      views.setTextColor(countId, countColor)
+      views.setTextColor(labelId, labelColor)
+    }
+
+    /**
+     * The size at which the line's widest text fits `width`, at most
+     * `largest`. A widget's text can't shrink to fit as it changes, so it's
+     * measured here, in the face the launcher will draw it in.
+     */
+    private fun fitted(largest: Float, width: Float): Float {
+      val natural = (ruler.measureText(count.widest) + ruler.measureText(label) * labelScale) / RULER_SIZE
+      return min(largest, width / natural)
     }
   }
+
+  private const val RULER_SIZE = 100f
+
+  /** The layout's `WidgetReading` style. */
+  private val ruler =
+    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      typeface = Typeface.create("serif", Typeface.BOLD)
+      fontFeatureSettings = "tnum"
+      textSize = RULER_SIZE
+    }
+
+  /** How tall a line of it stands, against its size, with the room a `TextView` leaves above and below. */
+  private val lineHeight = ruler.fontMetrics.run { (bottom - top) / RULER_SIZE }
+
+  private fun openApp(context: Context): PendingIntent =
+    PendingIntent.getActivity(
+      context,
+      0,
+      Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 }
-
-private fun note(color: Color): TextStyle =
-  TextStyle(color = fixed(color), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-
-/** The launcher's own corner radius, where Android has one for widgets (12). */
-internal fun rounded(): GlanceModifier =
-  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-    GlanceModifier.cornerRadius(android.R.dimen.system_app_widget_background_radius)
-  } else {
-    GlanceModifier
-  }
