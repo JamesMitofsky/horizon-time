@@ -13,9 +13,8 @@ Android differs and why.
 
 - Gradle, Kotlin DSL, versions in `gradle/libs.versions.toml`. AGP 9 builds
   Kotlin into Android modules, so `org.jetbrains.kotlin.android` is never
-  applied; the Compose compiler plugin's version sets Kotlin's. There's no
-  `gradlew` committed yet: generate it once with `gradle wrapper` (it reads
-  `gradle/wrapper/gradle-wrapper.properties`) and commit what it writes.
+  applied; the Compose compiler plugin's version sets Kotlin's. The wrapper is
+  committed; `gradle/wrapper/gradle-wrapper.properties` sets its version.
 - `horizontimekit/` — Horizon Time in Kotlin, a plain JVM library with
   nothing beyond the JDK, so `gradle :horizontimekit:test` runs anywhere with
   a JDK. It ports the iOS app's `HorizonTimeKit` file for file, and through
