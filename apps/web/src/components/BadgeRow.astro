@@ -6,7 +6,8 @@
  * (styles/global.css), which a `<picture>` source's media query can't
  * follow. A badge with no address yet is drawn all the same, as a picture
  * rather than a link. A badge whose address is a file to download, not a
- * page, says so, so the browser saves it and Astro's router leaves it be.
+ * page, says so, so the browser saves it and Astro's router leaves it be,
+ * neither following it nor prefetching it on hover as it would a page.
  *
  * Both of a badge's pictures load at once, rather than lazily as Astro's
  * <Image> would have them: a lazy one starts loading only once it is laid
@@ -40,7 +41,13 @@ const { badges } = Astro.props;
     badges.map(({ href, download, label, light, dark }) => {
       const Wrapper = href ? "a" : "span";
       const fileAttributes =
-        href && download ? { download: true, "data-astro-reload": true } : {};
+        href && download
+          ? {
+              download: true,
+              "data-astro-reload": true,
+              "data-astro-prefetch": "false",
+            }
+          : {};
       return (
         <Wrapper href={href} {...fileAttributes} class="inline-block">
           <Image

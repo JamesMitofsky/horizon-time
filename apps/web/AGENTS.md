@@ -21,19 +21,31 @@ describes the standard as `@horizon-time/core` implements it, so a change to
 the spec's labels is a change there too. It closes on Paragonday Systems' credit
 (`ParagondayCredit.svelte`), the one page that carries it.
 
-- `/home-base` is unlisted (noindex, out of the sitemap, linked from
-  nowhere) and stands apart from the rest: its own document rather than a
+- The unlisted pages live under `/unlisted/` (`UNLISTED_PREFIX` in
+  `src/lib/routes.ts`): noindex, out of the sitemap, linked from nowhere,
+  and each its own document rather than a `SitePage`, under
+  `src/pages/unlisted/`. A new one goes there too, with its path in
+  `UNLISTED_PATHS`. `/home-base` and `/retreat` were at the root before, and
+  redirect there for good (`UNLISTED_PAGE_REDIRECTS`), since their
+  addresses were already handed out.
+- `/unlisted/home-base` stands apart from the rest: its own document rather than a
   `SitePage`, with no nav, footer, page sky or words, only a card for each
   person by name (`HomeBaseCard.svelte`), with Horizon Time now where they
   are and a tiny glyph of where the sun is in their day, under the sky over
-  them now. That sky is `src/lib/sky.ts`'s, painted into the card rather
-  than behind the page, so a change to how the sky is drawn there
-  (`Sky.svelte`) may want making here too. Under the cards, a scrubber
+  them now. Every row of cards is full but the first, which takes what's
+  left over, centered, so seven across three go 1, 3, 3. That sky is
+  `src/lib/sky.ts`'s, painted into the card rather than behind the page,
+  so a change to how the sky is drawn there (`Sky.svelte`) may want making
+  here too. The glyph is `SunCircuit.svelte`, which the call service
+  (apps/call) also draws, with `lib/sky.ts` and `lib/horizon-pair.ts`, in
+  the panel of sky each person in a call is given: the package exports
+  all three, and the panel copies `Sky.svelte`'s stars, so a
+  change to them may want checking there. Under the cards, a scrubber
   (`HomeBaseScrubber.svelte`) moves every card together up to twelve hours
   either side of now, as an offset that keeps running with the clock; its
   glyph, Escape or a double-click bring it back to now. The people and
   their places are listed in the page itself.
-- `/retreat` is unlisted the same way and stands apart the same way: one
+- `/unlisted/retreat` stands apart the same way: one
   weekend's tentative schedule, written in Horizon Time in
   `src/data/retreat.ts`, laid out down the page along the sky over the house
   (`AgendaTimeline.svelte`, from `src/lib/agenda.ts`). A reading there
@@ -47,6 +59,27 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   at the edge for half an hour (`/api/retreat-forecast`), so the reader's
   browser asks only the site, and nothing about any reader goes to the
   service.
+- `/unlisted/documents` floats a few documents as sheets of paper in the sky
+  over the reader (`FloatingDocuments.svelte`, each sheet
+  `DocumentSheet.svelte`), around a search that narrows them as the reader
+  types (`src/lib/document-search.ts`: every word somewhere in a document's
+  title, address or picture's description). The documents are listed in
+  `src/data/documents.ts`, each a title, a link and a picture (WebP, in
+  `src/assets/documents`); the page's build fails on a document missing its
+  link or picture. A sheet is its picture, shown whole and shaped to it,
+  with the title set small under it as a footnote; the sheets share one
+  area, not one width. The sheets never open: each is one link, and opens
+  in a new tab. They are scattered around the
+  search, none covering another (`src/lib/floating-layout.ts`, dealt afresh
+  on each search, but seeded by the documents' ids rather than at random, so
+  the same documents land in the same places on every visit to a window the
+  same size until one is added, removed or renamed), as large as the window lets every match
+  stand apart; where even the smallest sheets can't all stand apart, they
+  stack in a grid under the search that scrolls. Which of the two is decided
+  for every document, not for the matches, so typing never moves the search
+  between them. Its sky is the site's own, drawn by `Base.astro` as on every page; the
+  page passes `bare`, which leaves out the nav, the footer and the music's
+  switch, and so the music too.
 - `src/components/` — `SitePage.astro` is the shell every page renders
   through, between the nav and the footer `Base.astro` puts on every page; `islands/` holds the now view, the converter and the pieces they
   use (the now view's place line), plus the converter's share button and the page's sky
@@ -58,7 +91,12 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   into fields drawn as segments (`LocalTimeField.svelte`,
   `HorizonTimeField.svelte`, sharing `src/lib/time-segments.ts`), not
   native time inputs, into which Firefox draws a clock button no CSS
-  reaches. The converter owns the moment and which side set it last. The clock is the reader's own place
+  reaches. The converter owns the moment and which side set it last. Its
+  shape before it mounts is `HorizonTimeConverterPending.svelte`, the clock
+  drawn by `ZoneClock` itself with `pending`, its words that only the
+  browser knows as bars (`TextPending.svelte`); a change to the converter's
+  or the clock's layout wants making there too, or the page moves when the
+  converter mounts. The clock is the reader's own place
   until they choose a city to plan in instead, for that visit only; where
   its place came from (the device, the IP's guess, a shared moment) is said
   in the clock's heading, never as coordinates under it. Cities
@@ -87,7 +125,15 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   the page's own sky eases in over it once the place is known. The swap
   that keeps the sky in place is `src/lib/page-swap.ts`. It also waits
   briefly for the new page's eagerly loaded pictures, so none comes in as
-  its alt text. Each page's stylesheet is inlined and differs with its
+  its alt text, and for its islands' modules, so a `client:only` island
+  mounts as the page comes in rather than leaving a hole a round trip or two
+  long. Those modules are evaluated on the page being left, so an island's
+  modules must do nothing at their top level that belongs to their own page.
+  The pages the nav lists are loaded ahead, islands' modules and all, once
+  the first page is in (`src/lib/page-warm.ts`, from `SiteNav.astro`), so
+  following one has nothing left to wait on. A link to a file rather than a
+  page says `data-astro-prefetch="false"`, or the router prefetches it on
+  hover like a page. Each page's stylesheet is inlined and differs with its
   components, so the swap replaces it; a face declared there would be
   declared again, unloaded, on every such navigation, and every line of
   text, the nav's included, would blink. So every `@font-face` lives in
@@ -111,7 +157,8 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   that read links, so neither gates a live page's first reading.
 - `/apps` is the apps' page, little more than where to get them: the
   calendar, for iPhone and Android, under Mobile, and the Apple Watch app
-  and the Garmin face under Watches, each as a badge (`BadgeRow.astro`,
+  and the Garmin face under Watches, and the Chrome extension under
+  Extensions, each as a badge (`BadgeRow.astro`,
   art in `src/assets/store-badges`), black for a light sky and white for a
   dark one, swapped by the `dark:` variant since the sky, not the system,
   sets the scheme. The Play badge downloads the Android app's release APK,
@@ -120,7 +167,11 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   is public, when it should link to the listing's address from the app's
   package instead; to ship a new build, copy its APK over that file; the
   Garmin badge links to the face's Connect IQ Store listing, and the Apple
-  Watch badge links nowhere until its store's address is known. Under
+  Watch badge links nowhere until its store's address is known. The
+  Chrome Web Store badge (`chrome-web-store.svg`) is Google's artwork, which
+  has no dark version, set on a white badge of the others' size and drawn
+  so under either sky; it links to the extension's Chrome Web Store
+  listing. Under
   them, once there are any, the Apple Watch faces: Apple's own, set up with
   the watch app's complications, listed in
   `src/assets/watch-faces/watch-faces.json` beside their previews, with the
@@ -160,9 +211,25 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   which shows whether it can be heard rather than whether it is meant to,
   starting at their first gesture, since browsers allow audio no sooner, and
   fading in and out however it starts or stops. It
-  follows the moment the sky is drawn for (`PageSky.svelte`), and
+  follows the moment the sky is drawn for (`PageSky.svelte`, which hands it
+  over through `SitePageSky.svelte`, the sky with the music), and
   `sunset-song.ts` thins it to its drone over the 15 minutes before sunset
   and fills it back in over the 15 after.
+- The call service (`apps/call`) draws its pages in this site's document,
+  sky and design, imported from here as `@horizon-time/web` (the `exports`
+  in `package.json`): `src/layouts/Shell.astro`, the document `Base.astro`
+  is built on (the head that guesses the sky, the faces, the body with the
+  sky behind the content, and slots for the rest); `PageSky.svelte`, which
+  carries no music, `SitePageSky.svelte` adding it for the site;
+  `ShareButton.svelte`; `src/styles/global.css`, whose `paper` utility is
+  the frosted surface of the nav, the music's switch and the call's
+  panels, and whose `button-press` is how every button, the call's
+  included, moves: colours easing, a little give under a press, a thin
+  icon growing in as it's swapped; the favicon; and `src/integrations/` (the inline-script plugin
+  and the browser floor). Those files, and everything they import, use
+  relative imports rather than `@/`, which is this tsconfig's alias and
+  doesn't resolve in a file built there. A change to any of them changes
+  the call too, so the call's CI runs on changes here.
 - `src/dev/` — pages injected only under `astro dev`
   (`src/integrations/dev-tools.mjs`).
 - `src/lib/sky.ts` is also the specification for the iOS widget's sky:

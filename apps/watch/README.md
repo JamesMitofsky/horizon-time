@@ -64,10 +64,14 @@ pnpm watch --reset  # the same, uninstalling first: fresh data and prompts
 It uses the simulator named in `SIMULATOR`, or else a booted Apple Watch, or
 else the first Apple Watch on the newest watchOS.
 
-To release, archive the `HorizonTime` scheme, the iOS stub that carries the
-watch app to the App Store, for Any iOS Device, and upload it from the
-Organizer. Its App Store record needs creating first, for
-`com.ordinaryshapes.horizontime`.
+To release, `pnpm watch-upload` (`scripts/build-ipa.sh` with `UPLOAD=1`)
+archives the `HorizonTime` scheme, the iOS stub that carries the watch app
+to the App Store, for any iOS device, and uploads it to App Store Connect
+with the account signed in to Xcode, as `pnpm ios-upload` does for the iPhone
+app. Without `UPLOAD=1` it only writes the `.ipa` to `build/`. Each build
+number is the date and time, so every upload is new; the version is
+`MARKETING_VERSION` in `project.yml`. Its App Store record needs creating
+first, for `com.ordinaryshapes.horizontime`.
 
 ## Sharing faces
 

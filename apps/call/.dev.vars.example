@@ -1,0 +1,27 @@
+# Local secrets for `pnpm dev` (copied to .dev.vars, which git ignores).
+# Production sets the same names with `wrangler secret put`.
+
+# Any long random string: `openssl rand -base64 48`.
+AUTH_SECRET=
+
+# A Realtime SFU app: dashboard → Realtime → Serverless SFU. Use a separate
+# app for development, so local calls don't share production's sessions.
+REALTIME_APP_ID=
+REALTIME_APP_SECRET=
+
+# A TURN key: dashboard → Realtime → TURN Server. Optional locally: without
+# one, browsers get STUN only, which works on most home networks.
+TURN_KEY_ID=
+TURN_KEY_API_TOKEN=
+
+# Sign in without OAuth on localhost. Never set this in production (it is
+# refused on any other host anyway).
+DEV_LOGIN=1
+
+# OAuth apps, for testing real sign-in locally. Callback URLs:
+#   http://localhost:5173/api/auth/github/callback
+#   http://localhost:5173/api/auth/google/callback
+# GITHUB_CLIENT_ID=
+# GITHUB_CLIENT_SECRET=
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=

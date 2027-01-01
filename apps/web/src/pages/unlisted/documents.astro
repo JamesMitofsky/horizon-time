@@ -1,0 +1,45 @@
+---
+/**
+ * A few documents, each a picture leading somewhere, floating as sheets of
+ * paper in the sky over the reader around a search that narrows them
+ * (FloatingDocuments.svelte). Each opens in a new tab. Under the site's
+ * own sky, drawn as on every page (Base.astro), but standing alone, as the
+ * other unlisted pages do: no nav, no footer, no music. Unlisted (routes.ts's
+ * `UNLISTED_PATHS`), and noindex. The documents are data/documents.ts.
+ */
+import Base from "@/layouts/Base.astro";
+import FloatingDocuments from "@/components/islands/FloatingDocuments.svelte";
+import {
+  DOCUMENTS,
+  DOCUMENTS_SEARCH_PLACEHOLDER,
+  DOCUMENTS_TITLE,
+} from "@/data/documents";
+
+/* Every document must have a picture, and somewhere to lead
+   (FloatingDocument). The type says so, but the build doesn't type-check,
+   so this is what stops a document without them from deploying: its sheet
+   would fail in the reader's browser instead. */
+const incomplete = DOCUMENTS.filter(
+  (doc) =>
+    !doc.href?.trim() || !doc.picture?.image?.src || !doc.picture.alt?.trim(),
+);
+if (incomplete.length > 0) {
+  throw new Error(
+    `Every floating document needs a link and a picture with alt text (data/documents.ts). Missing on: ${incomplete
+      .map((doc) => doc.id)
+      .join(", ")}`,
+  );
+}
+---
+
+<Base exactTitle={DOCUMENTS_TITLE} noindex bare>
+  {
+    /* Client-only: the sheets are placed by measuring the reader's window,
+      which a page built ahead of time can't know. */
+  }
+  <FloatingDocuments
+    client:only="svelte"
+    placeholder={DOCUMENTS_SEARCH_PLACEHOLDER}
+    documents={DOCUMENTS}
+  />
+</Base>

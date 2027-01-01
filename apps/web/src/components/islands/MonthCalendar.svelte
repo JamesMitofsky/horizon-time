@@ -56,11 +56,25 @@
       ISO-style, 1 = Monday through 7 = Sunday. */
   const weekInfo = (() => {
     try {
-      const l = new Intl.Locale(locale) as unknown as {
-        getWeekInfo?: () => { firstDay?: number; weekend?: number[] };
-        weekInfo?: { firstDay?: number; weekend?: number[] };
+      const l = new Intl.Locale(locale);
+      const info: unknown =
+        "getWeekInfo" in l && typeof l.getWeekInfo === "function"
+          ? l.getWeekInfo()
+          : "weekInfo" in l
+            ? l.weekInfo
+            : undefined;
+      if (typeof info !== "object" || info === null) return undefined;
+      const { firstDay, weekend } = info as Partial<
+        Record<"firstDay" | "weekend", unknown>
+      >;
+      return {
+        firstDay: typeof firstDay === "number" ? firstDay : undefined,
+        weekend:
+          Array.isArray(weekend) &&
+          weekend.every((d): d is number => typeof d === "number")
+            ? weekend
+            : undefined,
       };
-      return l.getWeekInfo?.() ?? l.weekInfo;
     } catch {
       return undefined;
     }
@@ -100,9 +114,13 @@
      height and shoves the rest of the page up and down. */
   const weeks = $derived.by(() => {
     const first = addLocalDays(view, -column(view));
-    return Array.from({ length: 6 }, (_, w) =>
-      Array.from({ length: 7 }, (_, i) => addLocalDays(first, w * 7 + i)),
-    );
+    return Array.from({ length: 6 }, (_, w) => {
+      const start = addLocalDays(first, w * 7);
+      return {
+        start,
+        days: Array.from({ length: 7 }, (_, i) => addLocalDays(start, i)),
+      };
+    });
   });
 
   /** The one day Tab lands on: the selection, if it is in the month being
@@ -119,7 +137,7 @@
   );
 
   const arrow =
-    "inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-sm transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100 dark:focus-visible:ring-gray-500";
+    "button-base size-8 justify-center rounded-full border-white/60 bg-white/30 text-muted shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_2px_8px_-4px_rgb(30_50_80/0.25)] backdrop-blur-md hover:bg-white/55 hover:text-ink dark:border-white/10 dark:bg-white/5 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] dark:hover:bg-white/10";
 
   async function onkeydown(e: KeyboardEvent, day: Date) {
     let target: Date;
@@ -202,9 +220,9 @@
         </tr>
       </thead>
       <tbody>
-        {#each weeks as week (week[0].getTime())}
+        {#each weeks as { start, days } (start.getTime())}
           <tr>
-            {#each week as day (day.getTime())}
+            {#each days as day (day.getTime())}
               {@const dayValue = toLocalDateValue(day)}
               {@const isSelected = dayValue === value}
               <!-- Days outside the month shown, and days already gone, are
@@ -227,15 +245,12 @@
                     onpick?.(dayValue);
                   }}
                   onkeydown={(e) => onkeydown(e, day)}
-                  class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-gray-500 dark:focus-visible:ring-offset-gray-900 {isSelected
+                  class="h-9 w-full rounded-md text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:outline-none dark:focus-visible:ring-gray-500 {isSelected
                     ? 'bg-gray-900 font-semibold text-white dark:bg-gray-100 dark:text-gray-900'
-                    : `hover:bg-gray-100 dark:hover:bg-gray-800 ${
+                    : `hover:bg-white/45 dark:hover:bg-white/10 ${
                         isWeekend ? 'bg-foreground/5' : ''
-                      } ${
-                        muted
-                          ? 'text-gray-400 dark:text-gray-600'
-                          : 'text-gray-900 dark:text-gray-100'
-                      }`} {dayValue === today && !isSelected
+                      } ${muted ? 'text-faint' : 'text-ink'}`} {dayValue ===
+                    today && !isSelected
                     ? 'font-semibold underline decoration-2 underline-offset-4'
                     : ''}"
                 >

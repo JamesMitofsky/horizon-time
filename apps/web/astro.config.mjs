@@ -6,8 +6,13 @@ import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 import devTools from "./src/integrations/dev-tools.mjs";
 import inlineScript from "./src/integrations/inline-script.mjs";
+import { BROWSERS } from "./src/integrations/browsers.mjs";
 import { createRequire } from "node:module";
-import { APP_PAGE_REDIRECTS, UNLISTED_PATHS } from "./src/lib/routes.ts";
+import {
+  APP_PAGE_REDIRECTS,
+  UNLISTED_PAGE_REDIRECTS,
+  UNLISTED_PATHS,
+} from "./src/lib/routes.ts";
 
 // Satori, which draws the Horizon Time share images, shapes text with
 // harfbuzzjs, and harfbuzzjs reads its `hb.wasm` off disk from a path it builds
@@ -31,12 +36,8 @@ const site = productionDomain
   ? `https://${productionDomain}`
   : "http://localhost:4321";
 
-// The browsers the site is built for, naming the floor its CSS is minified
-// to (see `cssTarget` below for why one is needed at all) and the one its
-// inline scripts are compiled to. Safari 15 is the binding one: it only
-// learned unprefixed `backdrop-filter` in 18, so it is what keeps
-// `-webkit-backdrop-filter` in the bundle.
-const browsers = ["chrome110", "firefox115", "safari15", "edge110"];
+// The browsers the site is built for (src/integrations/browsers.mjs).
+const browsers = BROWSERS;
 
 // https://astro.build/config
 export default defineConfig({
@@ -45,7 +46,7 @@ export default defineConfig({
   // Pages that have moved, sent on for good (lib/routes). The Vercel adapter
   // writes them into the deployment's own routing, so they answer with a
   // real redirect rather than a page that refreshes itself.
-  redirects: APP_PAGE_REDIRECTS,
+  redirects: { ...APP_PAGE_REDIRECTS, ...UNLISTED_PAGE_REDIRECTS },
   server: {
     // The dev server rejects any request whose Host header it doesn't
     // recognise — a DNS-rebinding guard, since a hostile page can point a

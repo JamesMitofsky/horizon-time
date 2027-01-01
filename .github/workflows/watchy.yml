@@ -1,0 +1,42 @@
+name: Watchy
+
+on:
+  pull_request:
+    paths: &paths
+      - "apps/watchy/**"
+      - "fixtures/horizon-time.json"
+      - ".github/workflows/watchy.yml"
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  # The watch's own C++, compiled for the runner and held to the fixtures.
+  port:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Check the port against the fixtures
+        run: node apps/watchy/scripts/check-port.mjs
+      - name: Check the tilset alerts
+        run: apps/watchy/scripts/check-alert.sh
+
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        revision: [v10, v15, v20, v3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      # With a place, so the reading's code is compiled too.
+      - run: cp apps/watchy/include/Place.example.h apps/watchy/include/Place.h
+      - run: apps/watchy/scripts/pio.sh run -e ${{ matrix.revision }}

@@ -2,7 +2,7 @@ import java.util.Properties
 
 // Horizon Time & Calendar for Android: the iOS app's calendar, a day or a
 // week at a time from the middle of one night to the middle of the next, and
-// its two widgets. Kotlin is built into AGP 9, so only the Compose compiler is
+// its widget. Kotlin is built into AGP 9, so only the Compose compiler is
 // applied beside it.
 plugins {
   alias(libs.plugins.android.application)
@@ -108,10 +108,5 @@ dependencies {
   implementation(libs.activity.compose)
   implementation(libs.core.ktx)
   implementation(libs.lifecycle.runtime.compose)
-  implementation(libs.glance.appwidget)
-  implementation(libs.datastore.preferences)
   implementation(libs.coroutines.android)
-  // Not used directly: lifts the WorkManager Glance runs on to a current
-  // one (see libs.versions.toml).
-  implementation(libs.work.runtime)
 }

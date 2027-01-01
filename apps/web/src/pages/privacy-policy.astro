@@ -7,7 +7,11 @@
     and location models (apps/ios, apps/watch), the Android manifest and
     location/calendar stores (apps/android), the iOS calendar store
     (apps/ios/HorizonCalendar/CalendarStore.swift), the Garmin face's place
-    (apps/garmin/source/Place.mc), and the site's location
+    (apps/garmin/source/Place.mc), the Chrome extension's place, what it
+    reads of Google Calendar's page and what it reads and writes through
+    Google Calendar's API (apps/chrome/src/background.ts, settings.ts,
+    content.ts, card.ts, api.ts, calendar.ts and tethers.ts, and the OAuth
+    scope scripts/build.mjs puts in its manifest), and the site's location
     (lib/viewer-location.svelte.ts, lib/request-location.ts), its storage
     (lib/remembered-place.ts, lib/kept-time-zones.ts), its links
     (lib/coordinates.ts) and its analytics (Base.astro). */
@@ -23,17 +27,18 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
 <ProsePage
   title="Privacy Policy"
   heading="Privacy Policy"
-  description="What Horizon Time's website and its iPhone, Android, Apple Watch and Garmin apps learn about you, what it's used for, and how to take it back."
-  effective="2026-12-05"
+  description="What Horizon Time's website, its iPhone, Android, Apple Watch and Garmin apps, and its Chrome extension learn about you, what it's used for, and how to take it back."
+  effective="2026-12-08"
   noindex
 >
   <p>
     {operatorName} makes Horizon Time: this website, at <a href={NOW_PATH}
       >{siteHost}</a
     >; Horizon Time &amp; Calendar, for iPhone, iPad and Android; Horizon Time,
-    for Apple Watch; and the Horizon Time watch face for Garmin watches. This
-    policy says what each of them learns about you, what it&apos;s used for,
-    where it goes, and how to take it back.
+    for Apple Watch; the Horizon Time watch face for Garmin watches; and Horizon
+    Time for Google Calendar, an extension for Chrome. This policy says what
+    each of them learns about you, what it&apos;s used for, where it goes, and
+    how to take it back.
   </p>
 
   <ProseSection heading="In short" id="in-short">
@@ -43,14 +48,15 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
         is sold or shared.
       </li>
       <li>
-        The apps send nothing about you to us or to anyone else. What they learn
-        stays on your device.
+        The apps and the extension send nothing about you to us or to anyone
+        else. What they learn stays on your device.
       </li>
       <li>
         Horizon Time counts from sunrise and sunset where you are, so it needs
-        to know roughly where that is. The apps work it out on your device. The
-        website guesses it from your IP address unless you let it use your
-        device&apos;s location, and keeps no record of it on its server.
+        to know roughly where that is. The apps and the extension work it out on
+        your device. The website guesses it from your IP address unless you let
+        it use your device&apos;s location, and keeps no record of it on its
+        server.
       </li>
     </ul>
   </ProseSection>
@@ -103,6 +109,20 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       Garmin&apos;s Connect IQ app, under Garmin&apos;s privacy policy.
     </p>
 
+    <h3>In Chrome</h3>
+    <p>
+      Horizon Time for Google Calendar asks Chrome for your computer&apos;s
+      location when it&apos;s installed, and again every hour while Chrome is
+      open, so it follows you when you travel. Chrome grants an extension this
+      when you add it, which is why Chrome lists it as able to detect your
+      physical location. Chrome finds the place through your computer&apos;s
+      location services, which run under their own privacy policies. The
+      extension rounds it to about a kilometre, works out sunrise and sunset in
+      your browser, and keeps the last place in its own storage in this browser,
+      which Chrome doesn&apos;t sync to your other computers. It is never sent
+      to us or to anyone else.
+    </p>
+
     <h3>On this website</h3>
     <p>
       When a page shows Horizon Time where you are, it first asks the
@@ -149,6 +169,61 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
     </p>
   </ProseSection>
 
+  <ProseSection heading="Google Calendar in Chrome" id="google-calendar">
+    <p>
+      Horizon Time for Google Calendar runs only on Google Calendar&apos;s
+      pages. There it reads which days the page is showing, where their hours
+      are drawn, whether its theme is dark, and where Calendar draws the current
+      time, so it can draw Horizon Time over them and tell whether Calendar
+      shows its hours in another time zone. When you click an event, it reads
+      which event that is from the page. It keeps the difference between
+      Calendar&apos;s time zone and the one you chose in its storage in this
+      browser, and sends nothing from the page anywhere.
+    </p>
+    <p>
+      Reading an event&apos;s times in Horizon Time, and adding or changing
+      events in Horizon Time, needs access to your Google Calendar, which the
+      extension asks for only when you first press <strong>Connect</strong> or save
+      an event in it, and Google then asks you to allow. It asks only to see and change
+      the events on calendars you own, not other people&apos;s calendars or your calendars&apos;
+      settings. Chrome holds the sign-in, and the extension asks Google&apos;s Calendar
+      API directly from your browser, so your events pass between your browser and
+      Google and nowhere else, never through us. With that access, the extension:
+    </p>
+    <ul>
+      <li>
+        reads an event when you click it, to show its start and end in Horizon
+        Time, and when you open it to edit;
+      </li>
+      <li>
+        adds, changes and deletes the events you add, change or delete in it,
+        with the title, times and repeat you give them;
+      </li>
+      <li>
+        for an event you keep to the sun, stores with the event in your Google
+        Calendar where it sits in the day and the approximate place whose sun it
+        follows, rounded to about a kilometre, as private properties of your
+        copy of the event: people you invite don&apos;t get them, but other apps
+        you&apos;ve let read that calendar can;
+      </li>
+      <li>
+        moves those events, and the coming three months of those that repeat, to
+        stay with the sun, every six hours while Chrome is open, and remembers
+        in its storage in this browser which of your calendars hold them. People
+        you&apos;ve invited see the new times, as they would if you&apos;d moved
+        the event yourself.
+      </li>
+    </ul>
+    <p>
+      It reads no other events, and it uses what it reads only to show and keep
+      your events as described here. Its use of information received from
+      Google&apos;s APIs adheres to the <a
+        href="https://developers.google.com/terms/api-services-user-data-policy"
+        >Google API Services User Data Policy</a
+      >, including its Limited Use requirements.
+    </p>
+  </ProseSection>
+
   <ProseSection heading="Shared moments" id="shared-moments">
     <p>
       The website&apos;s planner can share a moment as a link. The link itself
@@ -178,13 +253,14 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       secure the site.
     </p>
     <p>
-      The apps contain no analytics, crash-reporting or advertising code. If
-      you&apos;ve chosen in your device&apos;s settings to share analytics or
-      diagnostics with app developers, Apple or Google Play may give us crash
-      reports and usage statistics that don&apos;t identify you. That sharing is
-      theirs, under their own privacy policies, and you can turn it off in
-      Settings → Privacy &amp; Security → Analytics &amp; Improvements on Apple
-      devices, or Settings → Privacy → Usage &amp; diagnostics on Android.
+      The apps and the extension contain no analytics, crash-reporting or
+      advertising code. If you&apos;ve chosen in your device&apos;s settings to
+      share analytics or diagnostics with app developers, Apple or Google Play
+      may give us crash reports and usage statistics that don&apos;t identify
+      you. That sharing is theirs, under their own privacy policies, and you can
+      turn it off in Settings → Privacy &amp; Security → Analytics &amp;
+      Improvements on Apple devices, or Settings → Privacy → Usage &amp;
+      diagnostics on Android.
     </p>
   </ProseSection>
 
@@ -220,9 +296,11 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
         request&apos;s IP address, and runs its analytics.
       </li>
       <li>
-        <strong>Google</strong> distributes the Android app through Google Play, and
-        receives what you send if you choose to add a shared moment from the website
-        to Google Calendar.
+        <strong>Google</strong> distributes the Android app through Google Play, makes
+        Chrome, which the extension runs in and asks for your location, holds your
+        calendar and the events the extension reads and changes there once you connect
+        it, and receives what you send if you choose to add a shared moment from the
+        website to Google Calendar.
       </li>
     </ul>
     <p>
@@ -249,6 +327,12 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       <li>
         <strong>On a Garmin watch</strong>, the last place stays on the watch
         until you remove the face.
+      </li>
+      <li>
+        <strong>In Chrome</strong>, the extension keeps its place and choices
+        until you remove the extension, which deletes them too. What it stored
+        with an event you kept to the sun stays with that event in your Google
+        Calendar until you untie or delete the event.
       </li>
       <li>
         <strong>On the website</strong>, your browser keeps its places until you
@@ -282,6 +366,16 @@ const siteHost = new URL(NOW_PATH, Astro.site).host;
       <li>
         <strong>Garmin:</strong> turn off the typed-in place in the face&apos;s settings
         in the Connect IQ app, or remove the face.
+      </li>
+      <li>
+        <strong>Chrome:</strong> turn Chrome off in your computer&apos;s location
+        settings (on a Mac, System Settings → Privacy &amp; Security → Location Services),
+        and the extension keeps the last place it had; or remove the extension, which
+        removes that place too. To take back its access to your Google Calendar, remove
+        Horizon Time for Google Calendar from <a
+          href="https://myaccount.google.com/connections"
+          >your Google Account&apos;s third-party connections</a
+        >; your events stay as they are.
       </li>
       <li>
         <strong>The website:</strong> block its use of your location in your browser&apos;s

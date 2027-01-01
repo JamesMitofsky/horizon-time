@@ -126,7 +126,12 @@ relative to `apps/ios/`.
   match, detached ones included (`realign`), as Calendar's own "future
   events" overrides single moves. Deleting ends a tether once nothing of
   the event is left. The arithmetic is the kit's
-  (`SunTether.swift`, `TetheredEvent.swift`). Known limits: nothing moves
+  (`SunTether.swift`, `TetheredEvent.swift`), and `SunTether.swift` ports
+  `packages/horizon-time/src/sun-tether.ts`, which is its specification:
+  change the TypeScript first, run `pnpm fixtures`, and make the Swift pass
+  against `fixtures/sun-tether.json` (`SunTetherFixtureTests`). An anchor's
+  JSON is the same on both sides, so the Chrome extension's tethers, which
+  it keeps on the events themselves, read as the app's would. Known limits: nothing moves
   while the app is closed; changing "this and future events" of a series in
   another app can start a new series the app doesn't know; and the tethers
   stay on the one device.

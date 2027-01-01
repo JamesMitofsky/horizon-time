@@ -107,12 +107,11 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     }
   }
 
-  /* The capsule: paper over the sky, thin enough to let it through, frosted
-     so text scrolled under it stays out of the way. Not there at the top of
-     the page, where the bar sits on the sky itself. Its edge is a hairline
-     of light, as paper catches it, and its shadow is soft and low. */
+  /* The capsule: paper over the sky (the `paper` utility), frosted so text
+     scrolled under it stays out of the way. Not there at the top of the
+     page, where the bar sits on the sky itself. */
   .site-nav-surface {
-    @apply absolute inset-y-0 left-0 w-full rounded-full border border-white/70 bg-[#fbf6ee]/80 opacity-0 shadow-[0_8px_30px_-6px_rgb(60_40_20/0.18),0_1px_2px_rgb(60_40_20/0.06)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-[#141821]/70 dark:shadow-[0_8px_30px_-6px_rgb(0_0_0/0.5)];
+    @apply absolute inset-y-0 left-0 w-full rounded-full paper opacity-0;
     transition: opacity var(--nav-duration) var(--nav-ease);
 
     [data-compact] > & {
@@ -245,6 +244,8 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 </style>
 
 <script>
+  import { warmPages } from "@/lib/page-warm";
+
   /* Run once, on the first page loaded: the nav is kept across navigations,
      so this script's listeners outlive every page after it. Elements are
      looked up when needed rather than held, so nothing here depends on that
@@ -292,7 +293,11 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     if (!p || p.nav.hasAttribute("data-compact") === compact) return;
     const { nav, surface, brand, links } = p;
     const moving = [brand, links];
-    const before = [surface, ...moving].map((el) => el.getBoundingClientRect());
+    const surfaceFrom = surface.getBoundingClientRect();
+    const movingFrom = moving.map((el) => ({
+      el,
+      from: el.getBoundingClientRect(),
+    }));
 
     for (const el of [surface, ...moving]) {
       for (const running of el.getAnimations()) {
@@ -305,7 +310,6 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 
     const options = timing();
     const navBox = nav.getBoundingClientRect();
-    const [surfaceFrom, ...movingFrom] = before;
     surface.animate(
       [
         {
@@ -316,9 +320,8 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
       ],
       options,
     );
-    moving.forEach((el, i) => {
+    movingFrom.forEach(({ el, from }) => {
       const to = el.getBoundingClientRect();
-      const from = movingFrom[i];
       const dx = from.left - to.left;
       const dy = from.top + from.height / 2 - (to.top + to.height / 2);
       el.animate(
@@ -396,4 +399,10 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
   const relayout = () => setActive(location.pathname, false);
   addEventListener("resize", relayout);
   document.fonts.ready.then(relayout);
+
+  /* The pages the nav lists are where readers go from any page, so each is
+     loaded, islands and all, once the first page is in, and following one
+     swaps it in whole at once (lib/page-warm). */
+  const listed = parts()?.links.querySelectorAll<HTMLAnchorElement>("a");
+  if (listed) warmPages(listed);
 </script>

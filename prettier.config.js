@@ -35,5 +35,11 @@ export default {
   overrides: [
     { files: "*.astro", options: { parser: "astro" } },
     { files: "*.svelte", options: { parser: "svelte" } },
+    // The call service's stylesheet imports the site's and adds its own
+    // utilities, which the site's doesn't know to sort.
+    {
+      files: "apps/call/**",
+      options: { tailwindStylesheet: "./apps/call/src/client/styles.css" },
+    },
   ],
 };

@@ -61,13 +61,13 @@ export function forecastOver(
     ({ start, end }) =>
       Date.parse(start) < to.getTime() && Date.parse(end) > from.getTime(),
   );
-  if (!over.length) return null;
+  const [first] = over;
+  if (!first) return null;
   const temperatures = over.map((h) => h.temperature);
   const chances = over.flatMap((h) =>
     h.precipitation === null ? [] : [h.precipitation],
   );
   const chance = chances.length ? Math.max(...chances) : 0;
-  const [first] = over;
   return {
     low: Math.min(...temperatures),
     high: Math.max(...temperatures),

@@ -1,22 +1,32 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import Sky from "@/components/islands/Sky.svelte";
+  /* Relative imports, not `@/`: the call service draws this sky too
+     (apps/call), and the alias is this site's tsconfig, which doesn't reach
+     a file built there. */
+  import Sky from "./Sky.svelte";
   import {
     isFoundInBrowser,
     liveSky,
     type PageSkySource,
     type SkyMoment,
-  } from "@/lib/page-sky.svelte";
-  import { skyMusic } from "@/lib/music/sky-music.svelte";
-  import { ViewerLocation } from "@/lib/viewer-location.svelte";
+  } from "../../lib/page-sky.svelte";
+  import { ViewerLocation } from "../../lib/viewer-location.svelte";
 
   /**
    * The page's sky, as the page says what it is drawn for (lib/page-sky).
    * Rendered once and kept across navigations (Base.astro), taking each new
    * page's `source` as a new prop, so going to a page whose moment draws the
    * same sky changes nothing, and one whose moment differs eases into it.
+   * `onshown` hears each moment the sky is drawn for, as the reader sees it;
+   * the site's music follows it (SitePageSky.svelte).
    */
-  let { source }: { source: PageSkySource } = $props();
+  let {
+    source,
+    onshown,
+  }: {
+    source: PageSkySource;
+    onshown?: (moment: SkyMoment | null) => void;
+  } = $props();
 
   const MINUTE_MS = 60 * 1000;
 
@@ -84,9 +94,7 @@
     return last;
   });
 
-  /* The music follows the sky drawn, as the reader sees it: now's on a live
-     page, the planned moment's on the planner (lib/music). */
-  $effect(() => skyMusic.follow(shown));
+  $effect(() => onshown?.(shown));
 </script>
 
 <!-- A page with no sky to show yet — opened cold, or its place never found

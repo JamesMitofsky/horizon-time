@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Horizon Time widget (widget/HorizonTimeWidget.kt), which fills it in.
+     Each count is a Chronometer, which the launcher runs by itself, so the
+     time goes on being right between the app's redraws. Figures are all one
+     width (`tnum`), so the label beside them holds still as they change. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <ImageView
+    android:id="@+id/sky"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY" />
+
+  <LinearLayout
+    android:id="@+id/content"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom"
+    android:orientation="vertical">
+
+    <LinearLayout
+      android:id="@+id/reading"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal">
+
+      <Chronometer
+        android:id="@+id/reading_count"
+        style="@style/WidgetReading" />
+
+      <TextView
+        android:id="@+id/reading_label"
+        style="@style/WidgetReading" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/flipside"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal">
+
+      <Chronometer
+        android:id="@+id/flipside_count"
+        style="@style/WidgetReading" />
+
+      <TextView
+        android:id="@+id/flipside_label"
+        style="@style/WidgetReading" />
+    </LinearLayout>
+
+    <!-- In the readings' place, where there are none. -->
+    <TextView
+      android:id="@+id/headline"
+      style="@style/WidgetReading"
+      android:visibility="gone" />
+
+    <TextView
+      android:id="@+id/note"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:textSize="12sp"
+      android:textStyle="bold"
+      android:visibility="gone" />
+  </LinearLayout>
+</FrameLayout>

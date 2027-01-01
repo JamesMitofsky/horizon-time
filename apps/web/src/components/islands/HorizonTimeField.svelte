@@ -89,13 +89,13 @@
     }
     if (!e.inputType.startsWith("insert")) return;
     const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
-    let at: Part = part;
-    for (let i = 0; i < text.length && at !== "label"; i++) {
-      const char = text[i];
+    let at: Part | undefined = part;
+    for (let i = 0; i < text.length && at && at !== "label"; i++) {
+      const char = text.charAt(i);
       if (/\d/.test(char)) {
         if (typeDigit(at, char)) {
           at = neighbour(at, 1);
-          typer.advanced(at);
+          if (at) typer.advanced(at);
         }
       } else if (/[:.\s]/.test(char)) {
         typer.reset();

@@ -1,0 +1,15 @@
+---
+// Set as the site's page not found is (apps/web's 404.astro).
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Page not found">
+  <div class="page-column flex flex-1 flex-col items-center justify-center">
+    <div class="flex flex-col items-center gap-5 text-center">
+      <h1 class="mb-4 text-3xl font-semibold">
+        There&apos;s nothing at this address.
+      </h1>
+      <a href="/" class="button-main"> Home </a>
+    </div>
+  </div>
+</Page>
