@@ -39,9 +39,22 @@ export interface AgendaPart {
   minutes: number;
 }
 
+/** Where a span happens, as an address a map can find. */
+export interface AgendaPlace {
+  address: string;
+}
+
+/** A page a span points to, such as the house's listing. */
+export interface AgendaLink {
+  label: string;
+  href: string;
+}
+
 export interface AgendaSpan {
   kind: "span";
   title: string;
+  /** Who leads it, set above its title. */
+  lead?: string;
   from: string;
   /** Null for a span with no set end, drawn trailing off. */
   to: string | null;
@@ -55,6 +68,8 @@ export interface AgendaSpan {
   /** A night's sleep: drawn short, as the nights between things are, rather
       than to scale. */
   rest?: boolean;
+  place?: AgendaPlace;
+  link?: AgendaLink;
 }
 
 /** Something that happens at a moment rather than over a stretch: a landing,
@@ -95,6 +110,7 @@ export interface ResolvedPart extends AgendaPart {
 
 export interface ResolvedSpan {
   title: string;
+  lead: string | null;
   from: ResolvedMoment;
   to: ResolvedMoment | null;
   end: Date;
@@ -103,6 +119,8 @@ export interface ResolvedSpan {
   tentative: boolean;
   parts: ResolvedPart[];
   rest: boolean;
+  place: AgendaPlace | null;
+  link: AgendaLink | null;
 }
 
 /** How tall an hour is, in pixels, before a card stretches its row. */
@@ -245,6 +263,7 @@ function resolveSpan(
 
   return {
     title: span.title,
+    lead: span.lead ?? null,
     from,
     to,
     end,
@@ -253,6 +272,8 @@ function resolveSpan(
     tentative: span.tentative ?? false,
     parts,
     rest: span.rest ?? false,
+    place: span.place ?? null,
+    link: span.link ?? null,
   };
 }
 
