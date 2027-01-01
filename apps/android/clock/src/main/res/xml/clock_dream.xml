@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The clock draws its own time, so the system's clock and complications
+     stay off it (Android 13 and later; older ones ignore the attribute). The
+     system's screen saver page offers the clock's settings beside it. -->
+<dream xmlns:android="http://schemas.android.com/apk/res/android"
+  android:settingsActivity="com.ordinaryshapes.horizonclock/.SettingsActivity"
+  android:showClockAndComplications="false" />

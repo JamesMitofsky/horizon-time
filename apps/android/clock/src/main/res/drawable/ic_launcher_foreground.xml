@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The iOS app's icon mark (apps/ios/AppIcon.svg), itself the site's
+     favicon (apps/web/public/favicon.svg): a circle in three layers of equal
+     height, golden hour over twilight over night, the middle one whole beneath
+     the other two so no seam shows the background through.
+
+     Redrawn here at the scale of an adaptive icon's 108dp canvas: the SVG's
+     1024 units map so its 320-unit circle is 22.5dp across the middle, the
+     same share of the 72dp a launcher shows as the circle takes of the iOS
+     icon. Keep it in step with AppIcon.svg, and with the calendar's copy
+     (apps/android/app/src/main/res/drawable), which it repeats. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp"
+  android:height="108dp"
+  android:viewportWidth="108"
+  android:viewportHeight="108">
+  <path
+    android:fillColor="#e59b94"
+    android:pathData="M31.5,54a22.5,22.5 0,1 0,45 0a22.5,22.5 0,1 0,-45 0Z" />
+  <path
+    android:fillColor="#fad18a"
+    android:pathData="M32.7868,46.5A22.5,22.5 0,0 1,75.2132 46.5Z" />
+  <path
+    android:fillColor="#6778aa"
+    android:pathData="M75.2132,61.5A22.5,22.5 0,0 1,32.7868 61.5Z" />
+</vector>
