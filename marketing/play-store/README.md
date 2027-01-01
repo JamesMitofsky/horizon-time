@@ -1,6 +1,6 @@
 # Google Play Store Release & Assets
 
-Everything needed to build, package, and publish **Horizon Time & Calendar** (`com.ordinaryshapes.horizoncalendar`) on the Google Play Store.
+Everything needed to build, package, and publish **Sun Time** (`com.ordinaryshapes.horizoncalendar`) on the Google Play Store.
 
 ## What's in this folder
 
@@ -39,7 +39,7 @@ Google Play does not allow creating a brand-new app purely via API. Follow these
 ### 2. Create the app in Google Play Console (one-time)
 
 - [ ] Open [Google Play Console](https://play.google.com/console) → **Create app**:
-  - **App name:** `Horizon Time & Calendar`
+  - **App name:** `Sun Time`
   - **Default language:** English (United States)
   - **App or game:** App · **Free or paid:** Free
 - [ ] Complete **Policy → App content** (Privacy Policy URL, App Access, Ads, Content Rating, Target Audience, Data Safety, News/Gov/Health/Finance) using the exact answers in [`play-console-declarations.md`](./play-console-declarations.md).
@@ -64,7 +64,7 @@ Google Play does not allow creating a brand-new app purely via API. Follow these
 
 ### 4. _(Optional)_ Enable one-command CLI uploads for future builds
 
-- [ ] In Play Console → **Users and permissions** (or **Setup → API access**), link a Google Cloud project and create a service account with **Release Manager** access for `Horizon Time & Calendar`.
+- [ ] In Play Console → **Users and permissions** (or **Setup → API access**), link a Google Cloud project and create a service account with **Release Manager** access for `Sun Time`.
 - [ ] Download the JSON key to `apps/android/play-service-account.json` (gitignored) or `~/.config/google-play-service-account.json`.
 - [ ] Validate and upload from your terminal:
 

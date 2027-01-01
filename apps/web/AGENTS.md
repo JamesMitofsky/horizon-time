@@ -17,9 +17,8 @@ other noindex page are left out of the sitemap (`UNLISTED_PATHS`). The policy
 describes what the site and the apps actually do with what they learn, so a
 change to that — a new permission, a new service, data sent anywhere new —
 needs a new version of the policy, with a new effective date. `/info`
-describes the standard as `@horizon-time/core` implements it, so a change to
-the spec's labels is a change there too. It closes on Paragonday Systems' credit
-(`ParagondayCredit.svelte`), the one page that carries it.
+has no copy for now; it carries only Paragonday Systems' credit
+(`ParagondayCredit.svelte`), the one page that does.
 
 - The unlisted pages live under `/unlisted/` (`UNLISTED_PREFIX` in
   `src/lib/routes.ts`): noindex, out of the sitemap, linked from nowhere,
@@ -183,12 +182,8 @@ the spec's labels is a change there too. It closes on Paragonday Systems' credit
   `/ios-app` and `/apple-watch`, which redirect to it
   (`APP_PAGE_REDIRECTS` in `src/lib/routes.ts`), since the App Store
   listings and links already out in the world name them.
-- `/info` also explains how the calendar shades its day, golden hour,
-  twilight and night bands, written from the code (`packages/horizon-time`,
-  suncalc beneath it, and the iOS app's `Daylight.swift`). Nothing checks
-  the prose against them, so a change to any of those that changes what the
-  page states changes the page too. The rest of how the app calculates the
-  sun is kept in `docs/ai/sun-calculation.md`.
+- How the app calculates the sun, and the calendar's golden hour, twilight
+  and night bands, is kept in `docs/ai/sun-calculation.md`.
 - `src/lib/` — shareable moments (`horizon-moment.ts`), their preview image and the current reading's
   (`horizon-moment-image.ts`) and calendar event
   (`horizon-moment-calendar.ts`), and the viewer's location

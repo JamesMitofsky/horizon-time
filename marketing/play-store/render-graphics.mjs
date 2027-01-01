@@ -1,4 +1,4 @@
-// Render Google Play Store graphics for Horizon Time & Calendar:
+// Render Google Play Store graphics for Sun Time:
 //   - metadata/en-US/images/icon.png           (512x512 PNG, from apps/ios/AppIcon.svg)
 //   - metadata/en-US/images/featureGraphic.png (1024x500 24-bit PNG, no alpha)
 //
@@ -117,7 +117,7 @@ const element = {
                   letterSpacing: "-0.02em",
                   textShadow: "0 2px 16px rgba(15, 20, 40, 0.25)",
                 },
-                children: "Horizon Time & Calendar",
+                children: "Sun Time",
               },
             },
             {

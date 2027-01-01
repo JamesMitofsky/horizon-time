@@ -1,4 +1,4 @@
-# Google Play Console Declarations — Horizon Time & Calendar
+# Google Play Console Declarations — Sun Time
 
 Ready-to-use answers for every one-time declaration required in **Google Play Console → App content** and **Store settings** for `com.ordinaryshapes.horizoncalendar`.
 
@@ -6,7 +6,7 @@ Ready-to-use answers for every one-time declaration required in **Google Play Co
 
 ## 1. Create App (initial setup)
 
-- **App name:** `Horizon Time & Calendar`
+- **App name:** `Sun Time`
 - **Default language:** English (United States) — `en-US`
 - **App or game:** App
 - **Free or paid:** Free
@@ -63,7 +63,7 @@ Ready-to-use answers for every one-time declaration required in **Google Play Co
 
 ## 8. Data Safety
 
-Horizon Time & Calendar makes **zero network requests** (`INTERNET` is not even declared in the manifest), has no analytics/crash SDKs, no accounts, and keeps everything strictly on-device.
+Sun Time makes **zero network requests** (`INTERNET` is not even declared in the manifest), has no analytics/crash SDKs, no accounts, and keeps everything strictly on-device.
 
 - **Does your app collect or share any of the required user data types?** **No**
   - _(Under Google Play's Data Safety definitions, "collect" means transmitting data off the user's device. Reading calendars and approximate location strictly on-device without transmitting them off the device is NOT data collection under Play policy.)_

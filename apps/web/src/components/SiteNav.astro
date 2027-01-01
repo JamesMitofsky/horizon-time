@@ -1,10 +1,11 @@
 ---
 /**
- * The site's nav: Horizon Time's name, and its pages, with the one being read
+ * The site's nav: the site's mark, and its pages, with the one being read
  * marked by a pill. At the top of a page it is a plain bar across the column,
- * the name written out at one end and the pages at the other; once the page
- * leaves the top it draws in to a capsule in the middle, floating over the
- * page, with the name reduced to the mark. Back at the top, it lets go again.
+ * the mark at one end and the pages at the other; once the page leaves the
+ * top it draws in to a capsule in the middle, floating over the page. Back
+ * at the top, it lets go again. The mark stands alone, with no name written
+ * beside it.
  *
  * Rendered once per page by Base.astro, as a child of the body that the
  * router keeps in place across navigations (lib/page-swap), so it is never
@@ -33,7 +34,6 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     <nav aria-label="Site" class="site-nav">
       <span class="site-nav-surface" aria-hidden="true"></span>
       <a href={NOW_PATH} class="site-nav-brand" aria-label={siteName}>
-        <span class="site-nav-wordmark">{siteName}</span>
         {
           /* The mark the favicon draws (public/favicon.svg), its night layer
             lifted on a dark sky as the favicon's is on a dark tab bar. */
@@ -119,54 +119,9 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
     }
   }
 
-  /* The name: written out at the top of the page, the mark once drawn in.
-     Both sit in one cell, at its start, and cross-fade. The one on its way
-     out leaves the flow, so the cell is as wide as the one coming in; the
-     wordmark, going, spills over the links as it fades, rather than being
-     cut short. */
+  /* The mark, the same at the top of the page and drawn in. */
   .site-nav-brand {
-    @apply relative z-10 grid shrink-0 items-center text-ink;
-    > * {
-      grid-area: 1 / 1;
-      justify-self: start;
-      transition:
-        opacity var(--nav-duration) var(--nav-ease),
-        scale var(--nav-duration) var(--nav-ease),
-        filter var(--nav-duration) var(--nav-ease);
-    }
-  }
-
-  .site-nav-wordmark {
-    @apply font-bitter text-lg font-semibold tracking-tight whitespace-nowrap;
-  }
-
-  .site-nav-mark {
-    @apply pointer-events-none absolute opacity-0 blur-[2px];
-    scale: 0.7;
-  }
-
-  /* On a phone, the name and every page don't fit the column side by side,
-     so the mark stands for the name there at the top of the page, too. */
-  @media (width < 40rem) {
-    .site-nav-wordmark {
-      display: none;
-    }
-    .site-nav-mark {
-      @apply pointer-events-auto static opacity-100 blur-none;
-      scale: 1;
-    }
-  }
-
-  [data-compact] {
-    .site-nav-wordmark {
-      @apply pointer-events-none absolute opacity-0 blur-[2px];
-      scale: 0.9;
-      transform-origin: left center;
-    }
-    .site-nav-mark {
-      @apply pointer-events-auto static opacity-100 blur-none;
-      scale: 1;
-    }
+    @apply relative z-10 flex shrink-0 items-center text-ink;
   }
 
   .site-nav-links {
@@ -221,7 +176,6 @@ const here = Astro.url.pathname.replace(/(.)\/$/, "$1");
 
   @media (prefers-reduced-motion: reduce) {
     .site-nav-surface,
-    .site-nav-brand > *,
     .site-nav-pill {
       transition: none !important;
     }

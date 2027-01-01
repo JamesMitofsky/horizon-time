@@ -1,4 +1,4 @@
-# Horizon Time for Watchy
+# Sun Time for Watchy
 
 A watch face for [Watchy](https://watchy.sqfmi.com), the open-source e-paper
 watch: the reading large with its label's initials beneath, inside a dial of the

@@ -1,6 +1,6 @@
 # AGENTS.md — the Chrome extension
 
-Horizon Time for Google Calendar, a Manifest V3 extension that draws Horizon
+Sun Time for Google Calendar, a Manifest V3 extension that draws Horizon
 Time down the left of Google Calendar's day and week views as Calendar's
 hours: each Horizon Time line with its clock time beneath, as the iOS app's
 gutter reads, over Calendar's own hour labels. Behind the grid it tints each

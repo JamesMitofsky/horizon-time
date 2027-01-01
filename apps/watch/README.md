@@ -1,4 +1,4 @@
-# Horizon Time for Apple Watch
+# Sun Time for Apple Watch
 
 Horizon Time on your wrist: how long since or until the sun crosses the
 horizon where you are, `4:30 pastrise`, with its flipside beneath,

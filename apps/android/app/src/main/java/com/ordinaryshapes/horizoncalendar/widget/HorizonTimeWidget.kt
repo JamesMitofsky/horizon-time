@@ -215,7 +215,7 @@ object HorizonTimeWidget {
     } else {
       views.setTextViewText(R.id.headline, "Horizon Time")
       views.setTextViewTextSize(R.id.headline, TypedValue.COMPLEX_UNIT_DIP, 24f)
-      views.setTextViewText(R.id.note, "Open Horizon Time & Calendar to find your sunrise.")
+      views.setTextViewText(R.id.note, "Open Sun Time to find your sunrise.")
     }
     return views
   }
