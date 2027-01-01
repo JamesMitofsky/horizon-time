@@ -236,7 +236,8 @@ it.
   `Sky.svelte`, but not its clouds, which would mostly drift behind the
   picture), or plain paper where they couldn't be placed. Their camera
   is inset in it with a margin of sky all round, and under the camera a
-  band on that sky gives their name, city and Horizon Time there, with
+  band on that sky gives their name and Horizon Time there (not their
+  city, which the call doesn't show), with
   the site's sun-circuit glyph (`SunCircuit.svelte`). The picture takes
   its camera's shape, never cropped, as large as the panel allows less
   its margin and the band (the panel is a size container, and the margin
@@ -344,7 +345,8 @@ it.
   `layers.ts` allows. You see yourself before joining, and in the call only when you
   peek.
 - **Everyone's rough place is shown to the call**, as the sky round their
-  tile and the city in its band, from Cloudflare's IP geolocation, said
+  tile and the Horizon Time in its band, from Cloudflare's IP geolocation
+  (the city comes in the roster too but isn't drawn), said
   under Join. The spec has no such feature, and its privacy notice
   (which isn't built yet) should name it.
 - **Reconnect replaces the connection instead of restarting ICE.**

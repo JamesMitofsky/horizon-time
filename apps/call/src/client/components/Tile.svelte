@@ -2,8 +2,9 @@
   // One participant's tile: a panel of the stage painted with the sky over
   // them now (shared/mosaic.ts lays the panels out), their camera inset in
   // it with the sky all round, and under the camera a band giving their
-  // name, their city and Horizon Time where they are, on that sky, as the
-  // site's home-base cards give them (apps/web's HomeBaseCard.svelte).
+  // name and Horizon Time where they are, on that sky, after the site's
+  // home-base cards (apps/web's HomeBaseCard.svelte), less the city: the
+  // sky and the reading already say where they are.
   // Under a shared screen it's a thumbnail instead, in a thin frame of that
   // sky. Tiles report their picture's size and whether it's on screen,
   // which decides the layer it pulls (C-5).
@@ -327,7 +328,7 @@
 {/snippet}
 
 <!-- The band under the picture: where the sun is in their day, who they
-     are, where, and Horizon Time there now, on their sky. -->
+     are, and Horizon Time there now, on their sky. -->
 {#snippet band()}
   <div class="flex h-(--band) items-center gap-2 px-1" style={scheme}>
     {#if pair && sky}
@@ -341,14 +342,6 @@
     <span class="truncate font-mulish text-xs font-bold tracking-wide text-ink">
       {p.name}
     </span>
-    <!-- The city gives way before the name does. -->
-    {#if p.place?.city}
-      <span
-        class="shrink-[8] truncate text-[calc(var(--text-xs)*0.9)] font-semibold text-muted"
-      >
-        {p.place.city}
-      </span>
-    {/if}
     {#if p.quality && p.quality !== "good"}
       {@const q = QUALITY[p.quality]}
       <!-- The unlit bars in the band's own ink, so they show on a light
