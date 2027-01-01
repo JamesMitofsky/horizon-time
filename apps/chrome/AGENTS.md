@@ -1,6 +1,6 @@
 # AGENTS.md — the Chrome extension
 
-Horizon Time for Google Calendar, a Manifest V3 extension that draws Horizon
+Paragonday, a Manifest V3 extension that draws Horizon
 Time down the left of Google Calendar's day and week views as Calendar's
 hours: each Horizon Time line with its clock time beneath, as the iOS app's
 gutter reads, over Calendar's own hour labels. Behind the grid it tints each
@@ -178,12 +178,24 @@ here means the same instant there, and each day's light
   that keeps the extension's ID the one the client was registered for.
 - `scripts/build.mjs` (`pnpm --filter @horizon-time/chrome build`) —
   bundles every script with esbuild into `dist/` as IIFEs, since content
-  scripts can't be modules, and renders the icons from the site's favicon
-  (`apps/web/public/favicon.svg`): Chrome wants PNG, which the repository
-  keeps out. `--zip` (`package`) also zips `dist/` for the Chrome Web Store
+  scripts can't be modules, and renders the icons from `src/icon.svg`,
+  Paragonday's mark on a tile of its teal: Chrome wants PNG, which the
+  repository keeps out. `--zip` (`package`) also zips `dist/` for the Chrome Web Store
   into `build/`. `HORIZON_OAUTH_CLIENT_ID` and `HORIZON_EXTENSION_KEY`,
   given together, build in Calendar's API (the README says how to get
   them); `--out` builds somewhere other than `dist/`.
+- Paragonday's brand, on what the extension draws for itself (the popup,
+  options page, sheet, card and Alt-drag draft): its teal `#118080` for
+  readings and the main control, `#111111` text on off-white `#f9fafb`,
+  slate `#b7cad2` lines, and purple `#6f3fcf` for the sheet's focus; the
+  options page heads with the lockup (`src/paragonday-systems-lockup.svg`,
+  the brand file unchanged). The type is Plantin MT Pro Light, Gitan Latin
+  Medium for headings and controls (and the whole sheet, which is all
+  fields), and GLC Plantin for readings, named
+  first in each stack but not bundled, since the brand's licences cover its
+  site only; each stack falls back to faces with lining figures. What's
+  drawn into Calendar's grid (the column, chips, tag) keeps Calendar's type
+  and colours, and the sky keeps Horizon Time's tints, shared with the apps.
 - `test/*.test.ts` (`test`) — the models under Node: the gutter, including
   that every mark is what `horizonTime` reads at its instant, as the kits
   test; each day's light, the pointer's reading, the now line and the

@@ -215,6 +215,6 @@ body:has(> #horizon-time-sky:not([hidden]))
   left: 2px;
   right: 8px;
   border-radius: 4px;
-  background: #6778aa;
+  background: #118080;
   opacity: 0.85;
 }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Horizon Time for Google Calendar",
-  "description": "Horizon Time in Google Calendar.",
+  "name": "Paragonday",
+  "description": "Live on Horizon Time",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon-16.png",

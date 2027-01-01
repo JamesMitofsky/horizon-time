@@ -1,6 +1,6 @@
-# Horizon Time for Google Calendar
+# Paragonday
 
-A Chrome extension that shows Horizon Time down the left of Google
+Paragonday's Chrome extension. It shows Horizon Time down the left of Google
 Calendar's day and week views in place of Calendar's own hours, with the
 clock time in small type beneath each line, as the Horizon Time & Calendar
 apps' gutter reads. Each sunrise and sunset is named, and between them the
@@ -125,7 +125,7 @@ first.
 pnpm --filter @horizon-time/chrome test       # the models, under Node
 pnpm --filter @horizon-time/chrome test:e2e   # the extension in Chromium, on a mock calendar and a fake of its API
 pnpm --filter @horizon-time/chrome typecheck
-pnpm --filter @horizon-time/chrome package    # build/horizon-time-chrome-<version>.zip, for the Chrome Web Store
+pnpm --filter @horizon-time/chrome package    # build/paragonday-chrome-<version>.zip, for the Chrome Web Store
 ```
 
 `test:e2e` needs Playwright's Chromium once:

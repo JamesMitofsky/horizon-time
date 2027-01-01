@@ -32,13 +32,13 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   ESP32 firmware in C++, built with PlatformIO. Its Horizon Time is another
   port tested against the fixtures below, on a computer rather than the
   watch. The site skips deploying for commits that only touch it.
-- `apps/chrome/` — Horizon Time for Google Calendar, a Chrome extension
+- `apps/chrome/` — Paragonday, a Chrome extension
   (Manifest V3) that draws Horizon Time down the left of Calendar's day and
   week views in place of its hours, and enters, reads and keeps events to
   the sun in it through Calendar's API. It bundles `@horizon-time/core`
   itself with esbuild, so it has no port, and its icons are rendered from
-  the site's favicon at build time. The site skips deploying for commits
-  that only touch it.
+  Paragonday's mark (`apps/chrome/src/icon.svg`) at build time. The site
+  skips deploying for commits that only touch it.
 - `apps/call/` — a browser video call for up to 12 people, separate from
   Horizon Time: a Cloudflare Worker with Durable Objects for sign-in,
   rooms and signaling, Cloudflare Realtime's SFU for media, and a static
@@ -71,8 +71,8 @@ here; each project has its own `AGENTS.md` with what's specific to it.
   fixtures, and a build for each hardware revision, for changes to the
   firmware or the fixtures.
 - `.github/workflows/chrome.yml` — the extension's tests, type check and
-  build, and its end-to-end test in Chromium, for changes to it, the spec
-  or the favicon its icons come from.
+  build, and its end-to-end test in Chromium, for changes to it or the
+  spec.
 - `.github/workflows/call.yml` — the call service's tests, type check and
   build, its Worker against a fake SFU, and its client in Chromium, for
   changes to it.
