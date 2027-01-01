@@ -113,6 +113,9 @@ object HorizonTimeWidget {
   /** The label beside a small widget's figures, against their size. */
   private const val SMALL_LABEL_SCALE = 0.55f
 
+  /** The flipside's size, against the reading's. */
+  private const val FLIPSIDE_SCALE = 0.4f
+
   /** Draws every widget in `ids` as it stands at `now`. One that can't be drawn doesn't stop the rest. */
   fun draw(context: Context, manager: AppWidgetManager, ids: IntArray, now: Instant) {
     val place = PlaceStore(context).saved()
@@ -189,13 +192,13 @@ object HorizonTimeWidget {
       // the time so the reading stays on one line.
       val label = live.reading.time.label.let { if (small) it.abbreviation else it.rawValue }
       val labelScale = if (small) SMALL_LABEL_SCALE else 1f
-      val largest =
-        if (size.height < 100f) min(family.readingSize, (size.height - 2 * paddingDp) * 0.55f) else family.readingSize
+      // Both lines fit the height, shrinking together where it's short.
+      val largest = min(family.readingSize, (size.height - 2 * paddingDp) / (lineHeight * (1 + FLIPSIDE_SCALE)))
       val reading = Line(R.id.reading_count, R.id.reading_label, live.reading, label, labelScale)
       reading.draw(views, now, largest, textWidth, colors.primary, colors.label)
       // Small against the reading, still read at a glance.
       val flipside = Line(R.id.flipside_count, R.id.flipside_label, live.flipside, live.flipside.time.label.rawValue, 1f)
-      flipside.draw(views, now, family.readingSize * 0.4f, textWidth, colors.label, colors.label)
+      flipside.draw(views, now, largest * FLIPSIDE_SCALE, textWidth, colors.label, colors.label)
       return views
     }
 
@@ -263,6 +266,9 @@ object HorizonTimeWidget {
       fontFeatureSettings = "tnum"
       textSize = RULER_SIZE
     }
+
+  /** How tall a line of it stands, against its size, with the room a `TextView` leaves above and below. */
+  private val lineHeight = ruler.fontMetrics.run { (bottom - top) / RULER_SIZE }
 
   private fun openApp(context: Context): PendingIntent =
     PendingIntent.getActivity(
