@@ -40,6 +40,7 @@
     "watchy-preview": "apps/watchy/scripts/preview.sh",
     "watchy-backup": "apps/watchy/scripts/backup.sh",
     "watchy-flash": "apps/watchy/scripts/flash.sh",
+    "app-store": "pnpm --filter @horizon-time/app-store render",
     "prepare": "husky",
     "check:cities": "pnpm --filter @horizon-time/web cities:check"
   },
