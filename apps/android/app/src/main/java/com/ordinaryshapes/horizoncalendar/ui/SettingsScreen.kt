@@ -70,7 +70,7 @@ import com.ordinaryshapes.horizoncalendar.horizonApp
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onCalendars: () -> Unit) {
   val context = LocalContext.current
-  // Whether the widgets can change on the dot. Read again on coming back from
+  // Whether the widget can turn over on the dot. Read again on coming back from
   // the system's page for it.
   var exactAlarms by remember { mutableStateOf(canScheduleExactAlarms(context)) }
   var coverEnabled by remember { mutableStateOf(CoverPreferences.isEnabled(context)) }
@@ -116,8 +116,8 @@ fun SettingsScreen(onBack: () -> Unit, onCalendars: () -> Unit) {
         HorizontalDivider(Modifier.padding(start = 56.dp))
         SettingsRow(
           Icons.Filled.Refresh,
-          "Widgets on the minute",
-          detail = "Lets the widgets change the moment the reading does, rather than up to a minute late.",
+          "Widget on the dot",
+          detail = "Turns the widget over the moment the sun rises or sets, rather than a few minutes late. Its time is always right either way.",
           onClick = {
             context.startActivity(
               Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))

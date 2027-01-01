@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
     val app = horizonApp
     app.calendars.refreshAccess()
     app.location.refresh()
-    // Sets the widgets' next change again, in case anything cleared it.
-    WidgetTicks.schedule(this)
+    // Redraws the widgets and sets their alarm again, in case anything cleared it.
+    WidgetTicks.refreshSoon(this)
   }
 }

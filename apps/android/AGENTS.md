@@ -1,7 +1,7 @@
 # AGENTS.md — the Android app
 
 Horizon Time & Calendar for Android: the iOS app (`apps/ios`) ported to
-Kotlin and Jetpack Compose, with its two widgets in Jetpack Glance. Package
+Kotlin and Jetpack Compose, with its Home Screen widget in plain `RemoteViews`. Package
 and application ID `com.ordinaryshapes.horizoncalendar`, the iOS bundle ID.
 compileSdk and targetSdk 37, the newest platform; minSdk 29 (Android 10),
 which the README's Which devices explains. Paths below are relative to
@@ -75,25 +75,35 @@ Android differs and why.
   - Tapping an event opens it in the person's calendar app (`openEvent`), as
     iOS shows Calendar's event view; a sheet of the app's own stands in only
     where no calendar app answers.
-- `app/.../widget/` — the widgets, in Glance:
-  - `HorizonTimeWidget` is the iOS Home Screen widget: the reading and its
-    flipside over the site's sky, sized to the widget (`Family`).
+- `app/.../widget/` — the Home Screen widget, in plain `RemoteViews`:
+  - The launcher keeps the widget's time, never the app. Android can hold back
+    any alarm, job or process, so nothing the app has to wake for may be what
+    makes the time right. Each count is a `Chronometer`, which the launcher
+    ticks; the kit's `LiveReading` says what to hand it and when it next needs
+    setting, and its tests run a year of it with every redraw as late as it's
+    allowed to be. It isn't Glance, which has no `Chronometer` and draws
+    through WorkManager, one more thing Android can hold back.
+  - A `Chronometer` always writes seconds. Its format goes through
+    `java.util.Formatter`, whose precision cuts them off (`%.4s` of
+    `4:30:12`), but only where the hours can't change in number before the
+    next redraw; elsewhere, and under an hour, the seconds show.
+  - `HorizonTimeWidget.kt` is the iOS Home Screen widget: the reading and its
+    flipside over the site's sky, sized to the widget (`Family`), its text
+    measured to fit since a widget's can't shrink. Widgets on people's Home
+    Screens are bound to `HorizonTimeWidgetReceiver` by name: never rename it.
     `SkyPainter` paints the sky into a bitmap with Android's canvas, as
     `SkyBackground.swift` draws it, from the site's own images: the build
     adds `apps/web/src/assets/sky` as the app's assets, so renaming one
     there breaks this build.
-  - `HorizonWaveWidget` is the iOS wave widget, on black, painted as a bitmap.
-  - There are no Lock Screen families: Android phones have no lock-screen
-    widgets for third parties. Both widgets read the app's saved place:
-    Android gives a widget no fresh fix without background location, which a
-    calendar doesn't need.
-  - `WidgetTicks` stands in for WidgetKit's timeline: an alarm at the next
-    instant either reading changes (`HorizonTime.changesAt`), which redraws
-    the widgets and sets the next. Non-waking, so one that falls due with the
-    screen off goes off as it comes on. Exact where the person allows exact
-    alarms (Settings links to the system page), else up to most of a minute
-    late. Glance recomposes a running session only when its state changes, so
-    each redraw bumps `TICK` in the widget's state first.
+  - It reads the app's saved place: Android gives a widget no fresh fix
+    without background location, which a calendar doesn't need.
+  - `WidgetTicks` sets the alarm that redraws it, every ten minutes for the
+    sky and at `LiveReading.changesAt`. Non-waking, so one that falls due with
+    the screen off goes off as it comes on, and set before drawing, so a
+    failed drawing can't end the chain. Exact where the person allows exact
+    alarms (Settings links to the system page); otherwise it's set early, by
+    as much as Android may be late. The widget's half-hourly periodic update
+    restarts it if it's ever cleared.
 - Icons are vectors: the launcher icon redraws `apps/ios/AppIcon.svg`'s mark
   as an adaptive icon (`res/drawable/ic_launcher_foreground.xml`). Keep the
   two in step.

@@ -8,128 +8,161 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.state.updateAppWidgetState
+import android.util.Log
 import com.ordinaryshapes.horizoncalendar.PlaceStore
 import com.ordinaryshapes.horizoncalendar.cover.CoverPreferences
 import com.ordinaryshapes.horizoncalendar.cover.CoverScreenService
 import com.ordinaryshapes.horizontimekit.HorizonCoordinates
 import com.ordinaryshapes.horizontimekit.HorizonTime
+import com.ordinaryshapes.horizontimekit.LiveReading
 import java.time.Duration
 import java.time.Instant
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
 
 /**
- * When the widgets change, and the alarm that changes them.
+ * When the widgets are redrawn, and the alarm that redraws them.
  *
- * The iOS widget hands WidgetKit a timeline with an entry at every instant
- * either reading changes, which is its own minute tick counted from or to its
- * crossing, not the clock's. Android widgets have no timeline, so the app sets
- * an alarm for the next of those instants, redraws the widgets when it goes
- * off, and sets the next. The alarm doesn't wake the device: one that falls due
- * while the screen is off goes off as it comes back on, which is when anyone
- * can see a widget.
+ * The time itself needs none of this: the launcher runs it (`LiveCount`). What
+ * it can't do is move the sun, or start counting from the next crossing, so an
+ * alarm redraws the widgets for those: every few minutes for the sky, and at
+ * the instants `LiveReading.changesAt` names. A late one leaves an old sky and
+ * a count from the last crossing that is still true, not a stopped clock.
  *
- * Exactly on time where the person has let the app set exact alarms (Settings
- * offers it); otherwise Android may deliver it up to most of a minute late.
+ * The alarm doesn't wake the device: one that falls due while the screen is off
+ * goes off as it comes back on, which is when anyone can see a widget. Each is
+ * set before the widgets are drawn, so a drawing that fails can't be the last,
+ * and the widget's own periodic update sets it again if it's ever cleared.
  */
 object WidgetTicks {
+  private const val TAG = "WidgetTicks"
+
   /**
-   * Bumped in each widget's state before it's redrawn. A Glance widget whose
-   * session is still running recomposes only when its state changes, and the
-   * widgets read the clock as they compose, so this is what makes them read it
-   * again.
+   * How often the sky is redrawn. Six an hour stays inside what Android allows
+   * an app it considers only occasionally used.
    */
-  val TICK = longPreferencesKey("tick")
+  private val SKY_STEP: Duration = Duration.ofMinutes(10)
 
-  /** How often the sky is redrawn where the reading holds still, because the sun doesn't cross the horizon there. */
-  private val SKY_STEP: Duration = Duration.ofMinutes(5)
+  /** How often the cover screen's sky is redrawn where the reading holds still. */
+  private val STILL_STEP: Duration = Duration.ofMinutes(5)
 
-  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  /** Android sets an alarm this near exactly, whichever kind is asked for. */
+  private val NEAR: Duration = Duration.ofSeconds(10)
 
-  /** When either reading's text next changes after `now`, or the sky's next step where there's no reading. */
+  /** One at a time, in order, so an older drawing never lands on a newer one. */
+  private val drawing = Executors.newSingleThreadExecutor()
+
+  /** When either reading's text next changes after `now`, for the cover screen, which draws each minute itself. */
   fun nextChange(place: HorizonCoordinates?, now: Instant): Instant? {
     place ?: return null
     return listOfNotNull(HorizonTime.at(now, place)?.changesAt, HorizonTime.flipside(now, place)?.changesAt).minOrNull()
-      ?: now.plus(SKY_STEP)
+      ?: now.plus(STILL_STEP)
   }
 
-  /** Redraws every widget and sets the alarm for the next change. */
-  suspend fun refresh(context: Context) {
-    val manager = GlanceAppWidgetManager(context)
-    val stamp = System.currentTimeMillis()
-    val widget = HorizonTimeWidget()
-    for (id in manager.getGlanceIds(widget.javaClass)) {
-      updateAppWidgetState(context, id) { it[TICK] = stamp }
-      widget.update(context, id)
-    }
-    schedule(context)
-  }
+  /**
+   * How long before it must a count changes format, which covers an alarm that
+   * late: a minute where alarms are exact, and a quarter of an hour where
+   * Android picks the moment.
+   */
+  fun margin(context: Context): Duration =
+    if (isExact(context.getSystemService(AlarmManager::class.java))) Duration.ofMinutes(1) else Duration.ofMinutes(15)
 
-  /** `refresh`, from outside a coroutine: when the place moves, or an alarm goes off. */
-  fun refreshSoon(context: Context) {
+  /** Sets the next alarm and redraws every widget, off the main thread, then calls `done`. */
+  fun refreshSoon(context: Context, done: () -> Unit = {}) {
     val app = context.applicationContext
-    scope.launch { refresh(app) }
+    drawing.execute {
+      try {
+        schedule(app)
+        val manager = AppWidgetManager.getInstance(app)
+        if (manager != null) HorizonTimeWidget.draw(app, manager, widgets(app, manager), Instant.now())
+      } catch (e: RuntimeException) {
+        Log.w(TAG, "Couldn't redraw the widgets", e)
+      } finally {
+        done()
+      }
+    }
   }
 
-  /** Sets the alarm for the widgets' next change, or clears it where there are no widgets or no place. */
+  /** Sets the alarm for the widgets' next redraw, or clears it where there are no widgets or no place. */
   fun schedule(context: Context) {
-    val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-    val intent =
-      PendingIntent.getBroadcast(
-        context,
-        0,
-        Intent(context, WidgetTickReceiver::class.java).setAction(ACTION_TICK),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-      )
-    val next = if (hasWidgets(context)) nextChange(PlaceStore(context).saved(), Instant.now()) else null
-    if (next == null) {
-      alarms.cancel(intent)
+    val now = Instant.now()
+    val manager = AppWidgetManager.getInstance(context)
+    val place = PlaceStore(context).saved()
+    if (manager == null || place == null || widgets(context, manager).isEmpty()) {
+      context.getSystemService(AlarmManager::class.java)?.cancel(alarm(context, null))
       return
     }
-    val at = next.toEpochMilli()
-    val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
-    try {
-      if (exact) alarms.setExact(AlarmManager.RTC, at, intent) else alarms.set(AlarmManager.RTC, at, intent)
-    } catch (_: SecurityException) {
-      // Revoked between the check and the call.
-      alarms.set(AlarmManager.RTC, at, intent)
-    }
+    val changesAt = LiveReading.at(now, place, margin(context))?.changesAt
+    setAlarm(context, listOfNotNull(changesAt, now + SKY_STEP).min(), now)
   }
 
-  private fun hasWidgets(context: Context): Boolean {
-    val manager = AppWidgetManager.getInstance(context) ?: return false
-    return manager.getAppWidgetIds(ComponentName(context, HorizonTimeWidgetReceiver::class.java)).isNotEmpty()
+  /**
+   * Sets the alarm for a redraw `due` then. Where the person hasn't allowed
+   * exact alarms, Android may deliver one late by up to three quarters of the
+   * wait, so it's set for four sevenths of the way, which at its latest is
+   * `due`; `isEarly` sets it again for what's left.
+   */
+  private fun setAlarm(context: Context, due: Instant, now: Instant) {
+    val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+    val intent = alarm(context, due)
+    val wait = Duration.between(now, due)
+    val early = if (wait > NEAR) now + wait.multipliedBy(4).dividedBy(7) else due
+    if (isExact(alarms)) {
+      try {
+        alarms.setExact(AlarmManager.RTC, due.toEpochMilli(), intent)
+        return
+      } catch (_: SecurityException) {
+        // Revoked between the check and the call.
+      }
+    }
+    alarms.set(AlarmManager.RTC, early.toEpochMilli(), intent)
   }
+
+  /** Whether an alarm went off on the way to its redraw, in which case it's set again for the rest. */
+  fun isEarly(context: Context, intent: Intent): Boolean {
+    if (intent.action != ACTION_TICK) return false
+    val due = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_DUE, 0))
+    val now = Instant.now()
+    if (now >= due || Duration.between(now, due) > SKY_STEP) return false
+    setAlarm(context, due, now)
+    return true
+  }
+
+  private fun alarm(context: Context, due: Instant?): PendingIntent =
+    PendingIntent.getBroadcast(
+      context,
+      0,
+      Intent(context, WidgetTickReceiver::class.java).setAction(ACTION_TICK).putExtra(EXTRA_DUE, due?.toEpochMilli() ?: 0),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+  private fun isExact(alarms: AlarmManager?): Boolean =
+    alarms != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms())
+
+  private fun widgets(context: Context, manager: AppWidgetManager): IntArray =
+    manager.getAppWidgetIds(ComponentName(context, HorizonTimeWidgetReceiver::class.java)) ?: IntArray(0)
 
   const val ACTION_TICK = "com.ordinaryshapes.horizoncalendar.action.WIDGET_TICK"
+  private const val EXTRA_DUE = "due"
 }
 
 /**
  * The alarm going off, and whatever moves the clock under the widgets: a
- * restart, which clears alarms, a change of time or zone, an update of the
- * app, and the exact-alarm permission being granted.
+ * restart, which clears alarms and the clock the counts run on, a change of
+ * time or zone, an update of the app, and the exact-alarm permission being
+ * granted.
  */
 class WidgetTickReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    val pending = goAsync()
     val app = context.applicationContext
-    if (intent.action == Intent.ACTION_BOOT_COMPLETED && CoverPreferences.isEnabled(app)) {
-      CoverScreenService.start(app)
-    } else if (CoverPreferences.isEnabled(app)) {
+    if (WidgetTicks.isEarly(app, intent)) return
+    val pending = goAsync()
+    WidgetTicks.refreshSoon(app) { pending.finish() }
+    // After the widgets, which a cover screen that can't start mustn't stop.
+    if (!CoverPreferences.isEnabled(app)) return
+    if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+      runCatching { CoverScreenService.start(app) }
+    } else {
       CoverScreenService.refreshIfRunning(app)
-    }
-    CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-      try {
-        WidgetTicks.refresh(app)
-      } finally {
-        pending.finish()
-      }
     }
   }
 }
