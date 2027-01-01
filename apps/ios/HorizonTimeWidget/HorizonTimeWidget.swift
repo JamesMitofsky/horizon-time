@@ -121,24 +121,24 @@ private struct SkyReading: View {
           // `10:45 pastrise` at the family's width with the digits at
           // 26pt, which StandBy's scaling takes to about twice that.
           Text(
-            "\(Text(reading.display).foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
+            "\(reading.count.foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
           )
           .font(.reading(size: readingSize))
         } else if family == .systemSmall {
           // One line with the two-letter uppercase label beside the digits at
           // half size, matching StandBy while keeping the digits large.
           Text(
-            "\(Text(reading.display).foregroundStyle(colors.primary)) \(Text(reading.label.short).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
+            "\(reading.count.foregroundStyle(colors.primary)) \(Text(reading.label.short).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
           )
           .font(.reading(size: readingSize))
         } else {
           Text(
-            "\(Text(reading.display).foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).foregroundStyle(colors.label))"
+            "\(reading.count.foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).foregroundStyle(colors.label))"
           )
           .font(.reading(size: readingSize))
         }
         if let flipside = entry.flipside {
-          Text(flipside.text)
+          Text("\(flipside.count) \(flipside.label.rawValue)")
             .font(.reading(size: flipsideSize))
             .foregroundStyle(colors.label)
             .padding(.top, 2)
@@ -148,7 +148,6 @@ private struct SkyReading: View {
       .minimumScaleFactor(0.5)
       .widgetAccentable()
       .accessibilityElement(children: .combine)
-      .accessibilityLabel(entry.spoken ?? reading.spoken)
     } else if entry.place != nil {
       Text("—")
         .font(.reading(size: readingSize))
@@ -210,8 +209,11 @@ private struct InlineReading: View {
 
   var body: some View {
     if let reading = entry.reading {
-      Label(reading.text, systemImage: reading.crossingKind.symbol)
-        .accessibilityLabel(reading.spoken)
+      Label {
+        Text("\(reading.count) \(reading.label.rawValue)")
+      } icon: {
+        Image(systemName: reading.crossingKind.symbol)
+      }
     } else if entry.place != nil {
       Label("No sunrise or sunset now", systemImage: "sun.horizon")
     } else {
@@ -230,7 +232,7 @@ private struct CircularReading: View {
         Text(reading.label.rawValue)
       } currentValueLabel: {
         VStack(spacing: 0) {
-          Text(reading.display)
+          reading.count
             .font(.reading(size: 17))
             .widgetAccentable()
           Text(reading.label.rawValue)
@@ -240,8 +242,7 @@ private struct CircularReading: View {
         .minimumScaleFactor(0.5)
       }
       .gaugeStyle(.accessoryCircularCapacity)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(reading.spoken)
+      .accessibilityElement(children: .combine)
     } else {
       ZStack {
         AccessoryWidgetBackground()
@@ -267,12 +268,12 @@ private struct RectangularReading: View {
       if let reading = entry.reading {
         VStack(alignment: .leading, spacing: 0) {
           Text(
-            "\(Text(reading.display)) \(Text(reading.label.rawValue).font(.reading(size: 13)).foregroundStyle(.secondary))"
+            "\(reading.count) \(Text(reading.label.rawValue).font(.reading(size: 13)).foregroundStyle(.secondary))"
           )
           .font(.reading(size: 26))
           .widgetAccentable()
           if let flipside = entry.flipside {
-            Text(flipside.text)
+            Text("\(flipside.count) \(flipside.label.rawValue)")
               .font(.reading(size: 13))
               .foregroundStyle(.secondary)
               .padding(.top, 2)
@@ -281,7 +282,6 @@ private struct RectangularReading: View {
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(entry.spoken ?? reading.spoken)
       } else if entry.place != nil {
         Text("Horizon Time")
           .font(.headline)
@@ -319,6 +319,28 @@ extension HorizonCrossing {
 }
 
 extension HorizonTime {
+  /// The count, run by the system rather than by the timeline: `4:30`, or
+  /// `42:17`, minutes and seconds, within an hour of the crossing. It follows
+  /// the clock, not the entry it's drawn for, so it can't fall behind, and a
+  /// preview of another moment shows the time now.
+  var count: Text {
+    // Longer than any count, so neither end of the range is ever reached but
+    // the crossing.
+    let reach: TimeInterval = 48 * 60 * 60
+    switch direction {
+    case .elapsed:
+      return Text(
+        .currentDate,
+        format: .timer(
+          countingUpIn: crossing..<crossing.addingTimeInterval(reach), maxFieldCount: 2))
+    case .countdown:
+      return Text(
+        .currentDate,
+        format: .timer(
+          countingDownIn: crossing.addingTimeInterval(-reach)..<crossing, maxFieldCount: 2))
+    }
+  }
+
   /// E.g. `4 hours, 30 minutes past sunrise`, for VoiceOver, which would
   /// otherwise read the label as one unfamiliar word.
   var spoken: String {
