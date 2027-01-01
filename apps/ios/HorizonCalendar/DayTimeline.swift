@@ -601,7 +601,7 @@ extension DayTimeline {
             .joined(separator: " · "),
           start: start,
           end: end,
-          color: event.calendar.color,
+          color: event.calendar?.color ?? .accentColor,
           // A zero-length event at the top is still this day's.
           isOutsideSpan: start >= span.end || (end <= span.start && start != span.start))
       }

@@ -27,6 +27,17 @@ struct RootView: View {
           message:
             "Your days start at sunrise where you are, so Horizon Time & Calendar needs your approximate location."
         )
+      } else if location.isLost {
+        ContentUnavailableView {
+          Label("Can’t Find Your Location", systemImage: "location.magnifyingglass")
+        } description: {
+          Text(
+            "Your days start at sunrise where you are, and your location couldn’t be found just now. Horizon Time & Calendar keeps trying."
+          )
+        } actions: {
+          Button("Try Again") { location.refresh() }
+            .buttonStyle(.borderedProminent)
+        }
       } else {
         ProgressView("Finding your sunrise…")
           .onAppear {

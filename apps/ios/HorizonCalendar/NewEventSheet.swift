@@ -34,6 +34,9 @@ struct NewEventSheet: View {
   /// Asked of a repeat, which occurrences a save is for.
   @State private var asksSaveSpan = false
   @State private var failure: String?
+  /// Whether the failure is of a save that got through all the same, but
+  /// for its repeat, so the sheet closes once it's been read.
+  @State private var savedDespiteFailure = false
   @FocusState private var isTitleFocused: Bool
 
   private enum End {
@@ -145,7 +148,9 @@ struct NewEventSheet: View {
       "Couldn’t Save",
       isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
     ) {
-      Button("OK", role: .cancel) {}
+      Button("OK", role: .cancel) {
+        if savedDespiteFailure { finish(.saved) }
+      }
     } message: {
       Text(failure ?? "")
     }
@@ -188,7 +193,9 @@ struct NewEventSheet: View {
     }
   }
 
-  /// Moving the start takes the end with it, the same length later.
+  /// Moving the start takes the end with it, the same length later, and
+  /// the repeat's last day too where it's moved past it: that picker is
+  /// bounded by the start only as it's open.
   private var start: Binding<Date> {
     Binding(
       get: { event.start },
@@ -196,6 +203,12 @@ struct NewEventSheet: View {
         let length = max(0, event.end.timeIntervalSince(event.start))
         event.start = new
         event.end = new.addingTimeInterval(length)
+        let calendar = Calendar.current
+        if let through = event.repeatsThrough,
+          calendar.startOfDay(for: through) < calendar.startOfDay(for: new)
+        {
+          event.repeatsThrough = new
+        }
       })
   }
 
@@ -216,8 +229,12 @@ struct NewEventSheet: View {
   /// rather than how much, e.g. `Distance to solar noon`. The clock is
   /// offered only to an event that's already kept to it, such as one made
   /// in another app, so the row says what it is. None where the sun doesn't
-  /// cross the horizon.
+  /// cross the horizon, or where the event has attendees, since keeping it
+  /// to the sun would send them an update with each move (and an event with
+  /// them opens on the clock, `CalendarStore.tether(of:)`), or where tethers
+  /// can't be kept at all.
   private var tetherChoices: [ChoiceLink<SunTether?>.Choice] {
+    guard store.canTether, editing?.hasAttendees != true else { return [] }
     let sun: [ChoiceLink<SunTether?>.Choice] = SunTether.allCases.compactMap { tether in
       SunAnchor.capture(event.start, tether: tether, coordinates).map {
         .init(value: tether, name: $0.anchor.tie)
@@ -258,6 +275,7 @@ struct NewEventSheet: View {
       }
       finish(.saved)
     } catch {
+      savedDespiteFailure = error is CalendarStore.RepeatNotChanged
       failure = error.localizedDescription
     }
   }

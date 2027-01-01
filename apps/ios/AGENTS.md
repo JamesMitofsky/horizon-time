@@ -125,7 +125,18 @@ relative to `apps/ios/`.
   time or what it's tied to, every occurrence from there on is moved to
   match, detached ones included (`realign`), as Calendar's own "future
   events" overrides single moves. Deleting ends a tether once nothing of
-  the event is left. The arithmetic is the kit's
+  the event is left. Every one-time event kept is looked up on each sync,
+  so what's kept stays small: a one-time event is let go a month after it's
+  past, a series once its rules ended that long ago, and either once it's
+  gone from a calendar that's still there (each remembers its calendar, so
+  one in an account turned off in Settings is kept for when it's back). The
+  sync's fetch is kept to the calendars holding a tethered series. It runs
+  half a second after the calendar goes quiet, as one change is told
+  several times over, the sync's own moves included, and a save only
+  records the tether, leaving the moves to a sync once its sheet has gone.
+  An event with attendees is never tethered or moved, since each move would
+  send them an update. A tether file that can't be read is moved aside
+  (`TetherLibrary.loadSettingAside`) and a new one started. The arithmetic is the kit's
   (`SunTether.swift`, `TetheredEvent.swift`), and `SunTether.swift` ports
   `packages/horizon-time/src/sun-tether.ts`, which is its specification:
   change the TypeScript first, run `pnpm fixtures`, and make the Swift pass

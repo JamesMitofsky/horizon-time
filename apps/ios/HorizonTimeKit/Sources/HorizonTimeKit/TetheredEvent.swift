@@ -14,15 +14,26 @@ public struct TetheredEvent: Hashable, Codable, Sendable {
   /// The clock start `anchor` stands for: a one-time event's as last seen,
   /// a repeat's first.
   public private(set) var start: Date
+  /// The identifier of the calendar the event was last seen in, nil where it
+  /// hasn't been yet (a file from before this was kept). It's what tells an
+  /// event deleted from a calendar that's there from one in a calendar that
+  /// isn't, for now, such as an account turned off in Settings.
+  public var calendar: String?
+
+  /// How long after its start a one-time event is let go: by then it's
+  /// done, and the person moving it to another date is rare enough not to be
+  /// worth looking it up on every sync.
+  public static let settling: TimeInterval = 30 * 86_400
 
   /// Nil where the sun doesn't cross the horizon around `start`.
   public init?(
     keys: Set<String>, repeats: Bool, start: Date, tether: SunTether,
-    coordinates: HorizonCoordinates
+    coordinates: HorizonCoordinates, calendar: String? = nil
   ) {
     guard let captured = SunAnchor.capture(start, tether: tether, coordinates) else { return nil }
     self.keys = keys
     self.repeats = repeats
+    self.calendar = calendar
     self.coordinates = coordinates
     self.start = start
     anchor = captured.anchor
@@ -33,6 +44,12 @@ public struct TetheredEvent: Hashable, Codable, Sendable {
   /// of its series, so every occurrence of a series shares one key.
   public static func key(_ identifier: String) -> String {
     identifier.range(of: "/RID=").map { String(identifier[..<$0.lowerBound]) } ?? identifier
+  }
+
+  /// Whether this is a one-time event that started more than `settling`
+  /// before `now`, so nothing need be kept for it.
+  public func isSettled(asOf now: Date) -> Bool {
+    !repeats && start < now.addingTimeInterval(-Self.settling)
   }
 
   /// Whether `other` is at the clock time `start` is, whatever its date: how
@@ -115,11 +132,38 @@ public struct TetherLibrary: Hashable, Codable, Sendable {
     events.removeAll { !$0.keys.isDisjoint(with: keys) }
   }
 
+  /// Lets go of every one-time event settled by `now`, as
+  /// `TetheredEvent.isSettled(asOf:)` says.
+  public mutating func removeSettled(asOf now: Date) {
+    events.removeAll { $0.isSettled(asOf: now) }
+  }
+
   /// What the file holds, or nothing where there's no file yet. A file that
   /// is there and can't be read throws, so it isn't saved over.
   public static func load(from url: URL) throws -> TetherLibrary {
     guard FileManager.default.fileExists(atPath: url.path) else { return TetherLibrary() }
     return try JSONDecoder().decode(TetherLibrary.self, from: Data(contentsOf: url))
+  }
+
+  /// What the file holds, as `load(from:)` reads it, except that a file
+  /// that can't be read is moved aside, beside it, and an empty library
+  /// starts in its place: left where it was, it would keep every tether
+  /// from being saved for good. `setAside` is where it went, nil where
+  /// nothing was moved. Throws only where it can't be moved either.
+  public static func loadSettingAside(
+    from url: URL, now: Date = Date()
+  ) throws -> (library: TetherLibrary, setAside: URL?) {
+    do {
+      return (try load(from: url), nil)
+    } catch {
+      let stamp = Int(now.timeIntervalSince1970)
+      let name = url.deletingPathExtension().lastPathComponent
+      let aside = url.deletingLastPathComponent()
+        .appendingPathComponent("\(name).unreadable-\(stamp).\(url.pathExtension)")
+      try? FileManager.default.removeItem(at: aside)
+      try FileManager.default.moveItem(at: url, to: aside)
+      return (TetherLibrary(), aside)
+    }
   }
 
   public func save(to url: URL) throws {
