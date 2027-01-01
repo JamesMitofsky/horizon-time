@@ -147,8 +147,9 @@ relative to `apps/ios/`.
   that the clock disappears into, offered under Settings. iOS has no setting
   that hides the clock, and Depth Effect keeps it readable on purpose, so
   the wallpaper is one flat colour and the person sets the clock to the same
-  colour, in its Solid style. The colours are black and the site's sky at
-  its keyframes (`Sky.color(atElevation:)`), or the person's own. The image
+  colour, in its Solid style. The colours are black, the site's sky at
+  its keyframes (`Sky.color(atElevation:)`) and Paragonday's teal
+  (`#118080`, the default below the clock), or the person's own. The image
   is the screen's `nativeBounds` in pixels (on iPad, a square as wide as the
   screen is long), written byte for byte in sRGB and saved to Photos as a
   PNG with add-only access, so its colour is exactly the hex the page gives.
