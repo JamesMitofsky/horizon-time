@@ -19,7 +19,11 @@
     UserRound,
     VideoOff,
   } from "@lucide/svelte";
-  import { horizonPair } from "@horizon-time/web/lib/horizon-pair.ts";
+  import SunCircuit from "@horizon-time/web/components/SunCircuit.svelte";
+  import {
+    horizonPair,
+    type HorizonPair,
+  } from "@horizon-time/web/lib/horizon-pair.ts";
   import { mosaicRows } from "../../shared/mosaic.ts";
   import { claimCallStage, STAGE } from "../call-stage.svelte.ts";
   import { keepWhileEqual, samePlaces } from "../stable.ts";
@@ -75,16 +79,22 @@
      (PreJoin.svelte), and their own sky would be the one on screen that
      isn't someone else's. */
   const others = $derived(s.participants.filter((p) => p.id !== self?.id));
-  /* Where the others are: all the call's clock reads of the roster. Kept
-     while it stays the same (stable.ts), because the snapshot is replaced
-     on every change in the call, the active speaker's as often as five
-     times a second, and each copy would otherwise read every attendee's
-     sun again and re-aim the clock. */
-  const otherPlaces = $derived.by(
+  /* Where everyone is, the reader included for their own reading in the
+     corner: all the call's clock reads of the roster. Kept while it stays
+     the same (stable.ts), because the snapshot is replaced on every change
+     in the call, the active speaker's as often as five times a second, and
+     each copy would otherwise read every attendee's sun again and re-aim
+     the clock. */
+  const places = $derived.by(
     keepWhileEqual(
-      () => others.flatMap(({ place }) => (place ? [place] : [])),
+      () => s.participants.flatMap(({ place }) => (place ? [place] : [])),
       samePlaces,
     ),
+  );
+  /* The reader's own place, from the same roster entry the others paint
+     their panel of the reader from, so the corner reads what they see. */
+  const ownPlace = $derived.by(
+    keepWhileEqual(() => (self?.place ? [self.place] : []), samePlaces),
   );
   const remote = (pid: string, trackName: "camera" | "screen" | "mic") =>
     s.remotes.find((r) => r.participantId === pid && r.trackName === trackName)
@@ -202,7 +212,7 @@
   let now = $state(new Date());
   $effect(() => {
     const next = Math.min(
-      ...otherPlaces.flatMap((place) => {
+      ...places.flatMap((place) => {
         const pair = horizonPair(now, place);
         return pair
           ? [
@@ -219,6 +229,10 @@
     );
     return () => clearTimeout(timer);
   });
+
+  /* The reader's own Horizon Time, in the stage's bottom right corner, or
+     none where Cloudflare couldn't place them. */
+  const ownPair = $derived(ownPlace[0] && horizonPair(now, ownPlace[0]));
 
   /* No sky behind the call but a neutral stage, so each person's panel of
      sky stands out from it, the reader's own sky not hiding a panel that
@@ -366,6 +380,25 @@
     {compact}
     speaking={p.id === s.speaker}
   />
+{/snippet}
+
+{#snippet ownTime(pair: HorizonPair)}
+  <span
+    class="flex min-w-0 items-center gap-2 font-bitter text-sm font-semibold tracking-tight text-ink/80 tabular-nums"
+    data-own-time
+    title="Your Horizon Time"
+  >
+    <SunCircuit
+      {pair}
+      {now}
+      ground={STAGE}
+      class="size-[calc(var(--text-sm)*1.25)] shrink-0"
+    />
+    <span class="truncate">
+      {pair.reading.display}
+      <span class="text-muted">{pair.reading.label}</span>
+    </span>
+  </span>
 {/snippet}
 
 <!-- The call fills the window, its panels on a neutral stage
@@ -574,6 +607,15 @@
       </aside>
     {/if}
   </div>
+
+  <!-- Under 48rem the controls leave no room beside them for the reader's
+       own Horizon Time, so it takes a line of its own above their right
+       end, still on the stage below the panels. -->
+  {#if ownPair && !wide.current}
+    <div class={["flex justify-end px-1", frostable, frosted && "frosted"]}>
+      {@render ownTime(ownPair)}
+    </div>
+  {/if}
 
   <!-- The controls, as icons, each named by what a click does (its title,
        which is also its label), centred; at the right, under where the
@@ -794,9 +836,12 @@
         {/if}
       </div>
     </footer>
-    <!-- Offered while the chat is closed; the open chat closes from its
-         own corner. -->
-    <div class="col-start-3 flex justify-end">
+    <!-- The reader's own Horizon Time, on the stage in its bottom right
+         corner as each panel's band gives its person's (above the controls
+         instead under 48rem), and the chat's button beside it, offered while the chat is closed; the open chat
+         closes from its own corner. -->
+    <div class="col-start-3 flex min-w-0 items-center justify-end gap-3">
+      {#if ownPair && wide.current}{@render ownTime(ownPair)}{/if}
       {#if !chatOpen}
         <button
           class="relative button-icon"

@@ -247,6 +247,10 @@ it.
   picture. A tile keeps its initial until its track's first frame plays,
   rather than showing a black picture while the pull's media and first
   keyframe arrive. One clock in `CallView` repaints them as the readings change; it reads only where the others are, kept while unchanged (`client/stable.ts`), since the snapshot is replaced on every change in the call, the speaker's several times a second.
+  The reader's own Horizon Time, from their own place in the roster (the
+  one the others paint their panel from), stands on the stage at the
+  controls' right, beside the chat's button, or on a line of its own above
+  their right end under 48rem, where the controls leave no room beside them.
   Behind the call, in the gaps between panels and under the controls, is
   no sky but a neutral stage, a charcoal with the sky's paper grain: the
   reader's own sky there would hide any panel whose sky matched it, a day
