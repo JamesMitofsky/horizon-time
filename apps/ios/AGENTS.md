@@ -63,6 +63,18 @@ relative to `apps/ios/`.
     today seems always to sit beside the page in view: the page beside
     stands in for it while it slides in, and the pager is then set down on
     today's own page, which looks the same (`PagerPosition`).
+    A year (`YearPager.swift`, the menu's third span) pages the same way,
+    a page a calendar year: every day of it a narrow column of its frame,
+    shaded as the timeline is, side by side across the screen, so the
+    year's light reads as one shape, with sunrise and sunset curving
+    through it, the clock's hours stepping where daylight saving moves
+    them, and the year's events over it in their calendars' colours.
+    Tapping a day opens it. The whole frame fits the screen, so it has no
+    vertical scroll or pinch, and it's drawn in one canvas. `Year.swift`
+    (`CalendarYear`) works out each column once per year, place and frame,
+    the clock's hours included, so drawing does no solar maths; the year's
+    events are read off the main actor (`CalendarStore.eventTimes`), since
+    EventKit's read blocks and a year of a busy calendar takes it a while.
   - `Daylight.swift` cuts time into day, golden hour (6° above the horizon
     down to the crossing), twilight (the crossing down to the end of
     nautical twilight, -12°) and night, at Horizon Time's own crossings and
