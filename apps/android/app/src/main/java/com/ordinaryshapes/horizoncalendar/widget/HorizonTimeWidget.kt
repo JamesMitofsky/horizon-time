@@ -253,11 +253,17 @@ object HorizonTimeWidget {
      */
     private fun fitted(largest: Float, width: Float): Float {
       val natural = (ruler.measureText(count.widest) + ruler.measureText(label) * labelScale) / RULER_SIZE
-      return min(largest, width / natural)
+      return min(largest, width * FIT / natural)
     }
   }
 
   private const val RULER_SIZE = 100f
+
+  /**
+   * How much of the width a line is fitted to. The launcher rounds each view
+   * up to whole pixels, and a label short of one loses its last letter.
+   */
+  private const val FIT = 0.97f
 
   /** The layout's `WidgetReading` style. */
   private val ruler =
