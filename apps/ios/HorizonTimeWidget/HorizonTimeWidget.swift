@@ -120,32 +120,34 @@ private struct SkyReading: View {
           // half the digits' size: that is what lets the line hold
           // `10:45 pastrise` at the family's width with the digits at
           // 26pt, which StandBy's scaling takes to about twice that.
-          Text(
-            "\(reading.count.foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
-          )
-          .font(.reading(size: readingSize))
+          CountLine(time: reading, at: entry.date, size: readingSize) { count, size in
+            Text(
+              "\(count.foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).font(.reading(size: size / 2)).foregroundStyle(colors.label))"
+            )
+          }
         } else if family == .systemSmall {
           // One line with the two-letter uppercase label beside the digits at
           // half size, matching StandBy while keeping the digits large.
-          Text(
-            "\(reading.count.foregroundStyle(colors.primary)) \(Text(reading.label.short).font(.reading(size: readingSize / 2)).foregroundStyle(colors.label))"
-          )
-          .font(.reading(size: readingSize))
+          CountLine(time: reading, at: entry.date, size: readingSize) { count, size in
+            Text(
+              "\(count.foregroundStyle(colors.primary)) \(Text(reading.label.short).font(.reading(size: size / 2)).foregroundStyle(colors.label))"
+            )
+          }
         } else {
-          Text(
-            "\(reading.count.foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).foregroundStyle(colors.label))"
-          )
-          .font(.reading(size: readingSize))
+          CountLine(time: reading, at: entry.date, size: readingSize) { count, _ in
+            Text(
+              "\(count.foregroundStyle(colors.primary)) \(Text(reading.label.rawValue).foregroundStyle(colors.label))"
+            )
+          }
         }
         if let flipside = entry.flipside {
-          Text("\(flipside.count) \(flipside.label.rawValue)")
-            .font(.reading(size: flipsideSize))
-            .foregroundStyle(colors.label)
-            .padding(.top, 2)
+          CountLine(time: flipside, at: entry.date, size: flipsideSize) { count, _ in
+            Text("\(count) \(flipside.label.rawValue)")
+          }
+          .foregroundStyle(colors.label)
+          .padding(.top, 2)
         }
       }
-      .lineLimit(1)
-      .minimumScaleFactor(0.5)
       .widgetAccentable()
       .accessibilityElement(children: .combine)
     } else if entry.place != nil {
@@ -210,10 +212,11 @@ private struct InlineReading: View {
   var body: some View {
     if let reading = entry.reading {
       Label {
-        Text("\(reading.count) \(reading.label.rawValue)")
+        Text("\(reading.inlineCount(at: entry.date)) \(reading.label.rawValue)")
       } icon: {
         Image(systemName: reading.crossingKind.symbol)
       }
+      .accessibilityLabel(reading.spokenCount)
     } else if entry.place != nil {
       Label("No sunrise or sunset now", systemImage: "sun.horizon")
     } else {
@@ -232,17 +235,17 @@ private struct CircularReading: View {
         Text(reading.label.rawValue)
       } currentValueLabel: {
         VStack(spacing: 0) {
-          reading.count
-            .font(.reading(size: 17))
+          CountLine(time: reading, at: entry.date, size: 17) { count, _ in count }
             .widgetAccentable()
           Text(reading.label.rawValue)
             .font(.system(size: 9, weight: .semibold, design: .rounded))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
       }
       .gaugeStyle(.accessoryCircularCapacity)
-      .accessibilityElement(children: .combine)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(reading.spokenCount)
     } else {
       ZStack {
         AccessoryWidgetBackground()
@@ -267,20 +270,20 @@ private struct RectangularReading: View {
     VStack(alignment: .leading, spacing: 4) {
       if let reading = entry.reading {
         VStack(alignment: .leading, spacing: 0) {
-          Text(
-            "\(reading.count) \(Text(reading.label.rawValue).font(.reading(size: 13)).foregroundStyle(.secondary))"
-          )
-          .font(.reading(size: 26))
+          CountLine(time: reading, at: entry.date, size: 26) { count, size in
+            Text(
+              "\(count) \(Text(reading.label.rawValue).font(.reading(size: size / 2)).foregroundStyle(.secondary))"
+            )
+          }
           .widgetAccentable()
           if let flipside = entry.flipside {
-            Text("\(flipside.count) \(flipside.label.rawValue)")
-              .font(.reading(size: 13))
-              .foregroundStyle(.secondary)
-              .padding(.top, 2)
+            CountLine(time: flipside, at: entry.date, size: 13) { count, _ in
+              Text("\(count) \(flipside.label.rawValue)")
+            }
+            .foregroundStyle(.secondary)
+            .padding(.top, 2)
           }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
         .accessibilityElement(children: .combine)
       } else if entry.place != nil {
         Text("Horizon Time")
@@ -309,6 +312,65 @@ extension Font {
   }
 }
 
+/// A line of text that opens with a running count, at `size` or the largest
+/// below it that fits. A long count down opens with a minus sign, which is moved
+/// out past the leading edge and clipped. `minimumScaleFactor` would shrink the
+/// sign by an amount nothing here could know, so the sizes are tried in turn.
+private struct CountLine: View {
+  let time: HorizonTime
+  let date: Date
+  let size: CGFloat
+  /// The line, given its count and the size it's drawn at.
+  let text: (Text, CGFloat) -> Text
+
+  init(
+    time: HorizonTime, at date: Date, size: CGFloat, text: @escaping (Text, CGFloat) -> Text
+  ) {
+    self.time = time
+    self.date = date
+    self.size = size
+    self.text = text
+  }
+
+  /// The counts' figures and sign, whatever the person's language, as the
+  /// app's readings are, and so that the sign is the one measured here.
+  nonisolated static let locale = Locale(identifier: "en_US_POSIX")
+
+  private static let scales: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5]
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      ForEach(Self.scales, id: \.self) { scale in
+        let size = self.size * scale
+        text(time.stillCount(at: date), size)
+          .hidden()
+          .overlay(alignment: .leading) { text(time.count(at: date), size) }
+          // At once, not faded, as the widget moves from one entry to the next.
+          .contentTransition(.identity)
+          .font(.reading(size: size))
+          .lineLimit(1)
+          // Or a gauge shrinks it to fit as it stands when the timeline is
+          // made, which can be a digit longer than when the entry is shown.
+          .minimumScaleFactor(1)
+          .padding(.leading, time.isSigned(at: date) ? -Self.signWidth(size: size) : 0)
+          .clipped()
+      }
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(time.spokenCount)
+  }
+
+  /// How far a minus sign moves the figure after it, in `Font.reading`.
+  private static func signWidth(size: CGFloat) -> CGFloat {
+    let system = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
+    let font = system.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) }
+    func width(_ text: String) -> CGFloat {
+      (text as NSString).size(withAttributes: [.font: font ?? system]).width
+    }
+    return width("-0") - width("0")
+  }
+}
+
 extension HorizonCrossing {
   var symbol: String {
     switch self {
@@ -320,24 +382,80 @@ extension HorizonCrossing {
 
 extension HorizonTime {
   /// The count, run by the system rather than by the timeline: `4:30`, or
-  /// `42:17`, minutes and seconds, within an hour of the crossing. It follows
-  /// the clock, not the entry it's drawn for, so it can't fall behind, and a
-  /// preview of another moment shows the time now.
-  var count: Text {
+  /// `42:17`, minutes and seconds, within an hour of the crossing at `date`.
+  /// It follows the clock, not the entry it's drawn for, so it can't fall
+  /// behind, and a preview of another moment shows the time now.
+  ///
+  /// Only the system's own formats can be used: one of the app's stops the
+  /// whole widget from drawing. Its timer always shows seconds, so the longer
+  /// count is a duration, which before the crossing is less than zero:
+  /// `-4:30`. `CountLine` takes the sign away.
+  func count(at date: Date) -> Text {
+    isWithinHour(at: date)
+      ? timer(showsHours: false)
+      : Text(.durationOffset(to: crossing), format: Self.hoursAndMinutes)
+  }
+
+  /// The count as it stands at `date`, standing still: as wide as the running
+  /// one, whose own width SwiftUI can't say.
+  func stillCount(at date: Date) -> Text {
+    let sinceCrossing = Duration.seconds(date.timeIntervalSince(crossing))
+    guard isWithinHour(at: date) else {
+      return Text(Self.hoursAndMinutes.format(sinceCrossing))
+    }
+    let minutesAndSeconds = Duration.TimeFormatStyle(
+      pattern: .minuteSecond, locale: CountLine.locale)
+    return Text(minutesAndSeconds.format(max(sinceCrossing, .zero - sinceCrossing)))
+  }
+
+  /// Whether the count opens with a minus sign.
+  func isSigned(at date: Date) -> Bool {
+    direction == .countdown && !isWithinHour(at: date)
+  }
+
+  /// The count for the line above the Lock Screen's clock, which takes text
+  /// alone, so a sign can't be hidden: a longer count down is the timer, with
+  /// its seconds, `4:30:12`.
+  func inlineCount(at date: Date) -> Text {
+    isSigned(at: date) ? timer(showsHours: true) : count(at: date)
+  }
+
+  private static let hoursAndMinutes = Duration.TimeFormatStyle(
+    pattern: .hourMinute(padHourToLength: 1, roundSeconds: .towardZero),
+    locale: CountLine.locale)
+
+  /// The one format with seconds that still shows its minutes on a dimmed
+  /// Always-On display, `42:--`, where the others lose every figure or are
+  /// spelled out in words too long for their line.
+  private func timer(showsHours: Bool) -> Text {
     // Longer than any count, so neither end of the range is ever reached but
     // the crossing.
     let reach: TimeInterval = 48 * 60 * 60
     switch direction {
     case .elapsed:
       return Text(
-        .currentDate,
-        format: .timer(
-          countingUpIn: crossing..<crossing.addingTimeInterval(reach), maxFieldCount: 2))
+        timerInterval: crossing...crossing.addingTimeInterval(reach), countsDown: false,
+        showsHours: showsHours)
     case .countdown:
       return Text(
-        .currentDate,
-        format: .timer(
-          countingDownIn: crossing.addingTimeInterval(-reach)..<crossing, maxFieldCount: 2))
+        timerInterval: crossing.addingTimeInterval(-reach)...crossing, countsDown: true,
+        showsHours: showsHours)
+    }
+  }
+
+  private func isWithinHour(at date: Date) -> Bool {
+    abs(date.timeIntervalSince(crossing)) < 60 * 60
+  }
+
+  /// `spoken`, run by the system as the count is.
+  var spokenCount: Text {
+    let count = Text(
+      .currentDate,
+      format: .offset(
+        to: crossing, allowedFields: [.hour, .minute], maxFieldCount: 2, sign: .never))
+    switch direction {
+    case .elapsed: return Text("\(count) past \(crossingKind.rawValue)")
+    case .countdown: return Text("\(count) until \(crossingKind.rawValue)")
     }
   }
 

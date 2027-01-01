@@ -25,15 +25,32 @@ struct HorizonEntry: TimelineEntry {
     phase = place.flatMap { SunCycle.containing(date, $0) }.map { SunPhase($0, at: date) }
   }
 
-  /// When the readings next count from or to other crossings: just past the
-  /// phase's midpoint, where the two trade places, and at its end, where both
-  /// start over. Nil without a reading. In between, the system runs them.
+  /// When the readings next count from or to other crossings, or either's text
+  /// changes in length. Nil without a reading. In between, the system runs
+  /// them.
   var turnsAt: Date? {
     guard let reading, let flipside else { return nil }
+    return ([handover(reading, flipside)] + [reading, flipside].flatMap(lengthMarks))
+      .filter { $0 > date }.min()
+  }
+
+  /// Just past the phase's midpoint, where the two trade places, and at its
+  /// end, where both start over.
+  private func handover(_ reading: HorizonTime, _ flipside: HorizonTime) -> Date {
     guard reading.direction == .elapsed else { return reading.crossing }
     let half =
       (reading.crossing.timeIntervalSince1970 + flipside.crossing.timeIntervalSince1970) / 2
     return Date(timeIntervalSince1970: ((half * 1000).rounded(.down) + 1) / 1000)
+  }
+
+  /// Ten minutes, an hour and ten hours after the crossing, or just inside
+  /// them before it: a second inside ten minutes, since the system's timer
+  /// rounds a count down up.
+  private func lengthMarks(_ time: HorizonTime) -> [Date] {
+    switch time.direction {
+    case .elapsed: [600, 3600, 36000].map { time.crossing.addingTimeInterval($0) }
+    case .countdown: [599, 3599.999, 35999.999].map { time.crossing.addingTimeInterval(-$0) }
+    }
   }
 
   /// Both readings for VoiceOver, e.g. `5 hours, 18 minutes past sunset,
