@@ -164,8 +164,7 @@ extension SpokenTime.Failure {
     case .noSuchDate: return "There’s no such date."
     case .noCrossing: return "The sun doesn’t rise and set where you are then."
     case .countTooLong(let date, let longest):
-      let day = CalendarStore.spokenDay(date)
-      return "On \(day) there are only \(longest / 60) hours and \(longest % 60) minutes to count."
+      return "On \(date.spoken) there are only \(longest / 60) hours and \(longest % 60) minutes to count."
     }
   }
 }
@@ -193,11 +192,13 @@ extension CalendarStore {
     try save(event, at: coordinates)
     let reading = SpokenTime.words(moment.label, minutes: moment.minutes)
     let clock = HorizonReadingLabel.clock(start, on: moment.date)
-    return "Added \(title) on \(Self.spokenDay(moment.date)) at \(reading), which is \(clock)."
+    return "Added \(title) on \(moment.date.spoken) at \(reading), which is \(clock)."
   }
+}
 
+extension CalendarDate {
   /// E.g. `Sunday, January 3`.
-  fileprivate static func spokenDay(_ date: CalendarDate) -> String {
-    noon(of: date, calendar: .current)?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? ""
+  fileprivate var spoken: String {
+    noon(of: self, calendar: .current)?.formatted(.dateTime.weekday(.wide).month(.wide).day()) ?? ""
   }
 }
