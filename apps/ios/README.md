@@ -15,6 +15,15 @@ Time. It lands on a quarter hour of Horizon Time, and can be kept to the sun: as
 date it stays, say, at solar noon, whatever the clock says then. Open the app
 now and then for an endless repeat, which it moves a year ahead at a time.
 
+Siri adds events too, in Horizon Time. Say "Create an event tomorrow at 1 till
+set in Horizon Time", and it asks what the event is called, adds it an hour
+before tomorrow's sunset, and says the day and the clock time back. That works
+for today, tomorrow or no day at all, at sunrise, sunset and the round counts
+either side of them. For anything else say "Create an event in Horizon Time"
+and give the time when it asks: "Friday at 2:20 past rise", or "January 5th at
+half an hour before sunset for two hours". The same actions are in Shortcuts.
+Open the app once first, to allow your calendar and your location.
+
 Settings also makes a Lock Screen wallpaper that the clock disappears into:
 one flat colour at your screen's exact size, black or one of the sky's, which
 you match the clock to with the steps beside it. iOS has no setting that

@@ -86,6 +86,14 @@ relative to `apps/ios/`.
   - `SavedPlace.swift` keeps the last place in the App Group's defaults
     (`group.com.ordinaryshapes.horizoncalendar`), where the app and the
     widget both read it.
+  - `SpokenTime.swift` reads a Horizon Time as it's said to Siri, "tomorrow
+    at 1 till set", and places it. It's the app's own, not a port. Speech
+    comes back as ordinary words, so each label is read by sound and by
+    meaning, and a word it doesn't understand makes it nothing, so that Siri
+    asks again: never make it guess. A count past the middle of the day or
+    night is kept (`HorizonMoment.countedInstant`), not clamped as the event
+    sheet's wheels are, since six hours before sunset is a time however it
+    reads.
 - `HorizonCalendar/` — the app: `CalendarStore` (EventKit, reading and
   creating events), `LocationModel` (CoreLocation, reduced accuracy), and the
   views. Pressing and holding on a day or week timeline places a 1-hour
@@ -113,6 +121,19 @@ relative to `apps/ios/`.
   calendar or what it's tied to is only from it on. Every later occurrence
   of a tethered repeat is detached and holds no rule, so the series is
   found through its external identifier (`CalendarStore.series(of:)`).
+- `SiriEvents.swift` — adding events by Siri, Spotlight and Shortcuts, with
+  App Intents. An App Shortcut's phrase can only hold a value from a list
+  given ahead, so there are two: `AddEventAtListedTime` takes the times most
+  often said (`SpokenTime.choices`) in one breath, and `AddEvent` asks for
+  any other, as text that `SpokenTime` reads. An app is allowed 1,000
+  phrases, each listed time in each phrase being one. They save through the
+  app's own `CalendarStore`, registered in `HorizonCalendarApp.init`, never
+  one of their own, whose sun tethers would overwrite the app's. The event
+  is tied to its reading, as that's what was asked for. Don't adopt Apple's
+  calendar schema (`.calendar.createEvent`) for this: it hands the app a
+  clock time Siri has already worked out, and Siri doesn't know what a
+  tilset is. Names for the app in phrases, beside its own, are in
+  Info.plist's `INAlternativeAppNames`.
 - Sun tethers. Calendars hold only clock times, so an event kept to the sun
   has a `TetheredEvent` in `sun-tethers.json` (Application Support), chosen in
   the event sheet's "Tied to" (named for what's held, `SunAnchor.tie`; the clock only for an event already on it), and `SunTetherKeeper.swift` writes the clock times:

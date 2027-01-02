@@ -12,6 +12,17 @@
 	<string>Your days start at sunrise where you are. Your approximate location is enough, and it never leaves your device.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Horizon Time</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Horizon Calendar</string>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

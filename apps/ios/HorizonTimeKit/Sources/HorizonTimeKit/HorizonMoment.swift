@@ -68,13 +68,43 @@ public struct HorizonMoment: Hashable, Sendable {
   /// where the sun doesn't cross the horizon.
   public func instant(_ coordinates: HorizonCoordinates) -> Date? {
     guard let crossing = crossing(coordinates) else { return nil }
-    let seconds = Double(clamped(coordinates).minutes * 60)
+    return instant(Double(clamped(coordinates).minutes * 60), from: crossing.at)
+  }
+
+  /// The clock instant this moment counts to, its minutes taken as they are
+  /// rather than brought within what its page reads: past the middle of the
+  /// daytime or night, `6:00 tilset` is still six hours before sunset, where
+  /// it's the flipside of the reading. Nil where the count would leave that
+  /// daytime or night, and where the sun doesn't cross the horizon.
+  public func countedInstant(_ coordinates: HorizonCoordinates) -> Date? {
+    guard let crossing = crossing(coordinates), minutes >= 0,
+      minutes <= Self.longestCount(crossing.half)
+    else { return nil }
+    return instant(Double(minutes * 60), from: crossing.at)
+  }
+
+  /// The most minutes `label` can count on `date` with `countedInstant`: the
+  /// length of its daytime or night. Nil where the sun doesn't cross the
+  /// horizon.
+  public static func longestCount(
+    _ label: HorizonLabel, on date: CalendarDate, _ coordinates: HorizonCoordinates
+  ) -> Int? {
+    HorizonMoment(date: date, label: label, minutes: 0).crossing(coordinates)
+      .map { longestCount($0.half) }
+  }
+
+  /// Two seconds short, as `greatestMinutes` is.
+  private static func longestCount(_ half: TimeInterval) -> Int {
+    max(0, Int((half * 2 - 2) / 60))
+  }
+
+  private func instant(_ seconds: TimeInterval, from crossing: Date) -> Date {
     switch label {
     case .pastrise, .pastset:
-      return wholeSecond(crossing.at.addingTimeInterval(seconds), awayFrom: 1)
+      return wholeSecond(crossing.addingTimeInterval(seconds), awayFrom: 1)
     case .tilrise, .tilset:
       // Strictly before the crossing, which itself reads as past it.
-      return wholeSecond(crossing.at.addingTimeInterval(-seconds - 0.5), awayFrom: -1)
+      return wholeSecond(crossing.addingTimeInterval(-seconds - 0.5), awayFrom: -1)
     }
   }
 
